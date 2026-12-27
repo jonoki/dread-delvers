@@ -274,6 +274,15 @@ export function reveal(g, id) {
 // Gear changes anywhere, or only in town when GEAR.townOnly is on. Then a choice made out in a zone is kept, and carried out on the next visit or before the next zone.
 // Life and spirit never rise from a change of gear, they are only cut to a smaller maximum.
 export const canChange = g => !GEAR.townOnly || !!g.town || !g.run;
+// Whether what lies in the stash can be put on right now, by the hero or the mercenary.
+export const stashNear = g => canChange(g) && (!!g.town || !g.run || GEAR.stash);
+// What no longer fits in the bag goes to the free places of the stash, starting with the ones that a change of gear just left. False when there are too few.
+function tuck(g, used, left) {
+  const tabs = g.stash.map(t => [t, t.items.filter(i => !used.has(i))]), from = tabs.filter(([t, l]) => l.length < t.items.length), over = stashNear(g) ? left.filter(i => !g.bag.includes(i)).slice(0, Math.max(0, left.length - BAG)) : [];
+  if (left.length - over.length > BAG || over.length > tabs.reduce((n, [, l]) => n + STASH.size - l.length, 0)) return false;
+  for (const it of over) [...from, ...tabs].find(([, l]) => l.length < STASH.size)[1].push(it);
+  for (const [t, l] of tabs) t.items = l; for (const it of over) left.splice(left.indexOf(it), 1); return true;
+}
 // Rules that change gear by themselves ask this first, so two of them can't swap back and forth.
 export const gearReady = g => canChange(g) && !(g.gearAt > g.tick - GEAR.pause * TPS);
 // What the hero will wear once the waiting changes are made.
@@ -281,7 +290,7 @@ export function planned(g) { const gear = { ...g.hero.gear }; for (const k in g.
 export const queued = (g, id) => Object.values(g.wait).includes(id);
 function changeGear(g) { const w = g.wait; g.wait = {}; for (const slot in w) if (w[slot]) equip(g, w[slot], slot); else unequip(g, slot); }
 export function equip(g, id, slot) {
-  const i = g.bag.findIndex(x => x.id === id); if (i < 0) return;
+  const i = g.bag.findIndex(x => x.id === id); if (i < 0) { const it = stashNear(g) && g.stash.flatMap(t => t.items).find(x => x.id === id); if (it && !it.hid && !canWear(g, it)) wearSet(g, { [slot || bestSlot(g, it)]: id }); return; }
   const it = g.bag[i]; if (it.hid || canWear(g, it)) return;
   if (!canChange(g)) { slot = slot || bestSlot(g, it); for (const k in g.wait) if (g.wait[k] === id) delete g.wait[k]; g.wait[slot] = id; if (slot === 'offhand') { if (twoHanded(g.bag.find(x => x.id === g.wait.weapon))) delete g.wait.weapon; } else if (twoHanded(it)) delete g.wait.offhand; return; }
   if (it.slot === 'offhand' && twoHanded(g.hero.gear.weapon)) { emit(g, { k: 'hands' }); return; }
@@ -299,12 +308,12 @@ export function unequip(g, slot) {
 }
 // A locked item is never sold and never moved by the optimize buttons.
 export function lock(g, id) { const it = [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items)].find(x => x?.id === id); if (it) it.lock = !it.lock; }
-// The best set from everything the hero owns, for damage, survival or both, judged by one main skill. The stash counts only in town.
+// The best set from everything the hero owns, for damage, survival or both, judged by one main skill. The stash counts where its items can be worn.
 // Changes nothing. Returns the gear and what it does, for a preview that wearSet can then put on.
 export function optimize(g, how = 'balanced', skill = 'basic') {
   const [d, t] = OPTIMIZE[how], now = planned(g), slots = Object.keys(HOLDS), seen = new Set();
   const worth = gear => { const m = { ...g, d: null, hero: { ...g.hero, gear } }; return { dps: skillDamage(m, skill).dps, tough: power(m, gear).tough, life: stats(m).maxHp }; }, rate = gear => { const w = worth(gear); return Math.max(w.dps, .01) ** d * w.tough ** t; };
-  const pool = [...Object.values(now), ...g.bag, ...(g.town ? g.stash.flatMap(t => t.items) : [])].filter(i => i && !i.hid && (!canWear(g, i, {}) || (needsLevel(i) <= g.hero.lvl && Object.values(now).includes(i))) && !seen.has(i.id) && seen.add(i.id));
+  const pool = [...Object.values(now), ...g.bag, ...(stashNear(g) ? g.stash.flatMap(t => t.items) : [])].filter(i => i && !i.hid && (!canWear(g, i, {}) || (needsLevel(i) <= g.hero.lvl && Object.values(now).includes(i))) && !seen.has(i.id) && seen.add(i.id));
   // Climbs one change at a time, once from what is worn and once from nothing, since a two-handed weapon and a shield exclude each other.
   const climb = gear => { let at = rate(gear); for (let pass = 0; pass < 6; pass++) { let moved = false;
     for (const s of slots) { if (gear[s]?.lock) continue; for (const it of pool) {
@@ -320,12 +329,12 @@ export function optimize(g, how = 'balanced', skill = 'basic') {
 export function wearSet(g, ids) {
   const now = planned(g), want = Object.fromEntries(Object.keys(HOLDS).map(s => [s, ids[s] ?? now[s]?.id ?? 0]));
   if (!canChange(g)) { g.wait = {}; for (const s in want) if (want[s] !== (g.hero.gear[s]?.id || 0) && (!want[s] || g.bag.some(x => x.id === want[s]) || Object.values(g.hero.gear).some(x => x?.id === want[s]))) g.wait[s] = want[s]; return true; }
-  const own = [...Object.values(g.hero.gear), ...g.bag, ...(g.town || !g.run ? g.stash.flatMap(t => t.items) : [])].filter(Boolean), gear = {};
+  const own = [...Object.values(g.hero.gear), ...g.bag, ...(stashNear(g) ? g.stash.flatMap(t => t.items) : [])].filter(Boolean), gear = {};
   for (const s in want) { const it = own.find(x => x.id === want[s]) || (want[s] ? now[s] : null); if (it && !Object.values(gear).includes(it)) gear[s] = it; }
   if (gear.weapon && !worn(g, gear.weapon) && canWear(g, gear.weapon, gear)) { if (now.weapon && worn(g, now.weapon)) gear.weapon = now.weapon; else delete gear.weapon; }
   if (twoHanded(gear.weapon)) delete gear.offhand;
-  const used = new Set(Object.values(gear)), left = own.filter(i => !used.has(i) && !g.stash.some(t => t.items.includes(i))); if (left.length > BAG) return false;
-  for (const t of g.stash) t.items = t.items.filter(i => !used.has(i)); g.hero.gear = gear; g.bag = left; g.wait = {}; settle(g); return true;
+  const used = new Set(Object.values(gear)), left = own.filter(i => !used.has(i) && !g.stash.some(t => t.items.includes(i))); if (!tuck(g, used, left)) return false;
+  g.hero.gear = gear; g.bag = left; g.wait = {}; settle(g); return true;
 }
 const HOLDS = { weapon: 'weapon', offhand: 'offhand', helm: 'helm', body: 'body', hands: 'hands', belt: 'belt', feet: 'feet', amulet: 'amulet', ring: 'ring', ring2: 'ring', charm: 'charm', charm2: 'charm', charm3: 'charm' };
 export function unqueue(g, slot) { delete g.wait[slot]; }
@@ -538,16 +547,16 @@ export function mercPower(g, id = g.merc.id, gear) { const s = mercStats(g, id, 
 // Gear for the mercenary changes where the hero's does: in town or between zones. Item 0 takes a piece off.
 export function wearMerc(g, slot, id) { const now = g.merc && g.mercs[g.merc.id].gear; return !!now && wearMercSet(g, { [slot]: id }); }
 export function wearMercSet(g, ids) {
-  if (!g.merc || !canChange(g)) return false; const id = g.merc.id, now = g.mercs[id].gear, gear = { ...now }, all = [...g.bag, ...(g.town ? g.stash.flatMap(t => t.items) : []), ...Object.values(now)];
+  if (!g.merc || !canChange(g)) return false; const id = g.merc.id, now = g.mercs[id].gear, gear = { ...now }, all = [...g.bag, ...(stashNear(g) ? g.stash.flatMap(t => t.items) : []), ...Object.values(now)];
   for (const s of HIRE.slots) if (s in ids) { const it = ids[s] ? all.find(x => x?.id === ids[s]) : null; if (ids[s] && (!it || it.slot !== s || !mercFits(id, it) || needsLevel(it) > g.hero.lvl)) return false; if (it) gear[s] = it; else delete gear[s]; }
   if (twoHanded(gear.weapon) && gear.offhand) { if (ids.weapon) delete gear.offhand; else delete gear.weapon; }
-  const used = new Set(Object.values(gear)), left = [...g.bag, ...Object.values(now)].filter(i => i && !used.has(i)); if (left.length > BAG) return false;
-  for (const t of g.stash) t.items = t.items.filter(i => !used.has(i)); g.bag = left; for (const k in g.wait) if ([...used].some(i => i.id === g.wait[k])) delete g.wait[k]; g.mercs[id].gear = gear; const a = !g.town && g.run?.ally; if (a) { a.s = mercStats(g); a.max = a.s.max; a.hp = Math.min(a.hp, a.max); } return true;
+  const used = new Set(Object.values(gear)), left = [...g.bag, ...Object.values(now)].filter(i => i && !used.has(i)); if (!tuck(g, used, left)) return false;
+  g.bag = left; for (const k in g.wait) if ([...used].some(i => i.id === g.wait[k])) delete g.wait[k]; g.mercs[id].gear = gear; const a = !g.town && g.run?.ally; if (a) { a.s = mercStats(g); a.max = a.s.max; a.hp = Math.min(a.hp, a.max); } return true;
 }
 // The best set for the mercenary from what the hero doesn't need: nothing worn, queued or locked.
 export function optimizeMerc(g, how = 'balanced') {
   const id = g.merc.id, [d, t] = OPTIMIZE[how], now = g.mercs[id].gear, saved = new Set(Object.values(g.wait || {})), worth = gear => mercPower(g, id, gear), rate = gear => { const w = worth(gear); return Math.max(w.dps, .01) ** d * w.tough ** t; };
-  const pool = [...Object.values(now), ...g.bag, ...(g.town ? g.stash.flatMap(t => t.items) : [])].filter(i => i && mercFits(id, i) && needsLevel(i) <= g.hero.lvl && (Object.values(now).includes(i) || (!i.lock && !saved.has(i.id))));
+  const pool = [...Object.values(now), ...g.bag, ...(stashNear(g) ? g.stash.flatMap(t => t.items) : [])].filter(i => i && mercFits(id, i) && needsLevel(i) <= g.hero.lvl && (Object.values(now).includes(i) || (!i.lock && !saved.has(i.id))));
   const climb = gear => { for (let pass = 0, moved = true; pass < 6 && moved; pass++) { moved = false; let at = rate(gear); for (const it of pool) { const s = it.slot; if (gear[s] === it || gear[s]?.lock || (s === 'offhand' && twoHanded(gear.weapon)) || (twoHanded(it) && gear.offhand?.lock)) continue; const next = { ...gear, [s]: it }; if (twoHanded(it)) delete next.offhand; const r = rate(next); if (r > at * 1.0001) { gear = next; at = r; moved = true; } } } return gear; };
   const kept = Object.fromEntries(Object.entries(now).filter(([, i]) => i?.lock)), a = climb({ ...now }), b = climb(kept), one = climb({ ...b, ...(twoHanded(b.weapon) && !b.weapon.lock ? { weapon: undefined } : {}) }), gear = [a, b, one].reduce((x, y) => rate(y) > rate(x) * 1.0001 ? y : x);
   return { gear, changes: HIRE.slots.filter(s => (gear[s]?.id || 0) !== (now[s]?.id || 0)).map(slot => ({ slot, from: now[slot] || null, to: gear[slot] || null })), before: worth(now), after: worth(gear), undo: Object.fromEntries(HIRE.slots.map(s => [s, now[s]?.id || 0])) };

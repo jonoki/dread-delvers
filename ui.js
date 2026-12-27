@@ -235,8 +235,8 @@ function growAttrs(quiet) { const got = Object.entries(P.spendAttrs(g, mine.attr
 function grow(quiet) { const got = P.spend(g, mine.grow); if (got.length && !quiet) toast(`${got.length > 1 ? `${got.length} points` : 'A point'} went into ${[...new Set(got)].map(k => SKILLS[k].name).join(', ')}`); return got; }
 // ---------- town, filters and gear ----------
 const inTown = () => !!g.town, pool = () => [...Object.values(g.hero.gear).filter(Boolean), ...g.bag, ...g.stash.flatMap(t => t.items)];
-// Whether gear can be changed right now is the game's rule. The stash is in town, so its items still wait for a visit.
-const anywhere = () => S.canChange({ run: {} }), free = () => S.canChange(g), stock = () => inTown() || !free() ? pool() : pool().filter(i => !tabOf(i)), reach = it => free() && (inTown() || !it || !tabOf(it));
+// Whether gear can be changed right now, and whether that goes for items in the stash, are the game's rules.
+const anywhere = () => S.canChange({ run: {} }), free = () => S.canChange(g), stock = () => S.stashNear(g) || !free() ? pool() : pool().filter(i => !tabOf(i)), reach = it => free() && (!it || !tabOf(it) || S.stashNear(g));
 const call = it => G.verdict('loot', mine.loot, G.about(g, it))?.a; // what the loot filter says
 const wearSay = it => it.hid ? null : G.verdict('equip', mine.equip, G.about(g, it))?.a;
 const matches = () => (g.shop?.items || []).filter(i => call(i) === 'ask').length;
@@ -253,7 +253,7 @@ function upgrade(now) { if (!S.canChange(g)) return; if (mine.auto.merc?.on) mer
 const FOR = { damage: 'damage', survive: 'survival', even: 'damage and survival together' }, by1 = v => `${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}%`;
 function heroUp() {
   const a = mine.auto.best, was = { ...g.hero.gear }, put = []; a.no = (a.no || []).filter(id => pool().some(i => i.id === id)); // forget items that are gone
-  for (let i = 0; i < 6; i++) { const u = G.upgradeFor(g, a.how, bySkill, g.bag.filter(i => !a.no.includes(i.id))); if (!u || !S.wearSet(g, { [u.slot]: u.it.id })) break; put.push(u); }
+  for (let i = 0; i < 6; i++) { const u = G.upgradeFor(g, a.how, bySkill, stock().filter(i => !a.no.includes(i.id) && !Object.values(g.hero.gear).includes(i))); if (!u || !S.wearSet(g, { [u.slot]: u.it.id })) break; put.push(u); }
   if (!put.length) return; Sound.play({ k: 'equip' }); const u = put[0], n = put.length;
   wasGear = { gear: was, auto: put.map(u => u.it.id), text: n > 1 ? `Put on ${n} upgrades` : `Put on ${u.it.name}` };
   toast(`${n > 1 ? `Put on ${n} upgrades` : `Put on <span class="r${u.it.rar}">${u.it.name}</span>, ${[Math.abs(u.d) >= .5 && `${by1(u.d)} damage`, Math.abs(u.t) >= .5 && `${by1(u.t)} toughness`].filter(Boolean).join(', ')}`}. <u>Undo</u>`, 'tap', 'undress');
@@ -912,7 +912,7 @@ const mercShift = (a, b) => POWER.map(([k, n]) => k === 'dps' ? gainSay(a.dps, b
 let mercPick = 0;
 function mercSlot(k, pick = 0) {
   const id = g.merc.id, name = MERC_TEXT[id][0], gear = g.mercs[id].gear, now = S.mercPower(g, id, gear), free = S.canChange(g), kind = k.replace(/\d/, ''); mercPick = pick;
-  const list = [...g.bag, ...(inTown() ? g.stash.flatMap(t => t.items) : [])].filter(i => !i.hid && i.slot === kind && S.mercFits(id, i)).map(it => ({ it, p: S.mercPower(g, id, { ...gear, [k]: it }) })).sort((a, b) => b.p.dps * b.p.tough - a.p.dps * a.p.tough), got = list.find(x => x.it.id === pick), old = gear[k];
+  const list = [...g.bag, ...(S.stashNear(g) ? g.stash.flatMap(t => t.items) : [])].filter(i => !i.hid && i.slot === kind && S.mercFits(id, i)).map(it => ({ it, p: S.mercPower(g, id, { ...gear, [k]: it }) })).sort((a, b) => b.p.dps * b.p.tough - a.p.dps * a.p.tough), got = list.find(x => x.it.id === pick), old = gear[k];
   const row = (v, i, sub) => `<button data-do="mercpick" data-v="${k},${v}" aria-pressed="${v === mercPick}">${i ? `<span class="niche r${i.rar}">${icon(typeOf(i))}</span>` : small(k)}<span class="${i ? 'r' + i.rar : 'soft'}">${i ? i.name : 'Nothing worn here'}<br><span class="soft small">${sub}</span></span></button>`;
   const btns = !free ? '<p class="soft">Gear changes in town.</p>' : got ? `<button class="btn go" data-do="give" data-v="${k},${pick}">Give it to ${name}</button>` : old ? `<button class="btn" data-do="give" data-v="${k},0">Take off</button>` : '';
   ask(`${SLOTS[k]} for ${name}`, `<div class="hold">${duel(k, old, got?.it, got ? mercShift(now, got.p) : '', btns)}</div><div class="pick one">${row(0, old, old ? 'Worn now' : '')}${list.map(({ it, p }) => row(it.id, it, mercShift(now, p))).join('')}</div>${list.length ? '' : `<p class="soft">You own nothing else that ${name} can wear here.</p>`}`, { stop: false });

@@ -30,8 +30,8 @@ export const RANK = { champion: { life: 2.6, dmg: 1.25, xp: 2.5, lvl: 1, chance:
 export const HERO = { perLevel: { attr: 5, skill: 1 }, maxLevel: 90, crit: 5, critDmg: 100, speed: 4, flask: 45, flasks: { least: 1, usual: 3, most: 7 }, vial: 50, vials: { reaver: 2, gale: 3 } };
 // Each kind of flask refills by itself over this many seconds. Every kill takes some seconds off.
 export const REFILL = { secs: 120, kill: 3 };
-// Whether gear, flasks and mercenary gear change only in town. Rules that change gear by themselves wait `pause` seconds between two changes.
-export const GEAR = { townOnly: false, pause: 4 };
+// Whether gear, flasks and mercenary gear change only in town, and whether items in the stash can be worn from anywhere. Moving them to the bag and back takes a visit. Rules that change gear by themselves wait `pause` seconds between two changes.
+export const GEAR = { townOnly: false, stash: true, pause: 4 };
 // How rules measure a way out: somebody is cornered when no floor `out` steps away can be reached past whoever stands within `body` paces.
 export const CORNER = { out: 4, body: .85, foe: 5, every: 5 };
 // A dodge roll lasts this many moments of 20 and covers `v` paces in each. An escape needs `gap` paces of free floor around its end.
