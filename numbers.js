@@ -82,7 +82,7 @@ export const DODGE = { first: 3, most: 14, lessons: 5, fall: 1, byHand: .24, hit
 // Kills teach what a kind of enemy is like: one level at so many points, facts first and perks at the end. A kill by hand counts `byHand` times.
 // The boss is rare, so its levels (`few`) come sooner, and losing to it counts too. Perks: `guard` percent less damage from it, `edge` percent more damage to it, and its attacks as triggers for rules (`tells`).
 // react: the lowest chance in percent that the hero notices such an attack in time. Practice in dodging it raises that to the usual limit.
-export const LORE = { kill: 1, champion: 3, leader: 5, boss: 3, fall: 1, byHand: 3, guard: 5, edge: 10, react: 45,
+export const LORE = { kill: 1, champion: 3, leader: 5, boss: 3, fall: 1, byHand: 3, guard: 10, edge: 15, react: 45,
   steps: { life: 2, weak: 6, hit: 12, speed: 20, skills: 30, guard: 100, edge: 200, tells: 300 }, few: { life: 1, weak: 2, hit: 3, speed: 4, skills: 5, guard: 10, edge: 20, tells: 30 } };
 // The same for each modifier, by champions and leaders that had it: what it does, how strong it is, rules that look for it, and at last `ease` percent less of its effect.
 export const TRAITS = { champion: 1, leader: 3, ease: 20, steps: { what: 1, much: 5, rule: 12, ease: 30 } };

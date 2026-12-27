@@ -134,7 +134,7 @@ export const MONSTERS = {
 // Levels of mastery over a kind of enemy or a modifier: a name and what it gives.
 export const LEVELS = {
   life: ['Life', 'Shows how much life they have.'], weak: ['Weakness', 'Shows what they are weak and immune to.'], hit: ['Damage', 'Shows how hard one hit is.'], speed: ['Speed', 'Shows how fast they move.'], skills: ['Attacks', 'Shows how they fight.'],
-  guard: ['Hardened', 'They deal 5% less damage to you.'], edge: ['Slayer', 'You deal 10% more damage to them.'], tells: ['Mastery', 'Their own attacks can set off your rules, such as a dodge roll.'],
+  guard: ['Hardened', 'They deal 10% less damage to you.'], edge: ['Slayer', 'You deal 15% more damage to them.'], tells: ['Mastery', 'Their own attacks can set off your rules, such as a dodge roll.'],
   what: ['Nature', 'Shows what the modifier does.'], much: ['Strength', 'Shows how strong it is.'], rule: ['Marked', 'Rules can look for enemies that have it.'], ease: ['Shrugged off', 'Its effects are 20% weaker.'],
 };
 // The attacks a rule can name: "The enemy is about to ...".

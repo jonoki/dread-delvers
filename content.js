@@ -7,7 +7,7 @@ const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f
 export const SKILLS = map(N.SKILLS, (s, k) => ({ ...s, req: s.at[0], needs: s.needs || [], syn: s.syn || [], name: T.SKILLS[k][0], text: l => T.SKILLS[k][1](s.v(l)), say: T.SKILLS[k][1] }));
 export const MODS = { ...N.MODS }, MOD_IDS = Object.keys(T.MODS); for (const k of MOD_IDS) MODS[k] = { ...N.MODS[k], name: T.MODS[k][0], text: T.MODS[k][1] };
 // The perk texts take their numbers from the settings.
-export const LEVELS = { ...T.LEVELS, guard: [T.LEVELS.guard[0], T.LEVELS.guard[1].replace('5%', `${N.LORE.guard}%`)], edge: [T.LEVELS.edge[0], T.LEVELS.edge[1].replace('10%', `${N.LORE.edge}%`)], ease: [T.LEVELS.ease[0], T.LEVELS.ease[1].replace('20%', `${N.TRAITS.ease}%`)] };
+export const LEVELS = { ...T.LEVELS, guard: [T.LEVELS.guard[0], T.LEVELS.guard[1].replace('10%', `${N.LORE.guard}%`)], edge: [T.LEVELS.edge[0], T.LEVELS.edge[1].replace('15%', `${N.LORE.edge}%`)], ease: [T.LEVELS.ease[0], T.LEVELS.ease[1].replace('20%', `${N.TRAITS.ease}%`)] };
 export const TELLS = map(N.TELLS, (t, k) => ({ ...t, text: T.TELLS[k] }));
 export const MONSTERS = map(N.MONSTERS, (m, k) => ({ ...m, name: T.MONSTERS[k] }));
 export const ZONES = N.ZONES.map((z, i) => ({ ...z, name: T.ZONES[i][0], blurb: T.ZONES[i][1] })).filter(z => !z.later);
