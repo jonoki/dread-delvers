@@ -1,0 +1,1871 @@
+// The rules of the game. No screen, clock or storage code: the same functions run
+// live play, time away and the automated players in tools/. All chance comes from
+// the generators saved in the game, so one seed and one set of choices always
+// gives the same result.
+import { ROLL, GEAR, CORNER, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
+import { village, standing, SIZE, layout } from './maps.js';
+export { SIZE };
+
+export const BAG = 40;
+const N = SIZE * SIZE;
+// The numbers of the class this hero belongs to.
+export const kind = g => HEROES[g.hero.cls];
+
+// ---------- chance ----------
+function seedRng(seed, stream) {
+  let x = (seed ^ Math.imul(stream + 1, 0x9e3779b9)) >>> 0;
+  const mix = () => { x = (x + 0x9e3779b9) >>> 0; let z = x; z = Math.imul(z ^ z >>> 16, 0x85ebca6b); z = Math.imul(z ^ z >>> 13, 0xc2b2ae35); return (z ^ z >>> 16) >>> 0; };
+  const s = [mix(), mix(), mix(), 1];
+  for (let i = 0; i < 12; i++) rnd(s);
+  return s;
+}
+function rnd(s) {
+  const t = ((s[0] + s[1] | 0) + s[3]) | 0;
+  s[3] = s[3] + 1 >>> 0; s[0] = (s[1] ^ s[1] >>> 9) >>> 0; s[1] = s[2] + (s[2] << 3) >>> 0;
+  s[2] = ((s[2] << 21 | s[2] >>> 11) >>> 0) + t >>> 0;
+  return (t >>> 0) / 4294967296;
+}
+const int = (s, a, b) => a + Math.floor(rnd(s) * (b - a + 1));
+const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+
+// ---------- new game ----------
+export function newGame(seed, cls = 'reaver') {
+  const g = {
+    v: 1, demo: 1, seed, rng: { map: seedRng(seed, 0), fight: seedRng(seed, 1), loot: seedRng(seed, 2), shop: seedRng(seed, 3) },
+    tick: 0, nextId: 1, gold: 0, kills: 0, runs: 0, uniques: {}, champs: 0, bossKills: 0, deaths: 0,
+    hero: { cls, lvl: 1, xp: 0, attr: { ...HEROES[cls].attr }, attrPts: 0, skillPts: 1, skills: {}, gear: {}, hp: 1, sp: 1, flasks: HERO.flasks.usual, vials: HERO.vials[cls], refill: { life: 0, spirit: 0 }, wear: 0 },
+    rules: [], route: [], restAt: 60, sellBelow: 2,
+    flaskAt: 45, vialAt: 20, vials: HERO.vials[cls], bag: [], filter: { min: 1, below: 0 }, peril: 1, zone: 0, unlocked: 0, policy: 'advance', retryAt: 0, losses: 0,
+    manual: false, report: null, cleared: false, lastRun: null,
+    freeReset: 0, shards: 0, shardLuck: 0, leaders: {}, lessons: {}, know: {}, book: {}, traits: {}, marks: {}, records: {}, way: {}, merc: null, mercs: {}, met: {}, detour: CHEST.detour,
+    goals: {}, elites: {}, wait: {}, stash: newStash(), shop: null, called: false, auto: null,
+  };
+  g.bag.push(makeItem(g, 1, 0, 'weapon', HEROES[cls].weapon));
+  g.rules = startRules(g);
+  equip(g, g.bag[0].id);
+  fill(g);
+  return attach(g);
+}
+// A flee rule, then one suggested rule for each skill already learned, as far as the slots go.
+export function startRules(g) { const r = [{ c: 'dry', n: 30, a: 'flee', t: 'near' }]; if (kind(g).calm) r.push({ c: 'crowd', n: 1, a: 'back', t: 'near' }); for (const id in SUGGESTED) if (g.hero.skills[id] && r.length < ruleSlots(g.hero.lvl)) r.push({ ...SUGGESTED[id] }); return r; }
+// A fresh set of rules around the player's three attacks, for starting over. hits: skill names or 'attack', any of them can be missing or not learned.
+// Rules for an attack carry `as`, its place among the three, so they follow when the player picks another one.
+export function classRules(g, hits = []) {
+  const h = g.hero, knows = k => !!SKILLS[k] && !SKILLS[k].passive && h.skills[k] > 0, usual = k => SUGGESTED[k] || { c: 'always', a: k, t: 'near' }, own = hits.map((k, i) => k && hits.indexOf(k) === i && knows(k) ? k : null);
+  const harms = k => k && SKILLS[k].v(1).dmg !== undefined && SKILLS[k].aim !== 'self' || k && !!SKILLS[k].v(1).hit, el = k => harms(k) ? SKILLS[k].el || 'phys' : 'phys', main = harms(own[0]) ? own[0] : null, list = [], add = (need, r) => list.push({ need, r });
+  add(0, { c: 'dry', n: 30, a: 'flee', t: 'near' });
+  for (const k of ['sear', 'rinse']) if (knows(k) && !own.includes(k)) add(4, { ...SUGGESTED[k] });
+  if (kind(g).calm) add(3, { c: 'crowd', n: 1, a: 'back', t: 'near' });
+  for (const k in SUGGESTED) if (SUGGESTED[k].c === 'fresh' && knows(k) && !own.includes(k)) add(5, { ...SUGGESTED[k] });
+  // Something else for enemies the first attack can't hurt.
+  const spare = own.findIndex((k, i) => i && harms(k) && el(k) !== el(main)); if (spare > 0 && usual(own[spare]).c !== 'immune') add(6, { c: 'immune', el: el(main), a: own[spare], t: 'near', as: spare });
+  // Slots left over go to the other skills the hero knows, each for its usual moment.
+  for (const k in SUGGESTED) if (knows(k) && !own.includes(k) && !['always', 'fresh', 'sick'].includes(SUGGESTED[k].c)) add(7, { ...SUGGESTED[k] });
+  // The second and third attack wait for the moment they are good at. One that is always good leaves spirit for the first.
+  for (const i of [2, 1]) if (own[i]) { const u = usual(own[i]); add(i, { ...u, ...(u.c === 'always' ? { c: 'spirit', n: 50 } : {}), as: i }); }
+  if (own[0]) add(1, main ? { c: 'always', a: main, t: usual(main).t, as: 0 } : { ...usual(own[0]), as: 0 });
+  const daily = hits[0] !== 'attack' && !own[0] && Object.keys(SUGGESTED).find(k => SUGGESTED[k].c === 'always' && knows(k) && !own.includes(k)); // no first attack chosen: the skill made for every enemy
+  if (daily) add(1, { ...SUGGESTED[daily] }); else if (!main) add(1, { c: 'always', a: 'attack', t: 'near', ...(hits[0] === 'attack' ? { as: 0 } : {}) });
+  const kept = new Set([...list].sort((a, b) => a.need - b.need).slice(0, ruleSlots(h.lvl)));
+  return structuredClone(list.filter(x => kept.has(x)).map(x => x.r));
+}
+// Parts that are rebuilt rather than saved.
+export function attach(g) {
+  g.run = null; g.town = null; g.input = freshInput(); g.ev = null; g.d = null;
+  return g;
+}
+export function pack(g) {
+  const { run, town, input, ev, d, mates, guest, with: others, alone, pick, hint, ...keep } = g;
+  return JSON.stringify(keep);
+}
+export function unpack(text) {
+  const g = JSON.parse(text);
+  if (g?.v !== 1 || !g.hero || !g.rng) throw new Error('Not a save from this game');
+  g.rng.shop ||= seedRng(g.seed, 3); g.wait ||= {}; g.stash ||= newStash(); g.called = false; g.auto ??= null;
+  if (!g.demo) { // saves from before the demo had six zones
+    const to = [0, 1, 2, 2, 2, 3], at = z => to[z] ?? 0; g.demo = 1; g.zone = at(g.zone); g.unlocked = at(g.unlocked); g.route = [...new Set((g.route || []).map(at))]; g.report = null; g.lastRun = null;
+    g.records = Object.fromEntries(Object.entries(g.records || {}).filter(([z]) => z < 3 || z == 5).map(([z, l]) => [at(z), l.map(r => ({ ...r, z: at(z) }))]));
+  }
+  const id = Object.fromEntries([...UNIQUES.map(u => [u[0], u[6]]), ...LEADERS.map(l => [l.name, l.id])]), keys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [id[k] || k, v]));
+  g.uniques = keys(g.uniques); g.leaders = keys(g.leaders);
+  for (const it of [...g.bag, ...Object.values(g.hero.gear)]) if (it.rar === 3 && !it.u) it.u = id[it.name];
+  // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
+  if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
+  const n = newGame(1, g.hero.cls);
+  const out = attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } }); out.hero.flasks = Math.min(out.hero.flasks, places(out)); out.zone = Math.min(out.zone, out.unlocked); /* saved as a guest in a zone of the host */ return out; // a save from an older build gets the newer fields
+}
+const emit = (g, e) => { if (g.ev) g.ev.push(e); };
+
+// ---------- hero numbers ----------
+export function skillLevel(g, id) {
+  const l = g.hero.skills[id] || 0;
+  return l ? l + (stats(g).skills || 0) : 0;
+}
+export function stats(g) { return g.d || (g.d = derive(g, g.hero.gear)); }
+// Where the critical hits come from: [source, percent] for the chance and for the added damage.
+export function critParts(g) {
+  const s = stats(g), craft = valuesOf(g.hero, 'craft', skillLevel(g, 'craft')).crit, own = s.attr.agility * kind(g).critPerAgility;
+  return { crit: [['base', HERO.crit], ['attributes', own], ['skills', craft], ['gear', s.crit - HERO.crit - own - craft]].filter(([, n]) => n > .004), critd: [['base', HERO.critDmg], ['gear', s.critd - HERO.critDmg]].filter(([, n]) => n > 0) };
+}
+export const twoHanded = it => !!it && it.slot === 'weapon' && !!WEAPONS[BASES.weapon[it.b][5]].two;
+// `only` leaves out part of what gear gives, to show where a number comes from: 'flat' keeps the weapon and added damage, 'plus' keeps those and +skills.
+const FLAT = ['fire', 'cold', 'storm'];
+export function derive(g, gear, only = null) {
+  const h = g.hero, K = kind(g), s = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, crit: HERO.crit, critd: HERO.critDmg, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, hit: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0 };
+  let min = 1, max = 3, aps = 1.2, def = 0;
+  const both = twoHanded(gear.weapon);
+  for (const k in gear) {
+    const it = gear[k]; if (!it || (both && k === 'offhand')) continue; // no hand left for a shield
+    for (const x in it.st) if (!only || FLAT.includes(x) || (only === 'plus' && x === 'skills')) s[x] += it.st[x];
+    const b = BASES[it.slot][it.b];
+    if (it.slot === 'weapon') { min = b[2]; max = b[3]; aps = b[4]; if (!only) { const w = WEAPONS[b[5]]; for (const x in w) if (x in s) s[x] += w[x]; s.spellp += b[6] || 0; } } else def += b[2];
+    if (it.slot === 'offhand') s.block += b[3];
+  }
+  const lv = id => h.skills[id] ? h.skills[id] + s.skills : 0, a = {};
+  for (const k in h.attr) a[k] = h.attr[k] + s[k];
+  // Always-on skills. A class that lacks one gets its level 0 numbers, which add nothing.
+  const on = id => valuesOf(h, id, lv(id)), craft = on('craft'), hide = on('hide'), wind = on('wind'), tail = on('tail'), clear = on('clear');
+  s.dmgp += K.damage(a) + craft.dmg; s.spellp += K.spell(a); s.crit += craft.crit + a.agility * K.critPerAgility; s.kill += wind.kill; s.move += tail.move; s.spregen += tail.regen; s.cast += clear.cast;
+  s.wound = on('wound'); s.stand = on('stand'); s.live = on('live'); s.charge = on('charge'); s.drench = lv('drench') ? on('drench') : { dmg: WET.storm, sec: 0 }; s.calm = K.calm ? K.calm.dmg + clear.calm : 0;
+  s.min = min; s.max = max; s.aps = aps * (1 + s.ias / 100);
+  s.def = (def + K.defence(a.agility)) * (1 + (s.defp + hide.def) / 100);
+  s.rating = K.rating(a.agility, h.lvl) + s.hit; s.block = Math.min(F.blockCap, s.block);
+  s.maxHp = Math.round(K.life(a.vigour, h.lvl) + s.life); s.maxSp = Math.round(K.spirit(a.focus, h.lvl) + s.spirit);
+  s.spRegen = K.spiritRegen(a.focus, s.maxSp) * (1 + s.spregen / 100); s.hpRegen = K.lifeRegen(s.maxHp) + s.regen;
+  s.flask = HERO.flask + wind.flask; s.speed = HERO.speed * (1 + Math.min(F.speedCap, s.move) / 100);
+  s.attr = a;
+  if (h.wear > TOWN.tired) { s.dmgp -= TOWN.weaker; s.def *= 1 - TOWN.weaker / 100; }
+  for (const e of ['fire', 'cold', 'storm', 'blight']) { s['x' + e] = (K.res?.[e] || 0) + s['r' + e] + s.rall + hide.res; s['r' + e] = Math.min(F.resistCap, s['x' + e]); }
+  return s;
+}
+// Rough strength used for the upgrade preview: damage a second and damage survivable.
+export function power(g, gear = g.hero.gear) {
+  const s = derive(g, gear), ml = ZONES[g.zone].lvl;
+  const hit = hitChance(s.rating, g.hero.lvl, monDef(ml), ml);
+  const dps = ((s.min + s.max) / 2 * (1 + s.dmgp / 100) + s.fire + s.cold + s.storm) * (1 + s.crit * s.critd / 1e4) * s.aps * hit;
+  const cut = 1 - Math.min(.6, s.cut / F.monDamage(ml));
+  const taken = .55 * hitChance(monRating(ml), ml, s.def, g.hero.lvl) * (1 - s.block / 100) * cut + .45 * (1 - (s.rfire + s.rstorm + s.rblight) / 300);
+  // A caster's own spells, judged by a plain spell of the hero's level.
+  const spell = kind(g).calm ? (5 + 2.2 * g.hero.lvl) * (1 + (s.spellp + (s.pstorm + s.pcold) / 2) / 100) * (1 + s.skills * .09) * (1 + s.crit * s.critd / 1e4) * castRate(s) * (1 + s.spregen / 400) : 0;
+  if (spell) return { dps: spell + dps * .1, tough: s.maxHp / taken };
+  return { dps, tough: s.maxHp / taken + s.leech * dps * .15 };
+}
+const castRate = s => TPS / castTime(s), castTime = s => Math.max(4, Math.round(9 / (1 + s.cast / 100)));
+const monDef = F.monDefence, monRating = F.monRating, hitChance = F.hit;
+function fill(g) { g.d = null; const s = stats(g); g.hero.hp = s.maxHp; g.hero.sp = s.maxSp; }
+export const xpNeed = F.xpNeed;
+
+// ---------- items ----------
+// Which modifiers an item can roll: staves and wands have their own list.
+export const itemTag = (slot, b) => slot === 'weapon' && ['staff', 'wand'].includes(BASES.weapon[b][5]) ? 'spell' : slot;
+export function makeItem(g, il, rar, slot, base) {
+  const r = g.rng.loot;
+  if (rar === 3) {
+    const can = UNIQUES.filter(u => u[3] <= il + 1 && (!slot || u[1] === slot));
+    if (can.length) {
+      const u = pick(r, can), st = {}; let sum = 0, n = 0;
+      for (const k in u[4]) { const [a, b] = u[4][k]; st[k] = int(r, a, b); if (b > a) { sum += (st[k] - a) / (b - a); n++; } }
+      return { id: g.nextId++, slot: u[1], b: u[2], rar, il, name: u[0], st, gr: Math.round(50 + 50 * sum / (n || 1)), hid: true, lore: u[5], u: u[6] };
+    }
+    rar = 2;
+  }
+  slot = slot || pick(r, ['weapon', 'weapon', 'offhand', 'helm', 'body', 'hands', 'belt', 'feet', 'ring', 'ring', 'amulet', 'charm', 'charm']);
+  if (slot === 'charm') rar = 1;
+  if (!rar && (slot === 'ring' || slot === 'amulet')) rar = 1;
+  const bases = BASES[slot].map((b, i) => i).filter(i => BASES[slot][i][1] <= il + 1).sort((x, y) => BASES[slot][x][1] - BASES[slot][y][1]);
+  const mine = slot === 'weapon' && base == null && rnd(r) < DROPS.fits ? bases.filter(i => kind(g).likes.includes(BASES.weapon[i][5])) : bases;
+  const b = base ?? pick(r, mine.slice(slot === 'weapon' ? -6 : -3)), tag = itemTag(slot, b), st = {}, tier = {}, used = [];
+  const want = rar === 1 ? int(r, 1, 2) : rar === 2 ? int(r, 3, 5) : 0, slots = rar === 1 ? 2 : 5;
+  const count = { p: 0, s: 0 }, cap = rar === 1 ? 1 : 3; let sum = 0;
+  while (used.length < want) {
+    const can = AFFIXES.filter(a => a[1].includes(tag) && !(a[0] in st) && count[a[2]] < cap && a[4][0][0] <= il); if (!can.length) break;
+    const a = weighted(r, can, a => ODDS.rare[a[0]] || ODDS.usual), open = a[4].filter(t => t[0] <= il), ti = weighted(r, open.map((_, i) => i), i => ODDS.tier ** i), t = open[ti], v = int(r, t[1], t[2]);
+    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); sum += v / open.at(-1)[2];
+  }
+  const bn = BASES[slot][b][0]; let name = bn;
+  if (rar === 1) { const p = used.find(u => u[0][2] === 'p'), s = used.find(u => u[0][2] === 's'); name = `${p ? p[0][3][p[1]] + ' ' : ''}${bn}${s ? ' ' + s[0][3][s[1]] : ''}`; }
+  if (rar === 2) name = `${pick(r, RARE_A)} ${pick(r, RARE_B[slot])}`;
+  return { id: g.nextId++, slot, b, rar, il, name, st, ti: tier, gr: Math.round(100 * sum / slots), hid: rar >= 2 };
+}
+function weighted(r, list, w) { let x = rnd(r) * list.reduce((n, a) => n + w(a), 0); for (const a of list) if ((x -= w(a)) < 0) return a; return list.at(-1); }
+// Where each value sits: the least and most of the tier it was rolled from, the best this kind of item can have at its level,
+// and how much of the item's score it brings.
+export function rolls(it) {
+  const list = Object.entries(it.st);
+  if (it.rar === 3) {
+    const u = UNIQUES.find(x => x[0] === it.name)[4], n = Object.values(u).filter(([a, b]) => b > a).length || 1;
+    return { base: 50, open: 0, lines: list.map(([k, v]) => { const [lo, hi] = u[k] || [v, v], can = hi > lo ? 50 / n : 0; return { k, v, lo, hi, best: hi, can, adds: can && can * (v - lo) / (hi - lo) }; }) };
+  }
+  const places = it.rar === 1 ? 2 : 5, can = 100 / places, tag = itemTag(it.slot, it.b);
+  const lines = list.map(([k, v]) => {
+    const a = AFFIXES.find(x => x[0] === k && x[1].includes(tag)); if (!a) return { k, v, lo: v, hi: v, best: v, tier: 1, of: 1, can: 0, adds: 0 };
+    const open = a[4].filter(t => t[0] <= it.il), i = Math.min(open.length - 1, it.ti?.[k] ?? Math.max(0, open.findLastIndex(t => v >= t[1]))), t = open[i], best = open.at(-1)[2];
+    return { k, v, lo: t[1], hi: t[2], best, tier: open.length - i, of: open.length, title: a[3][i], can, adds: can * Math.min(1, v / best) };
+  });
+  return { base: 0, open: it.rar ? places - lines.length : 0, can, lines };
+}
+export const needsLevel = it => BASES[it.slot][it.b][1];
+export const price = it => Math.round((4 + it.il * 2) * [1, 3, 10, 40][it.rar]);
+function take(g, it) {
+  const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++;
+  const wanted = it.rar >= g.filter.min;
+  if (wanted && g.bag.length >= BAG) {
+    // A full bag gives up its least valuable item, never a unique.
+    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.lock && !queued(g, x.id) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
+    if (worst && (worst.rar < it.rar || it.rar === 3)) sell(g, worst.id); else { g.gold += price(it); return; }
+  }
+  if (wanted) { g.bag.push(it); emit(g, { k: 'loot', it }); } else g.gold += price(it);
+}
+export function sell(g, id) {
+  const i = g.bag.findIndex(x => x.id === id); if (i < 0 || g.bag[i].lock) return;
+  g.gold += price(g.bag[i]); g.bag.splice(i, 1);
+}
+export function reveal(g, id) {
+  const it = g.bag.find(x => x.id === id); if (!it || !it.hid) return null;
+  it.hid = false;
+  if (it.rar === 3) g.uniques[it.u] = Math.max(g.uniques[it.u] || 0, it.gr);
+  if (it.rar === 2 && it.gr < g.filter.below) { sell(g, id); return { ...it, sold: true }; }
+  return it;
+}
+// Gear changes anywhere, or only in town when GEAR.townOnly is on. Then a choice made out in a zone is kept, and carried out on the next visit or before the next zone.
+// Life and spirit never rise from a change of gear, they are only cut to a smaller maximum.
+export const canChange = g => !GEAR.townOnly || !!g.town || !g.run;
+// Rules that change gear by themselves ask this first, so two of them can't swap back and forth.
+export const gearReady = g => canChange(g) && !(g.gearAt > g.tick - GEAR.pause * TPS);
+// What the hero will wear once the waiting changes are made.
+export function planned(g) { const gear = { ...g.hero.gear }; for (const k in g.wait) { const it = g.bag.find(x => x.id === g.wait[k]); if (it) gear[k] = it; else delete gear[k]; if (twoHanded(it)) delete gear.offhand; } return gear; }
+export const queued = (g, id) => Object.values(g.wait).includes(id);
+function changeGear(g) { const w = g.wait; g.wait = {}; for (const slot in w) if (w[slot]) equip(g, w[slot], slot); else unequip(g, slot); }
+export function equip(g, id, slot) {
+  const i = g.bag.findIndex(x => x.id === id); if (i < 0) return;
+  const it = g.bag[i]; if (it.hid || needsLevel(it) > g.hero.lvl) return;
+  if (!canChange(g)) { slot = slot || bestSlot(g, it); for (const k in g.wait) if (g.wait[k] === id) delete g.wait[k]; g.wait[slot] = id; if (slot === 'offhand') { if (twoHanded(g.bag.find(x => x.id === g.wait.weapon))) delete g.wait.weapon; } else if (twoHanded(it)) delete g.wait.offhand; return; }
+  if (it.slot === 'offhand' && twoHanded(g.hero.gear.weapon)) { emit(g, { k: 'hands' }); return; }
+  const shield = twoHanded(it) && g.hero.gear.offhand; if (shield && g.hero.gear.weapon && g.bag.length >= BAG) { emit(g, { k: 'full' }); return; }
+  if (shield) { delete g.hero.gear.offhand; g.bag.push(shield); }
+  slot = slot || bestSlot(g, it);
+  const old = g.hero.gear[slot];
+  g.hero.gear[slot] = it; g.bag.splice(i, 1); if (old) g.bag.push(old);
+  settle(g);
+}
+export function unequip(g, slot) {
+  const it = g.hero.gear[slot]; if (!it || g.bag.length >= BAG) return;
+  if (!canChange(g)) { g.wait[slot] = 0; return; }
+  delete g.hero.gear[slot]; g.bag.push(it); settle(g);
+}
+// A locked item is never sold and never moved by the optimize buttons.
+export function lock(g, id) { const it = [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items)].find(x => x?.id === id); if (it) it.lock = !it.lock; }
+// The best set from everything the hero owns, for damage, survival or both, judged by one main skill. The stash counts only in town.
+// Changes nothing. Returns the gear and what it does, for a preview that wearSet can then put on.
+export function optimize(g, how = 'balanced', skill = 'basic') {
+  const [d, t] = OPTIMIZE[how], now = planned(g), slots = Object.keys(HOLDS), seen = new Set();
+  const worth = gear => { const m = { ...g, d: null, hero: { ...g.hero, gear } }; return { dps: skillDamage(m, skill).dps, tough: power(m, gear).tough, life: stats(m).maxHp }; }, rate = gear => { const w = worth(gear); return Math.max(w.dps, .01) ** d * w.tough ** t; };
+  const pool = [...Object.values(now), ...g.bag, ...(g.town ? g.stash.flatMap(t => t.items) : [])].filter(i => i && !i.hid && needsLevel(i) <= g.hero.lvl && !seen.has(i.id) && seen.add(i.id));
+  // Climbs one change at a time, once from what is worn and once from nothing, since a two-handed weapon and a shield exclude each other.
+  const climb = gear => { let at = rate(gear); for (let pass = 0; pass < 6; pass++) { let moved = false;
+    for (const s of slots) { if (gear[s]?.lock) continue; for (const it of pool) {
+      if (it.slot !== HOLDS[s] || Object.values(gear).some(x => x?.id === it.id) || (it.lock && !Object.values(now).includes(it))) continue;
+      if ((s === 'offhand' && twoHanded(gear.weapon)) || (twoHanded(it) && gear.offhand?.lock)) continue;
+      const next = { ...gear, [s]: it }; if (twoHanded(it)) delete next.offhand; const r = rate(next); if (r > at * 1.0001) { gear = next; at = r; moved = true; } } }
+    if (!moved) break; } return gear; };
+  const kept = Object.fromEntries(Object.entries(now).filter(([, i]) => i?.lock)), a = climb({ ...now }), b = climb(kept), c = climb({ ...b, ...(twoHanded(b.weapon) ? { weapon: undefined } : {}) });
+  const gear = [a, b, c].reduce((x, y) => rate(y) > rate(x) * 1.0001 ? y : x), changes = slots.filter(s => (gear[s]?.id || 0) !== (now[s]?.id || 0)).map(slot => ({ slot, from: now[slot] || null, to: gear[slot] || null }));
+  return { gear, changes, before: worth(now), after: worth(gear), undo: Object.fromEntries(slots.map(s => [s, now[s]?.id || 0])) };
+}
+// Wears a set given as {slot: item id}, 0 for empty. In town at once, out in a zone on the next visit. Items the hero no longer has are passed over.
+export function wearSet(g, ids) {
+  const now = planned(g), want = Object.fromEntries(Object.keys(HOLDS).map(s => [s, ids[s] ?? now[s]?.id ?? 0]));
+  if (!canChange(g)) { g.wait = {}; for (const s in want) if (want[s] !== (g.hero.gear[s]?.id || 0) && (!want[s] || g.bag.some(x => x.id === want[s]) || Object.values(g.hero.gear).some(x => x?.id === want[s]))) g.wait[s] = want[s]; return true; }
+  const own = [...Object.values(g.hero.gear), ...g.bag, ...(g.town || !g.run ? g.stash.flatMap(t => t.items) : [])].filter(Boolean), gear = {};
+  for (const s in want) { const it = own.find(x => x.id === want[s]) || (want[s] ? now[s] : null); if (it && !Object.values(gear).includes(it)) gear[s] = it; }
+  if (twoHanded(gear.weapon)) delete gear.offhand;
+  const used = new Set(Object.values(gear)), left = own.filter(i => !used.has(i) && !g.stash.some(t => t.items.includes(i))); if (left.length > BAG) return false;
+  for (const t of g.stash) t.items = t.items.filter(i => !used.has(i)); g.hero.gear = gear; g.bag = left; g.wait = {}; settle(g); return true;
+}
+const HOLDS = { weapon: 'weapon', offhand: 'offhand', helm: 'helm', body: 'body', hands: 'hands', belt: 'belt', feet: 'feet', amulet: 'amulet', ring: 'ring', ring2: 'ring', charm: 'charm', charm2: 'charm', charm3: 'charm' };
+export function unqueue(g, slot) { delete g.wait[slot]; }
+const TWINS = { ring: ['ring', 'ring2'], charm: ['charm', 'charm2', 'charm3'] };
+// Where an item does the most good: an empty place, or in place of the weakest twin.
+export function bestSlot(g, it) {
+  const gear = planned(g), all = TWINS[it.slot]; if (!all) return it.slot;
+  const free = all.find(k => !gear[k]); if (free) return free;
+  const worth = k => { const p = power(g, { ...gear, [k]: it }); return p.dps * p.tough; };
+  return all.reduce((a, b) => worth(b) > worth(a) ? b : a);
+}
+function settle(g) { g.d = null; g.gearAt = g.tick; const s = stats(g); g.hero.hp = Math.min(g.hero.hp, s.maxHp); g.hero.sp = Math.min(g.hero.sp, s.maxSp); }
+
+// ---------- choices ----------
+export function addAttr(g, k, n = 1) { n = Math.min(n, g.hero.attrPts); if (n > 0 && k in g.hero.attr) { g.hero.attr[k] += n; g.hero.attrPts -= n; g.d = null; } }
+export function canLearn(g, id) { const h = g.hero; return SKILLS[id].hero === h.cls && SKILLS[id].needs.every(n => h.skills[n]) && h.skillPts > 0 && h.lvl >= SKILLS[id].req && (h.skills[id] || 0) < Math.min(MAX_SKILL, h.lvl - SKILLS[id].req + 1); }
+export function learn(g, id) {
+  if (!canLearn(g, id)) return;
+  const h = g.hero, first = !h.skills[id]; h.skills[id] = (h.skills[id] || 0) + 1; h.skillPts--; g.d = null;
+  if (!first || !SUGGESTED[id] || g.rules.some(r => r.a === id) || g.rules.length >= ruleSlots(h.lvl)) return;
+  const order = Object.keys(SUGGESTED), at = g.rules.findIndex(r => r.c === 'always' || order.indexOf(r.a) > order.indexOf(id));
+  g.rules.splice(at < 0 ? g.rules.length : at, 0, { ...SUGGESTED[id] });
+}
+// Spends skill points for the player when g.auto names a skill, or 'balanced'. Off when it is null.
+// One skill: first what leads to it, then the skill itself, then the skills that strengthen it. Points wait for a skill that opens soon.
+export function setAuto(g, v) { g.auto = v === 'balanced' || SKILLS[v]?.hero === g.hero.cls ? v : null; autoPoints(g); }
+function autoPoints(g) { for (let k = 0; g.auto && g.hero.skillPts > 0 && k < 60; k++) { const id = nextPoint(g); if (!id) return; learn(g, id); } }
+export function nextPoint(g, goal = g.auto) {
+  const h = g.hero, lv = id => h.skills[id] || 0;
+  if (goal === 'balanced') return Object.keys(SKILLS).filter(id => SKILLS[id].hero === h.cls && canLearn(g, id)).sort((a, b) => lv(a) - lv(b) || SKILLS[a].req - SKILLS[b].req)[0] || null;
+  const path = [], walk = id => { for (const n of SKILLS[id].needs) walk(n); if (!path.includes(id)) path.push(id); }; walk(goal);
+  const first = path.find(id => !lv(id)); if (first && canLearn(g, first)) return first;
+  if (first && SKILLS[first].req - h.lvl < 5 && h.lvl < SKILLS[first].req) return null;
+  if (canLearn(g, goal)) return goal;
+  const help = SKILLS[goal].syn?.map(s => s[0]) || [], ready = id => canLearn(g, id) ? id : SKILLS[id].needs.find(n => !lv(n) && canLearn(g, n));
+  for (const id of help.sort((a, b) => lv(a) - lv(b))) { const r = ready(id); if (r) return r; }
+  return lv(goal) < Math.min(MAX_SKILL, h.lvl + 3 - SKILLS[goal].req) ? null : path.find(id => canLearn(g, id)) || nextPoint(g, 'balanced');
+}
+// Taking every point back: always free while RESPEC.free is on. Otherwise free once after the first leader falls, then for a shard, or for a level.
+export const resetBy = g => RESPEC.free || g.freeReset > 0 ? 'free' : g.shards > 0 ? 'shard' : g.hero.lvl > 2 ? 'level' : null;
+export function reset(g, by = resetBy(g)) {
+  const h = g.hero;
+  if (by === 'free' && RESPEC.free) {} else if (by === 'free' && g.freeReset > 0) g.freeReset--; else if (by === 'shard' && g.shards > 0) g.shards--; else if (by === 'level' && h.lvl > 2) { h.lvl--; h.xp = 0; h.attrPts -= HERO.perLevel.attr; h.skillPts -= HERO.perLevel.skill; } else return false;
+  for (const k in h.skills) h.skillPts += h.skills[k];
+  const base = kind(g).attr; for (const k in base) { h.attrPts += h.attr[k] - base[k]; h.attr[k] = base[k]; }
+  h.skills = {}; h.act = null; settle(g); return true;
+}
+// Where the points are, for a build to remember, and what going back to that would take: null when no spent point has to move,
+// otherwise the price of a reset, or 'no' when the hero can't pay it.
+export const pointsNow = g => ({ skills: { ...g.hero.skills }, attr: { ...g.hero.attr } });
+export function pointsCost(g, p) { const h = g.hero, over = (now, want) => Object.keys(now).some(k => now[k] > (want[k] || 0)); return over(h.skills, p.skills) || over(h.attr, p.attr) ? resetBy(g) || 'no' : null; }
+// Spends the points that way. Without a yes to a needed reset it changes nothing and says false. Points the hero has gained since stay free.
+export function usePoints(g, p, yes = false) {
+  if (pointsCost(g, p) && !(yes && reset(g))) return false;
+  const h = g.hero, rules = g.rules; g.rules = [...rules]; // a first point suggests a rule, which a build brings itself
+  for (let on = true; on;) { on = false; for (const id in p.skills) while (SKILLS[id] && (h.skills[id] || 0) < p.skills[id] && canLearn(g, id)) { learn(g, id); on = true; } }
+  for (const k in p.attr) addAttr(g, k, p.attr[k] - (h.attr[k] || 0)); g.rules = rules; return true;
+}
+// In somebody else's room the host's choice counts, so a guest's choice is only a suggestion that the others can see.
+export function travel(g, z) { if (!canReach(g, z)) return false; if (g.guest) { g.pick = z; return true; } leaveLoot(g); g.zone = z; g.retryAt = 0; g.losses = 0; g.run = null; g.town = null; return true; }
+// A waypoint wakes on the first visit. A zone can be reached by its waypoint, or on foot from a neighbour that has one.
+export const hasWaypoint = (g, z) => z < g.unlocked || !!g.way[z];
+export const canReach = (g, z) => Number.isInteger(z) && z >= 0 && z <= g.unlocked && (hasWaypoint(g, z) || ZONES[z].links.some(l => l.to >= 0 && hasWaypoint(g, l.to) && linkOpen(g, l)));
+const linkOpen = (g, l) => l.shut == null || !!g.way[l.shut];
+// Whether a gate can be walked through now. The way on opens when the zone is cleared, a far gate once its other side has been visited.
+export const gateOpen = (g, l) => l.to < 0 || (l.to <= g.unlocked && linkOpen(g, l));
+// Items still on the ground when a zone ends. The scavenger in town picks them up and sells them back, the best ones first.
+function leaveLoot(g) { const got = (g.run?.items || []).filter(i => i.it && !i.got && i.it.rar); if (!got.length) return; for (const i of got) i.got = 1; g.lost = [...(g.lost || []), ...got.map(i => ({ it: i.it, till: g.runs + LOST.zones }))].sort((a, b) => b.it.rar - a.it.rar || (b.it.hid ? 50 : b.it.gr) - (a.it.hid ? 50 : a.it.gr)).slice(0, LOST.most); emit(g, { k: 'left', n: got.length }); }
+export const lostPrice = (it, mate) => Math.round(price(it) * LOST.price * (mate ? LOST.mate : 1));
+export function buyLost(g, id) { const i = (g.lost || []).findIndex(l => l.it.id === id), it = g.lost?.[i]?.it; if (!it || !g.town || g.gold < lostPrice(it) || g.bag.length >= BAG) return false; pay(g, lostPrice(it)); g.lost.splice(i, 1); g.bag.push(it); return true; }
+// Lets teammates have it. Without teammates the find is simply dropped from the list.
+export function passLost(g, id) { const l = g.lost?.find(l => l.it.id === id); if (!l) return; if (g.mates || g.guest) l.open = true; else g.lost = g.lost.filter(x => x !== l); }
+// The route: only these zones, in this order of depth, round and round.
+export function setRoute(g, list) { g.route = [...new Set(list)].filter(z => canReach(g, z)).sort((a, b) => a - b); if (g.guest) { g.policy = g.route.length ? 'route' : 'advance'; return; } if (g.route.length) { g.policy = 'route'; if (!g.route.includes(g.zone)) { g.zone = g.route[0]; g.run = null; g.town = null; } } else g.policy = 'advance'; g.retryAt = 0; g.losses = 0; }
+export function addRule(g, r = { c: 'always', a: 'attack', t: 'near' }) { if (g.rules.length < ruleSlots(g.hero.lvl)) g.rules.push({ ...r }); } // r can be unfinished: { c: '', a: '', t: 'near' }
+// Part 0 is the rule's own condition. Further parts sit in `more`, each joined by j: 'and' or 'or'.
+// How a condition compares: one of the five signs. Rules from before the player could choose have none, or 'over' and 'under', and keep their meaning.
+const SIGN = { life: '<', dry: '<', flasks: '<', vials: '<', mlife: '<', hurt: '<', few: '<', wear: '>', far: '>', bag: '>=', crowd: '>=', group: '>=', spirit: '>=', resist: '>=', blow: '>=', speed: '>=', alone: '<=', quick: '<=', chest: '<=', shrine: '<=', edge: '<=', exit: '<=' };
+export const signOf = c => ['>', '<', '=', '!=', '<=', '>='].includes(c.op) ? c.op : c.op === 'over' ? (c.c === 'far' ? '>' : '>=') : c.op === 'under' ? (c.c === 'far' || c.c === 'alone' ? '<=' : '<') : c.c === 'speed' && c.st === 'under' ? '<' : SIGN[c.c] || '>=';
+// "=" takes the number's own step as close enough, since a share of life is hardly ever exactly 50%.
+function compare(c, v) { const n = c.n; switch (signOf(c)) { case '>': return v > n; case '<': return v < n; case '<=': return v <= n; case '=': case '!=': return Math.abs(v - n) <= (limits(c)?.[2] || 1) / 2 === (signOf(c) === '='); default: return v >= n; } }
+// The lowest and highest number of a condition, the size of a step and the usual value, for percent or plain numbers.
+export const limits = c => c.u === 'flat' && CONDITIONS[c.c].flat || CONDITIONS[c.c].n;
+const part = (r, p) => p ? r.more?.[p - 1] : r;
+export function editRule(g, i, k, v, p = 0) {
+  const r = g.rules[i], c = r && part(r, p); if (!c) return;
+  if (k === 'a' || k === 't') { r[k] = v; return; }
+  if (['min', 'max', 'step', 'known', 'keep', 'dir'].includes(k)) { if (v == null || v === false) delete r[k]; else r[k] = v; return; }
+  if (k === 'not') { if (v) c.not = true; else delete c.not; return; }
+  c[k] = v;
+  if (k === 'c') { delete c.not; const d = CONDITIONS[v]; c.n = d.n ? d.n[3] : undefined; c.el = d.el; if (d.mod) c.mod = MOD_IDS[0]; else delete c.mod; if (d.st) c.st = d.st; else delete c.st; delete c.op; delete c.u; delete c.r; }
+  if (k === 'u') c.n = limits(c)[3];
+  if (k === 'n') { const n = limits(c); c.n = clamp(+v || 0, n[0], n[1]); }
+}
+export function joinRule(g, i, j, empty) { const r = g.rules[i]; if (r && 1 + (r.more?.length || 0) < MAX_JOINED) (r.more ||= []).push(empty ? { j, c: '' } : { j, c: 'life', n: CONDITIONS.life.n[3] }); }
+export function splitRule(g, i, p) { const r = g.rules[i]; if (!r?.more) return; r.more.splice(p - 1, 1); if (!r.more.length) delete r.more; }
+export function moveRule(g, i, by) { const r = g.rules, j = i + by; if (r[i] && r[j]) [r[i], r[j]] = [r[j], r[i]]; }
+export function dropRule(g, i) { g.rules.splice(i, 1); }
+// ---------- stash and merchant ----------
+export const newStash = () => Array.from({ length: STASH.start }, (_, i) => ({ name: `Tab ${i + 1}`, items: [] }));
+export function stow(g, id, tab = 0) { const t = g.stash[tab], i = g.bag.findIndex(x => x.id === id); if (!g.town || !t || i < 0 || t.items.length >= STASH.size) return false; const [it] = g.bag.splice(i, 1); for (const k in g.wait) if (g.wait[k] === id) delete g.wait[k]; t.items.push(it); return true; }
+export function fetch(g, id) { const t = g.stash.find(t => t.items.some(x => x.id === id)); if (!g.town || !t || g.bag.length >= BAG) return false; g.bag.push(t.items.splice(t.items.findIndex(x => x.id === id), 1)[0]); return true; }
+export function addTab(g, name) { if (g.stash.length >= STASH.tabs) return false; g.stash.push({ name: name || `Tab ${g.stash.length + 1}`, items: [] }); return true; }
+// The stash travels between heroes, so its items take numbers this hero has not used.
+export function adopt(g, stash) { g.stash = stash; for (const t of stash) for (const it of t.items) it.id = g.nextId++; return g; }
+export const askingPrice = it => price(it) * SHOP.markup;
+// New goods come in on a timer of play, so walking in and out changes nothing.
+export function goods(g) {
+  if (g.shop && g.tick < g.shop.until) return g.shop.items;
+  const il = ZONES[g.unlocked].lvl + SHOP.above, loot = g.rng.loot, items = []; g.rng.loot = g.rng.shop;
+  for (let i = 0; i < SHOP.goods; i++) { const it = makeItem(g, il, weighted(g.rng.shop, [0, 1, 2, 3], k => SHOP.rar[k])); it.hid = false; items.push(it); }
+  g.rng.loot = loot; g.shop = { until: g.tick + SHOP.every * TPS, items }; emit(g, { k: 'goods' }); return items;
+}
+export function buy(g, id) { const i = goods(g).findIndex(x => x.id === id), it = g.shop.items[i]; if (!g.town || !it || g.bag.length >= BAG || g.gold < askingPrice(it)) return false; pay(g, askingPrice(it)); g.shop.items.splice(i, 1); g.bag.push(it); return true; }
+// Sends the automatic hero to town as soon as nothing is in the way. It waits there until told to go.
+export function callTown(g) { if (g.town || !g.run) return; if (g.manual) g.input.portal = true; else g.called = !g.called; }
+
+// ---------- town ----------
+export const flaskPrice = g => TOWN.flask(g.hero.lvl);
+export const repairPrice = g => Math.ceil(g.hero.wear * TOWN.repair(g.hero.lvl));
+function pay(g, n) { g.gold -= n; if (g.run) g.run.log.cost += n; }
+// The belt has a fixed number of places. The player decides how many of them hold spirit flasks.
+export const places = (g, kind) => kind === 'spirit' ? g.vials : HERO.flasks.most - g.vials;
+const held = kind => kind === 'spirit' ? 'vials' : 'flasks';
+export function setVials(g, n) { if (!canChange(g)) return false; g.vials = clamp(Math.round(n), 0, HERO.flasks.most); const h = g.hero; h.flasks = Math.min(h.flasks, places(g)); h.vials = Math.min(h.vials, places(g, 'spirit')); return true; }
+export function buyFlask(g, kind) { const h = g.hero, p = flaskPrice(g), k = held(kind); if (h[k] >= places(g, kind) || g.gold < p) return false; pay(g, p); h[k]++; return true; }
+// One more flask, of the kind that is shorter of its share.
+function addFlask(g) {
+  const h = g.hero, lack = kind => places(g, kind) ? 1 - h[held(kind)] / places(g, kind) : 0, kind = lack('spirit') > lack() ? 'spirit' : 'life'; if (!lack(kind)) return false;
+  h[held(kind)]++; emit(g, { k: 'flaskgain', kind }); return true;
+}
+// Flasks fill up again very slowly, and faster with every kill.
+// How far the next flask of each kind has filled, 0 to 1, and whether there is room for one. A kill moves it on by REFILL.kill seconds.
+export const nextFlask = g => Object.fromEntries(['life', 'spirit'].map(k => [k, { part: g.hero.refill[k], have: g.hero[held(k)], room: places(g, k), full: g.hero[held(k)] >= places(g, k), secs: Math.ceil((1 - g.hero.refill[k]) * REFILL.secs) }]));
+function refill(g, secs) { const h = g.hero; for (const kind of ['life', 'spirit']) { if (h[held(kind)] >= places(g, kind)) { h.refill[kind] = 0; continue; } if ((h.refill[kind] += secs / REFILL.secs) >= 1) { h.refill[kind] = 0; h[held(kind)]++; emit(g, { k: 'flaskgain', kind }); } } }
+function drink(g, kind) { const h = g.hero; if (h[held(kind)] <= 0 || (kind === 'spirit' ? h.flow > 0 : h.heal > 0)) return false; h[held(kind)]--; g.run.log.flasks++; if (kind === 'spirit') h.flow = 1.5 * TPS; else { h.heal = 1.5 * TPS; cure(h, 'blight'); } emit(g, { k: 'flask', kind }); return true; }
+// Repairs as much as the purse allows.
+export function repair(g) { const h = g.hero, p = repairPrice(g), part = p > 0 ? Math.min(1, g.gold / p) : 0; if (!part) return; pay(g, Math.min(g.gold, p)); h.wear = part === 1 ? 0 : h.wear * (1 - part); g.d = null; }
+export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && it.rar < g.sellBelow && !queued(g, it.id)) sell(g, it.id); }
+function wear(g, n) { const h = g.hero, was = h.wear; h.wear = Math.min(100, h.wear + n); if (was <= TOWN.tired && h.wear > TOWN.tired) { g.d = null; emit(g, { k: 'worn' }); } }
+function openPortal(g) { const h = g.hero; if (h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
+function leaveForTown(g) {
+  const h = g.hero, run = g.run; h.act = null; run.shots = []; run.marks = []; run.fields = []; enterTown(g);
+  // Whoever was chasing goes home, and a boss recovers, so a portal is never a way to win a fight.
+  if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) { if (m.kind === 'toll') { m.hp = m.max; m.wake = false; m.act = null; } else if (m.wake) giveUp(g, m); m.x = m.px = m.home.x; m.y = m.py = m.home.y; m.back = null; }
+  if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) m.hp = Math.min(m.max, m.hp + m.max * CHASE.rest);
+  changeGear(g); goods(g); if (!g.manual && !g.called) { sellJunk(g); while (buyFlask(g)); while (buyFlask(g, 'spirit')); repair(g); revive(g); }
+  emit(g, { k: 'town', manual: g.manual || g.called }); g.called = false;
+}
+// The village is each player's own. The hero's place in the zone stays as it was.
+function enterTown(g) {
+  const place = Object.assign(village(), { flow: new Int16Array(N), queue: new Int32Array(N), at: -1 }), { x, y } = place.start;
+  g.town = { left: g.manual || g.called ? Infinity : TOWN.trip * TPS, place, me: { x, y, px: x, py: y, fx: 0, fy: -1, moving: 0 }, mine: g.manual, to: null, met: 'portal', plan: ['merchant', 'stash', 'portal'] }; dropInput(g);
+}
+const dropInput = g => Object.assign(g.input, { go: null, target: 0, cast: null, hold: null, dodge: false, portal: false, aid: false });
+// Walking about in town. A person's id as `target` walks over and starts talking. The portal takes the hero back.
+function townStep(g) {
+  if (!g.town.place) return; const t = g.town, { me, place } = t, i = g.input, v = TOWN.walk / TPS; me.px = me.x; me.py = me.y; if (me.moving) me.moving--;
+  if (i.portal) { leaveTown(g); return; } i.cast = null; i.dodge = i.aid = false;
+  if (i.vx || i.vy || i.go || i.target) { t.mine = true; t.left = Math.max(t.left, TOWN.stay * TPS); }
+  reflow({ run: place, hero: me });
+  const stand = p => { const d = Math.hypot(me.x - p.x, me.y - p.y) || 1; return onFloor(place, { x: p.x + (me.x - p.x) / d, y: p.y + (me.y - p.y) / d }); };
+  if (!t.mine) { // an automatic visit: the merchant, the stash, and back in time
+    const p = place.people.find(o => o.who === t.plan[0]); if (!p) return; if (t.wait > 0) { t.wait--; return; } t.to ||= stand(p);
+    if (dist(me, t.to) > .15 && follow(place, me, t.to, v, true)) return; t.to = null; face(me, p); t.plan.shift(); t.wait = 1.6 * TPS; return;
+  }
+  if ((i.vx || i.vy) && !i.still) { const l = Math.sqrt(i.vx ** 2 + i.vy ** 2); me.fx = i.vx / l; me.fy = i.vy / l; me.moving = 3; i.go = null; i.target = 0; t.to = null; move(place, me, me.fx * v, me.fy * v, .3); }
+  else if (i.target) {
+    const p = place.people.find(o => o.id === i.target); if (!p) { i.target = 0; return; } if (t.goal !== p) { t.goal = p; t.to = null; } t.to ||= stand(p);
+    if (dist(me, t.to) > .15 && follow(place, me, t.to, v, true)) return; i.target = 0; t.to = t.goal = null; meet(g, p); return;
+  } else if (i.go) { if (i.go !== i.gone) i.go = i.gone = onFloor(place, i.go); if (!i.go || dist(me, i.go) <= .15 || !follow(place, me, i.go, v, true)) i.go = null; }
+  // Steering right up to somebody also counts, once for each time.
+  if (t.met) { const p = place.people.find(o => o.who === t.met); if (dist(me, p) > TOWN.near + .6) t.met = null; }
+  else if (i.vx || i.vy) { const p = place.people.find(o => dist(me, o) < TOWN.near - .5); if (p) meet(g, p); }
+}
+function meet(g, p) { g.town.met = p.who; face(g.town.me, p); if (p.who === 'portal') leaveTown(g); else if (p.who === 'road') { if (g.run.z === 0 || g.guest || g.mates) leaveTown(g); else travel(g, 0); } else emit(g, { k: 'talk', who: p.who }); }
+export function leaveTown(g) { if (!g.town) return; dropInput(g); g.town = null; const h = g.hero, s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; const at = g.homeward !== 'portal' && besideMates(g); if (at) { h.x = h.px = at.x; h.y = h.py = at.y; g.run.at = -1; h.safe = COOP.guard * TPS; } joinRun(g); emit(g, { k: 'back', beside: !!at }); }
+// An open spot that can be reached from a teammate, away from enemies. Without one the hero comes out of its own portal.
+function besideMates(g) {
+  const run = g.run, foes = run.mons.filter(m => m.hp > 0); let best = null;
+  for (const w of g.with || []) {
+    if (!w.hero || w.dead || w.town) continue; const from = (w.hero.y | 0) * SIZE + (w.hero.x | 0), seen = new Map([[from, 0]]), todo = [from]; if (!run.grid[from]) continue;
+    for (let i = 0; i < todo.length; i++) { const c = todo[i], d = seen.get(c), x = c % SIZE + .5, y = (c / SIZE | 0) + .5; if (best && d >= best.d) break; if (d && foes.every(m => Math.hypot(m.x - x, m.y - y) > (m.wake ? 6 : 5))) { best = { x, y, d }; break; } if (d < 9) for (const o of [1, -1, SIZE, -SIZE]) if (run.grid[c + o] && !seen.has(c + o)) { seen.set(c + o, d + 1); todo.push(c + o); } }
+  }
+  return best;
+}
+export function setPeril(g, n) { if (g.guest) return; g.peril = clamp(n, 1, 8); g.run = null; }
+// What the player asks for. `go` is a spot to walk to and `target` an enemy to attack. `cast` uses a skill once ('basic' is the plain attack),
+// `hold` keeps using one while a button is down. `aim` is where the pointer is, and `still` (Shift) keeps the hero in place.
+const freshInput = () => ({ vx: 0, vy: 0, go: null, target: 0, cast: null, aim: null, hold: null, still: false, drink: null, dodge: false, portal: false, aid: false });
+export function setManual(g, on) { g.manual = on; g.input = freshInput(); }
+
+// ---------- the mercenary ----------
+export const revivePrice = g => HIRE.revive(g.hero.lvl), changePrice = g => HIRE.change(g.hero.lvl);
+// The first one joins for nothing once the first zone is cleared. Each keeps its own gear while another travels with you.
+export const canHire = g => g.unlocked >= 1;
+export function hire(g, id) {
+  if (!canHire(g) || !MERCS[id] || g.merc?.id === id) return false;
+  if (g.merc) { if (g.gold < changePrice(g)) return false; g.gold -= changePrice(g); }
+  g.mercs[id] ||= { gear: {}, aura: MERCS[id].auras[0] }; g.merc = { id, down: false }; if (g.run) joinRun(g); return true;
+}
+export function setLight(g, id) { const m = g.merc; if (m && MERCS[m.id].auras.includes(id) && (id === MERCS[m.id].auras[0] || g.hero.lvl >= HIRE.second)) g.mercs[m.id].aura = id; }
+export function giveGear(g, id) { const i = g.bag.findIndex(x => x.id === id), it = g.bag[i]; if (!g.merc || !it || it.hid || !mercFits(g.merc.id, it)) return; const gear = g.mercs[g.merc.id].gear, old = gear[it.slot]; g.bag.splice(i, 1); if (old) g.bag.push(old); gear[it.slot] = it; }
+export const mercFits = (id, it) => !!it && !it.hid && HIRE.slots.includes(it.slot) && (it.slot !== 'offhand' || !!MERCS[id].shield) && (it.slot !== 'weapon' || MERCS[id].arms.includes(BASES.weapon[it.b][5]));
+export function mercPower(g, id = g.merc.id, gear) { const s = mercStats(g, id, gear); return { dps: s.dmg * (1 + s.crit * s.critd / 1e4) / s.every, tough: s.max / (1 - s.cut / 100) * (1 + s.res / 200) * (1 + s.leech / 50 + s.regen / 40), life: s.max }; }
+// Gear for the mercenary changes where the hero's does: in town or between zones. Item 0 takes a piece off.
+export function wearMerc(g, slot, id) { const now = g.merc && g.mercs[g.merc.id].gear; return !!now && wearMercSet(g, { [slot]: id }); }
+export function wearMercSet(g, ids) {
+  if (!g.merc || !canChange(g)) return false; const id = g.merc.id, now = g.mercs[id].gear, gear = { ...now }, all = [...g.bag, ...(g.town ? g.stash.flatMap(t => t.items) : []), ...Object.values(now)];
+  for (const s of HIRE.slots) if (s in ids) { const it = ids[s] ? all.find(x => x?.id === ids[s]) : null; if (ids[s] && (!it || it.slot !== s || !mercFits(id, it) || needsLevel(it) > g.hero.lvl)) return false; if (it) gear[s] = it; else delete gear[s]; }
+  if (twoHanded(gear.weapon) && gear.offhand) { if (ids.weapon) delete gear.offhand; else delete gear.weapon; }
+  const used = new Set(Object.values(gear)), left = [...g.bag, ...Object.values(now)].filter(i => i && !used.has(i)); if (left.length > BAG) return false;
+  for (const t of g.stash) t.items = t.items.filter(i => !used.has(i)); g.bag = left; for (const k in g.wait) if ([...used].some(i => i.id === g.wait[k])) delete g.wait[k]; g.mercs[id].gear = gear; const a = !g.town && g.run?.ally; if (a) { a.s = mercStats(g); a.max = a.s.max; a.hp = Math.min(a.hp, a.max); } return true;
+}
+// The best set for the mercenary from what the hero doesn't need: nothing worn, queued or locked.
+export function optimizeMerc(g, how = 'balanced') {
+  const id = g.merc.id, [d, t] = OPTIMIZE[how], now = g.mercs[id].gear, saved = new Set(Object.values(g.wait || {})), worth = gear => mercPower(g, id, gear), rate = gear => { const w = worth(gear); return Math.max(w.dps, .01) ** d * w.tough ** t; };
+  const pool = [...Object.values(now), ...g.bag, ...(g.town ? g.stash.flatMap(t => t.items) : [])].filter(i => i && mercFits(id, i) && needsLevel(i) <= g.hero.lvl && (Object.values(now).includes(i) || (!i.lock && !saved.has(i.id))));
+  const climb = gear => { for (let pass = 0, moved = true; pass < 6 && moved; pass++) { moved = false; let at = rate(gear); for (const it of pool) { const s = it.slot; if (gear[s] === it || gear[s]?.lock || (s === 'offhand' && twoHanded(gear.weapon)) || (twoHanded(it) && gear.offhand?.lock)) continue; const next = { ...gear, [s]: it }; if (twoHanded(it)) delete next.offhand; const r = rate(next); if (r > at * 1.0001) { gear = next; at = r; moved = true; } } } return gear; };
+  const kept = Object.fromEntries(Object.entries(now).filter(([, i]) => i?.lock)), a = climb({ ...now }), b = climb(kept), one = climb({ ...b, ...(twoHanded(b.weapon) && !b.weapon.lock ? { weapon: undefined } : {}) }), gear = [a, b, one].reduce((x, y) => rate(y) > rate(x) * 1.0001 ? y : x);
+  return { gear, changes: HIRE.slots.filter(s => (gear[s]?.id || 0) !== (now[s]?.id || 0)).map(slot => ({ slot, from: now[slot] || null, to: gear[slot] || null })), before: worth(now), after: worth(gear), undo: Object.fromEntries(HIRE.slots.map(s => [s, now[s]?.id || 0])) };
+}
+export function takeGear(g, slot) { const gear = g.merc && g.mercs[g.merc.id].gear, it = gear?.[slot]; if (!it || g.bag.length >= BAG) return; delete gear[slot]; g.bag.push(it); }
+export function revive(g) { const m = g.merc, p = revivePrice(g); if (!m?.down || g.gold < p) return false; pay(g, p); m.down = false; return true; }
+// What a mercenary is worth: its own growth with the hero's level, plus what it wears.
+export function mercStats(g, id = g.merc.id, gear = g.mercs[id]?.gear || {}) {
+  const k = MERCS[id], l = g.hero.lvl, s = { life: 0, dmgp: 0, crit: HERO.crit, critd: HERO.critDmg, ias: 0, defp: 0, rall: 0, leech: 0, fire: 0, cold: 0, storm: 0, spellp: 0, vigour: 0, might: 0, regen: 0 }; let def = 0, arm = 0;
+  for (const it of Object.values(gear)) { if (!it) continue; for (const x in it.st) if (x in s) s[x] += it.st[x]; const b = BASES[it.slot][it.b]; if (it.slot === 'weapon') arm = (b[2] + b[3]) / 2; else def += b[2]; }
+  return { max: Math.round(k.life(l) + s.life + s.vigour * 3), dmg: (k.dmg(l) + arm * .35) * (1 + (s.dmgp + s.might + s.spellp * .5) / 100) + s.fire + s.cold + s.storm, crit: s.crit, critd: s.critd, every: k.every / (1 + s.ias / 100), cut: Math.min(65, k.sturdy + def * (1 + s.defp / 100) / (6 + l) * 5), res: Math.min(F.resistCap, k.sturdy + s.rall), leech: s.leech, regen: s.regen };
+}
+function joinRun(g) {
+  const run = g.run, h = g.hero; if (!g.merc || g.alone) { run.ally = null; return; }
+  const s = mercStats(g); run.ally = { ally: 1, id: g.merc.id, s, x: h.x, y: h.y, px: h.x, py: h.y, hp: s.max, max: s.max, cd: 0, shout: 0, heal: 0, coat: 0, act: null, fx: 1, fy: 0, r: .4, dead: g.merc.down };
+}
+// The mercenary's light, while it stands and is near enough.
+export const lit = (g, id) => { const a = g.run?.ally; return !!a && !a.dead && g.mercs[a.id].aura === id && dist(a, g.hero) < HIRE.near; };
+export function aid(g) { const a = g.run?.ally, h = g.hero; if (!a || a.dead || a.heal > 0 || a.hp >= a.max || h.flasks <= 0) return false; h.flasks--; g.run.log.flasks++; a.heal = 1.5 * TPS; emit(g, { k: 'flask' }); return true; }
+function hurtAlly(g, n, el, m, marked, ail) {
+  const a = g.run.ally; if (!a || a.dead) return;
+  if (g.ghost) { g.out.push({ k: 'hurtAlly', n, el, marked }); return; }
+  if (!ail) n *= 1 - (el === 'phys' ? a.s.cut : a.s.res) / 100; if (marked) n *= .5; // it braces for blows it can see coming
+  if (a.coat > 0) { const c = Math.min(a.coat, n); a.coat -= c; n -= c; }
+  if (!ail && n > 0) catchState(g, a, el, n, a.s.res);
+  a.hp -= n; emit(g, { k: 'allyhurt', x: a.x, y: a.y, n: Math.round(n) });
+  if (m?.hp > 0 && lit(g, 'nettles')) land(g, m, F.monLife(m.lvl) * LIGHTS.nettles / 100, false, 'phys', true);
+  if (a.hp <= 0) { a.hp = 0; a.dead = true; a.act = null; g.merc.down = true; emit(g, { k: 'allyfall', id: a.id, x: a.x, y: a.y }); }
+}
+function allyStep(g) {
+  const run = g.run, a = run.ally, h = g.hero; if (!a || a.dead) return;
+  const k = MERCS[a.id]; a.px = a.x; a.py = a.y; if (a.moving) a.moving--; if (a.cd > 0) a.cd--; if (a.shout > 0) a.shout--;
+  if (a.chill > 0) a.chill--; wane(g, a, (n, el) => hurtAlly(g, n, el, null, false, true)); if (a.dead) return;
+  if (g.tick % 40 === 0) { a.s = mercStats(g); a.hp *= a.s.max / a.max; a.max = a.s.max; }
+  const list = foes(g).filter(m => dist(m, a) < 8), quiet = !list.length;
+  a.hp = Math.min(a.max, a.hp + (a.max * (quiet ? HIRE.rest : HIRE.regen) + a.s.regen) * ill(a) / TPS); if (a.heal > 0) { a.heal--; a.hp = Math.min(a.max, a.hp + a.max * HERO.flask / 100 / (1.5 * TPS)); }
+  if (dist(a, h) > 13) { a.x = a.px = h.x; a.y = a.py = h.y; return; }
+  if (k.taunt && a.shout <= 0) { const who = list.filter(m => dist(m, a) < k.taunt.reach && !m.on); if (who.length) { for (const m of who) m.taunt = k.taunt.sec * TPS; a.shout = k.taunt.every * TPS; emit(g, { k: 'taunt', x: a.x, y: a.y, r: k.taunt.reach }); if (k.clears) cure(h, states(h)[0]?.k); } }
+  if (a.act) { if (++a.act.t === a.act.at) mercBlow(g, a, k); if (a.act.t >= a.act.len) a.act = null; return; }
+  // Protect whoever is closest to the hero, but never run far from them.
+  const t = dist(a, h) < 6.5 ? list.sort((p, q) => dist(p, k.range > 2 ? a : h) - dist(q, k.range > 2 ? a : h)).find(m => clear(run, a, m) || dist(a, m) < 1.2) : null;
+  if (t) {
+    const d = dist(a, t); if (d < k.range + t.r) { if (a.cd <= 0) { const len = 10; a.fx = (t.x - a.x) / (d || 1); a.fy = (t.y - a.y) / (d || 1); a.act = { t: 0, at: 5, len, tgt: t.id }; a.cd = Math.round(a.s.every * TPS); } return; }
+    allyWalk(g, a, k, t.x, t.y); return;
+  }
+  if (dist(a, h) > 2.2) { let x = h.x, y = h.y; if (!clear(run, a, h)) { const c = stepDown(run, (a.y | 0) * SIZE + (a.x | 0)); x = c % SIZE + .5; y = (c / SIZE | 0) + .5; } allyWalk(g, a, k, x, y); }
+}
+function allyWalk(g, a, k, x, y) { const dx = x - a.x, dy = y - a.y, l = Math.sqrt(dx * dx + dy * dy) || 1, v = Math.min(l, k.speed / TPS * (a.chill > 0 ? .7 : 1)); a.fx = dx / l; a.fy = dy / l; a.moving = 3; move(g.run, a, a.fx * v, a.fy * v, .28); }
+function mercBlow(g, a, k) {
+  const run = g.run, t = run.mons.find(m => m.id === a.act.tgt && m.hp > 0); if (!t) return;
+  const roar = roared(g).dmg, n = () => { const crit = rnd(g.rng.fight) * 100 < a.s.crit; return [a.s.dmg * (.8 + rnd(g.rng.fight) * .4) * (1 + roar / 100) * (crit ? 1 + a.s.critd / 100 : 1), crit]; };
+  const hit = m => { const [d, crit] = n(), el = k.el || 'phys', done = d * (immune(m, el) ? F.immuneLeft : 1); a.hp = Math.min(a.max, a.hp + ill(a) * done * a.s.leech / 100); land(g, m, done, crit, el, true); };
+  if (k.tag) t.tag = k.tag * TPS;
+  if (k.shot) emit(g, { k: 'arrow', x: a.x, y: a.y, to: [t.x, t.y] });
+  if (k.blast) { emit(g, { k: 'oil', x: t.x, y: t.y, r: k.blast }); for (const m of near(g, k.blast, t)) { hit(m); if (rnd(g.rng.fight) < k.kindles) afflict(g, m, 'fire', a.s.dmg); } } else { hit(t); if (k.venom && (a.shots = (a.shots || 0) + 1) % k.venom === 0) afflict(g, t, 'blight', a.s.dmg * 2); }
+}
+// Whom an enemy goes for: whoever is close or has hurt it, weighed by how much attention they draw.
+function prey(g, m) {
+  const a = g.run.ally, h = g.hero; if (!a || a.dead) { m.on = 0; return h; }
+  if (m.taunt > 0) { m.taunt--; m.on = 1; return a; }
+  if ((g.tick + m.id) % 8 === 0) { m.mad = (m.mad || 0) * .9; m.madA = (m.madA || 0) * .9; const p = MERCS[a.id].pull, mine = (3 / (1 + dist(m, h)) + m.mad) * (m.on ? 1 : 1.25), its = (3 / (1 + dist(m, a)) + m.madA) * p * (m.on ? 1.25 : 1); m.on = its > mine ? 1 : 0; }
+  return m.on ? a : h;
+}
+
+// ---------- zones ----------
+// The top of the tower: a round floor, with the stairs down on its left.
+function arena(zone) {
+  const grid = new Uint8Array(N), rooms = [{ x: 22, y: 30 }, { x: 22, y: 17 }]; for (let y = 1; y < SIZE - 1; y++) for (let x = 1; x < SIZE - 1; x++) if ((x - 22) ** 2 + (y - 22) ** 2 < 92) grid[y * SIZE + x] = 1;
+  for (const y of [26, 27]) for (let x = 13; !grid[y * SIZE + x]; x++) grid[y * SIZE + x] = 1;
+  const gates = ZONES[zone].links.slice(0, 1).map(l => ({ ...l, side: 'w', x: 13.5, y: 27, on: false })); return { grid, rooms, gates, way: standing(grid, rooms[0], gates) };
+}
+const freshRun = g => ({ shots: [], marks: [], fields: [], items: [], flow: new Int16Array(N), queue: new Int32Array(N), at: -1, start: g.tick, seen: new Uint8Array(N), eye: -1, atGate: true, done: 0, idle: 0, busy: 0, hurt: [], left: 0,
+    log: { lvl0: g.hero.lvl, kills: 0, dealt: 0, taken: 0, faced: 0, dodged: 0, right: 0, wasted: 0, flasks: 0, gold: 0, items: 0, worth: 0, rare: 0, unique: 0, hand: 0, cost: 0, trips: 0 } });
+// A place for the next pack: of a few open spots, the one furthest from the other packs and well away from the entrance.
+function roomy(run, r, camps) {
+  const from = run.rooms[0], free = []; let best = null, most = -1;
+  for (let y = 2; y < SIZE - 2; y++) for (let x = 2; x < SIZE - 2; x++) if (Math.hypot(x - from.x, y - from.y) > MAPS.quiet && [-1, 0, 1].every(a => [-1, 0, 1].every(b => run.grid[(y + a) * SIZE + x + b]))) free.push({ x, y });
+  for (let i = 0; i < MAPS.tries; i++) { const o = pick(r, free), d = Math.min(MAPS.apart, ...camps.map(c => Math.hypot(c.x - o.x, c.y - o.y))); if (d > most) { most = d; best = o; } }
+  return best;
+}
+// Where the next member of a pack stands: in sight of the middle, with room to move between it and the others.
+function beside(run, r, o, stood) {
+  const mid = { x: o.x + .5, y: o.y + .5 }; let best = mid, most = stood.length ? -1 : 9;
+  for (let i = 0; i < 14 && most < MAPS.elbow; i++) { const a = rnd(r) * 6.283, d = .6 + rnd(r) * 2.6, at = { x: mid.x + Math.cos(a) * d, y: mid.y + Math.sin(a) * d }; if (!open(run, at.x, at.y, .35) || !clear(run, mid, at)) continue; const gap = Math.min(9, ...stood.map(p => Math.hypot(p.x - at.x, p.y - at.y))); if (gap > most) { most = gap; best = at; } }
+  return best;
+}
+function startRun(g) {
+  changeGear(g); // each zone starts from town
+  const z = ZONES[g.zone], r = g.rng.map, seed = int(r, 1, 1e9); // the seed is kept, so a map can be built again
+  let grid = new Uint8Array(N), rooms = [], made = null; // 0 solid, 1 floor
+  if (z.boss) {
+    made = arena(g.zone); grid = made.grid; rooms = made.rooms;
+  } else {
+    made = layout(g.zone, seed); grid = made.grid; rooms = made.rooms;
+  }
+  const run = g.run = { z: g.zone, seed, road: made.road || null, gates: made.gates, way: made.way, things: (made.things || []).map(t => ({ ...t, kind: t.k === 'shrine' ? pick(r, Object.keys(SHRINES)) : null, used: false })), grid, rooms, mons: [], ...freshRun(g) };
+  arrive(g);
+  const camps = [];
+  if (z.boss) spawn(g, 'toll', rooms[1].x + .5, rooms[1].y + .5, z.lvl, 0);
+  else for (const i of [z.packs - 3, ...Array(z.packs).keys()].filter((v, n, l) => l.indexOf(v) === n)) {
+    const lead = i === z.packs - 3, o = lead ? pick(r, made.spots.filter(p => p.k === 'p' && p.room === made.exit).concat(rooms[made.exit]).slice(0, 3)) : roomy(run, r, camps);
+    camps.push(o); const stood = [], put = (kind, n, how) => { for (let j = 0; j < n; j++) { const at = beside(run, r, o, stood); stood.push(at); spawn(g, kind, at.x, at.y, z.lvl, i + 1, how); } };
+    if (lead) { const l = LEADERS[g.zone], mods = rollMods(r, 'leader', z.lvl); put(l.kind, 1, { lead: l, mods }); put(l.with, int(r, ...l.n), { mods, minion: true }); continue; }
+    const kind = pick(r, z.mons), [lo, hi] = MONSTERS[kind].pack;
+    // Now and then champions lead the pack, and it keeps its usual size.
+    const champs = rnd(r) < RANK.champion.chance ? int(r, 1, 2) : 0, n = int(r, lo, hi);
+    const mods = champs ? rollMods(r, 'champion', z.lvl) : [];
+    if (champs) put(kind, champs, { mod: mods[0], mods });
+    put(kind, champs ? Math.max(2, n - champs) : n, { mods, minion: champs > 0 });
+  }
+  run.mons.sort((a, b) => a.grp - b.grp);
+  // Now and then a named monster waits at one of the places a piece offers for it.
+  if (!z.boss) { const who = NAMED.filter(n => n.zone === g.zone).find(n => rnd(r) < n.chance), at = made.spots.filter(p => p.k === 'u' && p.room > 1); if (who && at.length) { const o = pick(r, at), mods = rollMods(r, 'unique', z.lvl); for (let j = 0, k = int(r, ...who.n); j <= k; j++) spawn(g, j ? who.with : who.kind, o.x + (j ? rnd(r) * 3 - 1.5 : 0), o.y + (j ? rnd(r) * 3 - 1.5 : 0), z.lvl, 60, j ? { mods, minion: true } : { named: who, mods }); } }
+  run.left = run.mons.length;
+  emit(g, { k: 'zone' });
+}
+// The hero steps into a zone, rested and supplied.
+function arrive(g) {
+  const { rooms } = g.run;
+  const h = g.hero; Object.assign(h, { x: rooms[0].x + .5, y: rooms[0].y + .5, act: null, cd: {}, buff: 0, roll: 0, rollCd: 0, chill: 0, burn: 0, burnN: 0, venom: 0, doses: 0, dose: 0, sickAt: 0, rule: -1, dead: 0, heal: 0, fx: 1, fy: 0, tgt: 0, rest: 0, fleeing: 0, fleeTo: null, flow: 0, coat: 0, coatT: 0, keen: 0, charges: 0, bless: null, backT: 0, backCd: 0, rollV: 0 });
+  h.px = h.x; h.py = h.y; g.d = null; h.hp = stats(g).maxHp; h.sp = stats(g).maxSp; 
+  // On the way to a zone the hero passes through town. The well gives one flask, the rest cost gold.
+  goods(g); for (const kind of ['life', 'spirit']) { const k = held(kind), most = places(g, kind); h[k] = Math.min(most, Math.max(h[k], HERO.flasks.least)); while (h[k] < Math.min(most, kind === 'life' ? HERO.flasks.usual : 2) && buyFlask(g, kind)); } repair(g); if (g.bag.length > BAG * .8) sellJunk(g);
+  revive(g); joinRun(g); if (!g.way[g.run.z]) { g.way[g.run.z] = 1; g.run.fresh = true; emit(g, { k: 'waypoint', zone: g.run.z }); }
+}
+// The modifiers of a special enemy, never two that would leave no answer.
+function rollMods(r, rank, lvl) {
+  const out = []; for (let left = MODS.count(rank, lvl); left > 0; left--) { const can = MOD_IDS.filter(k => MODS[k].from <= lvl && !out.includes(k) && !MODS.never.some(p => p.includes(k) && p.some(o => out.includes(o)))); if (can.length) out.push(pick(r, can)); } return out;
+}
+// How strongly an enemy has a modifier: 1, less for a follower, 0 without it.
+const has = (m, k) => m?.mods?.includes(k) ? (m.minion ? MODS.half : 1) * (m.eased?.includes(k) ? 1 - TRAITS.ease / 100 : 1) : 0;
+// Shells that soften a hit. A slab cracks while its owner is soaked or stunned.
+const shell = (m, el) => m ? (1 - (m.wet > 0 || m.stun > 0 ? 0 : has(m, 'stone') * MODS.stone.cut)) * (el && el !== 'phys' ? 1 - has(m, 'ward') * MODS.ward.cut : 1) * (MONSTERS[m.kind].weak === el ? F.weak : 1) : 1;
+function spawn(g, kind, x, y, lvl, grp, { mod = null, lead = null, named = null, mods = [], minion = false } = {}) {
+  const run = g.run, t = MONSTERS[kind], eased = mods.filter(k => traitKnown(g, k, 'ease'));
+  if (!open(run, x, y, .3)) { const o = run.rooms.reduce((a, b) => (b.x - x) ** 2 + (b.y - y) ** 2 < (a.x - x) ** 2 + (a.y - y) ** 2 ? b : a); x = o.x + .5; y = o.y + .5; }
+  const p = g.peril - 1, rank = named ? NAMED_RANK : lead ? RANK.leader : mod ? RANK.champion : null, hp = F.monLife(lvl, p) * t.hp * (rank?.life || 1) * (1 + COOP.life * (g.mates?.length || 0)), top = mod || lead || named;
+  const m = { id: g.nextId++, kind, x, y, px: x, py: y, lvl: lvl + (rank?.lvl || 0), hp, max: hp, dmg: F.monDamage(lvl, p) * t.dmg * (rank?.dmg || 1) * (1 + COOP.dmg * (g.mates?.length || 0)), spd: t.spd * (1 + MODS.swift.speed * has({ mods, minion, eased }, 'swift')), eased, r: t.r * (top ? 1.2 : 1), grp, mod, mods, minion, rank: named ? 'unique' : lead ? 'leader' : mod ? 'champion' : t.boss || kind === 'toll' ? 'boss' : null, title: [...mods.map(k => MODS[k].name), (lead || named)?.name || t.name].join(' '), aura: (lead || named)?.aura || null, lead: lead?.id, named: named?.id, power: named?.power, slips: 0, home: { x, y }, back: null, name: (lead || named)?.name || t.name, wake: false, lost: 0, act: null, cd: 0, stun: 0, slow: 0, weak: 0, fx: 0, fy: 1, phase: 0 };
+  run.mons.push(m); return m;
+}
+// ---------- ailments ----------
+// Kept on whoever has them. burn, venom and chill count down in ticks; burnN and dose are damage every half second.
+export const states = e => [e.burn > 0 && { k: 'fire', left: e.burn / TPS, n: 1 }, e.venom > 0 && { k: 'blight', left: e.venom / TPS, n: e.doses }, e.chill > 0 && { k: 'cold', left: e.chill / TPS, n: 1 }].filter(Boolean);
+const ill = e => e.venom > 0 ? STATES.blight.heal : 1, legs = m => (m.slow > 0 ? .65 : 1) * (m.chill > 0 && !(m.slow > 0) ? m.rank === 'boss' ? STATES.cold.boss : STATES.cold.walk : 1);
+export function cure(e, what) { if (!what || what === 'fire') e.burn = 0; if (!what || what === 'blight') e.venom = e.doses = e.dose = 0; if (!what || what === 'cold') e.chill = 0; }
+function mend(g, e, most, pct) { const n = Math.min(most - e.hp, most * pct / 100); e.hp += n; if (n >= 1) emit(g, { k: 'mend', x: e.x, y: e.y, n: Math.round(n) }); }
+// Puts one on anybody. `n` is the damage of the hit behind it and `res` what its target resists.
+function put(g, e, el, n, res = 0, doses = 1) {
+  const d = STATES[el], t = d.secs * TPS * (1 - res / 100);
+  if (el === 'fire') { if (e.wet > 0) return; e.chill = 0; e.burnN = Math.max(e.burn > 0 ? e.burnN : 0, n * d.part / (d.secs * 2)); e.burn = Math.max(e.burn || 0, t); }
+  else if (el === 'blight') { e.doses = Math.min(d.most, (e.venom > 0 ? e.doses : 0) + doses); e.dose = Math.max(e.venom > 0 ? e.dose : 0, n * d.part / (d.secs * 2)); e.venom = t; }
+  else { e.burn = 0; e.chill = Math.max(e.chill || 0, t); }
+}
+function afflict(g, m, el, n = 0, doses = 1) {
+  if (m.hp <= 0 || immune(m, el)) return; put(g, m, el, n, m.rank === 'boss' ? 40 : 0, doses);
+  // Soaked and chilled together freeze, but not somebody who leads or stands alone at the top, and not over and over.
+  if (el === 'cold' && m.wet > 0 && !m.rank && !(m.thaw > g.tick)) { m.thaw = g.tick + STATES.cold.again * TPS; m.stun = Math.max(m.stun, STATES.cold.freeze * TPS); m.act = null; emit(g, { k: 'freeze', id: m.id, x: m.x, y: m.y }); }
+}
+// What a hit leaves on the hero or the mercenary.
+function catchState(g, e, el, n, res) {
+  if (el === 'fire' ? rnd(g.rng.fight) < STATES.fire.chance : el === 'blight' && !(e.sickAt > g.tick)) { if (el === 'blight') e.sickAt = g.tick + STATES.blight.gap * TPS; put(g, e, el, n / (1 - res / 100), res); }
+}
+// Counts ailments down and deals their damage. In a room the host does this for the enemies.
+function wane(g, e, bite) {
+  const beat = g.tick % 10 === 0;
+  if (e.burn > 0) { e.burn = Math.max(0, e.burn - 1); if (beat) bite(e.burnN, 'fire'); } if (e.venom > 0) { e.venom = Math.max(0, e.venom - 1); if (beat) bite(e.dose * e.doses, 'blight'); if (e.venom <= 0) e.doses = e.dose = 0; }
+}
+function wanes(g) {
+  for (const m of g.run.mons) if (m.hp > 0 && (m.burn > 0 || m.venom > 0 || m.chill > 0)) {
+    if (m.chill > 0) m.chill--; if (g.guest) continue;
+    if (m.burn > 0 && g.tick % 20 === 0 && rnd(g.rng.fight) < STATES.fire.jump) { const o = near(g, STATES.fire.reach, m).find(o => o !== m && !(o.burn > 0) && !(o.wet > 0) && !immune(o, 'fire')); if (o) { o.chill = 0; o.burn = m.burn; o.burnN = m.burnN * .7; } }
+    wane(g, m, (n, el) => { if (m.hp > 0) land(g, m, n, false, el); });
+  }
+}
+const solid = (run, x, y) => !run.grid[(y | 0) * SIZE + (x | 0)];
+function open(run, x, y, r) { return !solid(run, x - r, y - r) && !solid(run, x + r, y - r) && !solid(run, x - r, y + r) && !solid(run, x + r, y + r); }
+// Walks one step. Something blocked by a corner slides towards the middle of its tile until it fits past.
+function move(run, e, dx, dy, r) {
+  const v = Math.abs(dx) + Math.abs(dy), x = open(run, e.x + dx, e.y, r), wide = Math.abs(dx) > Math.abs(dy);
+  if (x) e.x += dx;
+  const y = open(run, e.x, e.y + dy, r);
+  if (wide && !x) { const c = clamp((e.y | 0) + .5 - e.y, -v, v); if (Math.abs(c) < .01) return false; e.y += c; return true; }
+  if (!wide && !y) { const c = clamp((e.x | 0) + .5 - e.x, -v, v); if (Math.abs(c) < .01) return false; e.x += c; return true; }
+  if (y) e.y += dy;
+  return true;
+}
+function sees(run, a, b) {
+  const d = dist(a, b), n = Math.ceil(d / .4), dx = (b.x - a.x) / n, dy = (b.y - a.y) / n;
+  for (let i = 1; i < n; i++) if (solid(run, a.x + dx * i, a.y + dy * i)) return false;
+  return true;
+}
+// Whether a shot would arrive. It moves in larger steps than a glance, so a wall's corner can stop it.
+function flies(run, a, b, speed) {
+  const d = dist(a, b), v = speed / TPS, dx = (b.x - a.x) / d * v, dy = (b.y - a.y) / d * v;
+  for (let i = 1; i * v < d - b.r; i++) if (solid(run, a.x + dx * i, a.y + dy * i)) return false;
+  return true;
+}
+// Whether a body, not only a glance, fits along the straight line.
+function clear(run, a, b) {
+  const d = dist(a, b), n = Math.ceil(d / .35), dx = (b.x - a.x) / n, dy = (b.y - a.y) / n;
+  for (let i = 1; i <= n; i++) if (!open(run, a.x + dx * i, a.y + dy * i, i === n ? .05 : .27)) return false;
+  return true;
+}
+// Steps from the hero to every floor tile. Monsters walk down it, the hero's paths are read back up it.
+function reflow(g) {
+  const { run, hero: h } = g, at = (h.y | 0) * SIZE + (h.x | 0);
+  if (at === run.at) return;
+  run.at = at; const f = run.flow, q = run.queue, grid = run.grid; f.fill(9999); f[at] = 0; q[0] = at;
+  for (let i = 0, n = 1; i < n; i++) {
+    const c = q[i], d = f[c] + 1;
+    if (grid[c + 1] && f[c + 1] > d) { f[c + 1] = d; q[n++] = c + 1; }
+    if (grid[c - 1] && f[c - 1] > d) { f[c - 1] = d; q[n++] = c - 1; }
+    if (grid[c + SIZE] && f[c + SIZE] > d) { f[c + SIZE] = d; q[n++] = c + SIZE; }
+    if (grid[c - SIZE] && f[c - SIZE] > d) { f[c - SIZE] = d; q[n++] = c - SIZE; }
+  }
+}
+const steps = (run, e) => run.flow[(e.y | 0) * SIZE + (e.x | 0)];
+function stepDown(run, c) {
+  const f = run.flow; let b = c;
+  for (const n of [c + 1, c - 1, c + SIZE, c - SIZE]) if (f[n] < f[b]) b = n;
+  return b;
+}
+function walkTo(g, p, stop) {
+  return dist(g.hero, p) > stop && follow(g.run, g.hero, p, stats(g).speed * slowed(g) / TPS, g.manual);
+}
+// One step along the way to a spot. A player's hero cuts corners, so the walk looks natural.
+function follow(run, h, p, v, smooth) {
+  let tx = p.x, ty = p.y;
+  if (!clear(run, h, p)) {
+    let c = (p.y | 0) * SIZE + (p.x | 0); if (run.flow[c] >= 9999) return false;
+    let far = c; for (let guard = 0; run.flow[c] > 1 && guard < 400; guard++) { c = stepDown(run, c); far = c; if (smooth && run.flow[c] < 24 && clear(run, h, { x: c % SIZE + .5, y: (c / SIZE | 0) + .5 })) break; }
+    tx = far % SIZE + .5; ty = (far / SIZE | 0) + .5;
+  }
+  const dx = tx - h.x, dy = ty - h.y, l = Math.sqrt(dx * dx + dy * dy) || 1, m = Math.min(v, l);
+  h.fx = dx / l; h.fy = dy / l; h.moving = 3;
+  move(run, h, dx / l * m, dy / l * m, .3);
+  return true;
+}
+
+// ---------- hero in a fight ----------
+export const cost = (g, id, l = skillLevel(g, id)) => Math.round(10 * (SKILLS[id].cost || 0) * (1 + COST * (Math.max(1, l) - 1))) / 10;
+function near(g, r, from = g.hero) { return g.run.mons.filter(m => m.hp > 0 && dist(m, from) <= r + m.r); }
+const slowed = g => (g.hero.chill > 0 ? .7 : 1) * (lit(g, 'road') ? 1 + LIGHTS.road / 100 : 1) * (1 + blessed(g, 'post') / 100);
+const immune = (m, el) => !!MONSTERS[m.kind].im?.includes(el);
+// The damage of one hit. Fights and the numbers shown to the player both come from here. Without an enemy, nothing resists.
+function blow(s, base, roar, pct, el, crit, m) {
+  let n = base * (1 + (s.dmgp + roar) / 100) * pct / 100 * (crit ? 1 + s.critd / 100 : 1) * shell(m, el) * (m?.tag > 0 ? 1 + HIRE.tag / 100 : 1);
+  // Immune enemies still take a sliver, so nothing is ever impossible, only slow.
+  if (m && immune(m, el)) n *= F.immuneLeft;
+  for (const e of ['fire', 'cold', 'storm']) n += s[e] * Math.min(1, pct / 100) * (m && immune(m, e) ? F.immuneLeft : 1);
+  return n;
+}
+// A spell's damage is its own, raised by spell power. Weapons only help through the bonuses on them.
+function spellBlow(s, base, el, crit, m, wet, big = 0) {
+  let n = base * (1 + (s.spellp + (s['p' + el] || 0) + s.calmNow + big) / 100) * (crit ? 1 + s.critd / 100 : 1) * shell(m, el) * (m?.tag > 0 ? 1 + HIRE.tag / 100 : 1);
+  if (m && immune(m, el)) n *= F.immuneLeft;
+  return el === 'storm' && wet ? n * (1 + s.drench.dmg / 100) : n;
+}
+// What a skill does to one enemy on average: a hit, a second, and the chance to land against this zone's level.
+// `level` previews a skill that is not learned. Pass an enemy to count what it resists.
+export function skillDamage(g, id, m = null, level = id === 'basic' ? 1 : skillLevel(g, id) || 1) {
+  const s = stats(g), h = g.hero, k = SKILLS[id], K = kind(g), v = k && valuesOf(h, id, level), pct = id === 'basic' ? 100 : (v.dmg || 0) * synergy(g, id), el = k?.el || (id === 'basic' && K.basic?.el) || 'phys', ml = m ? m.lvl : ZONES[g.zone].lvl, c = Math.min(1, s.crit / 100);
+  if (v?.hit) {
+    s.calmNow = s.calm; const base = (v.hit[0] + v.hit[1]) / 2 * synergy(g, id) * sparked(s, id), one = spellBlow(s, base, el, false, m, m?.wet > 0) * (1 + c * s.critd / 100) * edge(g, m), gap = Math.max(castTime(s), cooldown(g, id));
+    // Something that keeps going counts every pulse it gets in before it can be cast again.
+    const times = k.hits || (k.pulse ? id === 'kite' ? 1 + s.kites : 1 : 1), each = k.pulse && !k.hits ? k.pulse * TPS : gap;
+    return { hit: one, land: 1, over: overTime(g, id, el, one), dps: one * times * TPS / each * (k.pulse && !k.hits ? Math.min(1, lasts(g, id, v) * TPS / gap) : 1) };
+  }
+  if (!pct || k?.passive || k?.aim === 'self') return null;
+  const roar = roared(g).dmg + (K.crowd?.dmg || 0), avg = (s.min + s.max) / 2;
+  const one = (blow(s, avg, roar, pct, el, false, m) * (1 - c) + blow(s, avg, roar, pct, el, true, m) * c) * edge(g, m);
+  const len = duration(g, id), hits = id === 'spin' ? Math.floor(len / 6) : 1, land = hitChance(s.rating, h.lvl, monDef(ml), ml);
+  return { hit: one, land, over: overTime(g, id, el, one), dps: one * hits * land * TPS / Math.max(len, id === 'basic' ? 0 : cooldown(g, id)) };
+}
+// What one hit goes on doing afterwards, when the skill always sets fire or poisons.
+const overTime = (g, id, el, one) => id !== 'basic' && STATES[el]?.part ? one * STATES[el].part * (valuesOf(g.hero, id, 1).stacks || 1) : 0;
+const sparked = (s, id) => id === 'seeds' ? 1 + s.live.dmg / 100 : 1;
+const lasts = (g, id, v) => id === 'seeds' ? v.sec + stats(g).live.sec : id === 'hail' ? v.sec * (1 + stats(g).hailLong / 100) : v.sec;
+// Nobody within reach: the caster's calling.
+export const calm = g => !!kind(g).calm && !near(g, kind(g).calm.reach).length;
+const roared = g => { const r = g.hero.buff > 0 ? valuesOf(g.hero, 'roar', skillLevel(g, 'roar')) : { dmg: 0, def: 0 }, b = bannered(g); return b ? { dmg: r.dmg + b.dmg, def: r.def } : r; };
+// The banner the hero stands near, if any.
+const bannered = g => g.run?.fields.find(f => f.k === 'banner' && dist(f, g.hero) < SKILLS.banner.range)?.v;
+// The Reaver's calling: every enemy in reach, up to five, adds damage and defence.
+export const crowded = g => { const c = kind(g).crowd; return c ? Math.min(c.most, near(g, c.reach).length) : 0; };
+const crowdDmg = g => crowded(g) * (kind(g).crowd?.dmg || 0), crowdDef = g => crowded(g) * (kind(g).crowd?.def || 0);
+function duration(g, id) { const n = pace(g, id); return blessed(g, 'post') && id !== 'spin' ? Math.max(4, Math.round(n / (1 + SHRINES.post.n / 100))) : n; }
+function pace(g, id) { return id === 'spin' ? Math.round(2 * TPS * (1 + stats(g).spinLong / 100)) : id === 'lunge' ? 8 : id === 'step' ? 4 : SKILLS[id]?.hero === 'gale' ? castTime(stats(g)) : SKILLS[id]?.tree === 'Voice' ? 9 : Math.max(5, Math.round(TPS / stats(g).aps)); }
+function strike(g, m, pct, how, el = 'phys') {
+  const s = stats(g), h = g.hero, r = g.rng.fight;
+  if (rnd(r) > hitChance(s.rating, h.lvl, monDef(m.lvl), m.lvl)) { emit(g, { k: 'miss', x: m.x, y: m.y }); return; }
+  const roar = roared(g).dmg + crowdDmg(g);
+  const base = s.min + rnd(r) * (s.max - s.min), crit = rnd(r) * 100 < s.crit, total = blow(s, base, roar, pct, el, crit, m) * (s.big && (m.mod || m.aura || m.kind === 'toll') ? 1 + s.big / 100 : 1);
+  if (s.stunp && m.kind !== 'toll' && rnd(r) * 100 < s.stunp) { m.stun = Math.max(m.stun, .8 * TPS); m.act = null; }
+  if (s.cold) afflict(g, m, 'cold');
+  if (el === 'fire' || (s.fire && rnd(r) < STATES.fire.chance)) afflict(g, m, 'fire', el === 'fire' ? total : s.fire * 2);
+  if (el === 'blight') afflict(g, m, 'blight', total, SKILLS.rust.v(1).stacks);
+  if (rnd(r) * 100 < s.wound.chance) { m.bleed = Math.max(m.bleed || 0, total * s.wound.bleed / 100 / s.wound.sec); m.bleedT = s.wound.sec * TPS; }
+  h.hp = Math.min(s.maxHp, h.hp + ill(h) * total * s.leech / 100);
+  wear(g, TOWN.wear.dealt);
+  if (how === 'basic') h.sp = Math.min(s.maxSp, h.sp + 1.5);
+  land(g, m, total, crit, el);
+}
+// Takes the damage off an enemy, however it was dealt.
+function land(g, m, total, crit, el, ally = false) {
+  if (!ally && blessed(g, 'ember')) total *= 1 + SHRINES.ember.n / 100;
+  if (!ally && g.hero.keen > 0) total *= 1 + stats(g).aceDmg / 100;
+  if (!ally) { total *= edge(g, m); page(g, m.kind).dealt += Math.min(total, m.hp); m.met ??= g.tick; }
+  const mad = 2 * total / m.max; if (ally) m.madA = (m.madA || 0) + mad; else m.mad = (m.mad || 0) + mad;
+  g.run.log.dealt += Math.min(total, m.hp);
+  if (immune(m, el)) g.run.log.wasted++; else if (el !== 'phys' && immune(m, 'phys')) g.run.log.right++;
+  m.hp -= total; m.hitAt = g.tick; if (g.mates) scare(m, 0, total); if (!g.guest) wakePack(g, m);
+  emit(g, { k: 'hit', x: m.x, y: m.y, n: Math.round(total), crit, id: m.id, im: immune(m, el), el });
+  if (m.hp <= 0) die(g, m);
+}
+function soak(g, m, sec) { if (m.kind !== 'toll') m.slow = Math.max(m.slow, TPS); m.wet = Math.max(m.wet || 0, (sec + stats(g).drench.sec) * TPS); m.burn = 0; }
+// One enemy caught by a spell. Spells always arrive, so placing them is the skill.
+function zap(g, m, id, v, extra = 0) {
+  if (m.hp <= 0) return;
+  const s = stats(g), k = SKILLS[id], r = g.rng.fight, crit = rnd(r) * 100 < s.crit; s.calmNow = calm(g) ? s.calm : 0;
+  const base = (v.hit[0] + rnd(r) * (v.hit[1] - v.hit[0])) * synergy(g, id) * sparked(s, id), wet = m.wet > 0;
+  let n = spellBlow(s, base, k.el, crit, m, wet, extra) * (id === 'front' && wet ? 1 + v.wet / 100 : 1) * (s.big && (m.mod || m.aura || m.kind === 'toll') ? 1 + s.big / 100 : 1);
+  if (!k.big && s.charge.each && ['needle', 'seeds', 'surge'].includes(id)) g.hero.charges = Math.min(s.charge.most, g.hero.charges + 1);
+  wear(g, TOWN.wear.dealt / 2);
+  if (v.wet && id !== 'front') soak(g, m, v.wet); if (k.el === 'blight') afflict(g, m, 'blight', n);
+  land(g, m, n, crit, k.el);
+}
+const linked = (h, id) => { let n = 1; for (const [from, each] of SKILLS[id].syn) n += (h.skills[from] || 0) * each / 100; return n; };
+const synergy = (g, id) => SKILLS[id].grow ? 1 : linked(g.hero, id);
+// What a skill does at a level, with the help it gets from related skills.
+function valuesOf(h, id, l) { const k = SKILLS[id], v = k.v(l); if (k.grow && l) { const n = linked(h, id); for (const x of k.grow) v[x] = Math.min(k.tops?.[x] ?? Infinity, Math.round(v[x] * n * 100) / 100); } return v; }
+// For the talent page: the text of a skill, its synergies, and what one use takes.
+export const skillText = (g, id, l) => SKILLS[id].say(valuesOf(g.hero, id, l));
+export const synergies = (g, id) => SKILLS[id].syn.map(([from, each]) => ({ from, each, points: g.hero.skills[from] || 0, now: (g.hero.skills[from] || 0) * each, what: SKILLS[id].grow || ['damage'] }));
+export const skillFacts = (g, id) => { const k = SKILLS[id]; return { req: k.req, passive: !!k.passive, cost: cost(g, id), cast: k.passive ? 0 : duration(g, id) / TPS, cooldown: k.passive ? 0 : cooldown(g, id) / TPS, range: k.range || 0, el: k.el || null }; };
+// The same sum as in a fight, worked out again with one more thing switched on each time. The parts add up to the whole.
+export function skillParts(g, id, m = null, gear = g.hero.gear) {
+  const h = g.hero, own = h.skills[id] || 0, only = own ? { [id]: own } : {}, links = Object.fromEntries((SKILLS[id]?.syn || []).filter(([k]) => h.skills[k] && !SKILLS[k].passive).map(([k]) => [k, h.skills[k]]));
+  const look = (skills, attr, worn, part) => { const q = { ...g, ev: null, hero: { ...h, skills, attr } }; q.d = derive(q, worn, part); return skillDamage(q, id, m); };
+  const steps = [['skill', look(only, kind(g).attr, {})], ['links', look({ ...only, ...links }, kind(g).attr, {})], ['hero', look(h.skills, h.attr, {})], ['flat', look(h.skills, h.attr, gear, 'flat')], ['plus', look(h.skills, h.attr, gear, 'plus')], ['percent', look(h.skills, h.attr, gear)]];
+  const all = steps[5][1]; if (!all) return null; const split = w => { const o = { all: all[w] }; let was = 0; for (const [k, n] of steps) { o[k] = n[w] - was; was = n[w]; } return o; };
+  return { hit: split('hit'), dps: split('dps'), own, plus: own ? derive(g, gear).skills : 0 };
+}
+// Why a skill gets better or worse with other gear. `rows` are pairs of [now, after]: hit = damage of one use, critical hits averaged in, `cast` = seconds for one use, `wait` = seconds before it can be used again, `land` = percent that hits.
+// `causes` are the item properties behind it, strongest first, each with what it alone would change in damage a second, in percent. They don't quite add up, since they multiply each other. 'base' is the weapon itself.
+export function skillWhy(g, id, gear, m = null) {
+  const now = g.hero.gear, held = l => Object.fromEntries(Object.entries(l).filter(([k, it]) => it && !(k === 'offhand' && twoHanded(l.weapon)))), a = held(now), b = held(gear), r = n => Math.round(n * 100) / 100;
+  const look = l => { const q = { ...g, ev: null, hero: { ...g.hero, gear: l } }; q.d = derive(q, l); const d = skillDamage(q, id, m); if (!d) return null; return { hit: r(d.hit), cast: r(duration(q, id) / TPS), wait: id === 'basic' ? 0 : r(cooldown(q, id) / TPS), land: r(d.land * 100), crit: r(Math.min(100, q.d.crit)), critd: r(q.d.critd), cost: id === 'basic' ? 0 : cost(q, id), dps: r(d.dps) }; };
+  const from = look(a), to = look(b); if (!from || !to) return null;
+  const sum = l => { const o = {}; for (const k in l) for (const x in l[k].st) o[x] = (o[x] || 0) + l[k].st[x]; return o; }, was = sum(a), is = sum(b), change = l => Math.round(1000 * (look(l).dps / Math.max(.01, from.dps) - 1)) / 10, causes = [];
+  for (const x of new Set([...Object.keys(was), ...Object.keys(is)])) { const by = (is[x] || 0) - (was[x] || 0), n = by && change({ ...a, extra: { slot: 'charm', b: 0, st: { [x]: by } } }); if (n) causes.push({ stat: x, from: was[x] || 0, to: is[x] || 0, change: n }); }
+  if (a.weapon?.b !== b.weapon?.b) { const n = change({ ...a, weapon: b.weapon && { ...b.weapon, st: a.weapon?.st || {} } }); if (n) causes.push({ stat: 'base', from: a.weapon?.b ?? null, to: b.weapon?.b ?? null, change: n }); }
+  return { id, change: Math.round(1000 * (to.dps / Math.max(.01, from.dps) - 1)) / 10, rows: Object.fromEntries(Object.keys(from).map(k => [k, [from[k], to[k]]])), causes: causes.sort((x, y) => Math.abs(y.change) - Math.abs(x.change)) };
+}
+// What one more point in a skill changes, for the skill and for every other one that gains from it. Worked out on a copy of the hero.
+// [{ id, known, cost, hit, dps, cast, other: [{ what, now, after }] }], each pair being [now, after]. Something not learned yet has null as `now`, and a gaining skill that isn't known is shown at level 1.
+export function pointChange(g, id) {
+  const h = g.hero, more = { ...h.skills, [id]: (h.skills[id] || 0) + 1 }, at = skills => { const q = { ...g, ev: null, hero: { ...h, skills } }; q.d = derive(q, h.gear); return q; }, r = n => Math.round(n * 100) / 100;
+  const row = x => {
+    const known = !!h.skills[x], k = SKILLS[x], self = x === id, show = s => self || known ? s : { ...s, [x]: 1 }, a = self && !known ? null : at(show(h.skills)), b = at(show(more));
+    const num = q => { if (!q) return null; const d = k.passive ? null : skillDamage(q, x), f = skillFacts(q, x), v = valuesOf(q.hero, x, skillLevel(q, x)); return { cost: f.cost, hit: d && r(d.hit), dps: d && r(d.dps), cast: r(f.cast), v }; }, p = num(a), n = num(b), pair = w => [p ? p[w] : null, n[w]];
+    const other = Object.keys(n.v).filter(w => typeof n.v[w] === 'number' && !(n.dps != null && w === 'dmg') && (!p || p.v[w] !== n.v[w])).map(w => ({ what: w, now: p ? r(p.v[w]) : null, after: r(n.v[w]) }));
+    return { id: x, known, cost: pair('cost'), hit: pair('hit'), dps: pair('dps'), cast: pair('cast'), other };
+  };
+  const gains = o => ['cost', 'hit', 'dps', 'cast'].some(w => o[w][0] !== o[w][1]) || o.other.length;
+  return [row(id), ...Object.keys(SKILLS).filter(x => x !== id && SKILLS[x].hero === h.cls && (h.skills[x] || SKILLS[x].syn.some(s => s[0] === id))).map(row).filter(gains)];
+}
+// Percent of the damage kept out, by source. For blows: how much of an average blow in this zone defence, block and armour keep out together.
+export function resists(g, gear = g.hero.gear) {
+  const h = g.hero, ml = ZONES[g.zone].lvl, bare = { ...g, hero: { ...h, skills: {} } }, sets = [derive(bare, {}), derive(bare, gear), derive(g, gear)], hit = F.monDamage(ml), out = {};
+  const parts = (f, top) => { const [n, w, a] = sets.map(f); return { natural: n, gear: w - n, skills: a - w, sum: a, all: Math.min(top, a), cap: top }; };
+  out.phys = parts(s => 100 * (1 - hitChance(monRating(ml), ml, s.def, h.lvl) * (1 - s.block / 100) * Math.max(.4, 1 - s.cut / hit)), 100);
+  for (const e of ['fire', 'cold', 'storm', 'blight']) out[e] = parts(s => s['x' + e], F.resistCap); return out;
+}
+function cooldown(g, id) { return SKILLS[id].cd * TPS * (1 - (id === 'lunge' ? stats(g).lungeCd : id === 'front' ? stats(g).frontCd : 0) / 100); }
+// Whether a skill can start now, and on whom.
+export function ready(g, id) { const h = g.hero; return !SKILLS[id].passive && !!h.skills[id] && h.sp >= cost(g, id) && !(h.cd?.[id] > g.tick); }
+function reach(g, id) { return (SKILLS[id].range + (['heavy', 'arc', 'brand', 'rust'].includes(id) ? stats(g).reach : 0)) * (id === 'stomp' ? 1 + stats(g).stompR / 100 : 1); }
+// `at` is the spot a player chose. Without one, the spell follows its target.
+function begin(g, id, t, at = null) {
+  const h = g.hero, k = SKILLS[id];
+  h.sp -= cost(g, id); h.cd[id] = g.tick + cooldown(g, id);
+  if (at || t) face(h, at || t);
+  const len = duration(g, id);
+  h.act = { id, t: 0, len, at: id === 'lunge' ? 7 : id === 'step' ? 1 : Math.floor(len * .5), tgt: t?.id || 0, spot: at };
+  emit(g, { k: 'cast', id });
+}
+function face(h, t) { const d = dist(h, t) || 1; h.fx = (t.x - h.x) / d; h.fy = (t.y - h.y) / d; }
+function actStep(g) {
+  const h = g.hero, a = h.act, run = g.run, t = run.mons.find(m => m.id === a.tgt && m.hp > 0);
+  a.t++;
+  if (a.id === 'portal') { a.spent = (a.spent || 0) + 1; if (!g.manual && a.spent > TOWN.patience * TPS) { h.act = null; h.cd.portal = g.tick + TOWN.retry * TPS; } else if (a.t >= a.len) { run.log.trips++; leaveForTown(g); } return; }
+  const l = a.id === 'basic' ? 0 : skillLevel(g, a.id), v = l ? valuesOf(h, a.id, l) : null, syn = l ? synergy(g, a.id) : 1;
+  if (a.id === 'spin') {
+    const go = g.manual ? null : t || nearest(g);
+    if (g.manual) manualWalk(g); else if (go) walkTo(g, go, .8);
+    if (a.t % 6 === 0) for (const m of near(g, 1.8)) strike(g, m, v.dmg * syn, 'spin');
+  } else if (a.id === 'lunge') {
+    if (t && dist(h, t) > t.r + .7) { const d = dist(h, t); move(run, h, (t.x - h.x) / d * Math.min(1, d - .6), (t.y - h.y) / d * Math.min(1, d - .6), .3); }
+    if (a.t === a.at && t && dist(h, t) < t.r + 1.8) { strike(g, t, v.dmg * syn, 'lunge'); emit(g, { k: 'thud', x: t.x, y: t.y }); }
+  } else if (a.t === a.at) {
+    if (SKILLS[a.id]?.hero === 'gale') castSpell(g, a, v, t);
+    else if (a.id === 'basic' && kind(g).basic) throwBasic(g, t);
+    else if (a.id === 'basic') { if (t && dist(h, t) < 1.7 + stats(g).reach + t.r) strike(g, t, 100, 'basic'); }
+    else if (a.id === 'heavy') { if (t && dist(h, t) < 1.9 + stats(g).reach + t.r) { strike(g, t, v.dmg * syn, 'heavy'); emit(g, { k: 'thud', x: t.x, y: t.y }); } }
+    else if (a.id === 'rust') { if (t && dist(h, t) < 1.9 + stats(g).reach + t.r) { strike(g, t, v.dmg * syn, 'rust', 'blight'); emit(g, { k: 'thud', x: t.x, y: t.y }); } }
+    else if (a.id === 'brand') { if (t && dist(h, t) < 1.9 + stats(g).reach + t.r) { strike(g, t, v.dmg * syn, 'brand', 'fire'); emit(g, { k: 'thud', x: t.x, y: t.y }); } }
+    else if (a.id === 'hurl') { const v0 = SKILLS.hurl.speed / TPS; g.run.shots.push({ x: h.x, y: h.y, px: h.x, py: h.y, vx: h.fx * v0, vy: h.fy * v0, own: v.dmg * syn, el: 'phys', life: .8 * TPS }); }
+    else if (a.id === 'arc') {
+      const all = stats(g).arcFull;
+      for (const m of near(g, 2.2 + stats(g).reach)) { const d = dist(h, m) || 1; if (all || ((m.x - h.x) * h.fx + (m.y - h.y) * h.fy) / d > .1) strike(g, m, v.dmg * syn, 'arc'); }
+    } else if (a.id === 'roar') h.buff = v.sec * TPS;
+    else if (a.id === 'banner') { g.run.fields = g.run.fields.filter(f => f.k !== 'banner'); g.run.fields.push({ k: 'banner', x: h.x, y: h.y, t: 0, life: v.sec * TPS, v }); }
+    else if (a.id === 'sear') {
+      const lit0 = near(g, SKILLS.sear.range).filter(m => m.burn > 0).length; cure(h, 'blight'); cure(h, 'cold'); mend(g, h, stats(g).maxHp, v.heal + v.each * Math.min(v.most, lit0));
+      for (const m of near(g, SKILLS.sear.range)) afflict(g, m, 'fire', (stats(g).min + stats(g).max) / 2 * (1 + stats(g).dmgp / 100)); emit(g, { k: 'blast', x: h.x, y: h.y, r: SKILLS.sear.range });
+    }
+    else if (a.id === 'dread') for (const m of near(g, 4)) { m.weak = v.sec * TPS; m.weakBy = v.weak; m.slow = v.sec * TPS; }
+    else if (a.id === 'stomp') { for (const m of near(g, reach(g, 'stomp'))) { strike(g, m, v.dmg * syn, 'stomp', 'storm'); if (m.kind !== 'toll') { m.stun = v.stun * TPS; m.act = null; } } }
+  }
+  if (a.t >= a.len) h.act = null;
+}
+function throwBasic(g, t) { const h = g.hero, b = kind(g).basic; if (t) face(h, t); g.run.shots.push({ x: h.x, y: h.y, px: h.x, py: h.y, vx: h.fx * b.speed / TPS, vy: h.fy * b.speed / TPS, own: 100, how: 'basic', el: b.el, life: Math.round((b.range + 1.5) / b.speed * TPS) }); }
+// Where a spell lands: the player's spot, or the target, kept within range and in sight.
+function spotFor(g, a, t, range) {
+  const h = g.hero, p = a.spot || t || { x: h.x + h.fx * 3, y: h.y + h.fy * 3 }, d = dist(h, p), q = d > range ? range / d : 1; let x = h.x + (p.x - h.x) * q, y = h.y + (p.y - h.y) * q;
+  for (let i = 0; i < 10 && (solid(g.run, x, y) || !sees(g.run, h, { x, y })); i++) { x += (h.x - x) * .2; y += (h.y - y) * .2; }
+  return { x, y };
+}
+function castSpell(g, a, v, t) {
+  const h = g.hero, run = g.run, s = stats(g), k = SKILLS[a.id], F0 = run.fields;
+  // The great spells use up whatever charge the small ones left.
+  let extra = 0; if (k.big) { extra = h.charges * s.charge.each; h.charges = 0; }
+  if (a.id === 'needle') { if (a.spot || t) face(h, a.spot || t); run.shots.push({ x: h.x, y: h.y, px: h.x, py: h.y, vx: h.fx * k.speed / TPS, vy: h.fy * k.speed / TPS, own: 1, how: 'needle', v, el: 'cold', life: Math.round((k.range + 1.5) / k.speed * TPS) }); }
+  else if (a.id === 'seeds') {
+    const p = spotFor(g, a, t, k.range), turn = rnd(g.rng.fight) * 6.28;
+    for (let i = 0; i < v.n; i++) { let x = p.x + Math.cos(turn + i * 6.28 / v.n) * 1.2, y = p.y + Math.sin(turn + i * 6.28 / v.n) * 1.2; if (solid(run, x, y)) { x = p.x; y = p.y; } F0.push({ k: 'spark', x, y, from: [h.x, h.y], t: 0, life: lasts(g, 'seeds', v) * TPS, v }); }
+    const all = F0.filter(f => f.k === 'spark'); if (all.length > WET.most) { const old = new Set(all.slice(0, all.length - WET.most)); run.fields = F0.filter(f => !old.has(f)); }
+  } else if (a.id === 'burst') {
+    const all = F0.filter(f => f.k === 'spark'); run.fields = F0.filter(f => f.k !== 'spark');
+    for (const f of all) { emit(g, { k: 'blast', x: f.x, y: f.y, r: k.blast }); for (const m of near(g, k.blast, f)) { if ((f.t0 = (m.burst === g.tick ? m.bursts : 0)) >= k.hits) continue; m.bursts = f.t0 + 1; m.burst = g.tick; zap(g, m, 'burst', v); } }
+  } else if (a.id === 'bolt') { const p = spotFor(g, a, t, k.range); emit(g, { k: 'sky', ...p }); for (const m of near(g, k.blast, p)) zap(g, m, 'bolt', v, extra); }
+  else if (a.id === 'surge') for (const m of near(g, k.range)) { const d = dist(h, m) || 1; zap(g, m, 'surge', v); if (m.hp > 0 && m.kind !== 'toll') { m.act = null; m.push = { x: (m.x - h.x) / d * v.push / 6, y: (m.y - h.y) / d * v.push / 6, t: 6 }; } }
+  else if (a.id === 'hail') F0.push({ k: 'hail', ...spotFor(g, a, t, k.range), r: k.blast, t: 0, life: lasts(g, 'hail', v) * TPS, v });
+  else if (a.id === 'front') { if (a.spot || t) face(h, a.spot || t); F0.push({ k: 'front', x: h.x + h.fx * .8, y: h.y + h.fy * .8, dx: h.fx, dy: h.fy, wide: k.wide, t: 0, life: k.far / k.speed * TPS, v, extra }); }
+  else if (a.id === 'kite') { run.fields = F0.filter(f => f.k !== 'kite'); for (let i = 0; i <= s.kites; i++) run.fields.push({ k: 'kite', x: h.x, y: h.y, i, t: i * 8, life: v.sec * TPS + i * 8, v }); }
+  else if (a.id === 'rinse') {
+    cure(h); mend(g, h, stats(g).maxHp, v.heal); if (run.ally && !run.ally.dead) { cure(run.ally); mend(g, run.ally, run.ally.max, v.heal); }
+    for (const m of near(g, k.range)) soak(g, m, v.wet); emit(g, { k: 'rinse', x: h.x, y: h.y, r: k.range, heal: v.heal });
+  }
+  else if (a.id === 'illwind') {
+    const to = a.spot || t; if (to) { const all = near(g, k.blast, to), worst = {}; emit(g, { k: 'gust', x: to.x, y: to.y, r: k.blast });
+      for (const m of all) for (const w of ['burn', 'burnN', 'chill', 'venom', 'doses', 'dose']) worst[w] = Math.max(worst[w] || 0, m[w] || 0);
+      for (const m of all) { zap(g, m, 'illwind', v); if (m.hp <= 0) continue; if (worst.burn && !(m.wet > 0) && !immune(m, 'fire')) { m.burn = worst.burn; m.burnN = worst.burnN; } if (worst.chill && !immune(m, 'cold')) m.chill = worst.chill; if (worst.venom && !immune(m, 'blight')) { m.venom = Math.max(m.venom || 0, worst.venom); m.doses = Math.max(m.doses || 0, worst.doses); m.dose = Math.max(m.dose || 0, worst.dose); } } }
+  }
+  else if (a.id === 'coat') { h.coat = v.soak; h.coatT = v.sec * TPS; if (run.ally) run.ally.coat = v.soak * HIRE.share / 100; }
+  else if (a.id === 'step') { for (const m of near(g, k.range)) soak(g, m, v.wet); const way = a.spot ? { x: a.spot.x - h.x, y: a.spot.y - h.y } : g.manual && (g.input.vx || g.input.vy) ? { x: g.input.vx, y: g.input.vy } : wayOut(g, 3.5) || { x: -h.fx, y: -h.fy }, l = Math.sqrt(way.x ** 2 + way.y ** 2) || 1; h.fx = way.x / l; h.fy = way.y / l; h.roll = 8; h.rollV = v.far / 8; emit(g, { k: 'dodge' }); }
+}
+// Sparks near enough to join up. The page draws the same pairs.
+export function joins(run) { const all = run.fields.filter(f => f.k === 'spark' && f.t > 5), out = []; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (dist(all[i], all[j]) < 2.9) out.push([all[i], all[j]]); return out; }
+function offLine(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, q = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.sqrt((p.x - a.x - dx * q) ** 2 + (p.y - a.y - dy * q) ** 2); }
+// Everything the hero left on the field: sparks, hail, the storm front, kites and the banner.
+function weather(g) {
+  const run = g.run, h = g.hero, beat = g.tick % 10 === 0, live = run.mons.filter(m => m.hp > 0);
+  for (const m of live) { if (m.wet > 0) m.wet--; if (m.bleedT > 0 && --m.bleedT % 10 === 0) land(g, m, m.bleed / 2, false, 'bleed'); }
+  wanes(g);
+  if (h.coatT > 0 && --h.coatT <= 0) h.coat = 0;
+  if (!run.fields.length) return;
+  if (beat) { const sparks = run.fields.filter(f => f.k === 'spark' && f.t > 5); if (sparks.length) { const pairs = joins(run); for (const m of live) if (m.hp > 0 && dist(m, sparks[0]) < 16 && (sparks.some(f => dist(m, f) < .55 + m.r) || pairs.some(([a, b]) => offLine(m, a, b) < .2 + m.r))) zap(g, m, 'seeds', sparks[sparks.length - 1].v); } }
+  for (const f of run.fields) {
+    f.t++;
+    if (f.k === 'hail' && beat) for (const m of near(g, f.r, f)) { m.slow = Math.max(m.slow, 14); afflict(g, m, 'cold'); zap(g, m, 'hail', f.v); }
+    if (f.k === 'front') {
+      const v = SKILLS.front.speed / TPS; f.x += f.dx * v; f.y += f.dy * v;
+      for (const m of live) { if (m.hp <= 0) continue; const x = m.x - f.x, y = m.y - f.y, along = x * f.dx + y * f.dy, side = Math.abs(-x * f.dy + y * f.dx); if (side > f.wide / 2 + m.r || Math.abs(along) > .8 + m.r) continue;
+        if (m.kind !== 'toll') { m.act = null; move(run, m, f.dx * v * .8, f.dy * v * .8, .28); }
+        f.hit ||= {}; if (!(f.hit[m.id] > g.tick)) { f.hit[m.id] = g.tick + SKILLS.front.pulse * TPS; zap(g, m, 'front', f.v, f.extra); } }
+    }
+    if (f.k === 'kite') { const a = f.t * .06 + f.i * 3.1; f.x += (h.x + Math.cos(a) * 1.1 - f.x) * .15; f.y += (h.y + Math.sin(a) * 1.1 - f.y) * .15; if (f.t % Math.round(SKILLS.kite.pulse * TPS) === 0) { const m = near(g, SKILLS.kite.range).filter(m => m.wake && sees(run, h, m)).sort((p, q) => dist(p, h) - dist(q, h))[0]; if (m) { emit(g, { k: 'arc', x: f.x, y: f.y, to: [m.x, m.y] }); zap(g, m, 'kite', f.v); } } }
+    if (f.k === 'banner' && f.t % 10 === 0 && dist(f, h) < SKILLS.banner.range && h.hp > 0) h.hp = Math.min(stats(g).maxHp, h.hp + ill(h) * stats(g).maxHp * f.v.heal / 200);
+    if (f.k === 'banner' && f.t % 10 === 0 && run.ally && !run.ally.dead && dist(f, run.ally) < SKILLS.banner.range) run.ally.hp = Math.min(run.ally.max, run.ally.hp + run.ally.max * f.v.heal / 200);
+  }
+  run.fields = run.fields.filter(f => f.t < f.life);
+}
+// The direction that leads furthest away from everyone close, or null when boxed in.
+function wayOut(g, step) {
+  const h = g.hero, run = g.run, who = run.mons.filter(m => m.hp > 0 && dist(m, h) < 7); let b = null, bs = -1e9;
+  for (let i = 0; i < 12; i++) { const x = Math.cos(i * .5236), y = Math.sin(i * .5236); let l = 0; while (l < step && open(run, h.x + x * (l + .5), h.y + y * (l + .5), .28)) l += .5; if (l < 1) continue; const p = { x: h.x + x * l, y: h.y + y * l }; let v = l * .4; for (const m of who) v -= 6 / (.5 + dist(p, m)); if (v > bs) { bs = v; b = { x, y }; } }
+  return b;
+}
+// A few quick steps away, then time to act before the next retreat.
+function stepBack(g) {
+  const h = g.hero; if (breakOut(g)) return true; if (h.backCd > g.tick) return false;
+  if (h.backT <= 0) { h.way = wayOut(g, 3); if (!h.way) { h.backCd = g.tick + 20; return false; } h.backT = 9; }
+  if (--h.backT <= 0) h.backCd = g.tick + 24;
+  const v = stats(g).speed * slowed(g) / TPS; h.fx = h.way.x; h.fy = h.way.y; h.moving = 3; move(g.run, h, h.fx * v, h.fy * v, .3); return true;
+}
+// Walks back a set number of paces to a spot that is further from everyone awake and wakes nobody new. False when no such spot is left.
+function retreat(g, step, known) {
+  const h = g.hero, run = g.run; if (breakOut(g)) return true; if (h.backCd > g.tick) return false; reflow(g);
+  const up = run.mons.filter(m => m.hp > 0 && m.wake && dist(m, h) < 12), asleep = run.mons.filter(m => m.hp > 0 && !m.wake && dist(m, h) < step + 9), gap = p => up.reduce((n, m) => Math.min(n, dist(m, p) - m.r), 9), now = gap(h);
+  let best = null, most = -1e9; const R = step + 1, X = h.x | 0, Y = h.y | 0;
+  for (let y = Math.max(1, Y - R); y <= Math.min(SIZE - 2, Y + R); y++) for (let x = Math.max(1, X - R); x <= Math.min(SIZE - 2, X + R); x++) {
+    const c = y * SIZE + x; if (run.flow[c] > step * 1.5 + 2 || (known && !run.seen[c])) continue; const p = { x: x + .5, y: y + .5 }, d = dist(p, h); if (d < .9 || d > step + .6) continue;
+    const away = gap(p); if (away < now + .5 || up.some(m => offLine(m, h, p) < m.r + .35 && dist(m, p) < d)) continue;
+    const v = away - Math.abs(d - step) * 1.5 - run.flow[c] * .1 - (asleep.some(m => dist(m, p) < 7 && sees(run, m, p)) ? 20 : 0); if (v > most) { most = v; best = p; }
+  }
+  if (!best || most < -10) { h.backCd = g.tick + 20; return false; }
+  run.backTo = { ...best, i: h.rule, till: g.tick + Math.ceil(run.flow[(best.y | 0) * SIZE + (best.x | 0)] / stats(g).speed * TPS * 1.3) + 6 }; return walkTo(g, run.backTo, .15);
+}
+// Carries on with a retreat that has begun, whatever the rules say on the way.
+function retreating(g) {
+  const h = g.hero, to = g.run.backTo; if (!to) return false; if (g.tick < to.till && !h.act && walkTo(g, to, .15)) { h.rule = to.i; return true; }
+  g.run.backTo = null; h.backCd = g.tick + 24; return false;
+}
+function nearest(g) {
+  let b = null, bd = 9999; const run = g.run;
+  for (const m of run.mons) if (m.hp > 0) { const d = (m.wake ? 0 : 6) + steps(run, m) + dist(m, g.hero) * .3; if (d < bd) { bd = d; b = m; } }
+  return b;
+}
+// Awake enemies the hero can see and reach soon.
+function foes(g) { const h = g.hero; return g.run.mons.filter(m => m.hp > 0 && m.wake && dist(m, h) < 9); }
+// Everything still in the fight, near or running.
+const awake = g => g.run.mons.filter(m => m.hp > 0 && m.wake && dist(m, g.hero) < 18);
+function choose(g, how, list) {
+  const h = g.hero, top = m => m.mod || m.aura || m.kind === 'toll', crowd = m => list.reduce((n, o) => n + (dist(m, o) < 2.4 ? 1 : 0), 0), shoots = m => MONSTERS[m.kind].ai === 'ranged' || MONSTERS[m.kind].ai === 'pool';
+  const by = { near: m => dist(m, h), weak: m => m.hp, strong: m => -m.hp, shooter: m => dist(m, h) - (shoots(m) ? 20 : 0), packed: m => dist(m, h) * .2 - crowd(m) * 2, minion: m => dist(m, h) + (top(m) ? 20 : 0), leader: m => dist(m, h) - (top(m) ? 20 : 0) }, score = by[how] || by.near;
+  let b = null, bs = 1e9; for (const m of list) { const v = score(m); if (v < bs) { bs = v; b = m; } } return b;
+}
+// Steps to the closest floor the hero hasn't seen yet. Walking there is what may wake somebody new.
+function edgeOf(g) { const run = g.run; if (run.rim?.t === g.tick) return run.rim.v; let v = 9999; for (let c = 0; c < N; c++) if (run.grid[c] && !run.seen[c] && run.flow[c] < v) v = run.flow[c]; run.rim = { t: g.tick, v }; return v; }
+const closeBy = (g, r) => near(g, r).filter(m => m.wake && sees(g.run, g.hero, m)).length;
+// What a monster shrugs off of one element, in percent. Soaking or stunning one cracks its shell.
+export const resistOf = (m, el) => immune(m, el) ? 100 : Math.round(100 * (1 - shell(m, el)));
+// What an average hit from it takes from the hero, and how fast it walks right now, in paces a second.
+export function blowOf(g, m) { const s = stats(g), t = MONSTERS[m.kind], n = m.dmg * (m.weak > 0 ? 1 - m.weakBy / 100 : 1) * (under(g, m, 'might') ? 1.35 : 1); return t.el === 'phys' ? Math.max(n * .4, n - s.cut) : n * (1 - s['r' + t.el] / 100); }
+export const paceOf = (g, m) => m.spd * (under(g, m, 'haste') ? 1.35 : 1) * legs(m);
+export const styleOf = m => { const t = MONSTERS[m.kind]; return t.ai === 'pool' || (t.ai === 'ranged' && t.el !== 'phys') ? 'spell' : t.ai === 'ranged' ? 'ranged' : 'melee'; };
+// Whether no floor a few steps away from a spot can be reached without coming within `wide` paces of somebody.
+function boxedIn(run, p, foes, wide) {
+  const at = (p.y | 0) * SIZE + (p.x | 0), seen = new Map([[at, 0]]), todo = [at];
+  for (const c of todo) { const d = seen.get(c); if (d >= CORNER.out) return false; for (const n of [c + 1, c - 1, c + SIZE, c - SIZE]) if (run.grid[n] && !seen.has(n)) { const q = { x: n % SIZE + .5, y: (n / SIZE | 0) + .5 }; if (foes.some(o => dist(o, q) < wide)) continue; seen.set(n, d + 1); todo.push(n); } }
+  return true;
+}
+// A cornered hero that wants to get away rolls past whoever holds it in, but only where the roll ends behind them all on free
+// floor with a way out. A horde that is deeper than the roll keeps it trapped.
+function breakOut(g) {
+  const h = g.hero, run = g.run; if (h.roll > 0 || h.rollCd > g.tick || !cornered(g)) return false;
+  const asks = r => !!r && finished(r) && [r, ...(r.more || [])].some(c => c.c === 'cornered' && !c.not); if (g.rules.some(asks) && !asks(g.rules[h.rule])) return false; // the player's own plan for being cornered goes first
+  const up = run.mons.filter(m => m.hp > 0 && m.wake && dist(m, h) < CORNER.foe + ROLL.ticks * ROLL.v); let best = null, most = 0;
+  for (let i = 0; i < 24; i++) {
+    const x = Math.cos(i * Math.PI / 12), y = Math.sin(i * Math.PI / 12), p = { x: h.x, y: h.y }; let free = true;
+    for (let k = 0; k < ROLL.ticks && free; k++) { p.x += x * ROLL.v; p.y += y * ROLL.v; free = open(run, p.x, p.y, .3); }
+    if (!free) continue; const gap = up.reduce((n, m) => Math.min(n, dist(m, p) - m.r), 9); if (gap < ROLL.gap || gap <= most || boxedIn(run, p, up, CORNER.body)) continue; most = gap; best = { x, y };
+  }
+  if (!best || !autoRoll(g, best.x, best.y)) return false; run.backTo = null; h.backCd = g.tick + ROLL.ticks; return true;
+}
+// Whether the hero, or one enemy, has no way out: no floor a few steps away can be reached past the walls and whoever stands in between.
+export function cornered(g, m) {
+  const run = g.run, who = m || g.hero, memo = m || run; if (memo.boxed && memo.boxed.t > g.tick - CORNER.every && memo.boxed.t <= g.tick) return memo.boxed.v;
+  const foes = m ? [g.hero, run.ally && !run.ally.dead && run.ally].filter(o => o && dist(o, m) < CORNER.foe) : run.mons.filter(o => o.hp > 0 && o.wake && dist(o, who) < CORNER.foe);
+  const v = !!foes.length && boxedIn(run, who, foes, m ? 1.3 : CORNER.body);
+  memo.boxed = { t: g.tick, v }; return v;
+}
+// A rule still being written has a condition or an action missing. The hero passes over all of it, so half a rule never acts.
+export const finished = r => !!r.a && [r, ...(r.more || [])].every(c => !!CONDITIONS[c.c]);
+// "And" ties conditions together first, "or" then separates the groups: a and b or c means (a and b) or c.
+function applies(g, r, t, close) {
+  if (!finished(r)) return false;
+  let all = holds(g, r, r, t, close);
+  for (const m of r.more || []) if (m.j === 'or') { if (all) return true; all = holds(g, m, r, t, close); } else all = all && holds(g, m, r, t, close);
+  return all;
+}
+// Conditions about the target never hold without one, also not turned around with "is not".
+const ABOUT = ['far', 'immune', 'ranged', 'tough', 'hurt', 'quick', 'group', 'soaked', 'modded', 'ailing', 'resist', 'blow', 'style', 'speed', 'doing', 'pinned', 'kind', 'weakto'];
+// What the hero doesn't know yet can't be asked for either way: a modifier or an attack that is still locked.
+const unknown = (g, c) => c.c === 'modded' ? !traitKnown(g, c.mod, 'rule') : c.c === 'tell' && !(TELLS[c.el] && mastered(g, TELLS[c.el].kind));
+const holds = (g, c, rule, t, close) => (t || !ABOUT.includes(c.c)) && !unknown(g, c) && meets(g, c, rule, t, close) !== !!(c.not && !['always', 'dry'].includes(c.c));
+function meets(g, r, rule, t, close) {
+  const h = g.hero, life = h.hp / stats(g).maxHp * 100;
+  const past = v => compare(r, v), share = (v, all) => r.u === 'flat' ? v : v / all * 100, near0 = k => { const o = sight(g, 999, k); return !!o && past(steps(g.run, o)); };
+  switch (r.c) {
+    case 'flasks': return past(h.flasks);
+    case 'vials': return past(h.vials);
+    case 'modded': return !!t.mods?.includes(r.mod);
+    case 'wear': return past(h.wear);
+    case 'bag': return past(g.bag.length);
+    case 'life': return past(share(h.hp, stats(g).maxHp));
+    case 'dry': return h.flasks <= 0 && h.heal <= 0 && past(life);
+    case 'crowd': return past(r.r ? closeBy(g, r.r) : close);
+    case 'few': return past(r.r ? closeBy(g, r.r) : close);
+    case 'mlife': return !!g.run.ally && !g.run.ally.dead && past(g.run.ally.hp / g.run.ally.max * 100);
+    case 'chest': return near0('chest');
+    case 'shrine': return near0('shrine');
+    case 'mdown': return !!g.merc && !!g.run.ally?.dead;
+    case 'spirit': return past(share(h.sp, stats(g).maxSp));
+    case 'group': return past(awake(g).filter(m => dist(m, t) < 2.6).length);
+    case 'soaked': return t.wet > 0;
+    case 'sick': return states(h).some(s => r.st === 'any' || s.k === r.st);
+    case 'ailing': return r.st === 'wet' ? t.wet > 0 : states(t).some(s => r.st === 'any' || s.k === r.st);
+    case 'far': return past(dist(h, t));
+    case 'resist': return past(resistOf(t, r.el));
+    case 'blow': return past(share(blowOf(g, t), stats(g).maxHp));
+    case 'style': return r.st === styleOf(t);
+    case 'speed': { const v = paceOf(g, t), own = stats(g).speed * slowed(g); return r.st === 'faster' ? v > own + .05 : r.st === 'slower' ? v < own - .05 : past(v); }
+    case 'doing': return r.st === 'flee' ? t.off > g.tick - 6 : ['ranged', 'pool'].includes(MONSTERS[t.kind].ai) && !!t.act;
+    case 'zone': return g.run.z === +r.el;
+    case 'edge': return past(edgeOf(g));
+    case 'exit': return past(Math.min(...g.run.gates.filter(o => gateOpen(g, o)).map(o => steps(g.run, o)), 9999));
+    case 'cornered': return cornered(g);
+    case 'pinned': return cornered(g, t);
+    case 'kind': return t.kind === r.el;
+    case 'tell': return !!coming(g, r.el);
+    case 'weakto': return MONSTERS[t.kind].weak === r.el;
+    case 'immune': return immune(t, r.el);
+    case 'ranged': return ['ranged', 'pool'].includes(MONSTERS[t.kind].ai);
+    case 'alone': return past(awake(g).length);
+    case 'tough': return !!t.mod || !!t.aura || t.kind === 'toll';
+    case 'hurt': return past(share(t.hp, t.max));
+    case 'quick': return past(t.hp / Math.max(.01, skillDamage(g, h.skills[rule.a] && skillDamage(g, rule.a) ? rule.a : 'basic', t).dps));
+    case 'fresh': return !active(g, rule.a, t);
+  }
+  return true;
+}
+// Whether a lasting skill is still working.
+function active(g, id, t) { const h = g.hero; return id === 'roar' ? h.buff >= TPS : id === 'dread' ? t?.weak > 0 : id === 'coat' ? h.coat > 0 : id === 'kite' || id === 'banner' ? g.run.fields.some(f => f.k === id) : false; }
+const NO_TARGET = ['town', 'flee', 'visit', 'aid', 'back', 'gather', 'roll'], explored = (run, p) => !!run.seen[(p.y | 0) * SIZE + (p.x | 0)];
+// The enemies a rule may pick from: an attack can have a shortest and a longest distance, and a chase can keep to floor the hero has seen.
+// A rule about one kind of enemy looks for that kind, also behind others that are closer. With "or" it can't, since another part may be about anybody.
+const hunted = r => (r.more || []).some(c => c.j === 'or') ? [] : [r, ...(r.more || [])].filter(c => c.c === 'kind');
+const fits = (g, r, all) => { const only = hunted(r); return inRange(g, r, only.length ? all.filter(m => only.every(c => (c.el === m.kind) === !c.not)) : all); };
+const inRange = (g, r, list) => !NO_TARGET.includes(r.a) && (r.min || r.max || r.known) ? list.filter(m => { const d = dist(m, g.hero); return !(d < r.min) && !(d > r.max) && (!r.known || explored(g.run, m)); }) : list;
+function flee(g, known) {
+  const { run, hero: h } = g; if (run.z === ZONES.length - 1) return false; // nowhere to run from Old Toll
+  if (breakOut(g)) return true;
+  if (!h.fleeTo || g.tick % 20 === 0) {
+    let b = null, bs = -1e9;
+    for (const o of run.rooms) { const st = steps(run, o); if (st > 60 || st < 5 || (known && !explored(run, o))) continue; let away = 99; for (const m of run.mons) if (m.hp > 0) away = Math.min(away, dist(m, o)); const v = Math.min(away, 14) * 2 - st * .3; if (v > bs) { bs = v; b = o; } }
+    h.fleeTo = b;
+  }
+  if (!h.fleeTo) { if (known) return retreat(g, 6, true); return false; }
+  h.fleeing = 10; return walkTo(g, { x: h.fleeTo.x + .5, y: h.fleeTo.y + .5 }, .4);
+}
+// A trip is only worth making if the hero can buy, mend or sell something there.
+const useful = g => (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (!!g.run?.ally?.dead && g.gold >= revivePrice(g)) || g.bag.some(i => !i.hid && i.rar < g.sellBelow);
+// The closest thing on the ground worth walking to.
+function loose(g) { let b = null, bd = PICK.seek + 1; for (const i of g.run.items) if (i.t > 10 && !i.got && (i.it || (i.flask && (g.hero.flasks < places(g) || g.hero.vials < places(g, 'spirit'))))) { const d = steps(g.run, i); if (d < bd) { bd = d; b = i; } } return b; }
+function autoHero(g) {
+  const h = g.hero, run = g.run, list = foes(g), s = stats(g);
+  if (h.fleeing > 0) h.fleeing--; else h.fleeTo = null;
+  if (h.roll > 0) return; // starting a blow would turn the roll around
+  if (retreating(g)) return;
+  if (g.called && !list.length && !h.act && openPortal(g)) return;
+  if (!list.length) {
+    // A target that ran out of reach can still be hunted, before the hero stops to rest.
+    const gone = awake(g); if (gone.length) for (const [i, r] of g.rules.entries()) { const t = choose(g, r.t, fits(g, r, gone)); if (applies(g, r, t, 0)) { if (r.a === 'chase' && t) { h.rule = i; engage(g, t); return; } if (r.a === 'flee') break; } }
+  }
+  if (!list.length) for (const [i, r] of g.rules.entries()) if (r.a === 'visit' && applies(g, r, null, 0)) { const t = sight(g, 60); if (t && walkTo(g, t, .5)) { h.rule = i; return; } } else if (r.a === 'aid' && applies(g, r, null, 0) && aid(g)) return; else if (r.a === 'town' && !h.act && applies(g, r, null, 0) && useful(g) && openPortal(g)) { h.rule = i; return; }
+  const near1 = !list.length && loose(g); if (near1 && !h.act && walkTo(g, near1, .4)) return;
+  if (!list.length) { // nobody near: catch your breath, then look for the next pack
+    if (h.hp < s.maxHp * g.restAt / 100) { h.rest = 1; return; }
+    if (h.act) return; const way = g.detour > 0 && sight(g, g.detour); if (way && walkTo(g, way, .5)) return;
+    if (pursue(g)) return; if (!g.run) return;
+    const t = nearest(g); if (t) walkTo(g, t, sees(run, h, t) ? 1.2 + t.r : .1); return;
+  }
+  const close = near(g, 3).filter(m => m.wake && sees(run, h, m)).length;
+  h.rule = -1;
+  for (const r of g.rules) {
+    h.rule++;
+    const act = r.a, t = choose(g, r.t, fits(g, r, list)), d = t ? dist(h, t) : 0;
+    if ((!t && !NO_TARGET.includes(act)) || !applies(g, r, t, close)) continue;
+    if (act === 'town') { if (useful(g) && openPortal(g)) return; continue; }
+    if (act === 'flee') { if (flee(g, r.known)) return; continue; }
+    if (act === 'visit') { const t = sight(g, 60); if (t && walkTo(g, t, .5)) return; continue; }
+    if (act === 'aid') { if (aid(g)) return; continue; }
+    if (act === 'roll') { if (!tellOf(r) && rollBy(g, r, t)) return; continue; }
+    if (act === 'back') { if (r.step || r.known ? retreat(g, r.step || 3, r.known) : stepBack(g)) return; continue; }
+    if (act === 'gather') {
+      // Walk on to the next sleeping pack with the crowd in tow, as long as the hero can take it.
+      const more = run.mons.filter(m => m.hp > 0 && !m.wake && steps(run, m) < 26 && (!r.known || explored(run, m))), next = more.length && choose(g, 'near', more);
+      if (next && h.hp > s.maxHp * .5) { walkTo(g, next, .6); return; } continue;
+    }
+    if (r.keep && !r.min && !r.max && act !== 'chase' && holdOff(g, r, t, d)) return;
+    if (act === 'attack' || act === 'chase') { engage(g, t); return; }
+    if (!ready(g, act)) continue;
+    // A skill the target shrugs off is passed over, down to the plain attack at worst. A rule of its own can still do better.
+    if (SKILLS[act].el && immune(t, SKILLS[act].el)) continue;
+    const reachable = reach(g, act) + t.r - .3;
+    const aim = SKILLS[act].aim;
+    if (aim === 'leap') { if (d < 2 || d > SKILLS[act].range || !clear(run, h, t)) continue; }
+    else if (aim === 'self') { if (active(g, act, t)) continue; }
+    else if (aim === 'around' || aim === 'away') { if (!near(g, reach(g, act) - .3).some(m => sees(run, h, m))) continue; }
+    else if (aim === 'sparks') { const all = run.fields.filter(f => f.k === 'spark' && f.t > 5); if (all.length < 3 || !all.some(f => dist(f, t) < SKILLS[act].blast + t.r)) continue; }
+    else if (aim === 'shot' || aim === 'point') { if (d > reachable || !(aim === 'shot' ? flies(run, h, t, SKILLS[act].speed) : sees(run, h, t)) || (act === 'seeds' && run.fields.filter(f => f.k === 'spark' && f.t < f.life * .7 && dist(f, t) < 1.6).length >= 3)) continue; }
+    else if (d > reachable || !sees(run, h, t)) { walkTo(g, t, sees(run, h, t) ? 1.2 + t.r : .1); return; }
+    begin(g, act, t); return;
+  }
+  h.rule = -1; engage(g, choose(g, 'near', list));
+}
+const armsReach = (g, t) => kind(g).basic ? kind(g).basic.range + t.r - .3 : 1.4 + stats(g).reach + t.r;
+// An attack can have a preferred distance: 'max' keeps the target near the end of its reach, 'min' goes right up to it first.
+// It is a wish, not a condition: with no room to move, or while a retreat recovers, the hero attacks from where it is.
+function holdOff(g, r, t, d) {
+  const h = g.hero, k = SKILLS[r.a]; if (k && (!ready(g, r.a) || (k.el && immune(t, k.el)) || !['shot', 'point', 'around', undefined].includes(k.aim))) return false;
+  const far = k ? reach(g, r.a) + t.r - .3 : armsReach(g, t), close = 1.1 + t.r, see = sees(g.run, h, t);
+  // Where the target will be in half a second: `closing` is how fast it comes nearer by itself, below zero when it moves away.
+  const closing = ((h.x - t.x) * (t.x - t.px) + (h.y - t.y) * (t.y - t.py)) / (d || 1) * TPS, soon = d - closing * .5, own = stats(g).speed * slowed(g);
+  if (r.keep === 'min') return far > close + .6 && Math.min(d, soon) > close + .3 && walkTo(g, t, close); // one that comes by itself is met with the attack
+  if (d > far || !see || soon > far + .2) return walkTo(g, t, see ? Math.max(close, far - .6) : .1); // out of reach, or about to be
+  const room = Math.floor(Math.min(far, 8) - .4 - soon); if (far <= 3 || room < 2) return false;
+  if (cornered(g)) return breakOut(g);
+  return closing < own * .95 && retreat(g, Math.min(6, room), r.known); // whoever is faster can't be outwalked
+}
+// How far a skill or the plain attack reaches, in paces, gear included. Null for what needs no target.
+export function skillRange(g, id) { if (id === 'attack') return kind(g).basic?.range || 1.4 + stats(g).reach; const k = SKILLS[id]; return !k || k.passive || ['self', 'sparks'].includes(k.aim) ? null : Math.round(reach(g, id) * 10) / 10; }
+function engage(g, t) { const h = g.hero, thrown = kind(g).basic, see = thrown ? flies(g.run, h, t, thrown.speed) : sees(g.run, h, t), far = armsReach(g, t); h.tgt = t.id; if (see && dist(h, t) < far) basic(g, t); else walkTo(g, t, see ? far - .2 : .1); }
+function basic(g, t) { const h = g.hero; face(h, t); const len = duration(g, 'basic'); h.act = { id: 'basic', t: 0, len, at: Math.floor(len * .5), tgt: t.id }; emit(g, { k: 'cast', id: 'basic' }); }
+// A click on a wall or outside the map means the closest floor the hero can reach.
+function onFloor(run, p) {
+  if (p.x > 0 && p.y > 0 && p.x < SIZE && p.y < SIZE && steps(run, p) < 9999 && open(run, p.x, p.y, .05)) return p;
+  let best = null, least = 1e9; for (let c = 0; c < N; c++) if (run.flow[c] < 9999) { const x = c % SIZE + .5, y = (c / SIZE | 0) + .5, d = (x - p.x) ** 2 + (y - p.y) ** 2; if (d < least) { least = d; best = { x, y }; } } return best;
+}
+function manualWalk(g) {
+  const h = g.hero, i = g.input, v = stats(g).speed * slowed(g) / TPS; if (i.still) return false;
+  if (i.vx || i.vy) { const l = Math.sqrt(i.vx ** 2 + i.vy ** 2); h.fx = i.vx / l; h.fy = i.vy / l; h.moving = 3; move(g.run, h, h.fx * v, h.fy * v, .3); i.go = null; i.target = 0; return true; }
+  if (i.go) {
+    if (i.go !== i.gone) { i.go = i.gone = onFloor(g.run, i.go); i.stop = 0; } if (!i.go) return false;
+    const x = h.x, y = h.y; if (!walkTo(g, i.go, .15)) i.go = null; else if (Math.abs(h.x - x) + Math.abs(h.y - y) < v * .1) { if (++i.stop > 8) i.go = null; } else i.stop = 0; return true;
+  }
+  return false;
+}
+// A plain attack toward the pointer from where the hero stands.
+function swing(g) {
+  const h = g.hero, at = g.input.aim, thrown = kind(g).basic, t = thrown ? null : g.run.mons.filter(m => m.hp > 0 && dist(h, m) < armsReach(g, m)).sort((a, b) => at ? dist(a, at) - dist(b, at) : dist(a, h) - dist(b, h))[0];
+  const to = t || at || (thrown && nearest(g)); if (to) face(h, to); const len = duration(g, 'basic'); h.act = { id: 'basic', t: 0, len, at: Math.floor(len * .5), tgt: t?.id || 0 }; emit(g, { k: 'cast', id: 'basic' });
+}
+function manualHero(g) {
+  const h = g.hero, i = g.input, run = g.run; if (i.still) i.go = null;
+  if (i.dodge) {
+    i.dodge = false;
+    if (h.rollCd <= g.tick) {
+      if (i.vx || i.vy) { const l = Math.sqrt(i.vx ** 2 + i.vy ** 2); h.fx = i.vx / l; h.fy = i.vy / l; } else if (i.go) face(h, i.go);
+      h.roll = ROLL.ticks; h.rollV = ROLL.v; h.rollAt = g.tick; h.rollCd = g.tick + DODGE.every * TPS; h.act = null; emit(g, { k: 'dodge' });
+    }
+  }
+  if (h.roll > 0) return;
+  if (i.aid) { i.aid = false; if (!aid(g)) emit(g, { k: 'noaid' }); }
+  if (i.portal) { i.portal = false; if (!h.act && !openPortal(g)) emit(g, { k: 'no', id: 'portal' }); }
+  if (h.act?.id === 'portal') { if (((i.vx || i.vy) && !i.still) || i.go || i.cast || i.hold || i.target) h.act = null; else return; }
+  if (typeof i.target === 'string' && !h.act) { // a gate or the waypoint
+    const to = i.target === 'way' ? run.way : run.gates.find(o => 'gate' + o.to === i.target), near = i.target === 'way' ? 1.1 : .3;
+    if (!to || i.vx || i.vy || i.still) i.target = 0; else if (dist(h, to) <= near || !walkTo(g, to, near)) { i.target = 0; if (to === run.way) { face(h, to); emit(g, { k: 'talk', who: 'way' }); } else run.atGate = false; }
+    if (i.target) { if (!i.cast) return; i.target = 0; }
+  }
+  if (i.hold && !h.act && !i.cast) {
+    const t = run.mons.find(m => m.id === i.target && m.hp > 0);
+    if (i.hold !== 'attack' && ready(g, i.hold) && !(SKILLS[i.hold].aim === 'self' && active(g, i.hold))) i.cast = i.hold;
+    else if (i.still) { swing(g); return; }
+    // Holding the button after an enemy falls moves on to the next one by the pointer.
+    else if (!t && !i.go && !i.vx && !i.vy) i.target = run.mons.filter(m => m.hp > 0 && dist(m, i.aim || h) < 3 && sees(run, h, m)).sort((a, b) => dist(a, i.aim || h) - dist(b, i.aim || h))[0]?.id || 0;
+  }
+  if (i.cast === 'basic') { if (h.act) return; i.cast = null; if (i.still || !run.mons.some(m => m.id === i.target && m.hp > 0)) { swing(g); return; } }
+  if (i.cast && !(h.act && h.act.id !== 'basic')) {
+    const id = i.cast; i.cast = null;
+    if (!ready(g, id)) emit(g, { k: 'no', id });
+    else if (['self', 'around', 'sparks'].includes(SKILLS[id].aim)) { begin(g, id); return; }
+    else if (['shot', 'point', 'away'].includes(SKILLS[id].aim)) { 
+      const t = i.still && i.aim ? null : run.mons.find(m => m.id === i.target && m.hp > 0) || (i.aim ? null : nearest(g)), far = SKILLS[id].range;
+      if (t && SKILLS[id].aim !== 'away' && !i.still && !i.vx && !i.vy && (dist(h, t) > far + t.r || !sees(run, h, t))) { i.cast = id; h.act = null; if (walkTo(g, t, sees(run, h, t) ? far : .1)) return; i.cast = null; }
+      begin(g, id, t, t ? null : i.aim); return;
+    }
+    else {
+      const r = reach(g, id), picked = run.mons.find(m => m.id === i.target && m.hp > 0), from = i.aim || h, fits = m => dist(m, h) <= r + m.r - .1;
+      const t = picked && fits(picked) && !i.still ? picked : run.mons.filter(m => m.hp > 0 && fits(m)).sort((a, b) => dist(a, from) - dist(b, from))[0];
+      if (t) { begin(g, id, t); return; }
+      if (i.still) { begin(g, id, null, i.aim); return; }
+      // Out of reach: close in on the chosen target first and use the skill on arrival.
+      if (picked && !i.vx && !i.vy) { i.cast = id; h.act = null; walkTo(g, picked, r + picked.r - .3); return; }
+      emit(g, { k: 'no', id, far: 1 });
+    }
+  }
+  if (h.act) { if ((i.vx || i.vy) && !i.still && h.act.id === 'basic' && h.act.t < h.act.at) h.act = null; else return; }
+  if (manualWalk(g) || i.still) return;
+  const t = run.mons.find(m => m.id === i.target && m.hp > 0);
+  if (t) { if (!sees(run, h, t)) walkTo(g, t, .1); else if (dist(h, t) < armsReach(g, t)) basic(g, t); else walkTo(g, t, armsReach(g, t) - .2); }
+}
+// `ail`: the damage of an ailment itself, which can't cause another one.
+function hurt(g, n, el, src, marked, ail) {
+  if (g.hero.safe > 0) return;
+  if (g.ghost) { g.out.push({ k: 'hurt', n, el, src, marked }); return; }
+  const h = g.hero, s = stats(g);
+  if ((h.roll > 0 && !ail) || h.dead) return;
+  if (!ail) n = el === 'phys' ? Math.max(n * .4, n - s.cut) : n * (1 - s['r' + el] / 100);
+  if (marked) n *= 1 - s.slamRes / 100;
+  n *= guard(g, src);
+  if (h.hp < s.maxHp * s.stand.below / 100) n *= 1 - s.stand.less / 100;
+  n *= 1 - blessed(g, 'salt') / 100;
+  if (lit(g, 'shelter')) n *= 1 - LIGHTS.shelter / 100;
+  if (h.coat > 0) { const c = Math.min(h.coat, n); h.coat -= c; n -= c; }
+  if (!ail && n > 0) catchState(g, h, el, n, s['r' + el]);
+  if (KIND[src]) { const o = page(g, KIND[src]); o.taken += n; o.top = Math.max(o.top, n); }
+  h.hp -= n; g.run.log.taken += n; g.run.hurt.push([g.tick, src, el, n, marked ? 1 : 0]); if (g.run.hurt.length > 200) g.run.hurt.splice(0, 80);
+  emit(g, { k: 'ouch', x: h.x, y: h.y, n: Math.round(n), el });
+  if (marked) learnFrom(g, src, DODGE.byHand * DODGE.hit);
+  wear(g, TOWN.wear.taken);
+  if (h.act?.id === 'portal') { h.act.t = Math.max(0, h.act.t - h.act.len * TOWN.push * n / s.maxHp); emit(g, { k: 'pushed' }); }
+  if (h.hp <= 0) fall(g, src, marked);
+}
+
+// ---------- defeat ----------
+function fall(g, src, marked0) {
+  const h = g.hero, run = g.run, since = g.tick - 10 * TPS, by = {}, el = {}; let sum = 0, marked = 0;
+  for (const [t, who, e, n, m] of run.hurt) if (t >= since) { by[who] = (by[who] || 0) + n; el[e] = (el[e] || 0) + n; sum += n; if (m) marked += n; }
+  const ran = g.manual ? null : g.rules[h.rule] ? { i: h.rule, ...g.rules[h.rule] } : { i: -1 };
+  const top = Object.entries(el).sort((a, b) => b[1] - a[1])[0], boss = run.mons.find(m => m.kind === 'toll'), tips = [];
+  if (h.skillPts + h.attrPts > 0) tips.push(`Spend your ${h.skillPts + h.attrPts} unused points.`);
+  if (g.bag.some(i => i.hid)) tips.push('Reveal the unidentified items in your bag. One may be an upgrade.');
+  if (marked > sum * .35) tips.push(g.manual ? 'Much of the damage came from marked ground. Step off it before it fills, or dodge as it lands.' : 'Much of the damage came from marked ground. Take control and step out of it.');
+  if (top && top[0] !== 'phys' && top[1] > sum * .3) tips.push(`${Math.round(100 * top[1] / sum)}% of the damage was ${ELEMENTS[top[0]].toLowerCase()}. Your resistance is ${stats(g)['r' + top[0]]}%.`);
+  if (top && top[0] === 'phys' && marked <= sum * .35) tips.push('Most of the damage was physical. More defence or life would help, and so would ' + (h.cls === 'gale' ? 'Cloudcoat.' : 'Dread Shout.'));
+  const tough = [...new Set(run.mons.filter(m => m.hp > 0 && m.wake && immune(m, 'phys')).map(m => MONSTERS[m.kind].name))];
+  if (tough.length && h.cls === 'reaver' && !h.skills.brand && !h.skills.stomp) tips.unshift(`${tough[0]}s are immune to physical damage. Learn Ember Brand or Thunder Stomp and give it a rule.`);
+  if (h.lvl < ZONES[run.z].lvl + 1) tips.push(`Enemies here are level ${ZONES[run.z].lvl}. Gain a level or two in an easier zone.`);
+  g.report = { zone: run.z, src, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => [k, Math.round(100 * n / sum)]), tips: tips.slice(0, 3), boss: boss ? Math.max(1, Math.round(100 * boss.hp / boss.max)) : 0, tick: g.tick, manual: g.manual, rule: ran };
+  if (marked0 && !g.manual) { const was = dodgeChance(g, src); learnFrom(g, src, DODGE.fall); g.report.lesson = [src, was, dodgeChance(g, src)]; }
+  if (KIND[src]) { page(g, KIND[src]).deaths++; for (const k of run.mons.filter(m => m.name === src && m.hp > 0 && m.mods?.length).sort((a, b) => dist(a, h) - dist(b, h))[0]?.mods || []) (g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }).falls++; } if (boss) study(g, 'toll', LORE.fall);
+  wear(g, TOWN.wear.fall); record(g, true);
+  h.dead = 3 * TPS; h.act = null; h.hp = 0; g.deaths++; g.losses++;
+  emit(g, { k: 'fall' });
+}
+function afterFall(g) {
+  // With the other player still standing, a fallen hero gets up at the entrance. Against the boss it has to wait.
+  if (mateStands(g)) { const h = g.hero, s = stats(g), o = g.run.rooms[0]; if (ZONES[g.run.z].boss) { h.dead = TPS; return; } g.losses = 0; h.x = h.px = o.x + .5; h.y = h.py = o.y + .5; h.hp = s.maxHp; h.sp = s.maxSp; h.act = null; joinRun(g); return; }
+  if (g.guest) { g.hero.dead = TPS; return; } // the host starts the zone again
+  leaveLoot(g); g.run = null;
+  if (g.manual) { g.losses = 0; return; } // the player decides what to do next
+  fallBack(g);
+}
+// Two losses in a row send the hero to the next zone of its route, or back one zone until it has gained a level.
+function fallBack(g) {
+  if (g.losses >= 2 && g.policy === 'route' && g.route.length > 1) { g.losses = 0; g.zone = nextOnRoute(g); return; }
+  if (g.losses >= 2 && g.zone > 0 && g.policy === 'advance') { g.retryAt = g.hero.lvl + 1; g.zone--; g.losses = 0; }
+}
+
+// ---------- monsters ----------
+const AURA = 6;
+// Whether a living leader of the same pack is close enough to help.
+const under = (g, m, a) => g.run.mons.some(l => l.aura === a && l.grp === m.grp && l.hp > 0 && dist(l, m) < AURA);
+function auraStep(g, m) {
+  const h = g.hero, d = dist(m, h);
+  if (m.aura === 'chill' && d < 5) { h.chill = 4; if (g.ghost && g.tick % 4 === 0) g.out.push({ k: 'chill', n: 6 }); }
+  if (m.aura === 'burn' && d < 2.8 && g.tick % 10 === 0) hurt(g, m.dmg * .22, 'fire', `${m.name}'s aura`);
+  if (m.aura === 'mend' && g.tick % 20 === 0) for (const o of g.run.mons) if (o !== m && o.hp > 0 && o.grp === m.grp && dist(o, m) < AURA) o.hp = Math.min(o.max, o.hp + o.max * .04);
+}
+function wakePack(g, m) { if (m.wake) return; m.back = null; if (isElite(m) && g.run.z != null) (g.host || g).elites[g.run.z] = 1; if (m.grp === 60) { const n = g.run.mons.find(o => o.named); if (n && !n.met) { n.met = 1; ((g.host || g).met[n.named] ||= [0, 0])[0]++; emit(g, { k: 'named', name: n.name }); } } for (const o of g.run.mons) if (o.grp === m.grp && dist(o, m) < 12) { o.wake = true; o.lost = 0; o.back = null; } }
+// The way home, tile by tile. Worked out once, when a monster turns back.
+function wayHome(run, m) {
+  const goal = (m.home.y | 0) * SIZE + (m.home.x | 0), from = (m.y | 0) * SIZE + (m.x | 0), prev = new Int32Array(N).fill(-1), q = [goal]; prev[goal] = goal;
+  for (let i = 0; i < q.length && prev[from] < 0; i++) for (const n of [q[i] + 1, q[i] - 1, q[i] + SIZE, q[i] - SIZE]) if (run.grid[n] && prev[n] < 0) { prev[n] = q[i]; q.push(n); }
+  const path = []; for (let c = from; prev[c] >= 0 && c !== goal; c = prev[c]) path.push(prev[c]); return path;
+}
+function giveUp(g, m) { m.wake = false; m.act = null; m.lost = 0; m.back = wayHome(g.run, m); emit(g, { k: 'giveup', x: m.x, y: m.y }); }
+// Whether an enemy was hit moments ago. A sore one doesn't heal, and follows further before it turns back.
+const sore = (g, m) => m.hitAt > 0 && g.tick - m.hitAt < CHASE.sore * TPS;
+function goHome(g, m) {
+  if (!sore(g, m)) m.hp = Math.min(m.max, m.hp + m.max * CHASE.heal / TPS); if (m.stun > 0) { m.stun--; return; }
+  const c = m.back[0]; if (c === undefined) { m.back = null; return; }
+  const dx = c % SIZE + .5 - m.x, dy = (c / SIZE | 0) + .5 - m.y, l = Math.sqrt(dx * dx + dy * dy); if (l < .15) { m.back.shift(); return; }
+  const v = Math.min(l, m.spd * CHASE.back / TPS); m.fx = dx / l; m.fy = dy / l; m.moving = 3; m.x += dx / l * v; m.y += dy / l * v;
+}
+// Shooters give ground when the hero gets close, which can lead a chase into the next pack.
+function backOff(g, m) {
+  const h = m.on ? g.run.ally : g.hero, run = g.run, d = dist(m, h) || 1, v = m.spd * .9 * (under(g, m, 'haste') ? 1.35 : 1) / TPS * legs(m), bx = (m.x - h.x) / d, by = (m.y - h.y) / d;
+  for (const q of [0, .8, -.8, 1.5, -1.5]) { const c = 1 - q * q * .4, x = bx * c - by * q, y = by * c + bx * q, l = Math.sqrt(x * x + y * y) || 1; if (open(run, m.x + x / l * .5, m.y + y / l * .5, .28)) { m.fx = x / l; m.fy = y / l; m.moving = 3; m.off = g.tick; move(run, m, x / l * v, y / l * v, .28); return true; } }
+  return false;
+}
+function monHit(g, m, mult = 1) {
+  if (g.ghost) { g.out.push({ k: 'blow', id: m.id, on: m.on ? 1 : 0, mult }); if (has(m, 'leech')) m.hp = Math.min(m.max, m.hp + m.max * MODS.leech.heal / 2 * has(m, 'leech')); return; } // that player's own game knows its armour
+  if (m.on) { hurtAlly(g, power1(g, m) * mult, MONSTERS[m.kind].el, m); return; }
+  const h = g.hero, s = stats(g), def = s.def * (1 + (roared(g).def + crowdDef(g)) / 100);
+  if (rnd(g.rng.fight) > hitChance(monRating(m.lvl), m.lvl, def, h.lvl)) { emit(g, { k: 'block', x: h.x, y: h.y }); return; }
+  const prick = s.thorns + (lit(g, 'nettles') ? F.monLife(m.lvl) * LIGHTS.nettles / 100 : 0);
+  if (prick) { const n = Math.min(m.hp, prick); m.hp -= n; g.run.log.dealt += n; if (m.hp <= 0) { die(g, m); return; } }
+  if (rnd(g.rng.fight) * 100 < s.block) { emit(g, { k: 'block', x: h.x, y: h.y }); return; }
+  if (h.coat > 0) { soak(g, m, 5); m.slow = Math.max(m.slow, 2 * TPS); }
+  hurt(g, power1(g, m) * mult, MONSTERS[m.kind].el, m.name);
+  if (MONSTERS[m.kind].chill) { put(g, h, 'cold', 0, s.rcold); h.chill = Math.max(h.chill, MONSTERS[m.kind].chill * TPS * (1 - s.rcold / 100)); }
+  if (has(m, 'burning')) hurt(g, power1(g, m) * MODS.burning.hit * has(m, 'burning'), 'fire', m.name);
+  if (has(m, 'frost')) { h.burn = 0; h.chill = Math.max(h.chill, MODS.frost.chill * has(m, 'frost') * TPS * (1 - s.rcold / 100)); }
+  if (has(m, 'leech')) { m.hp = Math.min(m.max, m.hp + m.max * MODS.leech.heal * has(m, 'leech')); h.sp = Math.max(0, h.sp - MODS.leech.spirit * has(m, 'leech')); }
+}
+function power1(g, m) { return m.dmg * (.8 + rnd(g.rng.fight) * .4) * (m.weak > 0 ? 1 - m.weakBy / 100 : 1) * (under(g, m, 'might') ? 1.35 : 1); }
+function chase(g, m, stop) {
+  const h = m.on ? g.run.ally : g.hero, run = g.run, d = dist(m, h); if (d <= stop) return;
+  let dx = h.x - m.x, dy = h.y - m.y;
+  if (d > 1 && !clear(run, m, h)) { const c = stepDown(run, (m.y | 0) * SIZE + (m.x | 0)); dx = c % SIZE + .5 - m.x; dy = (c / SIZE | 0) + .5 - m.y; }
+  const l = Math.sqrt(dx * dx + dy * dy) || 1, v = m.spd * (under(g, m, 'haste') ? 1.35 : 1) / TPS * legs(m);
+  m.fx = dx / l; m.fy = dy / l; m.moving = 3; move(run, m, dx / l * v, dy / l * v, .28);
+}
+// A blow marked on the ground threatens both players, so each gets a copy.
+function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, ...o }; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else p.run.marks.push({ ...k }); }
+// Everyone playing in this zone, seen from either player's side.
+const party = g => { const o = g.host || g; return o.mates ? [o, ...o.mates] : [o]; };
+const tell = (g, e) => { for (const p of g.mates || []) p.out.push(e); };
+const scare = (m, i, n) => { (m.threat ||= [])[i] = (m.threat[i] || 0) + 6 * n / m.max; };
+function shoot(g, m, vx, vy, spd, dmg, el, tell) { const s = { tell, x: m.x, y: m.y, px: m.x, py: m.y, vx: vx * spd / TPS, vy: vy * spd / TPS, dmg, el, life: Math.round(11 / spd * TPS), src: m.name }; if (g.ghost) g.out.push({ k: 'shot', s }); else g.run.shots.push(s); }
+function monster(g, m) {
+  const h = g.hero, run = g.run, t = MONSTERS[m.kind];
+  m.px = m.x; m.py = m.y; if (m.moving) m.moving--;
+  if (m.back) { goHome(g, m); if (m.back && dist(m, m.home) > 6) return; }
+  if (!m.wake) { if (steps(run, m) < 8 && dist(m, h) < 7 && sees(run, m, h)) wakePack(g, m); else return; }
+  if (m.aura && !h.dead) auraStep(g, m);
+  if (h.dead) return;
+  if (m.tag > 0) m.tag--;
+  const p = prey(g, m);
+  if (m.push) { move(run, m, m.push.x, m.push.y, .28); if (--m.push.t <= 0) m.push = null; return; }
+  if (m.slow > 0) m.slow--; if (m.weak > 0) m.weak--; if (m.cd > 0 && !(m.chill > 0 && g.tick % STATES.cold.beat === 0)) m.cd--;
+  if (m.stun > 0) { m.stun--; return; }
+  const d = dist(m, p);
+  if (t.ai !== 'boss' && m.grp !== 99) {
+    if (dist(m, m.home) > CHASE.far * (sore(g, m) ? CHASE.angry : 1) && !m.act) { giveUp(g, m); return; }
+    if (d > CHASE.sight) { if (++m.lost > CHASE.patience * TPS) { giveUp(g, m); return; } } else m.lost = 0;
+  }
+  if (m.power) special(g, m, d);
+  if (has(m, 'bell') && d < 9 && !(m.stun > 0) && (m.toll = (m.toll ?? MODS.bell.every * TPS * (m.minion ? .3 + rnd(g.rng.fight) * 2 : .4)) - 1) <= 0) { const h = m.on ? g.run.ally : g.hero, b = MODS.bell; m.toll = b.every * TPS * (m.minion ? 2.2 : 1); mark(g, m, { x: h.x, y: h.y, r: b.r * (m.minion ? .7 : 1), wait: Math.round(b.wait * TPS), dmg: power1(g, m) * b.dmg * has(m, 'bell'), src: b.name }); emit(g, { k: 'ring1', x: m.x, y: m.y }); }
+  if (t.ai === 'boss') return boss(g, m, d);
+  if (m.act) {
+    if (++m.act.t < m.act.at) return;
+    if (t.ai === 'melee') { if (d < .95 + m.r) monHit(g, m); }
+    else if (t.ai === 'ranged') { const a = Math.atan2(p.y - m.y, p.x - m.x), dmg = power1(g, m); for (const q of m.aura ? [-.3, 0, .3] : [0]) shoot(g, m, Math.cos(a + q), Math.sin(a + q), t.shot, dmg, t.el, SHOTS[m.kind]); }
+    m.act = null; return;
+  }
+  if (t.ai === 'melee') { if (d < .85 + m.r) { if (m.cd <= 0) { m.act = { t: 0, at: 8 }; m.cd = 26; m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } } else chase(g, m, .7 + m.r); }
+  else if (t.ai === 'ranged') { if (d < 6.5 && sees(run, m, p)) { if (m.cd <= 0) { m.act = { t: 0, at: 10 }; m.cd = 42; m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } else if (d < 3.2 && m.cd < 34) backOff(g, m); } else chase(g, m, 5); }
+  else if (t.ai === 'pool') { if (d < 6 && sees(run, m, p)) { if (m.cd <= 0) { mark(g, m, { x: p.x, y: p.y, r: 1.2, wait: 16, stay: 60, dmg: power1(g, m) * .32, el: 'blight', tell: 'witch-pool' }); if (m.power === 'pools') for (const q of [2.1, 4.2]) mark(g, m, { x: p.x + Math.cos(q + g.tick) * 2, y: p.y + Math.sin(q + g.tick) * 2, r: 1.2, wait: 22, stay: 60, dmg: power1(g, m) * .32, el: 'blight' }); m.cd = 90; m.act = { t: 0, at: 12 }; } else if (d < 3) backOff(g, m); } else chase(g, m, 5); }
+  else if (t.ai === 'slam') { if (d < 1.9) { if (m.cd <= 0) { m.cd = 60; m.act = { t: 0, at: 20 }; m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; mark(g, m, { x: m.x + m.fx * 1.2, y: m.y + m.fy * 1.2, r: 1.5, wait: 20, dmg: power1(g, m), el: 'phys', own: m.id, tell: 'brute-slam' }); } } else chase(g, m, 1.4); }
+}
+// What the named ones can do besides fighting.
+function special(g, m, d) {
+  if (m.power === 'slip' && d < 4 && m.hp < m.max * (1 - .25 * (m.slips + 1))) {
+    m.slips++; const run = g.run, h = g.hero; for (let i = 0; i < 30; i++) { const a = rnd(g.rng.fight) * 6.28, x = m.x + Math.cos(a) * 5, y = m.y + Math.sin(a) * 5; if (x > 1 && y > 1 && x < SIZE - 1 && y < SIZE - 1 && open(run, x, y, .3) && steps(run, { x, y }) < 20 && dist({ x, y }, h) > 4) { emit(g, { k: 'slip', x: m.x, y: m.y }); m.x = m.px = x; m.y = m.py = y; m.act = null; break; } }
+  }
+  if (m.power === 'flare' && (m.flare = (m.flare || 60) - 1) <= 0) { m.flare = 100; for (let i = 0; i < 10; i++) shoot(g, m, Math.cos(i * .628), Math.sin(i * .628), 5, power1(g, m) * .7, 'fire'); emit(g, { k: 'land', x: m.x, y: m.y, r: 1.5 }); }
+}
+// ---------- chests and shrines ----------
+export const blessed = (g, id) => g.hero.bless?.id === id && g.hero.bless.t > 0 ? SHRINES[id].n : 0;
+function visitStep(g) {
+  const h = g.hero, run = g.run; if (h.bless && --h.bless.t <= 0) h.bless = null;
+  for (const t of run.things) if (!t.used && dist(t, h) < CHEST.reach) {
+    t.used = true; const r = g.rng.loot;
+    if (t.k === 'shrine') { const d = SHRINES[t.kind]; if (t.kind === 'bell') { const s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; if (run.ally && !run.ally.dead) run.ally.hp = run.ally.max; } else h.bless = { id: t.kind, t: d.sec * TPS }; emit(g, { k: 'shrine', id: t.kind, x: t.x, y: t.y }); continue; }
+    const lvl = ZONES[run.z].lvl + g.peril - 1, better = (1 + stats(g).find / 100) * CHEST.luck; run.log.chests = (run.log.chests || 0) + 1;
+    for (let i = int(r, ...CHEST.items); i > 0; i--) { const x = rnd(r), rar = x < better * DROPS.unique ? 3 : x < better * (DROPS.unique + DROPS.rare) ? 2 : x < .75 ? 1 : 0; drop(g, { x: t.x + rnd(r) - .5, y: t.y + rnd(r) - .5 }, makeItem(g, lvl, rar)); }
+    run.log.gold += coin(g, Math.round(CHEST.gold * (1 + lvl * .5) * (1 + rnd(r)))); if (rnd(r) < CHEST.flask) run.items.push({ x: t.x, y: t.y + .4, flask: 1, t: 0 }); emit(g, { k: 'chest', x: t.x, y: t.y });
+  }
+}
+// The nearest unused one, no further than n steps.
+function sight(g, n, k) { let b = null, bd = n + 1; for (const t of g.run.things) if (!t.used && (!k || t.k === k)) { const d = steps(g.run, t); if (d < bd) { bd = d; b = t; } } return b; }
+// Old Toll: slam, a ringing wave, falling bells and a charge, all marked before they land.
+function boss(g, m, d) {
+  const hero = g.hero, h = m.on ? g.run.ally : hero, run = g.run;
+  const part = m.hp / m.max, want = part < .33 ? 2 : part < .66 ? 1 : 0;
+  if (m.phase < want) { m.phase = want; for (let i = 0; i < 4; i++) { const a = i * 1.57 + .4; const o = spawn(g, 'drowned', m.x + (i % 2 ? 3 : -3), m.y + (i < 2 ? 3 : -3), m.lvl - 3, 99); o.wake = true; run.left++; } emit(g, { k: 'call' }); }
+  if (m.act) {
+    const a = m.act; a.t++;
+    if (a.k === 'charge' && a.t > 16) {
+      const v = 13 / TPS; if (!move(run, m, a.x * v, a.y * v, .6)) a.t = 99;
+      if (!g.manual && !a.hit) { notice(g, 'Charge', a); const side = (hero.x - m.x) * -a.y + (hero.y - m.y) * a.x, q = side < 0 ? -1 : 1; if (a.late <= 0 && dist(m, hero) < 3) autoRoll(g, -a.y * q, a.x * q); }
+      const al = run.ally; if (al && !al.dead && !a.hitA && dist(m, al) < 1.35) { a.hitA = 1; hurtAlly(g, power1(g, m) * 1.1, 'phys', m, 1); }
+      if (dist(m, hero) < 2.6) { a.near = 1; if (dist(m, hero) < 1.8 && late(g)) a.tight = true; }
+      if (!a.hit && dist(m, hero) < 1.35) { if (hero.roll <= 0) a.struck = 1; a.hit = 1; hurt(g, power1(g, m) * 1.1, 'phys', 'Charge', 1); }
+    }
+    if (a.t >= a.at) { if (a.near) judge(g, 'Charge', a.struck, true, !!a.tight, a.ace && a.tight); m.act = null; } return;
+  }
+  if (m.cd <= 0) {
+    const roll = rnd(g.rng.fight), l = d || 1, x = (h.x - m.x) / l, y = (h.y - m.y) / l; m.fx = x; m.fy = y;
+    m.cd = 34 - m.phase * 7;
+    if (d > 4.5 && roll < .5) { m.act = { k: 'charge', t: 0, at: 34, x, y }; mark(g, m, { kind: 'line', x: m.x, y: m.y, dx: x, dy: y, len: 11, r: .9, wait: 16, dmg: 0 }); }
+    else if (roll < .42 && d < 3) { m.act = { k: 'slam', t: 0, at: 22 }; mark(g, m, { x: m.x + x * 1.5, y: m.y + y * 1.5, r: 2, wait: 20, dmg: power1(g, m) * 1.25, name: 'Hammer slam', tell: 'toll-slam' }); }
+    else if (roll < .7) { m.act = { k: 'ring', t: 0, at: 26 }; mark(g, m, { kind: 'ring', x: m.x, y: m.y, r: 0, max: 7.5, wait: 18, dmg: power1(g, m) * .85, el: 'storm', name: 'Ringing wave', tell: 'toll-ring' }); emit(g, { k: 'bell' }); }
+    else { m.act = { k: 'bells', t: 0, at: 18 }; for (let i = 0; i < 3 + m.phase; i++) mark(g, m, { x: h.x + (i ? rnd(g.rng.fight) * 6 - 3 : 0), y: h.y + (i ? rnd(g.rng.fight) * 6 - 3 : 0), r: 1.25, wait: 22 + i * 4, dmg: power1(g, m) * .9, name: 'Falling bell', bell: 1, tell: 'toll-bells' }); }
+  } else chase(g, m, 1.7);
+}
+// ---------- learning to dodge ----------
+// Every attack marked on the ground has its own lesson. Dying to it teaches most, then a perfect dodge by hand. Being hit hardly teaches anything.
+// The hero sees it coming 3 of 20 moments early at first and never more than 14, so some always land.
+function headStart(g, src) { return DODGE.first + (DODGE.most - DODGE.first) * (1 - Math.exp(-(g.lessons[src] || 0) / DODGE.lessons)); }
+// How likely the automatic hero dodges an attack perfectly, in percent. Part of the dodges it makes anyway, never more than DODGE.ace.
+export const aceChance = (g, src) => DODGE.ace * (headStart(g, src) - DODGE.first) / (DODGE.most - DODGE.first);
+// One throw decides how early the hero sees a blow coming, and at its low end whether the dodge is perfect.
+function notice(g, src, o) { if (o.late != null) return; const n = rnd(g.rng.fight); o.late = n * 20 - headStart(g, src); o.ace = n * 100 < aceChance(g, src); }
+export const dodgeChance = (g, src) => Math.round(headStart(g, src) * 5);
+// Every attack that could be dodged counts, whoever is in control. A player's clean dodge teaches the automatic hero too.
+const late = g => g.tick - (g.hero.rollAt ?? -99) <= DODGE.window * TPS;
+function judge(g, src, hit, marked = true, tight, ace) { if (g.ghost) return; const l = g.run.log; l.faced++; if (KIND[src]) page(g, KIND[src]).faced++; if (!hit) { l.dodged++; if (KIND[src]) page(g, KIND[src]).dodged++; if (marked && !g.manual) { if (ace && late(g)) perfect(g, src); } else if (marked) { if (tight ?? late(g)) perfect(g, src); else teach(g, src, DODGE.byHand * DODGE.plain); } } }
+// A clean dodge, by hand or by a practised automatic hero. `was` and `now` are the hero's own chance to dodge this attack, in percent.
+function perfect(g, src) {
+  const chance = () => Math.round(headStart(g, src) * 50) / 10, was = chance(), h = g.hero; teach(g, src, DODGE.byHand * (g.manual ? 1 : DODGE.byRules)); g.run.log.perfect = (g.run.log.perfect || 0) + 1; if (KIND[src]) page(g, KIND[src]).perfect++; const now = chance(), same = g.ev?.find(e => e.k === 'perfect' && e.src === src);
+  if (same) same.now = now; else emit(g, { k: 'perfect', x: h.x, y: h.y, src, was, now, most: now >= DODGE.most * 5 - .1, ...reward(g) });
+}
+// What a perfect dodge gives, once for each roll: part of the wait for the next one, and what the gear adds.
+function reward(g) {
+  const h = g.hero, s = stats(g); if (h.paid === h.rollAt) return null; h.paid = h.rollAt;
+  const back = Math.min(DODGE.mostBack, DODGE.back + s.aceCd / 100), life = Math.min(s.maxHp - h.hp, ill(h) * s.maxHp * s.aceLife / 100), spirit = Math.min(s.maxSp - h.sp, s.aceSp);
+  h.rollCd = Math.max(g.tick, h.rollCd - Math.round(DODGE.every * TPS * back)); h.hp += life; h.sp += spirit; if (s.aceDmg) h.keen = DODGE.boost * TPS;
+  return { back, life: Math.round(life), spirit: Math.round(spirit), dmg: s.aceDmg };
+}
+// Lessons remember for the zone's report where the hero started and whether they came by hand or by the rules.
+function teach(g, src, n) {
+  const from = headStart(g, src), log = g.run?.log; g.lessons[src] = (g.lessons[src] || 0) + n; if (!log) return;
+  const by = g.manual ? 'hand' : 'rules', all = log.taught ||= [], t = all.find(o => o.src === src && o.by === by); if (t) t.gain += headStart(g, src) - from; else all.push({ src, by, from, gain: headStart(g, src) - from });
+}
+function learnFrom(g, src, n) { if (!g.manual) teach(g, src, n); }
+function autoRoll(g, x, y) {
+  const h = g.hero; if (h.roll > 0 || h.rollCd > g.tick) return false;
+  const d = Math.sqrt(x * x + y * y) || 1; h.fx = x / d; h.fy = y / d; h.roll = ROLL.ticks; h.rollV = ROLL.v; h.rollAt = g.tick; h.rollCd = g.tick + DODGE.every * TPS; h.act = null; emit(g, { k: 'dodge' }); return true;
+}
+// ---------- rolls set by a rule ----------
+const SHOTS = { cinder: 'cinder-fire', thorn: 'thorn-arrow', wisp: 'wisp-spark' }, CLAWS = { husk: 'husk-claw', gnaw: 'gnaw-bite', drowned: 'drowned-claw', ember: 'ember-bite' };
+const tellOf = r => [r, ...(r.more || [])].find(c => c.c === 'tell' && !c.not);
+// One throw for each attack decides whether the hero sees it coming, so a rule never makes it safe. Practice in dodging that attack helps up to the usual limit.
+function noticed(g, id, o) { o.seen ??= rnd(g.rng.fight) * 100 < Math.max(LORE.react, dodgeChance(g, TELLS[id].src || MONSTERS[TELLS[id].kind].name)); return o.seen; }
+// The first attack of this sort that would reach the hero, where it comes from and how many moments are left. Only for kinds the player has mastered.
+function coming(g, id) {
+  const def = TELLS[id], h = g.hero, run = g.run; if (!def || !mastered(g, def.kind)) return null;
+  let b = null; const add = (o, x, y, left, how) => { if (left > 0 && (!b || left < b.left) && noticed(g, id, o)) b = { x, y, left, ...how }; };
+  for (const k of run.marks) if (k.tell === id) { const d = dist(k, h); if (k.kind === 'ring') { if (k.t > k.wait && !k.hit && d > k.r) add(k, k.x, k.y, (d - k.r) / (7 / TPS), { wave: 1 }); } else if (d < k.r + .2) add(k, k.x, k.y, k.wait - k.t); }
+  for (const s of run.shots) if (s.tell === id && !s.own) { const v = Math.hypot(s.vx, s.vy), dx = h.x - s.x, dy = h.y - s.y, along = (dx * s.vx + dy * s.vy) / v; if (along > 0 && Math.abs(dx * s.vy - dy * s.vx) / v < .5) add(s, s.x, s.y, Math.max(1, (along - .5) / v)); }
+  for (const m of run.mons) if (m.kind === def.kind && m.hp > 0 && m.act && !(m.stun > 0)) { const d = dist(m, h); if (CLAWS[m.kind] === id) { if (!m.on && d < .95 + m.r) add(m.act, m.x, m.y, m.act.at - m.act.t); } else if (id === 'toll-charge' && m.act.k === 'charge' && !m.act.hit) { const along = (h.x - m.x) * m.act.x + (h.y - m.y) * m.act.y, side = Math.abs((h.x - m.x) * m.act.y - (h.y - m.y) * m.act.x); if (along > 0 && side < 1.35) add(m.act, m.x, m.y, Math.max(0, 16 - m.act.t) + Math.max(1, (along - 1.35) / (13 / TPS)), { line: Math.atan2(m.act.y, m.act.x) }); } }
+  return b;
+}
+// A rule that waits for an attack acts at once, whatever the hero is doing, as late as still works. It shares the wait between rolls with every other roll.
+function answer(g) {
+  const h = g.hero; if (h.dead || h.roll > 0 || h.rollCd > g.tick || g.town) return;
+  let list; for (const [i, r] of g.rules.entries()) {
+    const c = r.a === 'roll' && finished(r) && tellOf(r), at = c && coming(g, c.el); if (!at || at.left > 5) continue;
+    list ||= foes(g); const t = choose(g, r.t, fits(g, r, list)); if (applies(g, r, t, near(g, 3).filter(m => m.wake && sees(g.run, h, m)).length) && rollBy(g, r, at)) { h.rule = i; return; }
+  }
+}
+// Rolls away from a spot, past it or up to it, bending around walls. Away from a charge is out of its line, and a wave can only be escaped by rolling into it. Past somebody only where the roll ends behind them, otherwise away.
+function rollBy(g, r, p) {
+  const h = g.hero, run = g.run; if (h.roll > 0 || h.rollCd > g.tick) return false;
+  const to = p || { x: h.x + h.fx, y: h.y + h.fy }, d = dist(h, to) || .01, body = p?.r || .4, full = ROLL.ticks * ROLL.v, past = r.dir === 'through' && d + body + ROLL.gap <= full, up = r.dir === 'toward' && !p?.wave, side = p?.line != null && !past && !up, facing = Math.atan2(to.y - h.y, to.x - h.x), base = side ? p.line + ((h.x - to.x) * -Math.sin(p.line) + (h.y - to.y) * Math.cos(p.line) < 0 ? -1 : 1) * Math.PI / 2 : facing + (past || up || p?.wave ? 0 : Math.PI);
+  const far = up ? Math.min(full, d - body - .5) : full; if (far < .5) return false; const v = far / ROLL.ticks;
+  for (const turn of [0, .3, -.3, .6, -.6, .9, -.9, 1.25, -1.25, 1.57, -1.57]) {
+    const x = Math.cos(base + turn), y = Math.sin(base + turn), q = { x: h.x, y: h.y }; let free = true;
+    for (let k = 0; k < ROLL.ticks && free; k++) { q.x += x * v; q.y += y * v; free = open(run, q.x, q.y, .3); }
+    if (free && autoRoll(g, x, y)) { h.rollV = v; run.backTo = null; return true; }
+  }
+  return false;
+}
+function hazards(g) {
+  const run = g.run, h = g.hero;
+  const al = run.ally && !run.ally.dead ? run.ally : null;
+  for (const k of run.marks) {
+    k.t++; const src = k.name || k.src;
+    if (k.own && k.t < k.wait) { const m = run.mons.find(x => x.id === k.own); if (!m || m.hp <= 0 || m.stun > 0) { k.gone = 1; continue; } }
+    if (k.kind === 'line') { if (k.t > k.wait) k.gone = 1; continue; }
+    if (k.kind === 'ring') {
+      if (k.t <= k.wait) continue;
+      const was = k.r; k.r += 7 / TPS; const d = dist(k, h);
+      if (al && !k.hitA && dist(k, al) < k.r + .25 && dist(k, al) >= was - .25) { k.hitA = 1; hurtAlly(g, k.dmg, k.el, null, 1); }
+      if (d >= was - .25 && d < k.r + .25 && !k.hit) { judge(g, src, h.roll <= 0, true, undefined, k.ace); if (h.roll <= 0) hurt(g, k.dmg, k.el, src, 1); k.hit = 1; }
+      if (k.r > k.max) k.gone = 1; continue;
+    }
+    if (k.t < k.wait && dist(k, h) < k.r + .2) k.near = 1;
+    if (k.t === k.wait) { emit(g, { k: 'land', x: k.x, y: k.y, r: k.r }); if (k.near || dist(k, h) < k.r + .2) judge(g, src, dist(k, h) < k.r + .2 && h.roll <= 0, !k.stay, undefined, k.ace); if (!k.stay && dist(k, h) < k.r + .2) hurt(g, k.dmg, k.el, src, 1); }
+    if (al && dist(k, al) < k.r + .2 && (k.stay ? k.t > k.wait && k.t % 10 === 0 : k.t === k.wait)) hurtAlly(g, k.dmg, k.el, null, 1);
+    if (k.stay && k.t > k.wait && k.t % 10 === 0 && dist(k, h) < k.r) hurt(g, k.dmg, k.el, src, 1);
+    if (k.t >= k.wait + (k.stay || 0)) k.gone = 1;
+  }
+  if (run.marks.some(k => k.gone)) run.marks = run.marks.filter(k => !k.gone);
+  if (!g.manual) answer(g);
+  // The automatic hero notices each blow a little early or too late. Practice moves that moment forward.
+  if (!g.manual) for (const k of run.marks) {
+    if (k.kind === 'line' || k.stay) continue;
+    const d = dist(k, h), src = k.name || k.src; notice(g, src, k);
+    if (k.kind === 'ring' ? k.t <= k.wait || k.hit || d < k.r : d > k.r + .2) continue;
+    const left = k.kind === 'ring' ? (d - k.r) / (7 / TPS) : k.wait - k.t;
+    if (k.late <= 0 && left <= (k.ace ? DODGE.window * TPS - 1 : Math.min(5, 1 - k.late)) && left > 0 && autoRoll(g, h.x - k.x, h.y - k.y)) break;
+  }
+  for (const s of run.shots) {
+    s.px = s.x; s.py = s.y; s.x += s.vx; s.y += s.vy; s.life--;
+    const m = s.own && run.mons.find(m => m.hp > 0 && dist(s, m) < m.r + .3); // before the walls, so a body half behind a corner can be hit
+    if (!m && solid(run, s.x, s.y)) s.life = 0;
+    else if (s.own) { if (m) { if (s.v) zap(g, m, s.how, s.v); else strike(g, m, s.own, s.how || 'hurl', s.el); s.life = 0; } }
+    else if (al && !al.dead && dist(s, al) < .5) { hurtAlly(g, s.dmg, s.el, null); s.life = 0; }
+    else if (dist(s, h) < .5 && h.roll <= 0) { judge(g, s.src, true, false); s.near = 0; if (rnd(g.rng.fight) * 100 < stats(g).block) emit(g, { k: 'block', x: h.x, y: h.y }); else hurt(g, s.dmg, s.el, s.src); s.life = 0; }
+  }
+  for (const s of run.shots) if (!s.own) { if (s.life > 0 && dist(s, h) < 1.1) s.near = 1; else if (s.near) { s.near = 0; judge(g, s.src, false, false); } }
+  if (run.shots.some(s => s.life <= 0)) run.shots = run.shots.filter(s => s.life > 0);
+}
+// ---------- what the player knows about enemies ----------
+const loreSteps = kind => kind === 'toll' ? LORE.few : LORE.steps;
+export const knows = (g, kind, fact) => (g.know[kind] || 0) >= loreSteps(kind)[fact];
+export const mastered = (g, kind) => knows(g, kind, 'tells');
+// Everybody's name leads to a kind, so blows and defeats can be counted by the name of what caused them.
+const KIND = Object.fromEntries([...Object.entries(MONSTERS).map(([k, t]) => [t.name, k]), ...LEADERS.map(l => [l.name, l.kind]), ...NAMED.map(n => [n.name, n.kind]), ...Object.values(TELLS).filter(t => t.src).map(t => [t.src, t.kind])]);
+const page = (g, kind) => g.book[kind] ||= { kills: 0, hand: 0, champs: 0, leaders: 0, deaths: 0, dealt: 0, taken: 0, top: 0, faced: 0, dodged: 0, perfect: 0, fastest: 0 };
+const guard = (g, src) => KIND[src] && knows(g, KIND[src], 'guard') ? 1 - LORE.guard / 100 : 1, edge = (g, m) => m && knows(g, m.kind, 'edge') ? 1 + LORE.edge / 100 : 1;
+// Adds points and tells which levels they opened.
+function grow(g, store, id, n, at) { const was = store[id] || 0, now = store[id] = was + n; return Object.keys(at).filter(f => was < at[f] && now >= at[f]); }
+const PERKS = ['guard', 'edge', 'tells'];
+function study(g, kind, n) {
+  const at = loreSteps(kind), name = MONSTERS[kind].name, got = grow(g, g.know, kind, n, at), facts = got.filter(f => !PERKS.includes(f)); if (facts.length) emit(g, { k: 'lore', kind, name, facts });
+  for (const step of got) if (PERKS.includes(step)) emit(g, { k: 'mastery', kind, name, step, level: Object.keys(at).indexOf(step) + 1, text: LEVELS[step][1] });
+}
+function studyMod(g, id, n) { for (const step of grow(g, g.traits, id, n, TRAITS.steps)) emit(g, { k: 'mastery', mod: id, name: MODS[id].name, step, level: Object.keys(TRAITS.steps).indexOf(step) + 1, text: LEVELS[step][1] }); }
+// Where somebody stands on the way to full mastery. `from` and `to` are the points where the present level starts and ends.
+function track(points, at) { const need = Object.values(at), level = need.filter(n => points >= n).length; return { points, level, most: need.length, from: need[level - 1] || 0, to: need[level] ?? null, done: level === need.length, steps: Object.entries(at).map(([id, n]) => ({ at: n, id, name: LEVELS[id][0], text: LEVELS[id][1], has: points >= n })) }; }
+// Every attack a rule can wait for. Those of a kind that isn't mastered yet are locked, and a rule about one never acts.
+export const tells = g => Object.entries(TELLS).map(([id, t]) => ({ id, kind: t.kind, name: MONSTERS[t.kind].name, text: t.text, known: mastered(g, t.kind), points: g.know[t.kind] || 0, need: loreSteps(t.kind).tells }));
+// One page of the bestiary. What isn't known yet is null.
+// Life and damage are those of a plain one at the zone's level, before armour and resistance. `record` is the hero's own history with them.
+export function lore(g, kind) {
+  const t = MONSTERS[kind], at = loreSteps(kind), points = g.know[kind] || 0, zones = ZONES.map((z, i) => i).filter(i => ZONES[i].mons.includes(kind)), lvl = ZONES[zones.includes(g.zone) ? g.zone : zones[0] ?? g.zone].lvl, p = g.peril - 1, on = f => points >= at[f];
+  const next = Object.keys(at).find(f => !on(f)), hit = F.monDamage(lvl, p) * t.dmg, book = g.book[kind] || page({ book: {} }, kind);
+  return { kind, name: t.name, met: points > 0, points, zones, lvl, next: next ? { fact: next, need: at[next] - points, from: at[next] } : null, mastery: track(points, at), record: { ...book, rules: book.kills - book.hand },
+    life: on('life') ? Math.round(F.monLife(lvl, p) * t.hp) : null, weak: on('weak') ? { weak: t.weak || null, more: Math.round(100 * F.weak - 100), immune: t.im || [] } : null,
+    hit: on('hit') ? { el: t.el, low: Math.round(hit * .8), high: Math.round(hit * 1.2) } : null, speed: on('speed') ? { pace: t.spd, faster: t.spd > stats(g).speed, shot: t.shot || null } : null, skills: on('skills') ? { style: styleOf({ kind }), habits: HABITS[kind] } : null,
+    tells: Object.entries(TELLS).filter(([, o]) => o.kind === kind).map(([id, o]) => ({ id, text: o.text })) };
+}
+// The same for the modifiers of champions, leaders and uniques. `much` holds the numbers behind its effect.
+export const traitKnown = (g, id, step) => (g.traits[id] || 0) >= TRAITS.steps[step];
+export function modLore(g, id) {
+  const points = g.traits[id] || 0, { from, name, text, ...much } = MODS[id], book = g.marks[id] || { kills: 0, hand: 0, falls: 0 };
+  return { id, name, met: points > 0, zones: ZONES.map((z, i) => i).filter(i => ZONES[i].lvl + 1 >= from), what: traitKnown(g, id, 'what') ? text : null, much: traitKnown(g, id, 'much') ? much : null, rule: traitKnown(g, id, 'rule'), mastery: track(points, TRAITS.steps), record: { ...book, rules: book.kills - book.hand } };
+}
+export const modList = () => MOD_IDS;
+export const beasts = () => [...new Set(ZONES.flatMap(z => z.mons))];
+function die(g, m) {
+  const h = g.hero, run = g.run, s = stats(g), r = g.rng.loot, t = MONSTERS[m.kind], isBoss = m.kind === 'toll', p = g.peril - 1;
+  if (m.dead) return; m.dead = 1; m.hp = 0; run.idle = 0; if (!g.guest) run.left--; tell(g, { k: 'die', id: m.id }); g.kills++; run.log.kills++; h.hp = Math.min(s.maxHp, h.hp + ill(h) * s.kill);
+  if (m.mod) g.champs++; refill(g, REFILL.kill); if (m.mod || m.aura || m.named || isBoss) addFlask(g);
+  if (has(m, 'grudge') && !g.guest) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * (m.minion ? .65 : 1), wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * has(m, 'grudge'), el: 'fire', src: MODS.grudge.name });
+  if (m.lead) leaderFell(g, m);
+  const hand = g.manual ? 1 : 0, by = hand ? LORE.byHand : 1, book = page(g, m.kind); book.kills++; book.hand += hand; if (m.met != null) { const t = Math.max(.1, Math.round((g.tick - m.met) / TPS * 10) / 10); if (!book.fastest || t < book.fastest) book.fastest = t; } if (m.lead || m.named) book.leaders++; else if (m.mod && !m.minion) book.champs++;
+  if (m.mods?.length && !m.minion) for (const k of m.mods) { const o = g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }; o.kills++; o.hand += hand; studyMod(g, k, by * (m.lead || m.named ? TRAITS.leader : TRAITS.champion)); }
+  study(g, m.kind, (isBoss ? LORE.boss : m.lead || m.named ? LORE.leader : m.mod && !m.minion ? LORE.champion : LORE.kill) * by);
+  if (m.named) { (g.met[m.named] ||= [0, 0])[1]++; shard(g, m, DROPS.shard.leader, 1); }
+  if (t.bursts && !m.aura && !g.guest) mark(g, m, { x: m.x, y: m.y, r: t.bursts, wait: 16, dmg: power1(g, m) * 1.3, el: 'fire', name: 'Emberling burst', tell: 'ember-burst' });
+  if (m.power === 'split' && !g.guest) for (let i = 0; i < 6; i++) { const o = spawn(g, 'gnaw', m.x + Math.cos(i) * .9, m.y + Math.sin(i) * .9, m.lvl - 2, 61); o.wake = true; run.left++; }
+  h.sp = Math.min(s.maxSp, h.sp + s.spkill);
+  if (rnd(r) < DROPS.flask) { run.items.push({ x: m.x, y: m.y, flask: 1, t: 0 }); emit(g, { k: 'flaskdrop' }); }
+  emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id });
+  gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl, p) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100))));
+  if (rnd(r) < DROPS.coin || isBoss) run.log.gold += coin(g, Math.round(int(r, 1, 4) * (1 + m.lvl * .5) * (isBoss ? 25 : 1) * (1 + s.gold / 100)));
+  const D = DROPS, better = 1 + (s.find + (lit(g, 'keen') ? LIGHTS.keen : 0) + blessed(g, 'magpie')) / 100, luck = isBoss ? D.boss.luck : m.named ? NAMED_RANK.luck : m.aura ? D.leader.luck : m.mod ? D.champion.luck : 1;
+  const n = isBoss ? D.boss.items : m.named ? NAMED_RANK.items : m.aura ? D.leader.items : rnd(r) < (m.mod ? D.champion.chance : D.chance * (1 + D.perPeril * p)) ? 1 : 0;
+  for (let i = 0; i < n; i++) {
+    const x = rnd(r), uniq = better * D.unique;
+    let rar = x < uniq * luck ? 3 : x < uniq + better * D.rare ? 2 : x < uniq + better * D.rare + D.magic ? 1 : 0;
+    if ((m.mod || m.aura) && rar < 1) rar = 1; if (isBoss && rar < 2) rar = i < 2 ? 2 : 1;
+    const loves = m.named && rnd(r) < .7 ? pick(r, NAMED.find(n => n.id === m.named).loves) : undefined;
+    drop(g, m, makeItem(g, m.lvl + p, rar, loves)); // Peril raises item level, which opens better tiers
+  }
+  if (isBoss) shard(g, m, D.shard.boss, D.shard.bossWorth);
+  // The opening always brings a first rare find.
+  if (g.kills === D.firstRareAt) drop(g, m, makeItem(g, Math.max(2, m.lvl), 2, 'weapon'));
+  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (!g.bossKills) quest(g, QUEST.boss, m.name); g.bossKills++; g.cleared = true; run.marks = []; emit(g, { k: 'victory', manual: g.manual }); }
+}
+// Shards pay for taking points back. Bad luck cannot last: the count makes sure one falls in the end.
+function shard(g, m, chance, worth) { g.shardLuck += worth; if (rnd(g.rng.loot) < chance || g.shardLuck >= DROPS.shard.sure) { g.shardLuck = 0; g.shards++; emit(g, { k: 'shard', x: m.x, y: m.y }); } }
+function leaderFell(g, m) {
+  if (!Object.keys(g.leaders).length) { g.freeReset = 1; emit(g, { k: 'free', name: m.name }); }
+  if (!g.leaders[m.lead]) quest(g, QUEST.leader, m.name);
+  g.leaders[m.lead] = (g.leaders[m.lead] || 0) + 1; shard(g, m, DROPS.shard.leader, 1);
+}
+// Skill points for a deed, once each.
+function quest(g, n, name) { g.hero.skillPts += n; emit(g, { k: 'quest', n, name }); }
+const coin = (g, n) => { g.gold += n; return n; };
+function drop(g, m, it) { g.run.items.push({ x: m.x, y: m.y, it, t: 0 }); emit(g, { k: 'drop', x: m.x, y: m.y, rar: it.rar }); }
+function gain(g, n) {
+  const h = g.hero; h.xp += n;
+  while (h.xp >= xpNeed(h.lvl) && h.lvl < HERO.maxLevel) { h.xp -= xpNeed(h.lvl); h.lvl++; h.attrPts += HERO.perLevel.attr; h.skillPts += HERO.perLevel.skill; g.d = null; const s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; emit(g, { k: 'level', lvl: h.lvl }); }
+}
+
+// ---------- one step ----------
+export function step(g) {
+  g.tick++; for (const p of g.mates || []) p.tick = g.tick;
+  if (!g.run) { if (g.guest) return; g.alone = !!g.mates && noRoom(0, g.mates.length + 1); startRun(g); for (const p of g.mates || []) lend(g, p); }
+  if (g.auto && g.tick % 20 === 0) autoPoints(g);
+  const run = g.run; let here = false; if (run.eye < 0 || g.tick % 4 === 0) look(g);
+  if (g.town) { townStep(g); if (g.town && --g.town.left <= 0) leaveTown(g); } else here = turn(g);
+  if (g.run !== run) return; // the zone is over, or the hero left it
+  if (!g.guest && (here || g.mates?.some(present))) world(g);
+  if (here) aftermath(g, run);
+  // With others along, a cleared zone stays open for a few seconds to pick things up. Then everybody moves on, also from town.
+  if (g.mates && g.run === run && run.left <= 0) { run.done++; if ((run.going = Math.max(0, Math.ceil(COOP.wait - run.done / TPS))) <= 0) { tell(g, { k: 'finish' }); g.town = null; finish(g); } }
+}
+// Remembers the floor the hero and its companions have seen, for the map.
+function look(g) {
+  const run = g.run, R = WALK.sight; for (const h of [g.town ? null : g.hero, ...(g.with || []).map(w => w.town ? null : w.hero)]) {
+    if (!h) continue; const X = h.x | 0, Y = h.y | 0, c = Y * SIZE + X; if (run.eye === c || !run.grid[c]) continue; if (h === g.hero) run.eye = c;
+    for (let y = Math.max(0, Y - R); y <= Math.min(SIZE - 1, Y + R); y++) for (let x = Math.max(0, X - R); x <= Math.min(SIZE - 1, X + R); x++) if (run.grid[y * SIZE + x] && !run.seen[y * SIZE + x] && (x - X) ** 2 + (y - Y) ** 2 <= R * R && sees(run, h, { x: x + .5, y: y + .5 })) run.seen[y * SIZE + x] = 1;
+  }
+}
+// Walking into a gateway tries it once; choosing the gate again while standing there tries it once more. Alone it leads straight on; in a room only the host can take everybody along.
+function gates(g) {
+  const run = g.run, h = g.hero, at = run.gates.find(o => dist(h, o) < WALK.gate); if (!at) { if (run.atGate && !run.gates.some(o => dist(h, o) < WALK.off)) run.atGate = false; return false; }
+  if (run.atGate) return false; run.atGate = true; if (typeof g.input.target === 'string') g.input.target = 0;
+  if (!gateOpen(g, at)) { emit(g, { k: 'shut', to: at.to, why: at.to > g.unlocked ? 'clear' : 'far' }); return false; }
+  if (at.to < 0) { if (run.mons.some(m => m.wake && m.hp > 0 && dist(m, h) < 12)) { emit(g, { k: 'shut', to: -1, why: 'fight' }); return false; } leaveForTown(g); return true; }
+  if (g.guest) { g.pick = at.to; emit(g, { k: 'shut', to: at.to, why: 'host' }); return false; }
+  if (g.mates) { g.pick = at.to; emit(g, { k: 'shut', to: at.to, why: 'party' }); return false; }
+  return travel(g, at.to);
+}
+// The hero, whoever controls it, and the mercenary.
+function turn(g) {
+  const h = g.hero, run = g.run, s = stats(g);
+  h.px = h.x; h.py = h.y; h.rest = 0; if (h.safe > 0) h.safe = h.act ? 0 : h.safe - 1; if (h.moving) h.moving--; if (h.chill > 0) h.chill--;
+  if (h.dead) { if (--h.dead <= 0) { h.dead = 0; afterFall(g); return false; } if (!g.guest && !g.mates) for (const m of run.mons) { m.px = m.x; m.py = m.y; } return false; }
+  const calm = !run.mons.some(m => m.wake && m.hp > 0); h.hp = Math.min(s.maxHp, h.hp + ill(h) * s.hpRegen * (calm ? 1 + s.maxHp * .05 : 1) / TPS); h.sp = Math.min(s.maxSp, h.sp + s.spRegen * (calm ? 3 : 1) * (lit(g, 'lamp') ? 1 + LIGHTS.lamp / 100 : 1) / TPS); if (h.buff > 0) h.buff--; if (h.keen > 0) h.keen--;
+  if (lit(g, 'hearth')) h.hp = Math.min(s.maxHp, h.hp + ill(h) * s.maxHp * LIGHTS.hearth / 100 / TPS);
+  if (h.roll > 0) h.burn = 0; wane(g, h, (n, el) => hurt(g, n, el, el === 'fire' ? 'Burning' : 'Poison', false, true)); if (h.dead) return false;
+  if (h.heal > 0) { h.heal--; h.hp = Math.min(s.maxHp, h.hp + s.maxHp * s.flask / 100 / (1.5 * TPS)); }
+  else if (h.hp < s.maxHp * g.flaskAt / 100) drink(g, 'life');
+  if (h.flow > 0) { h.flow--; h.sp = Math.min(s.maxSp, h.sp + s.maxSp * HERO.vial / 100 / (1.5 * TPS)); }
+  else if (!calm && h.sp < s.maxSp * g.vialAt / 100) drink(g, 'spirit');
+  if (!GEAR.townOnly && Object.keys(g.wait).length) changeGear(g);
+  if (g.input.drink) { drink(g, g.input.drink); g.input.drink = null; } refill(g, 1 / TPS);
+  reflow(g);
+  if (h.roll > 0) { h.roll--; move(run, h, h.fx * h.rollV, h.fy * h.rollV, .3); }
+  if (g.manual) run.log.hand++;
+  if (g.manual) manualHero(g); else if (run.over && run.out) { h.act = null; walkTo(g, run.out, .2); } else if (!h.act) autoHero(g);
+  if (g.run !== run) return false; // it moved on to the next zone
+  if (h.act && h.roll <= 0) actStep(g);
+  if (g.manual && gates(g)) return false;
+  visitStep(g);
+  allyStep(g);
+  // A fight that neither side can win ends here, so a hero left alone never stands still for good.
+  if (g.manual) run.idle = 0; else if ((++run.idle > STUCK[ZONES[run.z].boss ? 1 : 0] * TPS || ++run.busy > STUCK[2] * TPS) && !g.mates && !g.guest) { const foe = run.mons.find(m => m.wake && m.hp > 0); record(g, true); emit(g, { k: 'stuck', zone: g.zone, name: foe?.name || (foe && MONSTERS[foe.kind].name) }); leaveLoot(g); g.run = null; g.losses = 2; fallBack(g); return false; }
+  return true;
+}
+// The monsters. The host runs them for both players: each one goes for whoever is closer or hurts it more.
+function world(g) {
+  const run = g.run, all = party(g).filter(present); if (!all.length) return;
+  for (const m of run.mons) if (m.hp > 0) monster(all.length > 1 ? quarry(g, m) : all[0], m);
+  // Keep awake monsters from standing inside each other.
+  if (g.tick % 2 === 0) { const w = run.mons.filter(m => m.hp > 0 && m.wake && all.some(p => dist(m, p.hero) < 9)); for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { const a = w[i], b = w[j], dx = b.x - a.x, dy = b.y - a.y, q = dx * dx + dy * dy, need = a.r + b.r; if (q < need * need) { const d = Math.sqrt(q) || .01, k = (need - d) * .25 / d; move(run, a, -dx * k, -dy * k, .28); move(run, b, dx * k, dy * k, .28); } } }
+}
+function quarry(g, m) {
+  const all = party(g);
+  if ((g.tick + m.id) % 8 === 0 || !all[m.who] || !present(all[m.who])) { let most = -1; const was = m.who; m.threat ||= []; all.forEach((p, i) => { m.threat[i] = (m.threat[i] || 0) * .92; if (!present(p)) return; const pull = (3 / (1 + dist(m, p.hero)) + m.threat[i]) * (was === i ? 1.25 : 1); if (pull > most) { most = pull; m.who = i; } }); }
+  return all[m.who];
+}
+// ---------- what to do in a zone ----------
+// g.goals[zone] = { way: 'full' | 'advance', elites, shrines }. Missing means a full clear. Goals steer an automatic hero that plays alone.
+export function setGoal(g, z, goal) { const o = goal && { way: goal.way === 'advance' ? 'advance' : 'full', ...(goal.elites ? { elites: true } : {}), ...(goal.shrines ? { shrines: true } : {}) }; if (!ZONES[z]) return false; if (!o || (o.way === 'full' && !o.elites && !o.shrines)) delete g.goals[z]; else g.goals[z] = o; if (g.run) g.run.exit = undefined; return true; }
+const isElite = m => !!(m.mod || m.aura || m.named), spotted = (run, m) => m.wake || !!run.seen[(m.y | 0) * SIZE + (m.x | 0)];
+// Whether the hero knows of champions, leaders or uniques in a zone: one met there before, or one it can see now.
+export const eliteKnown = (g, z) => !!g.elites[z] || (g.run?.z === z && g.run.mons.some(m => m.hp > 0 && isElite(m) && spotted(g.run, m)));
+// The gate this visit should leave by when the zone needn't be cleared, or null when the way on is still shut.
+function wayOn(g) {
+  const run = g.run; if (run.exit !== undefined) return run.exit; const goal = g.goals[run.z]; run.exit = null;
+  if (goal?.way !== 'advance' || ZONES[run.z].boss || g.guest || g.mates) return null;
+  const n = { ...g }; nextZone(n); if (n.zone === g.zone || n.zone > g.unlocked) return null;
+  const open = run.gates.filter(o => o.to >= 0 && gateOpen(g, o)); return run.exit = open.find(o => o.to === n.zone) || open.find(o => o.to > run.z) || open[0] || null;
+}
+// Where an automatic hero goes when nobody is near and it isn't clearing the zone: known elites and shrines first, then the floor it
+// hasn't seen until it has found one of each it looks for, then the way out. True once it has something to do.
+function pursue(g) {
+  const run = g.run, h = g.hero, exit = wayOn(g); if (!exit) return false; const goal = g.goals[run.z];
+  if (goal.elites) { const m = run.mons.filter(m => m.hp > 0 && isElite(m) && spotted(run, m) && steps(run, m) < 9999).sort((a, b) => steps(run, a) - steps(run, b))[0]; if (m) return walkTo(g, m, sees(run, h, m) ? 1.2 + m.r : .1); }
+  if (goal.shrines) { const t = run.things.filter(t => !t.used && t.k === 'shrine' && explored(run, t) && steps(run, t) < 9999).sort((a, b) => steps(run, a) - steps(run, b))[0]; if (t) return walkTo(g, t, .5); }
+  // Rooms the hero has walked into or seen the middle of are done.
+  const look = (goal.elites && !run.mons.some(m => m.hp <= 0 && isElite(m))) || (goal.shrines && !run.things.some(t => t.used && t.k === 'shrine'));
+  if (look) { const o = run.rooms.map(o => ({ x: o.x + .5, y: o.y + .5 })).filter(o => !explored(run, o) && steps(run, o) < 9999).sort((a, b) => steps(run, a) - steps(run, b))[0]; if (o) return walkTo(g, o, .4); }
+  if (dist(h, exit) < WALK.gate + .3) { passZone(g); return true; }
+  return walkTo(g, exit, .3);
+}
+// Leaves a zone that isn't cleared. It counts as a visit, opens nothing new and is no defeat.
+function passZone(g) { g.lost = (g.lost || []).filter(l => l.till > g.runs).map(l => ({ ...l, open: true })); g.runs++; g.losses = 0; g.run.log.passed = true; const r = record(g, false); emit(g, { k: 'cleared', zone: g.zone, r }); leaveLoot(g); g.run = null; nextZone(g); }
+
+// Attacks in flight, spells on the ground, loot, and the end of the zone.
+function aftermath(g, run) {
+  const h = g.hero;
+  hazards(g);
+  if (g.run === run && !h.dead) weather(g);
+  if (g.run !== run || h.dead) return;
+  // Things on the ground are picked up by walking close, once they have landed. A flask nobody has room for stays.
+  for (const i of run.items) if (++i.t > 10 && dist(i, h) < PICK.reach) { if (!i.flask) { take(g, i.it); i.got = 1; } else if (addFlask(g)) i.got = 1; }
+  if (run.items.some(i => i.got)) run.items = run.items.filter(i => !i.got);
+  if (!g.guest && !g.mates && run.left <= 0 && ++run.done > 20 && (g.manual || !loose(g) || run.done > PICK.wait * TPS)) {
+    if (!run.over) settleZone(g); if (g.manual) return;
+    if (run.out === undefined) { const n = { ...g }; nextZone(n); run.out = run.gates.find(o => o.to === n.zone && gateOpen(g, o)) || null; run.done = 21; }
+    if (!run.out || run.done > WALK.leave * TPS || dist(h, run.out) < WALK.gate + .3) finish(g);
+  }
+}
+
+// ---------- playing together ----------
+// Each browser plays its own hero, with its own loot and save. The host also runs the monsters and holds a stand-in for each guest.
+// The next zone starts afresh whenever somebody joins or leaves, so monsters always fit the number of players.
+export function openParty(g) { g.mates = []; g.run = null; g.town = null; }
+export function addGhost(g) { const p = { ghost: true, host: g, out: [], tick: g.tick, manual: true, rng: g.rng, hero: { x: 0, y: 0, px: 0, py: 0, hp: 1, dead: 0, chill: 0, roll: 0, fx: 1, fy: 0 }, town: null, run: null }; g.mates.push(p); g.run = null; g.town = null; return p; }
+export function dropGhost(g, p) { if (!g.mates) return; g.mates = g.mates.filter(o => o !== p); g.run = null; g.town = null; }
+// The zone after this one, and going there without waiting for the countdown.
+export function upNext(g) { const n = { ...g }; nextZone(n); return n.zone; }
+export function hurry(g) { if (g.mates && g.run?.left <= 0) g.run.done = COOP.wait * TPS; }
+export function closeParty(g) { delete g.mates; delete g.alone; g.run = null; g.town = null; }
+// Mercenaries only fill empty places: both players of two bring one, only the host of three, nobody of four.
+const noRoom = (slot, players) => slot >= COOP.most - players;
+// A stand-in walks the same zone, with its own sense of the way to that guest.
+function lend(g, p) { const r = g.run, n = g.mates.length + 1; p.run = { grid: r.grid, rooms: r.rooms, mons: r.mons, z: r.z, flow: new Int16Array(N), queue: new Int32Array(N), at: -1, ally: null, marks: [], shots: [] }; Object.assign(p.hero, { x: r.rooms[0].x + .5, y: r.rooms[0].y + .5, dead: 0, chill: 0 }); p.town = null; reflow(p); p.out.push({ k: 'zone', ...zoneCard(g), alone: noRoom(g.mates.indexOf(p) + 1, n) }); }
+const STILL = ['id', 'kind', 'lvl', 'max', 'r', 'spd', 'dmg', 'grp', 'mod', 'mods', 'minion', 'rank', 'title', 'aura', 'lead', 'named', 'power', 'name'];
+export const zoneCard = g => ({ z: g.run.z, seed: g.run.seed, peril: g.peril, things: g.run.things, mons: g.run.mons.map(m => Object.fromEntries([...STILL.map(k => [k, m[k]]), ['x', m.x], ['y', m.y], ['hp', m.hp]])) });
+export const newcomer = m => Object.fromEntries([...STILL.map(k => [k, m[k]]), ['x', m.x], ['y', m.y], ['hp', m.hp]]);
+const alive = o => ({ px: o.x, py: o.y, home: { x: o.x, y: o.y }, wake: false, act: null, stun: 0, slow: 0, weak: 0, cd: 0, fx: 0, fy: 1, phase: 0, slips: 0, lost: 0, back: null, ...o });
+// What the host says about where its guest is.
+export function moveGhost(m, o) { if (!m?.run) return; const h = m.hero; h.px = h.x; h.py = h.y; Object.assign(h, o.hero); m.town = o.town ? {} : null; m.run.ally = o.ally ? { ...(m.run.ally || {}), ...o.ally } : null; reflow(m); }
+// What a guest's blows did to a monster, applied by the host.
+export function ghostHit(g, p, id, d) {
+  const m = g.run?.mons.find(m => m.id === id); if (!m || m.hp <= 0) return;
+  if (d.hp) { scare(m, g.mates.indexOf(p) + 1, d.hp); m.hitAt = g.tick; wakePack(g, m); m.hp -= d.hp; }
+  if (d.wet) m.burn = 0; if (d.chill) m.burn = 0; if (d.burn) m.chill = 0; for (const k of ['slow', 'stun', 'weak', 'wet', 'tag', 'taunt', 'chill', 'burn', 'burnN', 'venom', 'doses', 'dose']) if (d[k]) { m[k] = Math.max(m[k] || 0, d[k]); if (k === 'stun' && m.kind !== 'toll') m.act = null; } if (d.weakBy) m.weakBy = d.weakBy; if (d.push && m.kind !== 'toll') m.push = d.push;
+  if (m.hp <= 0) die(g, m);
+}
+// The guest builds the same zone from the host's card and walks in.
+export function enterZone(g, o) {
+  changeGear(g); g.alone = o.alone; const z = ZONES[o.z]; let grid = new Uint8Array(N), rooms = [], made = null;
+  made = z.boss ? arena(o.z) : layout(o.z, o.seed); grid = made.grid; rooms = made.rooms;
+  g.zone = o.z; g.peril = o.peril; g.town = null; g.run = { z: o.z, seed: o.seed, road: made.road || null, gates: made.gates, way: made.way, things: o.things, grid, rooms, mons: o.mons.map(alive), ...freshRun(g) }; arrive(g); emit(g, { k: 'zone' });
+}
+export const addMonster = (g, o) => { if (g.run && !g.run.mons.some(m => m.id === o.id)) g.run.mons.push(alive(o)); };
+// Messages from the host that act on the guest's own hero.
+export function hear(g, e) {
+  const run = g.run; if (e.k === 'finish') { if (run) { const keep = [g.policy, g.route]; g.town = null; finish(g); [g.policy, g.route] = keep; g.run = null; } return; } if (e.k === 'zone') return enterZone(g, e); if (!run) return;
+  if (e.k === 'die') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) die(g, m); return; } if (e.k === 'spawn') return addMonster(g, e.m); if (!present(g)) return;
+  if (e.k === 'blow') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) { m.on = e.on; monHit(g, m, e.mult); } } else if (e.k === 'hurt') hurt(g, e.n, e.el, e.src, e.marked); else if (e.k === 'hurtAlly') hurtAlly(g, e.n, e.el, null, e.marked); else if (e.k === 'mark') run.marks.push(e.m); else if (e.k === 'shot') run.shots.push(e.s); else if (e.k === 'chill') g.hero.chill = Math.max(g.hero.chill, e.n);
+}
+const nextOnRoute = g => g.route.find(z => z > g.zone) ?? g.route[0];
+// One line for every attack the hero now dodges more often, in percent: { k, name, from, to, by }. The gains of both ways of playing add up to the whole.
+const learned = log => (log.taught || []).map(t => ({ k: 'dodge', name: t.src, from: Math.round(t.from * 50) / 10, to: Math.round((t.from + t.gain) * 50) / 10, by: t.by })).filter(t => t.to > t.from).sort((a, b) => (b.to - b.from) - (a.to - a.from));
+// Keeps the last five visits to each zone, lost ones included.
+function record(g, lost) {
+  const { log, z, start } = g.run, secs = (g.tick - start) / TPS, r = { ...log, z, lost, secs: Math.round(secs), dealt: Math.round(log.dealt), taken: Math.round(log.taken), hand: log.hand > (g.tick - start) / 2, lvl: [log.lvl0 ?? g.hero.lvl, g.hero.lvl], perfect: log.perfect || 0, learned: learned(log) }; delete r.taught; delete r.lvl0;
+  g.records[z] = [...(g.records[z] || []), r].slice(-5); g.lastRun = r; return r;
+}
+// What a zone has been worth lately, counting time spent on lost visits.
+export function zoneWorth(g, z) { const l = g.records[z]; if (!l) return null; const sum = k => l.reduce((n, r) => n + (r[k] || 0), 0); return { visits: l.length, lost: l.filter(r => r.lost).length, secs: Math.round(sum('secs') / l.length), goldHour: Math.round((sum('gold') + sum('worth') - sum('cost')) / Math.max(1, sum('secs')) * 3600) }; }
+const present = g => !!g.run && !g.town && !g.hero.dead;
+const mateStands = g => g.guest ? !!g.with?.some(w => w.hero && !w.dead && !w.town) : !!g.mates?.some(present);
+function finish(g) { if (!g.run?.over) settleZone(g); leaveLoot(g); g.run = null; nextZone(g); }
+// A cleared zone is written down and opens the way on. By hand the hero may stay and pick a gate; an automatic one walks to its next zone.
+function settleZone(g) {
+  // Finds nobody bought in time are gone. What the owner has not taken by now is open to teammates.
+  g.lost = (g.lost || []).filter(l => l.till > g.runs).map(l => ({ ...l, open: true }));
+  g.runs++; g.losses = 0; const last0 = record(g, false); g.run.over = true; emit(g, { k: 'cleared', zone: g.zone, r: last0 });
+  if (g.zone === g.unlocked && g.zone < ZONES.length - 1) { g.unlocked++; emit(g, { k: 'open', zone: g.unlocked }); }
+}
+function nextZone(g) {
+  const last = ZONES.length - 1;
+  if (g.policy === 'route') { if (g.route.length) g.zone = nextOnRoute(g); return; }
+  if (g.zone === last) { g.route = [last - 1]; g.policy = 'route'; g.zone = last - 1; return; }
+  if (g.retryAt && g.hero.lvl < g.retryAt) return; // training until the next level
+  g.retryAt = 0; g.zone++;
+}
+
+// ---------- time away ----------
+export function summary(g) { return { lvl: g.hero.lvl, kills: g.kills, gold: g.gold, runs: g.runs, deaths: g.deaths, zone: g.zone, bossKills: g.bossKills, hid: g.bag.filter(i => i.hid).length }; }
+// Where the rules and the flask settings act on the life and spirit bars: { at: percent, from: 'rule' | 'flask' | 'rest', i: the rule's place, a: its action }.
+export function barMarks(g) {
+  const at = (c, all) => c.u === 'flat' ? Math.min(100, c.n / all * 100) : c.n, out = { life: [{ at: g.flaskAt, from: 'flask' }, { at: g.restAt, from: 'rest' }], spirit: [{ at: g.vialAt, from: 'flask' }] };
+  for (const [i, r] of g.rules.entries()) if (finished(r)) for (const c of [r, ...(r.more || [])]) if (c.c === 'life' || c.c === 'dry') out.life.push({ at: at(c, stats(g).maxHp), from: 'rule', i, a: r.a }); else if (c.c === 'spirit') out.spirit.push({ at: at(c, stats(g).maxSp), from: 'rule', i, a: r.a });
+  for (const k in out) out[k] = out[k].filter(m => m.at > 0).sort((a, b) => a.at - b.at); return out;
+}
+// Which conditions of a rule are true right now, one answer for each part, for the rule editor.
+export function checkRule(g, r) { if (!g.run || g.hero.dead) return null; const list = foes(g), t = list.length ? choose(g, r.t, fits(g, r, list)) : null, close = near(g, 3).filter(m => m.wake && sees(g.run, g.hero, m)).length; return [r, ...(r.more || [])].map(c => !!CONDITIONS[c.c] && !!holds(g, c, r, t, close)); }

@@ -1,0 +1,138 @@
+// Trading and sharing between players in a room. No screen code and no network code.
+import * as S from './sim.js';
+import { BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, OPTIMIZE_NAMES, COOP } from './content.js';
+import { OPTIMIZE } from './numbers.js';
+
+const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const TOP = 99, GOLD = 1e9;
+export const selfId = g => g.pid ||= crypto.randomUUID();
+export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);
+
+// ---------- items from another player ----------
+// What is sent of an item. The mark stays with it for good, so the same item can never be in one save twice.
+export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, rar, il, name, st, ti, u, hid, mark } = it; return { slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
+// Builds the item again from what arrived, and only if this game could have made it. Anything else gives null.
+export function sound(o) {
+  try {
+    if (!o || typeof o !== 'object' || !own(BASES, o.slot) || !whole(o.b, 0, BASES[o.slot].length - 1) || !whole(o.rar, 0, 3) || !whole(o.il, 1, TOP) || !o.st || typeof o.st !== 'object') return null;
+    const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1 };
+    if (typeof o.mark !== 'string' || !/^[\w-]{8,40}:\d{1,12}$/.test(o.mark)) return null; out.mark = o.mark;
+    if (o.rar === 3) {
+      const u = UNIQUES.find(x => x[6] === o.u); if (!u || u[1] !== o.slot || u[2] !== o.b || keys.length !== Object.keys(u[4]).length) return null;
+      let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = u[4][k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
+      return { ...out, name: u[0], lore: u[5], u: u[6], gr: Math.round(50 + 50 * sum / (n || 1)) };
+    }
+    if (base[1] > o.il + 1) return null;
+    const places = [0, 2, 5][o.rar], cap = o.rar === 1 ? 1 : 3, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; let sum = 0; if (keys.length > places || (o.rar && !keys.length)) return null;
+    for (const k of keys) {
+      const a = AFFIXES.find(x => x[0] === k && x[1].includes(tag)), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || a[4][t][0] > o.il || !whole(o.st[k], a[4][t][1], a[4][t][2]) || ++count[a[2]] > cap) return null;
+      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; sum += o.st[k] / a[4].filter(x => x[0] <= o.il).at(-1)[2];
+    }
+    if (o.rar === 1) out.name = `${named.p ? named.p + ' ' : ''}${base[0]}${named.s ? ' ' + named.s : ''}`;
+    if (o.rar === 2) { const list = RARE_A.flatMap(a => RARE_B[o.slot].map(b => `${a} ${b}`)); out.name = list.includes(o.name) ? o.name : list[0]; }
+    return { ...out, ti, gr: places ? Math.round(100 * sum / places) : 0 };
+  } catch { return null; }
+}
+const owned = g => [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items)].filter(Boolean);
+
+// ---------- what teammates wear ----------
+// The gear a player wants is judged by their own choice: damage, survival or balanced, and their main skill.
+export const wish = g => ({ how: own(OPTIMIZE, g.want?.how) ? g.want.how : 'balanced', skill: g.want?.skill === 'basic' || SKILLS[g.want?.skill]?.hero === g.hero.cls ? g.want.skill : 'basic' });
+export function card(g) { const h = g.hero; return { cls: h.cls, lvl: h.lvl, attr: { ...h.attr }, skills: { ...h.skills }, gear: Object.fromEntries(Object.entries(h.gear).filter(([, i]) => i).map(([k, i]) => [k, wrap(g, i)])), want: wish(g), plan: { how: g.hint?.length ? 'route' : g.policy, route: [...(g.hint?.length ? g.hint : g.route)], zone: g.pick ?? g.zone }, lost: (g.lost || []).filter(l => l.open).map(l => wrap(g, l.it)) }; }
+export function readCard(o) {
+  try {
+    if (!own(HEROES, o.cls) || !whole(o.lvl, 1, TOP)) return null; const g = S.newGame(1, o.cls), h = g.hero; h.lvl = o.lvl;
+    for (const k in h.attr) if (whole(o.attr?.[k], 0, 999)) h.attr[k] = o.attr[k];
+    h.skills = {}; for (const k in o.skills) if (own(SKILLS, k) && SKILLS[k].hero === o.cls && whole(o.skills[k], 0, MAX_SKILL)) h.skills[k] = o.skills[k];
+    h.gear = {}; let id = 1; for (const k in o.gear) { const it = own(SLOTS, k) && sound(o.gear[k]); if (it && it.slot === k.replace(/\d/, '')) h.gear[k] = { ...it, id: id++ }; }
+    g.want = o.want; g.want = wish(g); g.d = null;
+    const p = o.plan || {}, zone = z => whole(z, 0, ZONES.length - 1); g.plan = { how: p.how === 'route' ? 'route' : 'advance', route: Array.isArray(p.route) ? [...new Set(p.route.filter(zone))].slice(0, ZONES.length) : [], zone: zone(p.zone) ? p.zone : 0 };
+    g.lost = (Array.isArray(o.lost) ? o.lost.slice(0, LOST.most) : []).map(sound).filter(Boolean).map(it => ({ it: { ...it, id: id++ } })); return g;
+  } catch { return null; }
+}
+const PLACES = { ring: ['ring', 'ring2'], charm: ['charm', 'charm2', 'charm3'] };
+// How much better an item would make a player, in percent. 0 when it doesn't help or can't be worn yet.
+export function gain(g, it) {
+  if (!it || it.hid || S.needsLevel(it) > g.hero.lvl) return 0; const { how, skill } = wish(g), [d, t] = OPTIMIZE[how];
+  const rate = gear => { const m = { ...g, d: null, hero: { ...g.hero, gear } }; return Math.max(S.skillDamage(m, skill)?.dps || 0, .01) ** d * S.power(m, gear).tough ** t; }, now = rate(g.hero.gear);
+  if (it.slot === 'offhand' && S.twoHanded(g.hero.gear.weapon)) return 0;
+  const best = Math.max(...(PLACES[it.slot] || [it.slot]).map(s => { const gear = { ...g.hero.gear, [s]: it }; if (S.twoHanded(it)) delete gear.offhand; return rate(gear); })), up = best / now - 1;
+  return up > COOP.better ? Math.max(1, Math.round(100 * up)) : 0;
+}
+// Which teammates an item would help: [{who, name, up, how}], the most helped first.
+export function helps(team, it) {
+  const out = []; for (const m of team.values()) { if (!m.g) continue; const at = (m.seen ||= new Map()), key = it.id + (it.hid ? 'h' : ''); if (!at.has(key)) { if (at.size > 400) at.clear(); at.set(key, gain(m.g, it)); } const up = at.get(key); if (up) out.push({ who: m.who, name: m.name, up, how: OPTIMIZE_NAMES[m.g.want.how] }); }
+  return out.sort((a, b) => b.up - a.up);
+}
+
+// ---------- the swap ----------
+// Both sides put what they offer aside and save, then the host decides once and writes it down. So a lost connection
+// leaves the goods set aside until the host's answer is known, and never in both bags or in none.
+export function trader(g, { post, save = () => {}, changed = () => {}, host = () => selfId(g) }) {
+  let t = null; const flat = l => l.map(it => wrap(g, it)), mine = () => t.items.map(id => g.bag.find(x => x.id === id));
+  const free = it => it && !it.lock && !S.queued(g, it.id), say = (k, o = {}) => post(t.who, { k, id: t.id, ...o });
+  const over = why => { t = null; changed(why); };
+  function hold() {
+    const list = mine(); if (!list.every(free) || g.gold < t.gold || g.bag.length - list.length + t.theirs.items.length > S.BAG) { say('close', { why: 'changed' }); return over('changed'); }
+    const got = owned(g).map(x => x.mark).filter(Boolean); if (t.theirs.items.some(x => got.includes(x.mark))) { say('close', { why: 'changed' }); return over('copy'); }
+    g.bag = g.bag.filter(x => !list.includes(x)); g.gold -= t.gold; (g.held ||= {})[t.id] = { host: host(), name: t.name, items: list, gold: t.gold, get: t.theirs }; t.held = true; save(); changed();
+    post(0, { k: 'held', id: t.id, with: t.who, key: [t.rev, t.theirRev] });
+  }
+  const both = () => { if (t && t.ok && t.theirOk && !t.held) hold(); };
+  return {
+    get now() { return t && { who: t.who, name: t.name, items: mine(), gold: t.gold, theirs: t.theirs, ok: t.ok, theirOk: t.theirOk, held: !!t.held, asked: t.asked }; },
+    open(who, name) { if (t) return false; t = { who, name, id: crypto.randomUUID(), items: [], gold: 0, theirs: { items: [], gold: 0 }, rev: 0, theirRev: 0 }; say('open'); changed(); return true; },
+    // Puts up what this player gives. Any change clears both yeses.
+    offer(ids, gold = t?.gold || 0) { if (!t || t.held) return false; const list = [...new Set(ids)].map(id => g.bag.find(x => x.id === id)).filter(free).slice(0, COOP.offer); t.items = list.map(x => x.id); t.gold = Math.max(0, Math.min(Math.floor(gold) || 0, g.gold)); t.rev++; t.ok = t.theirOk = false; say('offer', { rev: t.rev, items: flat(list), gold: t.gold }); changed(); return true; },
+    agree() { if (!t || t.ok) return false; if (g.bag.length - t.items.length + t.theirs.items.length > S.BAG) return 'full'; t.ok = true; say('agree', { rev: t.rev, saw: t.theirRev }); changed(); both(); return true; },
+    close() { if (!t) return; if (t.held) { post(0, { k: 'drop', id: t.id }); return; } say('close', { why: 'left' }); over(); },
+    // The other player left. Goods already set aside wait for the host's answer.
+    gone(who) { if (t?.who === who && !t.held) over('left'); },
+    hear(from, name, o) {
+      if (o.k === 'open') { if (t) { if (t.who === from && t.id > o.id) return; if (t.who !== from || t.held || t.items.length || t.rev) return post(from, { k: 'close', id: o.id, why: 'busy' }); } t = { who: from, name, id: String(o.id), items: [], gold: 0, theirs: { items: [], gold: 0 }, rev: 0, theirRev: 0, asked: true }; return changed('asked'); }
+      if (!t || t.who !== from || t.id !== o.id) return;
+      if (o.k === 'close') { if (!t.held) over(o.why === 'busy' ? 'busy' : o.why === 'changed' ? 'changed' : 'left'); else post(0, { k: 'drop', id: t.id }); return; }
+      if (o.k === 'offer') {
+        if (t.held) return post(0, { k: 'drop', id: t.id });
+        const list = Array.isArray(o.items) && o.items.length <= COOP.offer ? o.items.map(sound) : [null], marks = new Set(list.map(x => x?.mark));
+        if (list.some(x => !x) || marks.size !== list.length || !whole(o.gold, 0, GOLD) || !whole(o.rev, 1, 1e6)) { say('close', { why: 'left' }); return over('bad'); }
+        t.theirs = { items: list, gold: o.gold }; t.theirRev = o.rev; t.ok = t.theirOk = false; t.asked = false; return changed();
+      }
+      if (o.k === 'agree' && o.saw === t.rev && o.rev === t.theirRev) { t.theirOk = true; changed(); both(); }
+    },
+    // The host's word on a trade: done or off.
+    settle(id, done) {
+      const h = g.held && own(g.held, id) && g.held[id]; if (h) { const got = new Set(owned(g).map(x => x.mark)); delete g.held[id];
+        if (done) { for (const it of h.get.items) if (!got.has(it.mark)) g.bag.push({ ...it, id: g.nextId++, from: h.name }); g.gold += h.get.gold; } else { g.bag.push(...h.items); g.gold += h.gold; } save(); }
+      if (t?.id === id) over(done ? 'done' : 'off'); else if (h) changed(done ? 'done' : 'off');
+    },
+    pending: at => Object.entries(g.held || {}).filter(([, h]) => h.host === at).map(([id]) => id),
+  };
+}
+// Buying what a teammate left behind. The owner's game answers, one request after the other, so a find is sold only once.
+// The buyer's gold is set aside while waiting, and comes back if the find is gone or the line drops.
+export function scavenger(g, { post, save = () => {}, changed = () => {} }) {
+  const back = mark => { const w = g.wanted?.[mark]; if (!w) return; g.gold += w.gold; delete g.wanted[mark]; save(); };
+  for (const m of Object.keys(g.wanted || {})) back(m);
+  return {
+    buy(who, it) { const p = S.lostPrice(it, true); if (!g.town || g.gold < p || g.bag.length >= S.BAG || g.wanted?.[it.mark]) return false; g.gold -= p; (g.wanted ||= {})[it.mark] = { who, gold: p }; save(); post(who, { k: 'want', mark: it.mark }); return true; },
+    gone(who) { for (const [m, w] of Object.entries(g.wanted || {})) if (w.who === who) back(m); },
+    hear(from, name, o) {
+      const mark = String(o.mark); if (o.k === 'want') { const l = (g.lost || []).find(l => l.open && l.it.mark === mark); if (l) { g.lost = g.lost.filter(x => x !== l); save(); } post(from, l ? { k: 'sold', mark, item: wrap(g, l.it) } : { k: 'gone', mark }); return changed(l ? 'sold' : 'late'); }
+      const w = g.wanted?.[mark]; if (!w || w.who !== from) return; const it = o.k === 'sold' && sound(o.item);
+      if (!it || it.mark !== mark || owned(g).some(x => x.mark === mark)) { back(mark); return changed('gone'); }
+      delete g.wanted[mark]; g.bag.push({ ...it, id: g.nextId++, from: name }); save(); changed('bought');
+    },
+  };
+}
+// Kept by the host: each trade is decided once, and the answer is saved before anyone hears it.
+export function judge(g, { tell, save = () => {} }) {
+  const open = new Map(), deals = g.deals ||= {};
+  const end = (id, done, who) => { deals[id] = done ? 1 : 0; const all = Object.keys(deals); for (const k of all.slice(0, Math.max(0, all.length - 300))) delete deals[k]; open.delete(id); save(); for (const w of who) tell(w, { k: 'settle', id, done }); };
+  return {
+    held(from, o) { const id = String(o.id); if (own(deals, id)) return tell(from, { k: 'settle', id, done: !!deals[id] }); const p = open.get(id); if (!p) return void open.set(id, { from, with: o.with, key: o.key }); if (p.from === from) return; end(id, p.with === from && o.with === p.from && p.key?.[0] === o.key?.[1] && p.key?.[1] === o.key?.[0], [p.from, from]); },
+    drop(from, o) { const id = String(o.id); if (own(deals, id)) return tell(from, { k: 'settle', id, done: !!deals[id] }); const p = open.get(id); end(id, false, p ? [...new Set([p.from, p.with, from])] : [from]); },
+    left(who) { for (const [id, p] of [...open]) if (p.from === who || p.with === who) end(id, false, [p.from, p.with].filter(w => w !== who)); },
+    answer(who, ids) { for (const id of ids) if (typeof id === 'string') { if (!own(deals, id)) end(id, false, [who]); else tell(who, { k: 'settle', id, done: !!deals[id] }); } },
+  };
+}

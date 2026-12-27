@@ -1,0 +1,144 @@
+// Playing together: the room page, teammates on the fight screen, trading, items that suit a teammate, routes and lost loot.
+// ui.js hands over what it has (`u`), and a link does the talking. pretend.js is a link without a network, for trying the screens.
+// What a link keeps in the room, and what it must be able to do, is listed in README.md.
+import * as S from './sim.js';
+import * as G from './gear.js';
+import { ownLost } from './link.js';
+import { SKILLS, SLOTS, RARITY, ZONES, HERO_TEXT, COOP, ELEMENTS } from './content.js';
+
+export const NPC = 'Maud the Gleaner', LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789', MOST = 12; // code letters that cannot be mistaken for each other, and items on one side of a trade
+export const WHY = { none: 'No room has that code. Check it with your friend.', full: 'That room already has four players.', version: 'Your friend plays another version of the game. Reload the page on both sides.', closed: 'The host has closed this room.', reach: 'Your browsers could not reach each other. Try another network, or let your friend open the room.' };
+const WAYS = { damage: 'damage', survive: 'toughness', even: 'balanced' };
+
+export function together(u) {
+  const { esc, icon, chip, html, set, nicheOf, pic, toast } = u;
+  let room = null, link = null, name = '', code = '', why = '', trade = '', look = 0, only = '', lit = '', rev = 0; const worth = new Map();
+  const others = () => room?.people || [], person = who => others().find(p => p.who === who), nameOf = who => esc(person(who)?.name || 'A teammate');
+  const colour = who => ['#f08bb4', '#b9d96a', '#9fc4ff'][Math.max(0, others().findIndex(p => p.who === who)) % 3];
+  const badge = (who, more = '') => `<i class="who" style="--p:${colour(who)}">${esc([...(person(who)?.name || '?')][0].toUpperCase())}${more}</i>`;
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.max(0, Math.ceil(s % 60))).padStart(2, '0')}`, secs = at => Math.max(0, (at - Date.now()) / 1000);
+  const goalOf = p => `${G.DRESS[p.goal.how][0]}${p.goal.how === 'survive' ? '' : `, ${p.goal.skill === 'basic' ? 'plain attack' : SKILLS[p.goal.skill]?.name || 'plain attack'}`}`;
+  const lost = () => room ? room.lost : ownLost(u.g);
+
+  // How much better an item is for a teammate, by what that teammate optimizes for. 0 when it is no upgrade.
+  function gain(p, it) {
+    if (!it || it.hid || !p.hero) return 0; const key = `${p.who}|${p.rev}|${it.id}`; if (worth.has(key)) return worth.get(key); if (worth.size > 2000) worth.clear();
+    const f = { hero: p.hero, zone: u.g.zone, wait: {}, bag: [], stash: [] }; let n = 0;
+    try { if (!G.blocked(f, it)) { const x = G.about(f, it), el = p.goal.skill, [k, other] = { damage: ['dps', 'tough'], survive: ['tough', 'dps'], even: ['both', 'tough'] }[p.goal.how]; n = Math.round(x.change(k, el)); if (n < 1 || x.change(other, el) < -40) n = 0; } } catch { n = 0; } // an item or hero from another version
+    worth.set(key, n); return n;
+  }
+  // The same for the hero in play, by the same choice of what counts.
+  const self = it => gain({ who: 0, rev: JSON.stringify([u.g.hero.cls, u.g.hero.lvl, u.g.hero.skills, u.g.hero.attr, u.mine.goal, Object.values(u.g.hero.gear).map(i => i?.id)]), hero: u.g.hero, goal: u.mine.goal }, it);
+  const suits = it => others().map(p => ({ p, n: gain(p, it) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+  const marks = it => { const l = suits(it); return l.length ? `<span class="fits">${l.map(x => badge(x.p.who)).join('')}</span>` : ''; };
+  const says = (it, offer) => suits(it).map(({ p, n }) => `<div class="suit">${badge(p.who)}<span><strong>Better for ${esc(p.name)}</strong><br><span class="up">+${n}%</span> <span class="soft">${WAYS[p.goal.how]}</span></span>${offer ? `<button class="btn" data-do="offer" data-v="${p.who},${it.id}" ${it.lock ? 'disabled' : ''}>${it.lock ? 'Locked' : 'Offer'}</button>` : ''}</div>`).join('');
+  // Small gains stay quiet: the mark on the item is enough.
+  function found(it) { const [x] = suits(it); if (x?.n >= 5) toast(`${badge(x.p.who)} <span class="r${it.rar}">${esc(it.name)}</span> is ${x.n}% better for ${esc(x.p.name)}`, 'tap', 'offer', `${x.p.who},${it.id}`); }
+
+  // ---------- the room page ----------
+  function page() {
+    const m = u.mine, note = link?.preview ? '<p class="note">This is a preview with pretend teammates and a level 12 practice hero. Your own hero waits.</p>' : '';
+    if (!room) return `<p class="soft">Up to ${COOP.most} heroes share one fight. Everyone keeps their own loot, and enemies grow tougher with each player.</p>
+      <h3><label for="pname">Your name</label></h3><input class="field" id="pname" maxlength="16" autocomplete="nickname" placeholder="What friends see" value="${esc(name)}">
+      <h3>Open a room</h3><p class="soft">You get a code to send to friends. Your route and difficulty count for everyone.</p><div class="btns"><button class="btn go" data-do="roomopen">Open a room</button></div>
+      <h3><label for="pcode">Join a friend</label></h3><div class="joinrow"><input class="field code" id="pcode" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" value="${esc(code)}"><button class="btn" data-do="roomjoin">Join</button></div>${why ? `<p class="down" role="alert" style="margin-top:8px">${why}</p>` : ''}`;
+    if (room.state === 'opening' || room.state === 'joining') return `${note}<h3>${room.state === 'opening' ? 'Opening a room' : `Joining ${esc(room.code)}`}</h3><div class="bar life busybar"><i></i></div><div class="btns"><button class="btn" data-do="roomleave">Cancel</button></div>`;
+    const free = COOP.most - 1 - others().length, own = u.g.hero;
+    return `${note}${room.state === 'lost' ? `<div class="alarm"><strong>Connection lost</strong><p>Trying again, ${room.tries} of 5. Your hero fights on alone, and anything you offered in a trade is set aside safely.</p></div>` : ''}
+      ${room.trade && !trade ? `<div class="note suit">${badge(room.trade.who)}<strong>${nameOf(room.trade.who)} wants to trade</strong><button class="btn go" data-do="trade" data-v="${room.trade.who}">Open</button></div>` : ''}<div class="codebox"><div><span class="soft">Room code</span><b aria-label="${[...room.code].join(' ')}">${esc(room.code)}</b></div><button class="btn go" data-do="codecopy">Copy</button></div>
+      <h3>Players</h3><ul class="team"><li><span class="niche">${icon(u.FACE[own.cls])}</span><div><strong>${esc(name || 'You')}</strong> <span class="soft">you${room.host === 'me' ? ', host' : ''}</span><br><span class="soft">Level ${own.lvl} ${HERO_TEXT[own.cls].name}</span></div></li>
+      ${others().map(p => `<li><span class="niche" style="--c:${colour(p.who)}">${icon(u.FACE[p.cls])}</span><div>${badge(p.who)} <strong>${esc(p.name)}</strong>${room.host === p.who ? ' <span class="soft">host</span>' : ''}<br><span class="soft">Level ${p.lvl} ${HERO_TEXT[p.cls].name}${p.gone ? ', <span class="down">reconnecting</span>' : p.dead ? ', <span class="down">fallen</span>' : p.town ? ', in town' : ''}<br>Wants ${goalOf(p)}</span></div><button class="btn" data-do="trade" data-v="${p.who}" ${p.gone || room.state !== 'open' ? 'disabled' : ''}>Trade</button></li>`).join('')}
+      ${free > 0 ? `<li class="free"><span class="niche empty">${icon('hero')}</span><span class="soft">${free} free place${free > 1 ? 's' : ''}. Send the code to a friend.</span></li>` : ''}</ul>
+      <section class="opt"><h4>What should teammates look for?</h4><p class="soft small">They see a mark on items that help you with this.</p><div class="chips">${Object.entries(G.DRESS).map(([k, [n]]) => chip('wish', k, m.goal.how === k, n)).join('')}</div>${m.goal.how === 'survive' ? '' : `<div class="seek"><label for="goalskill">Skill</label><select id="goalskill">${Object.entries(G.MEASURES.dps.pick).map(([k, n]) => `<option value="${k}" ${m.goal.skill === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`}</section>
+      <h3>Coming back from town</h3>${back()}
+      <div class="btns"><button class="btn" data-do="roomleave">${room.host === 'me' ? 'Close the room' : 'Leave the room'}</button></div>${link.preview ? `<h3>Preview</h3><p class="soft">Try the moments that only happen with real players.</p><div class="chips">${Object.entries(link.moments).map(([k, n]) => `<button data-do="moment" data-v="${k}">${n}</button>`).join('')}</div>` : ''}`;
+  }
+  const back = () => { const m = u.mine; return `<div class="chips">${chip('back2', 'mates', m.back === 'mates', 'Beside teammates')}${chip('back2', 'portal', m.back === 'portal', 'Through my portal')}</div><p class="soft small">${m.back === 'mates' ? 'You arrive at a safe spot near the others.' : 'You arrive where you opened your portal, even if the others moved on.'}</p>`; };
+
+  // ---------- the fight screen ----------
+  function hud() {
+    const n = document.getElementById('mates'), next = document.getElementById('next'), b = document.getElementById('party'); b.classList.toggle('on', !!room); b.classList.toggle('call', !!room?.trade && !trade); n.hidden = !others().length; next.hidden = !room?.next;
+    if (!n.hidden) {
+      html(n, others().map(p => `<button data-do="mate" data-v="${p.who}" style="--p:${colour(p.who)}" aria-label="${esc(p.name)}, level ${p.lvl}">${badge(p.who)}<span><b>${esc(p.name)}</b><small>${p.lvl}</small></span><div class="bar life"><i></i><em></em></div></button>`).join(''));
+      others().forEach((p, i) => { const [bar] = n.children[i].getElementsByClassName('bar'); bar.style.setProperty('--w', p.town || p.gone || p.dead ? 0 : Math.max(0, Math.min(1, p.hp / p.max)).toFixed(3)); set(bar.lastChild, p.gone ? 'Reconnecting' : p.dead ? 'Fallen' : p.town ? 'In town' : ''); n.children[i].classList.toggle('low', !p.town && !p.gone && p.hp / p.max < .35); });
+    }
+    if (room?.next) html(next, `<div><strong>Moving on in ${Math.ceil(secs(room.next.at))}</strong><span>${ZONES[room.next.zone].name}${u.inTown() ? '. You go along from town' : ', all together'}</span></div>${room.host === 'me' ? '<button class="btn go" data-do="gonow">Go now</button>' : ''}`);
+    if (room?.trade && !trade && !room.trade.told) { room.trade.told = true; toast(`${badge(room.trade.who)} ${nameOf(room.trade.who)} wants to trade`, 'tap', 'trade', room.trade.who); }
+    if (trade && lit !== sign()) table();
+  }
+
+  // ---------- trading ----------
+  // Both sides must agree to the same offers. Any change takes back both answers, and a changed offer cannot be accepted for two seconds.
+  const sign = () => { const t = room?.trade; return t ? [rev, t.state, look, only, secs(t.changed + 2000) > 0, room.state, u.g.bag.length].join() : 'none'; };
+  const total = l => l.length ? `${l.length} item${l.length > 1 ? 's' : ''}` : '';
+  function table() {
+    const t = room?.trade, g = u.g; lit = sign(); if (!t) { trade = ''; u.close(); return; }
+    const p = person(t.who), who = nameOf(t.who), typing = document.activeElement?.id === 'tgold' ? document.activeElement.value : null, top = u.box.querySelector('.in')?.scrollTop || 0, on = document.activeElement?.dataset || {};
+    if (t.state === 'finishing') { u.ask('Trading', `<p>Both agreed. The items change hands now.</p><div class="bar life busybar"><i></i></div>`, { stop: false, shut: false }); return; }
+    if (t.state === 'lost') { u.ask('Trade on hold', `<p>The connection to ${who} dropped. ${t.mine.length || t.gold ? 'What you offered is set aside, so it cannot be lost or sold.' : 'You had not offered anything yet.'}</p><p class="soft" style="margin-top:8px">The trade goes on when ${who} is back. Cancel to take everything back now.</p><div class="btns"><button class="btn" data-do="tcancel">Cancel the trade</button></div>`, { stop: false, shut: false }); return; }
+    const wait = secs(t.changed + 2000) > 0, room4 = g.bag.length - t.mine.length + t.theirs.length <= S.BAG, empty = !t.mine.length && !t.gold && !t.theirs.length && !t.theirGold, sel = [...t.mine, ...t.theirs].find(i => i.id === look), ours = t.mine.includes(sel);
+    const fitFlag = it => { const n = gain(p, it); return n ? `<span class="flag fit" style="--p:${colour(p.who)}">+${n}%</span>` : ''; };
+    const tile = (it, d) => nicheOf(it, `data-do="${d}" data-v="${it.id}"`, look === it.id, t.fresh === it.id ? '<span class="flag">New</span>' : t.mine.includes(it) ? fitFlag(it) : '');
+    const side = (title, list, yes, gold, own) => `<section class="side ${yes ? 'yes' : ''}"><div class="head"><h3>${title}</h3><span class="${yes ? 'up' : 'soft'}">${yes ? 'Agreed' : 'Not agreed yet'}</span></div><div class="grid">${list.map(i => tile(i, 'tlook')).join('')}${list.length ? '' : `<p class="soft none">${own ? 'Tap items in your bag below.' : 'Nothing yet.'}</p>`}</div>${own ? `<label class="gold">${icon('gold')}<span>Gold</span><input class="field" id="tgold" type="number" inputmode="numeric" min="0" max="${g.gold}" value="${typing ?? t.gold}"><span class="soft">of ${g.gold}</span></label>` : `<p class="gold">${icon('gold')}<span>${gold ? `<strong>${gold}</strong> gold` : 'No gold'}</span></p>`}</section>`;
+    const fit = g.bag.filter(i => !i.hid && !t.mine.includes(i)), list = (only ? fit.filter(i => gain(p, i)) : fit).sort((a, b) => gain(p, b) - gain(p, a) || b.rar - a.rar), kept = g.bag.filter(i => i.hid).length;
+    const x = sel && !ours && !G.blocked(g, sel) ? G.about(g, sel) : null;
+    u.ask(`Trade with ${who}`, `<div class="deal">${side('You give', t.mine, t.meYes, t.gold, true)}${side(`${who} gives`, t.theirs, t.theyYes, t.theirGold)}</div>
+      ${sel ? `<div class="peek"><p class="name r${sel.rar}">${esc(sel.name)}</p><p class="soft">${RARITY[sel.rar]} ${SLOTS[sel.slot].toLowerCase()}, score ${sel.gr}</p>${ours ? says(sel) : G.blocked(g, sel) ? `<p class="down">${G.blocked(g, sel)}</p>` : `<div class="diff">${u.bar('Damage', Math.round(x.change('dps', u.bySkill)))}${u.bar('Toughness', Math.round(x.change('tough')))}</div>`}${u.traits(sel, ours ? null : g.hero.gear[x?.slot || sel.slot] || null)}${ours ? `<div class="btns"><button class="btn" data-do="tdrop" data-v="${sel.id}">Take it back</button></div>` : ''}</div>` : ''}
+      <h3>Your bag</h3><div class="chips">${chip('tonly', '', !only, 'All')}${chip('tonly', 'fit', !!only, `Better for ${who}`)}</div><div class="grid">${list.map(i => nicheOf(i, `data-do="tadd" data-v="${i.id}" ${t.mine.length >= MOST || i.lock ? 'disabled' : ''}`, false, i.lock ? '<span class="flag kept">Locked</span>' : fitFlag(i))).join('')}</div>${list.length ? '' : `<p class="soft">${only ? `Nothing in your bag is better for ${who}.` : 'Your bag is empty.'}</p>`}${kept ? `<p class="soft small" style="margin-top:8px">${kept} unidentified item${kept > 1 ? 's' : ''} must be revealed before a trade.</p>` : ''}
+      <div class="btns keep"><p class="${t.note ? 'warn' : 'soft'} small" aria-live="polite">${t.theyYes ? `<strong class="up">${who} agreed.</strong> ` : ''}${t.note || `${total(t.mine) || 'Nothing'}${t.gold ? ` and ${t.gold} gold` : ''} for ${total(t.theirs) || 'nothing'}${t.theirGold ? ` and ${t.theirGold} gold` : ''}`}</p><button class="btn go" data-do="tyes" ${empty || !room4 || (wait && !t.meYes) ? 'disabled' : ''}>${!room4 ? 'Your bag is full' : t.meYes ? 'Take back my yes' : wait ? 'Check the change' : 'Agree'}</button><button class="btn" data-do="tcancel">Cancel</button></div>`, { stop: false });
+    u.box.querySelector('.in').scrollTop = top; if (typing !== null) u.box.querySelector('#tgold').focus(); else if (on.do) u.box.querySelector(`[data-do="${on.do}"]${on.v ? `[data-v="${on.v}"]` : ''}`)?.focus({ preventScroll: true });
+  }
+
+  // ---------- the route of the group ----------
+  const hosting = () => room?.host === 'me', guest = () => !!room && !hosting();
+  function routes() {
+    if (!room) return ''; const l = others().filter(p => p.route?.length);
+    if (guest()) return `<div class="lead"><p><strong>${nameOf(room.host)} hosts, so that route counts.</strong><br><span class="soft">The zones you switch on show up as your suggestion.</span></p></div>`;
+    return `<div class="lead"><p><strong>You host, so your route counts for everyone.</strong></p>${l.map(p => `<div class="suit">${badge(p.who)}<span><strong>${esc(p.name)} suggests</strong><br><span class="soft">${p.route.map(z => ZONES[z].name).join(', ')}</span></span><button class="btn" data-do="useroute" data-v="${p.who}" ${p.route.some(z => z <= u.g.unlocked) ? '' : 'disabled'}>Use it</button></div>`).join('') || '<p class="soft">Nobody has suggested a route yet.</p>'}</div>`;
+  }
+  const onStop = z => { if (!room) return ''; const by = others().filter(p => p.route?.includes(z)), host = guest() && by.find(p => p.who === room.host); return by.length ? `<span class="picks">${host ? `<b>${esc(host.name)}'s route</b>` : ''}${by.filter(p => p !== host).map(p => badge(p.who)).join('')}</span>` : ''; };
+
+  // ---------- loot left on the ground ----------
+  const wanted = o => o.owner !== 'me' && ['keep', 'ask'].includes(u.call(o.it)), forSale = () => lost().filter(o => o.until === undefined || secs(o.until) > 0);
+  function gleaner() {
+    const g = u.g, here = u.inTown(), all = forSale(), mine = all.filter(o => o.owner === 'me'), rest = all.filter(o => o.owner !== 'me'), team = rest.filter(wanted), hid = rest.length - team.length;
+    const row = o => { const { it } = o, own = o.owner === 'me', first = !own && secs(o.first) > 0, block = G.blocked(g, it), x = block ? null : G.about(g, it), d = x && [u.shift(x.change('dps', u.bySkill), '%', 'damage'), u.shift(x.change('tough'), '%', 'toughness')].filter(Boolean).join(' '), poor = g.gold < o.price, full = g.bag.length >= S.BAG;
+      return `<article class="left"><button class="look" data-do="leftlook" data-v="${o.id}" aria-expanded="${look === o.id}"><span class="niche r${it.rar}">${it.hid ? '<span class="mark">?</span>' : pic(it)}${marks(it)}</span><span class="tell"><strong class="r${it.rar}">${it.hid ? `Unidentified ${RARITY[it.rar].toLowerCase()} ${SLOTS[it.slot].toLowerCase()}` : esc(it.name)}</strong>${it.hid ? '' : block ? `<span class="down">${block}</span>` : `<span class="moves">${d || 'Same damage and toughness'}</span>`}<span class="soft">${own ? o.zones ? `Gone after ${o.zones} more zone${o.zones > 1 ? 's' : ''}${o.open && room ? ', teammates can buy it too' : ''}` : `Gone in ${clock(secs(o.until))}` : `${badge(o.owner)} ${nameOf(o.owner)}'s drop${first ? `, first choice for ${clock(secs(o.first))}` : o.until === undefined ? '' : `, gone in ${clock(secs(o.until))}`}`}</span></span></button><div class="btns"><button class="btn ${first ? '' : 'go'}" data-do="regain" data-v="${o.id}" ${here && !poor && !full && !first ? '' : 'disabled'}>${first ? `${nameOf(o.owner)} chooses` : full ? 'Bag is full' : `Buy for ${o.price}`}</button>${own && room && !o.open ? `<button class="btn" data-do="pass" data-v="${o.id}">Pass to team</button>` : ''}</div>${look === o.id && !it.hid ? `<div class="peek">${u.traits(it, x ? g.hero.gear[x.slot] || null : null)}</div>` : ''}</article>`; };
+    return `<p class="soft">${NPC} picks up what you leave on the ground and sells it back. Prices follow item level and rarity.</p>
+      <h3>Yours</h3>${mine.map(row).join('') || '<p class="soft">You left nothing behind.</p>'}
+      ${room ? `<h3>From teammates</h3><p class="soft small">Only what your loot filter wants. It costs half as much again as the owner pays.</p>${team.map(row).join('')}${team.length ? '' : '<p class="soft" style="margin-top:6px">Nothing here matches your loot filter.</p>'}${hid ? `<p class="soft small" style="margin-top:8px">${hid} more ${hid > 1 ? 'do' : 'does'} not match your filter.</p>` : ''}` : ''}`;
+  }
+  const count = () => forSale().filter(o => o.owner === 'me' || wanted(o)).length;
+
+  // ---------- what the page tells the rest ----------
+  const changed = () => { rev++; u.paint(); };
+  function use(l) { link = l; }
+  const tell = { // what a link reports
+    room(r) { room = r; u.open('party'); changed(); }, changed,
+    left(text) { room = null; why = text || ''; if (trade) { trade = ''; u.close(); } if (text) toast(text); changed(); },
+    joined: p => toast(`${badge(p.who)} ${esc(p.name)} joined`), gone: p => toast(`${esc(p.name)} left`), say: t => toast(esc(t)),
+    traded(got, gave) { trade = ''; u.close(); toast(`Trade done. You got ${got || 'nothing'}`); changed(); },
+    over(text) { if (trade) { trade = ''; u.close(); } toast(esc(text)); changed(); }, wants: o => wanted(o),
+    lost(n, owner) { toast(owner === 'me' ? `${NPC} has ${n} item${n > 1 ? 's' : ''} you left behind` : `${badge(owner)} ${NPC} has something from ${nameOf(owner)} that your filter wants`, 'tap', 'toleft'); changed(); },
+  };
+  const word = () => { const n = document.getElementById('pname'); if (n) name = n.value.trim().slice(0, 16); const c = document.getElementById('pcode'); if (c) code = c.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); try { localStorage.setItem('hollowmark.name', name); } catch { /* fine without */ } };
+  const start = who => { trade = who; look = 0; only = ''; lit = ''; };
+  const DO = {
+    roomopen: () => { word(); why = ''; link.open(name || 'Host'); }, roomjoin: () => { word(); why = code.length === 6 ? '' : 'A code has 6 letters and numbers.'; if (!why) link.join(name || 'Guest', code); }, roomleave: () => link.leave(),
+    codecopy: async () => { try { await navigator.clipboard.writeText(room.code); toast('Code copied'); } catch { toast(`The code is ${esc(room.code)}`); } },
+    wish: v => { u.mine.goal.how = v; link.say(u.mine.goal); }, back2: v => { u.mine.back = v; link.back?.(v); }, moment: v => link.moment(v),
+    mate: v => { if (room.trade?.who === +v) return DO.trade(v); u.open('party'); }, gonow: () => link.go(),
+    trade: v => { start(+v); if (room.trade?.who !== +v) { if (room.trade) link.cancel(); link.trade(+v); } table(); },
+    offer: v => { const [who, id] = v.split(',').map(Number), it = u.g.bag.find(i => i.id === id); if (!it || !person(who)) return toast('That item is no longer in your bag'); if (room.state !== 'open') return toast('Wait until the connection is back'); DO.trade(who); if (!room.trade.mine.includes(it)) link.offer([...room.trade.mine, it]); look = id; table(); },
+    tlook: v => { look = look === +v ? 0 : +v; table(); }, tonly: v => { only = v; table(); }, tadd: v => { const it = u.g.bag.find(i => i.id === +v); if (it && !it.lock && room.trade.mine.length < MOST) { link.offer([...room.trade.mine, it]); look = 0; } table(); }, tdrop: v => { link.offer(room.trade.mine.filter(i => i.id !== +v)); look = 0; table(); },
+    tyes: () => { link.agree(!room.trade.meYes); table(); }, tcancel: () => { link.cancel(); trade = ''; u.close(); toast('Trade cancelled. You keep everything'); },
+    useroute: v => { const l = person(+v).route.filter(z => z <= u.g.unlocked); S.setRoute(u.g, l); toast(`You took ${nameOf(+v)}'s route`); link.route(l); },
+    toleft: () => { u.open('town', 'lost'); }, leftlook: v => { look = look === +v ? 0 : +v; }, regain: v => { const o = lost().find(x => x.id === +v); if (o) link.regain(o.id); }, pass: v => { link.pass(+v); toast('Your teammates can buy it now'); },
+  };
+  // Closing the trade window by its cross or the Escape key ends the trade.
+  const closed = () => { if (trade) setTimeout(changed); if (trade && room?.trade && room.trade.state === 'open') { link.cancel(); toast('Trade cancelled. You keep everything'); } trade = ''; };
+  try { name = localStorage.getItem('hollowmark.name') || ''; } catch { /* fine without */ }
+  return { DO, self, page, hud, marks, says, found, routes, onStop, typed: word, gleaner, back, count, use, tell, closed, badge, guest,
+    get room() { return room; }, get key() { return [rev, look, why, lost().length && document.querySelector('.left') ? Math.floor(Date.now() / 1000) : 0].join(); }, get busy() { return !!trade; },
+    gold: v => { if (room?.trade) { link.gold(Math.max(0, Math.min(u.g.gold, Math.floor(+v || 0)))); } }, skill: v => { u.mine.goal.skill = v; link?.say(u.mine.goal); }, suggest: l => link.route(l) };
+}

@@ -1,0 +1,324 @@
+// Every name and line of text the rules and the page show. Numbers are in numbers.js.
+export const TITLE = 'Dread Delvers';
+export const ELEMENTS = { phys: 'Physical', fire: 'Fire', cold: 'Cold', storm: 'Storm', blight: 'Blight' };
+export const ATTRS = {
+  might: ['Might', 'More weapon damage'],
+  agility: ['Agility', 'More chance to hit, dodge and crit'],
+  vigour: ['Vigour', 'More life'],
+  focus: ['Focus', 'More spirit, faster spirit recovery and stronger spells'],
+};
+export const TREES = {
+  reaver: { Fury: 'Blades and brute force', Voice: 'Shouts that shape the fight', Grit: 'Staying alive and closing in' },
+  gale: { Spark: 'Lightning that lies in wait', Rain: 'Soak them, then break the storm', Wind: 'Room to breathe' },
+};
+// Rules are read from the top. The first one that applies and can be done right now is done.
+// n: [lowest, highest, step, starting value, unit]. el: the rule names a damage type.
+export const CONDITIONS = {
+  always: { t: 'Always' },
+  life: { t: 'My life is below', n: [5, 95, 5, 50, '%'], flat: [10, 2000, 10, 50, ''], op: 'under' },
+  dry: { t: 'No flasks left and life below', n: [10, 95, 5, 30, '%'] },
+  flasks: { t: 'Flasks left, fewer than', n: [1, 5, 1, 1, ''] },
+  vials: { t: 'Spirit flasks left, fewer than', n: [1, 5, 1, 1, ''] },
+  modded: { t: 'Target has the modifier', mod: true },
+  wear: { t: 'Gear wear is above', n: [10, 90, 10, 50, '%'] },
+  bag: { t: 'Bag holds at least', n: [5, 40, 5, 35, 'items'] },
+  crowd: { t: 'Enemies close to me, at least', n: [1, 12, 1, 3, ''], r: [1, 8, 1, 3], op: 'over' },
+  few: { t: 'Enemies close to me, fewer than', n: [2, 12, 1, 6, ''] },
+  far: { t: 'Target is further than', n: [1, 9, 1, 3, 'paces'], op: 'over' },
+  immune: { t: 'Target is immune to', el: 'phys' },
+  ranged: { t: 'Target attacks from range' },
+  alone: { t: 'Enemies still awake, at most', n: [1, 12, 1, 1, ''], op: 'under' },
+  tough: { t: 'Target is a champion or boss' },
+  hurt: { t: 'Target life is below', n: [5, 95, 5, 40, '%'], flat: [10, 5000, 10, 100, ''], op: 'under' },
+  quick: { t: 'Target would die within', n: [1, 10, 1, 2, 'seconds'] },
+  fresh: { t: 'The effect has worn off' },
+  mlife: { t: 'Mercenary life is below', n: [10, 95, 5, 40, '%'] },
+  mdown: { t: 'Mercenary has fallen' },
+  chest: { t: 'A chest is within', n: [5, 60, 5, 20, 'steps'] },
+  shrine: { t: 'A shrine is within', n: [5, 60, 5, 20, 'steps'] },
+  spirit: { t: 'My spirit is above', n: [5, 95, 5, 40, '%'], flat: [5, 1000, 5, 20, ''], op: 'over' },
+  group: { t: 'Enemies around the target, at least', n: [2, 12, 1, 3, ''] },
+  soaked: { t: 'Target is soaked' },
+  sick: { t: 'I am', st: 'any' },
+  ailing: { t: 'Target is', st: 'any' },
+  resist: { t: 'Target resistance', el: 'fire', n: [5, 95, 5, 30, '%'], op: 'over' },
+  blow: { t: 'One hit from the target takes', n: [5, 95, 5, 20, '%'], flat: [5, 1000, 5, 20, ''], op: 'over' },
+  style: { t: 'Target fights with', st: 'melee' },
+  speed: { t: 'Target moves', st: 'faster', n: [1, 9, .5, 3, 'paces a second'] },
+  doing: { t: 'Target is trying to', st: 'aim' },
+  cornered: { t: 'I am cornered' },
+  pinned: { t: 'Target is cornered' },
+  kind: { t: 'Target is a', el: 'husk' },
+  weakto: { t: 'Target is weak to', el: 'fire' },
+  tell: { t: 'An enemy is about to', el: 'brute-slam' },
+  zone: { t: 'Zone is', el: '0' },
+  edge: { t: 'Unexplored ground is within', n: [1, 12, 1, 4, 'paces'] },
+  exit: { t: 'A way out is within', n: [1, 40, 1, 10, 'paces'] },
+};
+// What can stay on somebody: the name, what it does to the hero, and how to be rid of it.
+export const STATES = {
+  fire: ['Aflame', 'Burns fast and jumps to whoever stands close.', 'Dodge roll or get soaked to put it out.'],
+  blight: ['Poisoned', 'Each dose adds damage, and all healing is halved.', 'Drink a life flask to clear it.'],
+  cold: ['Chilled', 'Moves and strikes slower. A soaked enemy freezes solid.', 'Fire thaws it.'],
+};
+export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first' };
+export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge roll' };
+// Where a roll set by a rule goes, seen from the attack or the target.
+export const ROLLS = { away: 'away from it', through: 'past it', toward: 'up to it' };
+// What a special enemy and its followers can have.
+export const MODS = {
+  swift: ['Restless', 'Moves much faster.'], burning: ['Kiln-Hot', 'Its hits burn as well.'], stone: ['Slab-Backed', 'Takes less damage. Soak or stun it to crack the shell.'],
+  leech: ['Thirsting', 'Heals with every hit and drains your spirit.'], bell: ['Bell-Marked', 'Rings a circle under its target. Step out before it lands.'], frost: ['Rimebound', 'Its hits slow you.'],
+  ward: ['Oil-Skinned', 'Fire, cold and storm slide off. Weapons work best.'], grudge: ['Grudging', 'Bursts a moment after it dies. Step away from the body.'],
+};
+export const SLOTS = { weapon: 'Weapon', offhand: 'Shield', helm: 'Helm', body: 'Armour', hands: 'Gloves', belt: 'Belt', feet: 'Boots', amulet: 'Amulet', ring: 'Ring', ring2: 'Second ring', charm: 'Charm', charm2: 'Second charm', charm3: 'Third charm' };
+export const RARE_A = ['Grief', 'Raven', 'Hollow', 'Gallow', 'Marrow', 'Storm', 'Widow', 'Cinder', 'Dusk', 'Thistle', 'Wolf', 'Pale'];
+export const RARE_B = { offhand: ['Wall', 'Gate', 'Rampart'], weapon: ['Bite', 'Edge', 'Verdict', 'Song'], helm: ['Brow', 'Crown', 'Gaze'], body: ['Shell', 'Mantle', 'Ward'], hands: ['Grasp', 'Clutch', 'Knuckle'], belt: ['Coil', 'Strap', 'Knot'], feet: ['Tread', 'Stride', 'Path'], ring: ['Loop', 'Band', 'Eye'], amulet: ['Charm', 'Token', 'Heart'] };
+export const RARITY = ['Common', 'Magic', 'Rare', 'Unique'];
+export const HEROES = {
+  reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% defence.` },
+  gale: { name: 'Galewright', role: 'Weather caster. Weak, busy spells soak and spark the ground until the storm front is ready.', trait: t => `Spells do ${t.calm.dmg}% more damage while no enemy is within ${t.calm.reach} paces.` },
+};
+export const WEAPONS = { axe: ['Axe', '+10% damage'], blade: ['Blade', '+4% critical chance'], maul: ['Two-handed maul', '10% chance to stun'], pole: ['Two-handed polearm', 'Reaches further'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
+
+const hits = v => `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`;
+// v holds the numbers of the skill at the level shown.
+export const SKILLS = {
+  heavy: ['Heavy Blow', v => `One crushing hit for ${v.dmg}% damage.`],
+  arc: ['Cleaving Arc', v => `Hits everything in front for ${v.dmg}% damage.`],
+  hurl: ['Hurled Axe', v => `Throw a spinning axe for ${v.dmg}% damage. It flies straight, so a moving enemy can step aside.`],
+  spin: ['Reaping Spin', v => `Spin through the pack for 2 seconds, hitting all around for ${v.dmg}% every third of a second.`],
+  roar: ['Rallying Roar', v => `+${v.dmg}% damage and +${v.def}% defence for ${v.sec} seconds.`],
+  dread: ['Dread Shout', v => `Nearby enemies deal ${v.weak}% less damage and move ${v.slow}% slower for ${v.sec} seconds.`],
+  brand: ['Ember Brand', v => `One hit for ${v.dmg}%, dealt as fire. The answer to enemies that shrug off steel.`],
+  stomp: ['Thunder Stomp', v => `${v.dmg}% storm damage around you and a ${v.stun} second stun.`],
+  lunge: ['Lunging Strike', v => `Leap to an enemy up to 6 paces away for ${v.dmg}% damage.`],
+  rust: ['Rusted Edge', v => `One dirty hit for ${v.dmg}%, dealt as blight. It leaves ${v.stacks} doses of poison.`],
+  sear: ['Sear Shut', v => `Burn your wounds closed: clears poison and chill, and heals ${v.heal.toFixed(0)}% of your life, plus ${v.each}% for each burning enemy close by, up to ${v.most}. Enemies near you catch fire.`],
+  craft: ['Weapon Craft', v => `Always on: +${v.dmg}% damage and +${v.crit}% critical chance.`],
+  hide: ['Iron Hide', v => `Always on: +${v.def}% defence and +${v.res}% to all resistances.`],
+  wound: ['Open Wounds', v => `Always on: ${v.chance}% chance for a hit to leave a wound that bleeds for ${v.bleed}% of its damage over ${v.sec} seconds.`],
+  banner: ['Ash Banner', v => `Plant a banner for ${v.sec} seconds. Near it you deal ${v.dmg}% more damage and recover ${v.heal.toFixed(1)}% of your life a second.`],
+  stand: ['Last Stand', v => `Always on: ${v.less}% less damage taken while below ${v.below}% life.`],
+  seeds: ['Spark Seeds', v => `Scatter ${v.n} sparks that stay for ${v.sec} seconds. Sparks close to each other join up, and anything touching a spark or a join takes ${hits(v)} storm damage twice a second.`],
+  live: ['Live Wire', v => `Always on: sparks do ${v.dmg}% more damage and last ${v.sec} seconds longer.`],
+  burst: ['Short Circuit', v => `Every spark on the ground explodes for ${hits(v)} storm damage around it.`],
+  charge: ['Gathering Charge', v => `Always on: each hit with a small spell stores a charge, up to ${v.most}. The next Skybreak or Storm Front uses them all for ${v.each.toFixed(1)}% more damage each.`],
+  bolt: ['Skybreak', v => `One great stroke on a spot for ${hits(v)} storm damage.`],
+  needle: ['Needle Rain', v => `A fast dart of rain for ${hits(v)} cold damage. It soaks the enemy for ${v.wet} seconds, and soaked enemies take more storm damage.`],
+  surge: ['Pressure Wave', v => `Throws everyone close to you ${v.push} paces back for ${hits(v)} cold damage and soaks them.`],
+  drench: ['Drenched', v => `Always on: soaked enemies take ${v.dmg}% more storm damage instead of 25%, and stay soaked ${v.sec.toFixed(1)} seconds longer.`],
+  hail: ['Hailfield', v => `Hail falls on a spot for ${v.sec} seconds, doing ${hits(v)} cold damage twice a second and slowing.`],
+  front: ['Storm Front', v => `A wall of storm rolls away from you, dragging enemies along for ${hits(v)} storm damage twice a second. Soaked enemies take ${v.wet}% more on top.`],
+  rinse: ['Clean Rain', v => `A short rain around you. It washes every ailment off you and your companions, heals ${v.heal.toFixed(0)}% of life, and soaks enemies for ${v.wet} seconds.`],
+  illwind: ['Ill Wind', v => `A foul gust on a spot for ${hits(v)} blight damage. It poisons, and whatever ails one enemy there passes to all the others.`],
+  tail: ['Tailwind', v => `Always on: +${v.move}% movement speed and ${v.regen}% faster spirit recovery.`],
+  step: ['Slipstream', v => `Ride the wind ${v.far.toFixed(1)} paces, through enemies and blows. Whoever stood near you is soaked.`],
+  coat: ['Cloudcoat', v => `A coat of cloud takes the next ${v.soak} damage for you, for up to ${v.sec} seconds. Whoever strikes it is soaked and slowed.`],
+  clear: ['Eye of the Storm', v => `Always on: +${v.cast}% casting speed, and spells do ${v.calm}% more damage while nobody is close.`],
+  kite: ['Storm Kite', v => `A kite follows you for ${v.sec} seconds and strikes the nearest enemy for ${hits(v)} storm damage.`],
+  wind: ['Second Wind', v => `Always on: ${v.kill} life for each kill and flasks heal ${v.flask}% more.`],
+};
+export const MONSTERS = {
+  husk: 'Husk',
+  gnaw: 'Gnawer',
+  cinder: 'Cinder Zealot',
+  thorn: 'Thorn Archer',
+  brute: 'Grave Brute',
+  witch: 'Mire Witch',
+  wisp: 'Chapel Wisp',
+  drowned: 'Drowned Husk',
+  ember: 'Emberling',
+  toll: 'Old Toll, the Drowned Bell',
+};
+// Levels of mastery over a kind of enemy or a modifier: a name and what it gives.
+export const LEVELS = {
+  life: ['Life', 'Shows how much life they have.'], weak: ['Weakness', 'Shows what they are weak and immune to.'], hit: ['Damage', 'Shows how hard one hit is.'], speed: ['Speed', 'Shows how fast they move.'], skills: ['Attacks', 'Shows how they fight.'],
+  guard: ['Hardened', 'They deal 5% less damage to you.'], edge: ['Slayer', 'You deal 10% more damage to them.'], tells: ['Mastery', 'Their own attacks can set off your rules, such as a dodge roll.'],
+  what: ['Nature', 'Shows what the modifier does.'], much: ['Strength', 'Shows how strong it is.'], rule: ['Marked', 'Rules can look for enemies that have it.'], ease: ['Shrugged off', 'Its effects are 20% weaker.'],
+};
+// The attacks a rule can name: "The enemy is about to ...".
+export const TELLS = {
+  'husk-claw': 'claw', 'gnaw-bite': 'bite', 'cinder-fire': 'hit you with fire', 'thorn-arrow': 'hit you with an arrow', 'brute-slam': 'slam the ground', 'witch-pool': 'drop a pool of blight', 'wisp-spark': 'hit you with a spark',
+  'drowned-claw': 'claw', 'ember-bite': 'bite', 'ember-burst': 'burst into flames', 'toll-slam': 'slam the ground', 'toll-charge': 'charge', 'toll-ring': 'send out a ringing wave', 'toll-bells': 'drop a bell',
+};
+// What each kind can do, shown once enough of them have fallen.
+export const HABITS = {
+  husk: ['Walks up and claws'], gnaw: ['Runs in and bites', 'Comes in large packs'], cinder: ['Throws fire from a distance', 'Its hits can set you aflame'], thorn: ['Shoots fast arrows from a distance'],
+  brute: ['Marks the ground, then slams it'], witch: ['Leaves pools of blight on the ground', 'Its hits can poison you'], wisp: ['Throws sparks from a distance', 'Blades and arrows barely touch it'],
+  drowned: ['Walks up and claws', 'Its hits chill you'], ember: ['Runs in and bites', 'Bursts into flames when it dies'], toll: ['Marks the ground, then slams it', 'Charges across the room', 'Sends out ringing waves', 'Calls down bells'],
+};
+export const LEADERS = {
+  'maud-kindle': 'Maud Kindle',
+  'the-ninth-hanged-man': 'The Ninth Hanged Man',
+  'sister-brine': 'Sister Brine',
+  'orrick-the-bonemason': 'Orrick the Bonemason',
+  'abbot-sear': 'Abbot Sear',
+};
+export const ZONES = [
+  ['Cinder Heath', 'Burnt fields where the first husks woke.'],
+  ['Gallows Wood', 'Archers wait between the hanging trees, and something is always owed here.'],
+  ['Flooded Crypt', 'The water carries blight. Do not stand in it.'],
+  ['Ossuary Halls', 'Grave Brutes mark the ground before they strike.'],
+  ['Ember Cloister', 'Zealots throw fire. Wisps cannot be cut, so bring another kind of damage.'],
+  ['The Bell Tower', 'Old Toll rings for the drowned.'],
+];
+export const BASES = {
+  weapon: ['Notched Hatchet', 'Ditch Spade', 'Reaping Hook', 'Felling Axe', 'Gravedigger Maul', 'Hooked Falchion', 'Pit Cleaver', 'Bell Hammer', 'Boar Spear', 'Ferry Hook', 'Salt Cutlass', 'Headsman Axe', 'Watch Halberd', 'Quarry Maul', 'Grave Saw', 'Anchor Maul', 'Widowmaker Axe', 'Gate Pike', 'Weathervane', 'Tuning Fork', 'Lightning Rod', 'Glass Reed', 'Mast of the Lost Ship', 'Copper Quill', 'Steeple Spike', 'Thunderhead Fork'],
+  helm: ['Sackcloth Hood', 'Kettle Cap', 'Barred Helm', 'Warden Visor'],
+  offhand: ['Plank Shield', 'Rider Shield', 'Barred Shield', 'Church Door'],
+  body: ['Quilted Coat', 'Ring Hauberk', 'Warden Plate', 'Bell-Bronze Plate'],
+  hands: ['Rag Wraps', 'Studded Mitts', 'Splint Gauntlets', 'Warden Gauntlets'],
+  belt: ['Rope Sash', 'Hide Girdle', 'Plated Belt', 'Chain Girdle'],
+  feet: ['Peat Shoes', 'Riding Boots', 'Iron Greaves', 'Warden Greaves'],
+  ring: ['Ring'],
+  amulet: ['Amulet'],
+  charm: ['Bone Charm'],
+};
+// In the same order as the tiers in numbers.js.
+export const AFFIXES = [
+  ['dmgp', ['Hacking', 'Butchering', 'Pitiless', 'Red-Handed']],
+  ['fire', ['Ember', 'Kiln-Fired', 'Pyre-Lit', 'Sunken Sun']],
+  ['cold', ['Chill', 'Hoarfrost', 'Winter-Locked', 'Dead of Winter']],
+  ['storm', ['Humming', 'Sparking', 'Thunderous', 'Storm-Drowned']],
+  ['hit', ['Steady', 'Sharp-Eyed', 'Never-Missing', 'Fated Aim']],
+  ['skills', ['Mentor\'s', 'Old Master\'s']],
+  ['defp', ['Stout', 'Thick-Walled', 'Unyielding', 'Keep-Built']],
+  ['rall', ['Warded', 'Hallowed', 'Twice-Blessed']],
+  ['spirit', ['Quiet', 'Deep']],
+  ['find', ['Magpie\'s', 'Fated']],
+  ['ias', ['of Quick Hands', 'of the Frenzy']],
+  ['leech', ['of the Tick', 'of the Red Cup']],
+  ['crit', ['of the Needle', 'of Ruin']],
+  ['life', ['of the Ox', 'of the Boar', 'of the Bear', 'of the Aurochs']],
+  ['rfire', ['of Ash', 'of the Kiln', 'of the Salamander']],
+  ['rcold', ['of Wool', 'of the Hearth', 'of the Long Night']],
+  ['rstorm', ['of Clay', 'of the Rod', 'of the Deep Root']],
+  ['rblight', ['of Herbs', 'of the Physic', 'of the Saltmarsh']],
+  ['move', ['of Pace', 'of the Hare']],
+  ['move', ['of Pace', 'of the Hare']],
+  ['life', ['of the Ox', 'of the Bear']],
+  ['rall', ['Warded', 'Hallowed']],
+  ['find', ['Magpie\'s', 'Fated']],
+  ['dmgp', ['Hacking', 'Butchering']],
+  ['might', ['of the Smith', 'of the Ogre']],
+  ['agility', ['of the Dancer', 'of the Cat']],
+  ['vigour', ['of the Ploughman', 'of the Oak']],
+  ['regen', ['of Mending', 'of Renewal']],
+  ['block', ['of the Gate', 'of the Drawbridge']],
+  ['cut', ['Padded', 'Iron-Bound', 'Bell-Bronze']],
+  ['thorns', ['of Nettles', 'of Briars', 'of the Gibbet']],
+  ['defp', ['Stout', 'Unyielding']],
+  ['life', ['of the Ox', 'of the Bear']],
+  ['rall', ['Warded', 'Hallowed']],
+  ['stunp', ['of the Knock', 'of the Anvil']],
+  ['big', ['Bold', 'Giant-Felling']],
+  ['spkill', ['of the Second Verse', 'of the Chorus']],
+  ['learn', ['of the Pupil', 'of the Scribe']],
+  ['gold', ['of Coin', 'of the Vault']],
+  ['spellp', ['Murmuring', 'Chanting', 'Far-Heard', 'World-Bending']],
+  ['cast', ['of Haste', 'of the Quick Tongue']],
+  ['pstorm', ['Cloudy', 'Thunderhead', 'Tempest-Born']],
+  ['pcold', ['Drizzling', 'Sleeting', 'Flood-Born']],
+  ['focus', ['of the Reader', 'of the Hermit']],
+  ['spregen', ['of the Spring', 'of the Tide']],
+  ['critd', ['Grim', 'Merciless', 'Doom-Struck']],
+  ['aceDmg', ['of the Riposte', 'of the Last Moment']],
+  ['aceLife', ['of the Close Call', 'of the Second Breath']],
+  ['aceSp', ['of the Held Breath', 'of the Still Pool']],
+  ['aceCd', ['of the Eel', 'of the Swallow']],
+];
+export const UNIQUES = {
+  tollbreaker: ['Tollbreaker', 'It cracked the first bell. The second is waiting.'],
+  'the-millers-regret': ['The Miller\'s Regret', 'He only meant to clear the wheat.'],
+  quickthorn: ['Quickthorn', 'Small cuts, and so many of them.'],
+  'lantern-of-the-ninth-step': ['Lantern of the Ninth Step', 'Eight steps down, the light still held.'],
+  'gallowsmans-hood': ['Gallowsman\'s Hood', 'Nobody ever asked his name.'],
+  peatwalkers: ['Peatwalkers', 'The marsh gives back what it likes.'],
+  'drowned-saints-plate': ['Drowned Saint\'s Plate', 'He walked in under his own weight.'],
+  'leapfrog-straps': ['Leapfrog Straps', 'Undignified, but the archer never complained twice.'],
+  'last-orders': ['Last Orders', 'The tavern closed. The fight did not.'],
+  'ferrymans-due': ['Ferryman\'s Due', 'He took the coin, then the hand that held it.'],
+  'the-shut-door': ['The Shut Door', 'It was never locked. Nobody dared to push.'],
+  'widows-whorl': ['Widow\'s Whorl', 'Turn it three times and do not stop.'],
+  'the-long-rain': ['The Long Rain', 'It started on a Tuesday. Nobody remembers which.'],
+  kitestring: ['Kitestring', 'Held too tightly, it leads up instead of down.'],
+  barometer: ['Barometer', 'It has only ever been wrong once.'],
+  'the-near-miss': ['The Near Miss', 'The arrow is still out there somewhere.'],
+};
+export const AURAS = {
+  might: ['Warlike', 'its followers hit 35% harder', '#ff6a4d'],
+  haste: ['Quickening', 'its followers move 35% faster', '#7fd4ff'],
+  mend: ['Mending', 'its followers heal', '#a9d65c'],
+  chill: ['Chilling', 'you move 30% slower near it', '#c4e6ff'],
+  burn: ['Searing', 'you burn when close to it', '#ff9a3d'],
+};
+export const STATS = {
+  dmgp: v => `+${v}% damage`,
+  fire: v => `Adds ${v} fire damage`,
+  cold: v => `Adds ${v} cold damage`,
+  storm: v => `Adds ${v} storm damage`,
+  ias: v => `+${v}% attack speed`,
+  leech: v => `${v}% of damage returned as life`,
+  crit: v => `+${v}% critical chance`,
+  critd: v => `+${v}% critical damage`,
+  aceDmg: v => `+${v}% damage for a few seconds after a perfect dodge`,
+  aceLife: v => `A perfect dodge restores ${v}% of your life`,
+  aceSp: v => `A perfect dodge restores ${v} spirit`,
+  aceCd: v => `After a perfect dodge the next roll is ready ${v}% sooner`,
+  hit: v => `+${v} hit rating`,
+  skills: v => `+${v} to all skills`,
+  defp: v => `+${v}% defence`,
+  life: v => `+${v} life`,
+  spirit: v => `+${v} spirit`,
+  rfire: v => `+${v}% fire resistance`,
+  rcold: v => `+${v}% cold resistance`,
+  rstorm: v => `+${v}% storm resistance`,
+  rblight: v => `+${v}% blight resistance`,
+  rall: v => `+${v}% to all resistances`,
+  move: v => `+${v}% movement speed`,
+  might: v => `+${v} Might`,
+  agility: v => `+${v} Agility`,
+  vigour: v => `+${v} Vigour`,
+  focus: v => `+${v} Focus`,
+  find: v => `+${v}% chance of better items`,
+  gold: v => `+${v}% gold`,
+  kill: v => `+${v} life for each kill`,
+  regen: v => `Recover ${v} life a second`,
+  stompR: v => `Thunder Stomp reaches ${v}% further`,
+  arcFull: () => 'Cleaving Arc hits all around you',
+  lungeCd: v => `Lunging Strike recovers ${v}% faster`,
+  slamRes: v => `${v}% less damage from marked ground attacks`,
+  block: v => `+${v}% chance to block`, cut: v => `Physical hits taken are reduced by ${v}`, thorns: v => `Attackers take ${v} damage`, stunp: v => `${v}% chance to stun with a hit`,
+  big: v => `+${v}% damage to champions, leaders and bosses`, spkill: v => `+${v} spirit for each kill`, learn: v => `+${v}% experience`,
+  spellp: v => `+${v}% spell damage`, cast: v => `+${v}% casting speed`, pstorm: v => `+${v}% storm spell damage`, pcold: v => `+${v}% cold spell damage`, spregen: v => `${v}% faster spirit recovery`,
+  hailLong: v => `Hailfield lasts ${v}% longer`, kites: v => `Storm Kite flies with ${v} more`, frontCd: v => `Storm Front is ready ${v}% sooner`,
+  spinLong: v => `Reaping Spin lasts ${v}% longer`,
+};
+
+export const MERCS = {
+  hesper: ['Hesper Oxgate', 'Doorwarden', 'Carries a church door as a shield. Shouts enemies away from you and takes the blows.'],
+  ilse: ['Ilse Farrow', 'Reed scout', 'Shoots from afar and marks a target. Marked enemies take 15% more damage from you.'],
+  corvin: ['Old Corvin', 'Lamplighter', 'Throws burning lamp oil into groups and keeps a light burning beside you.'],
+};
+export const LIGHTS = {
+  shelter: ['Shelter', v => `You take ${v}% less damage`, '#d9c9a0'], nettles: ['Nettles', v => `Whoever strikes you or the mercenary is hurt for ${v}% of the life of a common enemy`, '#a9d65c'],
+  keen: ['Keen Eye', v => `${v}% better chance of good items`, '#ffd75e'], road: ['Open Road', v => `You move ${v}% faster`, '#8fe0c8'],
+  lamp: ['Warm Lamp', v => `${v}% faster spirit recovery`, '#ffb45a'], hearth: ['Hearth', v => `You recover ${v}% of your life a second`, '#ff8a6a'],
+};
+
+export const OPTIMIZE = { damage: 'Damage', survival: 'Survival', balanced: 'Balanced' };
+export const SHRINES = {
+  bell: ['Weeping Bell', () => 'Life, spirit and your mercenary are whole again', '#8fe0c8'], ember: ['Ember Font', v => `You deal ${v}% more damage`, '#ff9a4d'],
+  salt: ['Salt Stone', v => `You take ${v}% less damage`, '#e8eef0'], magpie: ['Magpie Cairn', v => `${v}% better chance of good items`, '#ffd75e'],
+  post: ['Traveller\'s Post', v => `You move and strike ${v}% faster`, '#8fbcff'], candle: ['Scholar\'s Candle', v => `${v}% more experience`, '#cdb8ff'],
+};
+export const POWERS = { slip: 'slips away when hurt', pools: 'brews three pools at once', split: 'falls apart into a swarm', flare: 'throws fire in every direction' };
+export const NAMED = {
+  'cousin-rook': ['Cousin Rook', 'Owes everyone in the wood money, and arrows.'], 'widow-tansy': ['Widow Tansy', 'Her garden does well. Nobody asks what she feeds it.'],
+  marrowjack: ['Marrowjack', 'Built from whatever was left over.'], 'brother-tinder': ['Brother Tinder', 'He was told to keep the candles lit.'], 'the-quiet-one': ['The Quiet One', 'It sang, once. The choir never found the tune again.'],
+};
+
+// The people of the village, by the screen they open.
+export const TOWNSFOLK = { merchant: 'Odo Pell', stash: 'Sister Wenna', hire: 'Captain Brack', lost: 'Maud the Gleaner', portal: 'Back to the fight', road: 'To Cinder Heath' };
+export const PLACES = { gate: name => `To ${name}`, town: 'To the village', way: 'Waypoint', shut: { clear: name => `Clear this zone to open the way to ${name}`, far: name => `Locked from the other side. Reach ${name} first`, fight: () => 'Not while enemies are on you', host: name => `The host decides. You suggested ${name}`, party: name => `The party moves on together` } };

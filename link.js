@@ -1,0 +1,76 @@
+// Connects the co-op screens (together.js) with a real room (room.js). It keeps the room the screens show and passes the player's wishes on.
+import * as S from './sim.js';
+import { ZONES } from './content.js';
+
+const WANT = { damage: 'damage', survive: 'survival', even: 'balanced' }, HOW = { damage: 'damage', survival: 'survive', balanced: 'even' };
+const TRADE = { left: 'The other player ended the trade. You keep everything', busy: 'That player is trading with someone else', changed: 'Something in the trade changed, so it was called off. You keep everything', bad: 'The offer could not be read, so the trade was called off', copy: 'You already own one of those items, so the trade was called off', off: 'The trade was called off. You have your things back' };
+const numbers = new Map(); let count = 0; const number = key => { if (!numbers.has(key)) numbers.set(key, ++count); return numbers.get(key); }; // finds and offered items get a number the screens can use
+// What the scavenger holds for this hero, the same alone and in a room.
+export const ownLost = g => (g.lost || []).map(l => ({ id: number(`me:${l.it.id}`), it: l.it, owner: 'me', price: S.lostPrice(l.it), zones: Math.max(1, l.till - g.runs), open: !!l.open }));
+
+// u: g, mine, save(), chores(events), practising, quiet(). tell: see README.md.
+export function connect(u, tell) {
+  let room = null, R = null, clock = null, tries = 0, turn = 0, going = 0, sign = '';
+  const drawn = () => { const s = JSON.stringify([room?.state, room?.people.map(p => [p.who, p.rev, p.town, p.dead, p.gone]), room?.next?.zone, room?.trade && [room.trade.state, room.trade.meYes, room.trade.theyYes, room.trade.changed, room.trade.mine.map(i => i.id), room.trade.gold], room?.lost.map(l => [l.id, l.open])]); if (s === sign) return; sign = s; tell.changed(); };
+  const plan = p => p.how === 'route' && p.route.length ? p.route : [p.zone];
+  function people() {
+    const was = new Map(room.people.map(p => [p.who, p])), with1 = new Map((u.g.with || []).map(w => [w.who, w]));
+    room.people = [...R.team.values()].sort((a, b) => a.who - b.who).map(m => {
+      const old = was.get(m.who), p = old || { who: m.who, rev: 0, hp: 1, max: 1 }, w = with1.get(m.who);
+      if (p.card !== m.g) Object.assign(p, { card: m.g, rev: p.rev + 1, name: m.name, cls: m.g.hero.cls, lvl: m.g.hero.lvl, hero: { ...m.g.hero, wear: 0 }, goal: { how: HOW[m.g.want.how], skill: m.g.want.skill }, route: plan(m.g.plan) });
+      p.gone = false; if (w?.hero) Object.assign(p, { hp: w.hero.hp, max: w.hero.max || 1, town: !!w.town, dead: !!w.dead });
+      return p;
+    });
+    for (const p of room.people) if (!was.has(p.who)) tell.joined(p);
+  }
+  function trading() {
+    const n = R.trade.now, old = room.trade; if (!n) { room.trade = null; return; }
+    const same = old && old.who === n.who, theirs = n.theirs.items.map(it => (it.id ??= -number(it.mark), it)), t = same ? old : { who: n.who, told: !n.asked, note: '', changed: 0, fresh: 0, theirs: [], mine: [] };
+    if (same && (t.source !== n.theirs)) { const had = new Set(t.theirs.map(i => i.id)); t.fresh = theirs.find(i => !had.has(i.id))?.id || 0; if (t.source) { t.changed = Date.now(); t.note = t.meYes ? 'The other offer changed, so both need to agree again' : ''; } }
+    if (!n.held) t.mine = n.items.filter(Boolean);
+    Object.assign(t, { source: n.theirs, gold: n.gold, theirs, theirGold: n.theirs.gold, meYes: n.ok, theyYes: n.theirOk, state: room.state === 'lost' ? 'lost' : n.held ? 'finishing' : 'open' }); room.trade = t;
+  }
+  function lost() {
+    const l = ownLost(u.g); for (const m of R.team.values()) for (const { it } of m.g.lost) l.push({ id: number(`${m.who}:${it.mark}`), it, owner: m.who, price: S.lostPrice(it, true), open: true });
+    for (const o of l) if (o.owner !== 'me' && !room.lost.some(x => x.id === o.id) && tell.wants(o)) tell.lost(1, o.owner); room.lost = l;
+  }
+  function look() {
+    if (!room || !R) return; people(); trading(); lost(); const run = u.g.run, left = run?.left <= 0 ? run.going || 0 : 0;
+    if (left !== going) { going = left; room.next = left ? { at: Date.now() + left * 1000, zone: Math.max(0, Math.min(ZONES.length - 1, run.to ?? S.upNext(u.g))) } : null; } drawn();
+  }
+  function heard(what, why) {
+    if (!room) return;
+    if (what === 'wait') { room.state = 'lost'; room.tries = ++tries; if (room.trade) room.trade.state = 'lost'; for (const p of room.people) p.gone = true; return drawn(); }
+    if (what === 'back') { room.state = 'open'; tries = 0; tell.say('Connected again'); }
+    if (what === 'left') tell.gone({ name: why });
+    if (what === 'finds' && why === 'bought') tell.say('Bought. It is in your bag'); if (what === 'finds' && why === 'gone') tell.say('Somebody was faster. You have your gold back'); if (what === 'finds' && why === 'sold') tell.say('A teammate bought something you left behind');
+    if (what === 'trade' && why === 'done') { const t = room.trade; room.trade = null; tell.traded([t?.theirs.map(i => i.name).join(', '), t?.theirGold ? `${t.theirGold} gold` : ''].filter(Boolean).join(' and ')); } else if (what === 'trade' && TRADE[why]) { room.trade = null; tell.over(TRADE[why]); }
+    if (what === 'lost') return end(why === 'closed' ? 'The host closed the room. Your hero is back in its own game.' : 'The connection to the host was lost. Your hero is back in its own game.');
+    look();
+  }
+  function end(why) { clock?.stop(); clock = null; R = null; room = null; sign = ''; delete u.g.hint; u.save(); tell.left(why); }
+  async function begin(name, code) {
+    if (room) return; if (u.practising) return tell.left('Leave the practice hero first. Playing together is for your own hero.');
+    const me = ++turn, g = u.g; room = { code: code || '', host: code ? 0 : 'me', state: code ? 'joining' : 'opening', tries: 0, people: [], next: null, trade: null, lost: [] }; tries = going = 0; wish(); g.homeward = u.mine.back; g.hint = code && u.mine.picks.length ? [...u.mine.picks] : undefined; tell.room(room);
+    try {
+      const { openRoom, joinRoom, clock: timer } = await import('./room.js'), o = { name, save: u.save, on: heard }, r = await (code ? joinRoom(g, code, o) : openRoom(g, o));
+      if (me !== turn) return r.leave(); R = r; room.code = r.code; room.state = 'open';
+      clock = timer(() => { if (!R) return; R.step(); if (document.hidden && g.ev.length) { u.chores(g.ev); g.ev = []; } }); look();
+    } catch (e) { if (me !== turn) return; room = null; delete g.hint; tell.left(e.why ? e.message : 'The room could not be opened. Try again in a moment.'); if (!e.why) console.error(e); }
+  }
+  function wish() { const { how, skill } = u.mine.goal; u.g.want = { how: WANT[how], skill }; }
+  setInterval(look, 250);
+  return {
+    // While a room is open it keeps the time itself, also in a hidden tab.
+    get live() { return !!clock; }, get part() { return clock ? clock.part : 0; },
+    open: name => begin(name), join: (name, code) => begin(name, code),
+    leave() { turn++; const r = R; if (r) r.leave(); if (r?.host) S.closeParty(u.g); if (room) end(''); },
+    say: wish, back(v) { u.g.homeward = v; }, route(l) { if (room && room.host !== 'me') u.g.hint = [...l]; },
+    trade(who) { if (R && R.trade.open(who)) { trading(); drawn(); } },
+    offer(items) { R?.trade.offer(items.map(i => i.id), room.trade?.gold || 0); look(); }, gold(n) { if (R && room.trade && n !== room.trade.gold) { R.trade.offer(room.trade.mine.map(i => i.id), n); look(); } },
+    agree(yes) { if (!R || !room.trade) return; if (yes) R.trade.agree(); else R.trade.offer(room.trade.mine.map(i => i.id), room.trade.gold); look(); }, cancel() { R?.trade.close(); if (room) look(); },
+    go() { S.hurry(u.g); },
+    regain(id) { const o = (room ? room.lost : ownLost(u.g)).find(l => l.id === id); if (!o) return; if (o.owner === 'me' ? S.buyLost(u.g, o.it.id) : R?.buyLost(o.owner, o.it)) { if (o.owner === 'me') tell.say(`Bought ${o.it.hid ? 'it' : o.it.name}`); } look(); tell.changed(); },
+    pass(id) { const o = (room ? room.lost : ownLost(u.g)).find(l => l.id === id); if (o) S.passLost(u.g, o.it.id); look(); tell.changed(); },
+  };
+}

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" data-coop><head><meta charset="utf-8">
+<title>Dread Delvers</title>
+<meta name="description" content="Dread Delvers, a dark fantasy idle action RPG in pixel art. One hero fights through three zones to a boss by rules you write, or you take over and play by hand. Compare items, build if-then combat rules with and/or conditions, filter loot, choose gear sets by rule, trade in town and hire a mercenary. For phone and desktop.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&family=Jersey+15&display=swap">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="pixel.css">
+</head><body>
+<div id="load"><h1></h1><div class="bar life"><i></i></div></div>
+<div id="app">
+  <main id="field"><canvas id="view" aria-label="The fight"></canvas><canvas id="words" aria-hidden="true"></canvas></main>
+
+  <header id="vitals" aria-label="Your hero">
+    <button id="medal" data-tab="hero" aria-label="Open hero"></button>
+    <div id="bars">
+      <div class="bar life"><i></i><span></span></div>
+      <div class="bar spirit"><i></i><span></span></div>
+      <div class="bar xp" title="Experience"><i></i></div>
+      <button id="flasks" data-do="flasks" title="Flasks"></button>
+      <div id="ails" class="ails"></div>
+      <div id="bless" hidden><span></span><b></b></div>
+    </div>
+    <div id="merc" aria-label="Your mercenary"></div>
+    <div id="mates" aria-label="Teammates" hidden></div>
+  </header>
+  <div id="place"><div><h1></h1><p></p></div><div class="icos"><button class="ico" data-do="settings" aria-label="Settings"></button><button class="ico" id="build" data-do="buildbox" aria-label="Switch build" title="Switch build" hidden></button><button class="ico" id="party" data-tab="party" aria-label="Play together"></button></div></div>
+  <div id="perfect" hidden role="status"></div>
+  <div id="next" hidden role="status"></div>
+  <div id="boss" hidden><b></b><div class="bar life"><i></i></div><span class="ails"></span></div>
+  <div id="foe" hidden></div>
+  <div id="onward" hidden role="status"></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <button id="map" hidden aria-label="Open the map"><canvas></canvas></button>
+
+  <div id="deck">
+    <button id="home" class="btn go" data-do="back"></button>
+    <div id="ready" role="group" aria-label="Dodge and skills" hidden></div>
+    <button id="running" data-do="running"></button>
+    <div id="skills" aria-label="Skills"></div>
+    <div id="mode" role="group" aria-label="Who controls the hero"><button data-mode="0"></button><button data-mode="1"></button></div>
+  </div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <button id="stay" class="niche" aria-label="Hold to stand still"></button>
+  <div id="thumb"></div>
+
+  <nav id="nav" aria-label="Menus"></nav>
+  <section id="sheet" hidden aria-label="Menu"></section>
+</div>
+<dialog id="box" aria-labelledby="boxh"></dialog>
+<div id="said" class="hide" aria-live="polite"></div>
+<script type="module" src="ui.js"></script>
+</body></html>
