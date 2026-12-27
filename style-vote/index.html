@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dread Delvers: three art styles</title>
+<meta name="description" content="See the same Dread Delvers boss fight in three art styles.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1d1720;--up:#2e2431;--ink:#efe6d6;--dim:#b9adb0;--act:#74d3b8;--edge:#7b6240}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Alegreya,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}h1{font-size:clamp(30px,4.4vw,42px)}h2{font-size:clamp(26px,3.4vw,34px)}
+p{margin:.4em 0 0;max-width:66ch;color:var(--dim)}
+.in{max-width:1240px;margin:auto;padding:24px 16px}
+#stage{background:#000;display:flex;justify-content:center;overflow:hidden}
+canvas{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button{font:700 17px "Alegreya Sans",sans-serif;min-height:44px;padding:0 20px;border:0;border-radius:4px;background:var(--up);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge);cursor:pointer}
+button[aria-pressed=true]{background:var(--act);color:#14211d;box-shadow:none}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.up{background:var(--up)}
+.phones{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;margin-top:20px}
+figure{margin:0 auto}figcaption{padding:0 0 8px;font-weight:700}
+figure canvas{border-radius:14px;max-width:100%}
+.vote{width:100%;margin-top:12px;min-height:52px}
+#said{position:sticky;bottom:12px;width:fit-content;max-width:100%;margin:16px auto 0;padding:10px 18px;border-radius:4px;background:var(--bg);color:var(--act);font-weight:700;box-shadow:inset 0 0 0 1px var(--edge)}#said:empty{visibility:hidden}
+#more{max-width:560px;margin:18px auto 0}#more label{display:block;font-weight:700}textarea{width:100%;min-height:84px;margin:6px 0 10px;padding:10px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:4px;resize:vertical}textarea:focus-visible{outline:3px solid var(--ink);outline-offset:2px}#more p{margin:0 0 10px}#tally{font-weight:700;color:var(--ink)}a{color:var(--act)}
+button:disabled{opacity:.6;cursor:default}
+</style></head><body>
+<div id="stage"><canvas id="scene" role="img" aria-label="A spear-carrying storm caster fights a giant wearing a cracked bell, which swings an iron hammer"></canvas></div>
+<div class="in bar"><div><h1>Dread Delvers in three art styles</h1><p id="note">Loading the three scenes.</p></div>
+<div class="btns" role="group" aria-label="Show this style" id="tabs"></div></div>
+<section class="up"><div class="in"><h2>Side by side</h2><p>The same fight in each style, at phone size.<span id="how"> Pick the one you would most like to play. You can change your vote.</span></p><div class="phones" id="phones"></div><div id="more" hidden><p id="tally"></p><label for="note2">Why this one? (optional)</label><textarea id="note2" maxlength="300"></textarea><button id="sendnote">Send comment</button><p style="margin-top:10px">Your vote and comment are stored without your name. Please leave out personal details.</p></div><p id="said" role="status"></p><p><a href="../">Play the demo</a></p></div></section>
+<script type="module">
+import {send,voting} from './vote.js';
+const $=q=>document.querySelector(q),$b=(q,h)=>$(q).insertAdjacentHTML('beforeend',h),W=640,H=520,T=10.6;
+const NAME={p:'Painted',i:'Inked',x:'Pixel'},KEY={p:'painted',i:'inked',x:'pixel'};
+const NOTE={p:'Painted: soft light, fine detail and smooth edges.',i:'Inked: black outlines and flat colours.',x:'Pixel: crisp square pixels and a small set of colours.'};
+const keep={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+// Each visitor gets their own order, kept between visits, so no style gains votes from being first.
+let order=keep.get('dd-style-order');if(!order||[...order].sort().join('')!='ipx'){order=['pix','pxi','ipx','ixp','xpi','xip'][Math.floor(Math.random()*6)];keep.set('dd-style-order',order)}
+for(const s of order){$b('#tabs',`<button data-s="${s}">${NAME[s]}</button>`);$b('#phones',`<figure><figcaption>${NAME[s]}</figcaption><canvas data-p="${s}" role="img" aria-label="The fight at phone size, ${KEY[s]}"></canvas><button class="vote" data-v="${s}" aria-pressed="false">Vote for ${KEY[s]}</button></figure>`)}
+$b('#tabs','<button id="play">Pause</button>');
+const FIG={"p-hero": {"w": 262, "h": 322, "cols": 6, "ax": 108, "ay": 294, "scale": 2.3, "s": 3}, "p-toll": {"w": 564, "h": 700, "cols": 6, "ax": 294, "ay": 660, "scale": 0.97, "s": 3}, "i-hero": {"w": 282, "h": 303, "cols": 6, "ax": 124, "ay": 282, "scale": 2.26, "s": 3}, "i-toll": {"w": 569, "h": 726, "cols": 6, "ax": 294, "ay": 686, "scale": 0.98, "s": 3}};
+Object.assign(FIG,{'x-hero':{w:86,h:96,cols:23,ax:31,ay:88,s:1},'x-toll':{w:213,h:204,cols:9,ax:103,ay:187,s:1}});
+const load=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
+const IMG={};
+await Promise.all(['p','i','x'].flatMap(s=>['bg','hero','toll'].map(async k=>{IMG[s+'-'+k]=await load(`${s}-${k}.${s=='x'?'png':'webp'}`)})));
+const BX=405,BY=335,A=[115,272],B=[235,332],C=[195,352],E=[335,422];
+const mix=(a,b,p)=>[a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p];
+const CASTS=[2.4,5.4,6.6],FPS=13,SLAM=3.6,SF=9.2,LAND=SLAM+11/SF;
+function hero(t){
+  for(const c of CASTS){const f=Math.floor((t-c)*FPS);if(f>=0&&f<13)return{f:11+f,at:c<3?B:C}}
+  const walk=(t0,t1,a,b,flip)=>({f:Math.floor((t-t0)*12)%11,at:mix(a,b,(t-t0)/(t1-t0)),flip});
+  if(t<2.4)return walk(0,2.4,A,B);
+  if(t>=4&&t<4.9)return walk(4,4.9,B,C,true);
+  if(t>=7.7)return walk(7.7,T,C,E);
+  return{f:23,at:t<4?B:C};
+}
+function boss(t){const f=Math.floor((t-SLAM)*SF);if(f>=0&&f<17)return S=>S=='x'?20+f:8+f;const i=Math.floor(t*7)%8;return()=>i}
+const rnd=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)};
+function fig(c,s,k,f,x,y,flip){const a=FIG[s+'-'+k],w=a.w/a.s,h=a.h/a.s;
+  c.save();c.translate(x,y);if(flip)c.scale(-1,1);
+  c.drawImage(IMG[s+'-'+k],f%a.cols*a.w,Math.floor(f/a.cols)*a.h,a.w,a.h,-a.ax/a.s,-a.ay/a.s,w,h);c.restore()}
+function shadow(c,s,x,y,rx,ry){c.fillStyle='rgba(8,5,12,.5)';if(s=='x'){for(let j=-ry;j<ry;j++){const w=Math.round(rx*Math.sqrt(1-(j/ry)**2));c.fillRect(x-w,y+j,w*2,1)}}
+  else{c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fill()}}
+function glow(c,s,x,y,r,rgb,a){c.save();c.globalCompositeOperation='lighter';
+  if(s=='p'){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
+  else for(const q of [1,.8,.62,.45,.28]){c.fillStyle=`rgba(${rgb},${a*.15})`;if(s=='i'){c.beginPath();c.arc(x,y,r*q,0,7);c.fill()}else{const R=Math.round(r*q);for(let j=-R;j<R;j+=2){const w=Math.round(Math.sqrt(R*R-j*j)/2)*2;c.fillRect(x-w,y+j,w*2,2)}}}
+  c.restore()}
+function line(c,pts){for(let i=1;i<pts.length;i++){let[x,y]=pts[i-1].map(Math.round);const[X,Y]=pts[i].map(Math.round),n=Math.max(Math.abs(X-x),Math.abs(Y-y),1);for(let k=0;k<=n;k++)c.fillRect(Math.round(x+(X-x)*k/n),Math.round(y+(Y-y)*k/n),2,2)}}
+function bolt(c,s,a,b,seed,fade){
+  const jag=(q,amp)=>{const p=[a];for(let i=1;i<9;i++){const m=mix(a,b,i/9);p.push([m[0],m[1]+(rnd(seed*31+q*9+i)-.5)*amp])}p.push(b);return p};
+  const P=jag(0,26),Q=jag(1,44).slice(2,8),st=(p,w,col)=>{c.beginPath();p.forEach((v,i)=>i?c.lineTo(...v):c.moveTo(...v));c.lineWidth=w;c.strokeStyle=col;c.stroke()};
+  c.save();c.globalAlpha=fade;
+  if(s=='x'){c.fillStyle='#3f7fae';line(c,P.map(v=>[v[0],v[1]+1]));line(c,Q);c.fillStyle='#d8f4ff';line(c,P)}
+  else if(s=='i'){c.lineJoin='miter';st(Q,5,'#0a0810');st(P,8,'#0a0810');st(Q,2,'#58b9e8');st(P,4.4,'#58b9e8');st(P,1.8,'#fff')}
+  else{c.globalCompositeOperation='lighter';c.lineJoin='round';st(P,13,'rgba(60,140,230,.18)');st(P,7,'rgba(90,170,255,.35)');st(Q,2,'rgba(130,200,255,.7)');st(P,2.4,'#e8f8ff')}
+  c.restore();glow(c,s,b[0],b[1],46,'90,170,255',.7*fade);glow(c,s,a[0],a[1],22,'120,200,255',.8*fade)}
+function slam(c,s,d){const x=BX-70,y=BY-3,p=d/.6;if(p>=1)return;const r=14+58*(1-(1-p)**2);c.save();c.globalAlpha=1-p;
+  if(s=='x'){c.fillStyle='#d9b27a';for(let i=0;i<72;i++){const g=i/72*6.283;c.fillRect(Math.round(x+Math.cos(g)*r),Math.round(y+Math.sin(g)*r/2),2,2)}}
+  else{c.beginPath();c.ellipse(x,y,r,r/2,0,0,7);if(s=='i'){c.lineWidth=7;c.strokeStyle='#0a0810';c.stroke()}c.lineWidth=s=='i'?3:5*(1-p)+1;c.strokeStyle=s=='i'?'#e2bd84':'rgba(235,196,140,.8)';c.stroke()}
+  for(let i=0;i<14;i++){const g=rnd(i)*6.283,q=r*(.5+rnd(i+40)*.6),X=x+Math.cos(g)*q,Y=y+Math.sin(g)*q/2-Math.sin(p*3.14)*(10+rnd(i+9)*26),z=2+rnd(i+70)*3;
+    if(s=='x'){c.fillStyle=i%2?'#6b5a55':'#9a8474';c.fillRect(Math.round(X),Math.round(Y),Math.round(z),Math.round(z))}
+    else{c.beginPath();c.moveTo(X-z,Y);c.lineTo(X,Y-z);c.lineTo(X+z,Y+z*.3);c.lineTo(X,Y+z);c.closePath();c.fillStyle=i%2?'#6b5a55':'#9a8474';if(s=='i'){c.lineWidth=2;c.strokeStyle='#0a0810';c.stroke()}c.fill()}}
+  c.restore();if(p<.4)glow(c,s,x,y,60,'255,180,90',.5*(1-p/.4))}
+function world(c,s,t){
+  c.drawImage(IMG[s+'-bg'],0,0,W,H);
+  const n=Math.floor(t*10);[[170,218],[470,218]].forEach(([x,y],i)=>glow(c,s,x,y,44+rnd(n+i*50)*10,'255,120,40',.3+rnd(n*3+i)*.1));
+  const h=hero(t),R=s=='x'?Math.round:v=>v,hx=R(h.at[0]),hy=R(h.at[1]);
+  shadow(c,s,BX,BY-6,56,16);shadow(c,s,hx,hy-3,19,6);
+  const d=[()=>fig(c,s,'toll',boss(t)(s),BX,BY),()=>fig(c,s,'hero',h.f,hx,hy,h.flip)];if(hy<BY)d.reverse();d.forEach(f=>f());
+  if(t>=LAND)slam(c,s,t-LAND);
+  for(const k of CASTS){const q=t-k-6/FPS;if(q>=0&&q<.34){const at=k<3?B:C;bolt(c,s,[at[0]+44,at[1]-24],[BX-14,BY-78],Math.floor(q*18)+k*10,1-Math.max(0,q-.18)/.16)}}
+  const f=Math.max(0,1-t/.35,1-(T-t)/.35);if(f>0){c.fillStyle=`rgba(0,0,0,${f})`;c.fillRect(0,0,W,H)}
+}
+const off=new OffscreenCanvas(W,H),oc=off.getContext('2d');
+function draw(cv,s,Z,vx,vy,vw,vh,t,still){const w=Math.round(vw*Z),h=Math.round(vh*Z);if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}
+  const c=cv.getContext('2d');let sx=0,sy=0;const q=t-LAND;if(!still&&q>=0&&q<.25){sx=Math.round((rnd(Math.floor(q*30))-.5)*6);sy=Math.round((rnd(Math.floor(q*30)+9)-.5)*6)}
+  vx=Math.round(vx)+sx;vy=Math.round(vy)+sy;c.setTransform(1,0,0,1,0,0);c.fillStyle='#000';c.fillRect(0,0,w,h);
+  if(s=='x'){oc.imageSmoothingEnabled=false;world(oc,s,t);c.imageSmoothingEnabled=false;c.drawImage(off,-vx*Z,-vy*Z,W*Z,H*Z)}
+  else{c.setTransform(Z,0,0,Z,-vx*Z,-vy*Z);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';world(c,s,t)}}
+let style=order[0],t=0,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;const calm=!run;if(calm)t=LAND+.1;
+function pick(s){style=s;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s==s));$('#note').textContent=NOTE[s]}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{pick(b.dataset.s);paint()});
+const label=()=>$('#play').textContent=run?'Pause':'Play';
+$('#play').onclick=()=>{run=!run;label();if(run){last=0;requestAnimationFrame(tick)}};
+const seen=new Map,io=new IntersectionObserver(es=>{es.forEach(e=>seen.set(e.target,e.isIntersecting));paint()},{rootMargin:'300px'});document.querySelectorAll('canvas').forEach(c=>io.observe(c));
+function paint(){const dpr=devicePixelRatio||1,box=$('#stage').clientWidth,cv=$('#scene');
+  const Z=Math.max(1,Math.ceil(box*dpr/W-.02)),vw=Math.min(W,box*dpr/Z),vh=Math.min(370,Math.max(250,innerHeight*.74*dpr/Z));
+  cv.style.width=vw*Z/dpr+'px';cv.style.height=vh*Z/dpr+'px';
+  if(seen.get(cv)!==false)draw(cv,style,Z,(W-vw)/2,Math.min(H-vh,262-vh/2),vw,vh,t,calm);
+  const z=Math.max(1,Math.round(dpr));document.querySelectorAll('[data-p]').forEach(p=>{const w=350;p.style.width=w*z/dpr+'px';if(seen.get(p)!==false)draw(p,p.dataset.p,z,148,0,w,H,t,calm)})}
+function tick(n){if(!run)return;t=(t+Math.min(.1,last?(n-last)/1000:0))%T;last=n;paint();requestAnimationFrame(tick)}
+addEventListener('resize',paint);pick(order[0]);label();paint();if(run)requestAnimationFrame(tick);
+let mine=keep.get('dd-style-vote');
+// The totals appear only after voting, so they can't sway anyone.
+const tally=n=>{const all=n.painted+n.inked+n.pixel;$('#tally').textContent=`So far: ${order.split('').map(k=>`${NAME[k]} ${n[KEY[k]]}`).join(', ')}, from ${all} vote${all==1?'':'s'}.`;$('#more').hidden=false};
+if(mine&&voting)$('#more').hidden=false;
+$('#sendnote').onclick=async()=>{const v=$('#note2').value.trim();if(!v)return;$('#sendnote').disabled=true;try{tally(await send(mine,v));$('#said').textContent='Thanks. Your comment is saved.'}catch(e){console.warn(e);$('#said').textContent='Your comment was not sent. Please try again.'}$('#sendnote').disabled=false};
+const votes=[...document.querySelectorAll('[data-v]')];
+const show=()=>votes.forEach(b=>{const on=KEY[b.dataset.v]==mine;b.setAttribute('aria-pressed',on);b.textContent=(on?'Your vote: ':'Vote for ')+KEY[b.dataset.v]});
+votes.forEach(b=>b.onclick=async()=>{const s=KEY[b.dataset.v];if(s==mine)return;votes.forEach(v=>v.disabled=true);$('#said').textContent='Sending your vote.';
+  try{const n=await send(s);mine=s;tally(n);keep.set('dd-style-vote',s);$('#said').textContent=`Thanks. Your vote for ${s} is counted.`}
+  catch(e){console.warn(e);$('#said').textContent='Your vote was not sent. Please try again.'}
+  votes.forEach(v=>v.disabled=false);show();b.focus({preventScroll:true})});show();
+if(!voting){votes.forEach(b=>b.remove());$('#how').remove()}
+</script></body></html>
