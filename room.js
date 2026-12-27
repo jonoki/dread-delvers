@@ -27,10 +27,34 @@ function wire(conn, hear, gone) {
   return { send(o) { if (o.k === 'state' && conn.dataChannel?.bufferedAmount > FULL) return; const s = JSON.stringify(o); for (let i = 0; i < s.length; i += PART) raw((i + PART < s.length ? '+' : '.') + s.slice(i, i + PART)); }, end };
 }
 // Steps the game twenty times a second, also while the tab is hidden, where a normal timer would slow down.
+// rate: how many times faster than normal. late(): the longest wait between two rounds since the last call, in ms, which grows when this device can't keep up.
 export function clock(step) {
-  let last = performance.now(), owed = 0, w = null, id = 0; const go = () => { const now = performance.now(); owed = Math.min(owed + now - last, 1000); last = now; while (owed >= 50) { owed -= 50; step(); } };
+  let last = performance.now(), owed = 0, w = null, id = 0, rate = 1, worst = 0; const go = () => { const now = performance.now(), gap = now - last; worst = Math.max(worst, gap); owed = Math.min(owed + gap * rate, 1000 * rate); last = now; while (owed >= 50) { owed -= 50; step(); } };
   try { w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 25)'], { type: 'text/javascript' }))); w.onmessage = go; } catch { id = setInterval(go, 25); }
-  return { get part() { return Math.min(1, (owed + performance.now() - last) / 50); }, stop() { w?.terminate(); clearInterval(id); } };
+  return { get part() { return Math.min(1, (owed + (performance.now() - last) * rate) / 50); }, set rate(n) { rate = n; }, late() { const n = worst; worst = 0; return n; }, stop() { w?.terminate(); clearInterval(id); } };
+}
+// The speed of the room. The host asks every player twice a second how they are doing. Everyone runs at the same speed: 1x while somebody
+// plays by hand, or for a while after a player fell behind, and otherwise what the host chose.
+export function pacer({ hand, late, tell }) {
+  const P = COOP.pace, all = new Map([[0, { hand: false, bad: 0, good: 0, till: 0, wait: P.rest }]]); let want = 1, said = { want: 1, now: 1, why: '', who: 0 }, held = 0, last = 0;
+  const judge = (p, ms, now) => { if (ms > P.slow) { p.bad++; p.good = 0; } else if (ms < P.fine) { p.good++; p.bad = 0; } if (p.bad >= P.strikes) { if (now >= p.till) { if (p.till) p.wait = Math.min(P.longest, p.wait * 2); } p.till = now + p.wait * 1000; } };
+  function decide(now) {
+    all.get(0).hand = hand(); const by = f => [...all].find(([, p]) => f(p))?.[0], h = by(p => p.hand), s = by(p => p.till > now || p.till && p.good < P.strikes);
+    const why = want === 1 ? '' : h !== undefined ? 'hand' : s !== undefined ? 'slow' : '', next = { want, now: why ? 1 : want, why, who: why === 'hand' ? h : why === 'slow' ? s : 0 };
+    if (JSON.stringify(next) === JSON.stringify(said)) return; const urgent = next.now < said.now || next.want !== said.want; if (!urgent && now < held) return; // slowing down is at once, speeding up waits a moment
+    said = next; held = now + 2000; tell(said);
+  }
+  return {
+    get now() { return said; }, choices: P.all,
+    set(n) { if (P.all.includes(n)) { want = n; for (const p of all.values()) Object.assign(p, { bad: 0, good: 0, till: 0, wait: P.rest }); decide(performance.now()); } },
+    join(who) { all.set(who, { hand: false, bad: 0, good: 0, till: 0, wait: P.rest, sent: [] }); }, leave(who) { all.delete(who); },
+    heard(who, o) { const p = all.get(who); if (!p) return; p.hand = !!o.hand; if (o.n === undefined) return; const at = p.sent.find(s => s[0] === o.n); if (at) { p.sent = p.sent.filter(s => s[0] > o.n); judge(p, Math.max(performance.now() - at[1], +o.late || 0), performance.now()); } },
+    // Called with every step. `ask` sends a question to one player.
+    step(ask) {
+      const now = performance.now(); if (now - last >= 500) { last = now; judge(all.get(0), late(), now); for (const [who, p] of all) if (who) { if (p.sent.length && now - p.sent[0][1] > P.slow) judge(p, now - p.sent[0][1], now); const n = Math.round(now); p.sent.push([n, now]); if (p.sent.length > 40) p.sent.shift(); ask(who, n); } }
+      decide(now);
+    },
+  };
 }
 const SHOP = ['want', 'sold', 'gone'], LOOK = ['bag', 'ask', 'nope'], TRADE = ['open', 'offer', 'agree', 'close', ...SHOP, ...LOOK];
 // What both sides share: teammates' cards, trades, and helping hands.
@@ -45,7 +69,7 @@ function shared(g, { save, changed, host, post }) {
 const common = (x, me) => ({ team: x.team, buyLost: x.lost.buy, helps: x.helps, asks: x.asks, trade: { get now() { return x.deal.now; }, open: who => x.deal.open(who, x.team.get(who)?.name || 'Player'), offer: x.deal.offer, agree: x.deal.agree, close: x.deal.close }, you: me });
 
 // on(what, detail): 'team', 'left' (name), 'trade' (why), 'wait', 'back', 'finds' (why: lost loot), 'lost' (why: the room is over).
-export async function openRoom(g, { name = 'Player', save, on = () => {} } = {}) {
+export async function openRoom(g, { name = 'Player', save, on = () => {}, late = () => 0 } = {}) {
   await library(); if (!window.RTCPeerConnection) throw fail('old'); name = words(name) || 'Player'; let peer, code, over = false;
   for (let tries = 0; ; tries++) { code = newCode(); peer = new window.Peer(PREFIX + code, options()); const e = await new Promise(ok => { const t = setTimeout(() => ok('service'), WAIT); peer.once('open', () => { clearTimeout(t); ok(null); }); peer.once('error', e => { clearTimeout(t); ok(e.type); }); }); if (!e) break; peer.destroy(); if (e !== 'unavailable-id' || tries > 3) throw fail(e === 'browser-incompatible' ? 'old' : 'service'); }
   peer.on('error', () => {}); peer.on('disconnected', () => { if (!over) setTimeout(() => { if (!over && !peer.destroyed) peer.reconnect(); }, 3000); });
@@ -53,6 +77,7 @@ export async function openRoom(g, { name = 'Player', save, on = () => {} } = {})
   const post = (to, o, from = 0) => { if (o.k === 'held') return law.held(from, o); if (o.k === 'drop') return law.drop(from, o); if (to === 0) x.hear(from, o); else lines.get(to)?.send({ ...o, from }); };
   const x = shared(g, { save, changed: on, host: () => selfId(g), post });
   const talk = keeper(g, { name: () => name, save, send: (who, o) => lines.get(who)?.send(o), heard: l => on('chat', l) });
+  const pace = pacer({ hand: () => !!g.manual, late, tell: o => { for (const l of lines.values()) l.send({ k: 'pace', ...o }); on('pace', o); } });
   law.answer(0, x.deal.pending(selfId(g)));
   peer.on('connection', conn => {
     let who = 0; const slow = setTimeout(() => { if (!who) conn.close(); }, WAIT);
@@ -62,20 +87,20 @@ export async function openRoom(g, { name = 'Player', save, on = () => {} } = {})
         for (const [w, l] of lines) if (l.pid === o.pid) l.end('again'); // the same player coming back
         who = H.join(m => line.send(m), words(o.name) || 'Player'); if (!who) return no('full'); line.pid = o.pid; lines.set(who, line);
         line.send({ k: 'welcome', who, pid: selfId(g) }); line.send({ k: 'card', who: 0, name, card: x.card(true) }); for (const m of x.team.values()) line.send({ k: 'card', who: m.who, name: m.name, card: card(m.g) });
-        talk.joined(who, o.pid.slice(0, 40)); if (Array.isArray(o.held)) law.answer(who, o.held.filter(h => h?.[1] === selfId(g)).map(h => h[0])); return;
+        pace.join(who); line.send({ k: 'pace', ...pace.now }); talk.joined(who, o.pid.slice(0, 40)); if (Array.isArray(o.held)) law.answer(who, o.held.filter(h => h?.[1] === selfId(g)).map(h => h[0])); return;
       }
       if (o.k === 'card') { x.meet(who, o); H.rename(who, words(o.name) || 'Player'); for (const [w, l] of lines) if (w !== who) l.send({ k: 'card', who, name: words(o.name), card: o.card }); }
-      else if (o.k === 'say') talk.hear(who, x.team.get(who)?.name, o); else if (o.k === 'held') law.held(who, o); else if (o.k === 'drop') law.drop(who, o); else if (TRADE.includes(o.k)) post(o.to, o, who); else H.hear(who, o);
-    }, () => { clearTimeout(slow); if (!who) return; lines.delete(who); talk.left(who); H.leave(who); law.left(who); x.leave(who); });
+      else if (o.k === 'beat') pace.heard(who, o); else if (o.k === 'say') talk.hear(who, x.team.get(who)?.name, o); else if (o.k === 'held') law.held(who, o); else if (o.k === 'drop') law.drop(who, o); else if (TRADE.includes(o.k)) post(o.to, o, who); else H.hear(who, o);
+    }, () => { clearTimeout(slow); if (!who) return; lines.delete(who); pace.leave(who); talk.left(who); H.leave(who); law.left(who); x.leave(who); });
   });
   // Another name during the room: the next card carries it to everyone.
   const rename = v => { v = words(v); if (!v || v === name) return; name = v; H.rename(0, v); for (const l of lines.values()) l.send({ k: 'card', who: 0, name, card: x.card(true) }); };
-  return { ...common(x, 0), rename, host: true, code, chat: talk, get hostId() { return selfId(g); }, get players() { return H.players; }, step() { H.step(); x.showing(); const c = x.card(); if (c) for (const l of lines.values()) l.send({ k: 'card', who: 0, name, card: c }); },
+  return { ...common(x, 0), rename, host: true, code, chat: talk, pace, get hostId() { return selfId(g); }, get players() { return H.players; }, step() { H.step(); pace.step((who, n) => lines.get(who)?.send({ k: 'beat', n })); x.showing(); const c = x.card(); if (c) for (const l of lines.values()) l.send({ k: 'card', who: 0, name, card: c }); },
     leave() { if (over) return; over = true; x.deal.close(); for (const l of lines.values()) l.send({ k: 'bye' }); H.stop(); const all = [...lines.values()]; setTimeout(() => { all.forEach(l => l.end('bye')); peer.destroy(); }, 400); } };
 }
-export async function joinRoom(g, code, { name = 'Player', save, on = () => {} } = {}) {
+export async function joinRoom(g, code, { name = 'Player', save, on = () => {}, late = () => 0 } = {}) {
   await library(); if (!window.RTCPeerConnection) throw fail('old'); code = readCode(code); if (code.length < 6) throw fail('code'); name = words(name) || 'Player';
-  let line = null, you = 0, hostId = '', over = false, V = null; const send = o => line?.send(o), post = (to, o) => send({ ...o, to }), x = shared(g, { save, changed: on, host: () => hostId, post }), talk = reader(g, { send, heard: l => on('chat', l) });
+  let hand = false, line = null, you = 0, hostId = '', over = false, V = null; const send = o => line?.send(o), post = (to, o) => send({ ...o, to }), x = shared(g, { save, changed: on, host: () => hostId, post }), talk = reader(g, { send, heard: l => on('chat', l) });
   async function connect() {
     const peer = new window.Peer(options());
     try {
@@ -87,7 +112,7 @@ export async function joinRoom(g, code, { name = 'Player', save, on = () => {} }
             if (o.k === 'no') { clearTimeout(t); return no(fail(WHY[o.why] ? o.why : 'closed')); }
             if (o.k === 'welcome') { clearTimeout(t); in1 = true; you = o.who; hostId = String(o.pid); line = l; l.peer = peer; V ||= visiting(g, m => send(m)); send({ k: 'card', name, card: x.card(true) }); return ok(); }
             if (!in1) return; if (o.k === 'bye') { over = true; stop(); return on('lost', 'closed'); }
-            if (o.k === 'chat') talk.hear(o); else if (o.k === 'card') { if (o.who !== you) x.meet(o.who, o); } else if (o.k === 'settle') x.deal.settle(String(o.id), !!o.done); else if (TRADE.includes(o.k)) x.hear(o.from, o);
+            if (o.k === 'beat') l.send({ k: 'beat', n: o.n, hand: g.manual ? 1 : 0, late: Math.round(late()) }); else if (o.k === 'pace') on('pace', { want: +o.want || 1, now: COOP.pace.all.includes(o.now) ? o.now : 1, why: ['hand', 'slow'].includes(o.why) ? o.why : '', who: o.who === you ? 'me' : +o.who || 0 }); else if (o.k === 'chat') talk.hear(o); else if (o.k === 'card') { if (o.who !== you) x.meet(o.who, o); } else if (o.k === 'settle') x.deal.settle(String(o.id), !!o.done); else if (TRADE.includes(o.k)) x.hear(o.from, o);
             else { V.hear(o); if (o.k === 'left') x.leave(o.who); }
           }, () => { peer.destroy(); if (in1 && !over) again(); else no(fail('direct')); });
           l.send({ k: 'hello', v: COOP.v, name, pid: selfId(g), held: Object.entries(g.held || {}).map(([id, h]) => [id, h.host]) }); }); });
@@ -99,5 +124,5 @@ export async function joinRoom(g, code, { name = 'Player', save, on = () => {} }
   function stop() { V?.stop(); const l = line; line = null; if (l) setTimeout(() => l.end('bye'), 300); }
   await connect();
   const rename = v => { v = words(v); if (!v || v === name) return; name = v; send({ k: 'card', name, card: x.card(true) }); };
-  return { ...common(x, 0), rename, get you() { return you; }, host: false, code, chat: talk, get hostId() { return hostId; }, get players() { return x.team.size + 1; }, step() { V.step(); if (line) x.showing(); const c = x.card(); if (c && line) send({ k: 'card', name, card: c }); }, leave() { if (over) return; x.deal.close(); over = true; stop(); } };
+  return { ...common(x, 0), rename, get you() { return you; }, host: false, code, chat: talk, get hostId() { return hostId; }, get players() { return x.team.size + 1; }, step() { V.step(); if (hand !== !!g.manual) { hand = !!g.manual; send({ k: 'beat', hand: hand ? 1 : 0 }); } if (line) x.showing(); const c = x.card(); if (c && line) send({ k: 'card', name, card: c }); }, leave() { if (over) return; x.deal.close(); over = true; stop(); } };
 }
