@@ -119,7 +119,7 @@ export function makeView(canvas) {
     const walk = m.moving ? (time * (hero ? 2.1 : 1.3 + (MONSTERS[m.kind]?.spd || 2) * .25) + id * .37) % 1 : null, hit = m.act ? Math.min(1, m.act.t / (hero ? m.act.len : m.act.at)) : null;
     const swing = !m.act ? null : hero ? { state: sheet(own)?.states.cast && !['basic', 'heavy', 'arc', 'spin', 'lunge', 'hurl'].includes(m.act.id) ? 'cast' : 'attack', t: m.act.t, at: m.act.at < 1e8 ? m.act.at : 1e9, len: m.act.len } : { state: { slam: 'slam', ring: 'ring', bells: 'call', charge: 'charge' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
     if (art) {
-      const o = { scale: rank === 1 ? 1 : rank, pace: hero ? 1.15 : m.slow > 0 ? .6 : 1 };
+      const o = { scale: rank === 1 ? 1 : rank, pace: hero ? 1.15 : m.slow > 0 ? .6 : m.wake === false ? .5 : 1 };
       if (hero && m.roll > 0) o.turn = (7 - m.roll) * .9 * (flip < 0 ? -1 : 1); if (hero && m.dead) { o.turn = 1.45; o.alpha = .8; } if (DYE[m.kind] && !sheet(m.kind)) o.tint = DYE[m.kind];
       posed(!hero && sheet(m.kind) ? m.kind : own, m, x, y, swing, o);
     } else {

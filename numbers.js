@@ -75,7 +75,9 @@ export const TOWN = { cast: 4, push: 3.5, patience: 12, retry: 4, trip: 12, walk
 // The automatic hero's dodge: moments of 20 it is early at first, at most, and how many lessons that takes.
 // A dodge is perfect when the roll starts within `window` seconds before the blow lands. It teaches more than stepping out of the way in time.
 // fall and byHand are lessons: what a defeat and a perfect dodge by hand teach. hit, byRules (a perfect dodge by the automatic hero) and plain are shares of byHand.
-export const DODGE = { first: 3, most: 14, lessons: 5, fall: 1, byHand: .24, hit: .05, byRules: .25, plain: .25, window: .2, every: 2.5,
+// The automatic hero practises each attack by itself, from 0 to 100%. most: the share of such attacks it notices in time when fully practised.
+// lessons: how slowly practice grows. full: a little over 1, so that 100% is really reached.
+export const DODGE = { most: 2 / 3, lessons: 5, full: 1.05, fall: 1, byHand: .24, hit: .05, byRules: .25, plain: .25, window: .2, every: 2.5,
   // A perfect dodge finds `back` of the wait for the next roll already over, with gear never more than `mostBack`. `boost`: seconds that added damage lasts.
   // ace: the automatic hero's chance of a perfect dodge, in percent, against an attack it has fully learned. It grows from 0.
   back: .25, mostBack: .75, boost: 4, ace: 10 };
@@ -185,6 +187,9 @@ export const ZONES = [
 // Which zones touch, always the same. A third name closes the way until that zone has been visited: a gate that opens from the far side.
 export const LINKS = [['town', 'heath'], ['heath', 'wood'], ['wood', 'crypt'], ['crypt', 'heath', 'crypt'], ['crypt', 'tower']];
 // How far a hero reveals the map, and how close to a gate counts as walking through it.
+// Packs that haven't noticed anyone stroll around their spot together, now and then into somebody's fight.
+// far: paces from their spot. rest: seconds between walks, from and to. speed: part of their usual one. door: paces they keep from the entrance.
+export const ROAM = { far: 7, rest: [2, 8], speed: .4, door: 11 };
 export const WALK = { sight: 9, gate: .95, off: 2.2, leave: 25 };
 // The only scenery each zone may show. The art is checked against this list when it is packed, and the tests check finished maps.
 export const SCENERY = {

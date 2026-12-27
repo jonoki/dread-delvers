@@ -1,18 +1,18 @@
 // Music and sound effects, all made in code as they play. There are no sound files.
 //   play(event)              an event from the game, such as { k: 'hit', crit: true }, or { k: 'tap' } from the page
-//   music(place, heat)       'heath', 'wood', 'crypt', 'tower', 'town' or null. heat from 0 to 1 brings in the drums
+//   music(place, heat)       'heath', 'wood', 'crypt', 'tower', 'town' or null. heat from 0 to 1 brings in drums and opens the sound
 //   volume({ music, effects })  each from 0 to 1. 0 turns it off
 let ac = null, out = null, tune = null, fx = null, hall = null, hiss = null, timer = 0; const level = { music: .5, effects: .6 }, last = {};
 const hz = n => 440 * 2 ** ((n - 69) / 12), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Builds everything on a context, so a test can render it without speakers.
 export function build(c) {
-  ac = c; out = c.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 5; out.connect(c.destination); tune = c.createGain(); fx = c.createGain(); tune.connect(out); fx.connect(out);
+  ac = c; out = c.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 5; out.connect(c.destination); fx = c.createGain(); fx.connect(out);
   // A stone room: noise that dies away.
-  const n = c.sampleRate * 2.6 | 0, b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let low = 0; for (let i = 0; i < n; i++) { low += (Math.random() * 2 - 1 - low) * .35; d[i] = low * (1 - i / n) ** 3.2; } }
+  const n = c.sampleRate * 1.8 | 0, b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let low = 0; for (let i = 0; i < n; i++) { low += (Math.random() * 2 - 1 - low) * .35; d[i] = low * (1 - i / n) ** 3.2; } }
   hall = c.createConvolver(); hall.buffer = b; const wet = c.createGain(); wet.gain.value = .55; hall.connect(wet); wet.connect(out);
-  hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; volume({});
+  patch(place ? step(PLACES[place]) * 3 : .4); hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; volume({});
 }
-export function volume(v) { for (const k of ['music', 'effects']) if (v[k] != null) level[k] = clamp(+v[k] || 0, 0, 1); if (!ac) return; tune.gain.setTargetAtTime(level.music ** 1.6 * 1.5, ac.currentTime, .05); fx.gain.setTargetAtTime(level.effects ** 1.6 * 2.6, ac.currentTime, .02); }
+export function volume(v) { for (const k of ['music', 'effects']) if (v[k] != null) level[k] = clamp(+v[k] || 0, 0, 1); if (!ac) return; tune.gain.setTargetAtTime(level.music ** 1.6 * .75, ac.currentTime, .05); tune.room.gain.setTargetAtTime(level.music * .5, ac.currentTime, .05); fx.gain.setTargetAtTime(level.effects ** 1.6 * 2.6, ac.currentTime, .02); }
 
 // ---------- instruments ----------
 function voice(at, len, peak, attack, to, echo = 0) { const g = ac.createGain(); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(Math.max(.0002, peak), at + attack); g.gain.exponentialRampToValueAtTime(.0001, at + len); g.connect(to); if (echo) { const s = ac.createGain(); s.gain.value = echo; g.connect(s); if (to === tune) { const m = ac.createGain(); m.gain.value = level.music; s.connect(m); m.connect(hall); } else { const m = ac.createGain(); m.gain.value = level.effects; s.connect(m); m.connect(hall); } } return g; }
@@ -20,37 +20,86 @@ function osc(type, f, at, len, to, glide) { const o = ac.createOscillator(); o.t
 function noise(at, len, to, type, f, q = 1, glide) { const s = ac.createBufferSource(), l = ac.createBiquadFilter(); s.buffer = hiss; s.loop = true; l.type = type; l.frequency.setValueAtTime(f, at); l.Q.value = q; if (glide) l.frequency.exponentialRampToValueAtTime(glide, at + len); s.connect(l); l.connect(to); s.start(at, Math.random() * 1.5); s.stop(at + len + .05); }
 // A bronze bell: the overtones of a real one don't line up, which gives it its sour shimmer.
 function bell(f, at, len, v, to = tune) { for (const [m, a, l] of [[.5, .5, 1], [1, 1, .8], [1.19, .55, .6], [1.5, .3, .5], [2, .45, .45], [2.74, .22, .28], [4.1, .1, .15]]) osc('sine', f * m, at, len * l, voice(at, len * l, v * a, .004, to, .5)); }
-function pluck(f, at, v, wood) { const len = wood ? .5 : 1.1; osc('triangle', f, at, len, voice(at, len, v, .003, tune, .45)); osc('sine', f * (wood ? 3.9 : 2), at, len * .25, voice(at, len * .25, v * .4, .002, tune)); }
-function pad(f, at, len, v, dark) { const g = ac.createGain(), l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = dark; g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(v, at + len * .4); g.gain.linearRampToValueAtTime(.0001, at + len * 1.15); l.connect(g); g.connect(tune); const s = ac.createGain(); s.gain.value = .4 * level.music; g.connect(s); s.connect(hall); for (const d of [-5, 4]) { const o = osc('sawtooth', f, at, len * 1.15, l); o.detune.value = d; } }
-function reed(f, at, len, v) { const g = voice(at, len, v, .05, tune, .3), l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 1500; l.connect(g); osc('square', f, at, len, l).detune.value = 6; osc('triangle', f, at, len, l); }
-function drum(at, v, f = 70) { osc('sine', f * 1.7, at, .35, voice(at, .35, v, .003, tune, .25), f * .6); noise(at, .06, voice(at, .06, v * .25, .002, tune), 'lowpass', 900); }
-function tick(at, v) { noise(at, .05, voice(at, .05, v, .001, tune), 'bandpass', 2600, 3); }
+// ---------- synths ----------
+// All music instruments play into one bus: `dry` straight, `duck` dips with every kick, `echo` repeats in time with the beat, `room` goes to the hall.
+let bus = null;
+function patch(sec) {
+  const g = v => { const n = ac.createGain(); n.gain.value = v; return n; }; tune = g(level.music ** 1.6 * .75); tune.connect(out); const dry = g(1), duck = g(1), echo = g(1), room = g(.5), back = g(.38), d = ac.createDelay(2), l = ac.createBiquadFilter();
+  dry.connect(tune); duck.connect(tune); d.delayTime.value = sec; l.type = 'lowpass'; l.frequency.value = 2400; echo.connect(d); d.connect(l); l.connect(back); back.connect(d); l.connect(duck); room.connect(tune.room = g(level.music * .5)); tune.room.connect(hall); bus = { dry, duck, echo, room };
+}
+const send = (n, to, v) => { const g = ac.createGain(); g.gain.value = v; n.connect(g); g.connect(to); };
+// Two saws a little apart through a filter that opens and closes, the heart of the sound.
+function synth(f, at, len, v, { type = 'sawtooth', apart = 7, from = 300, top = 2000, attack = .004, close = .25, q = 2, to = bus.duck, echo = 0, room = 0, wave = 0 } = {}) {
+  const g = ac.createGain(), l = ac.createBiquadFilter(), end = at + len; l.type = 'lowpass'; l.Q.value = q; l.frequency.setValueAtTime(from, at); l.frequency.exponentialRampToValueAtTime(top, at + attack + .005); l.frequency.exponentialRampToValueAtTime(from, at + attack + .005 + close);
+  g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(v, at + attack); g.gain.setValueAtTime(v, Math.max(at + attack, end - .06)); g.gain.linearRampToValueAtTime(.0001, end); l.connect(g); g.connect(to); if (echo) send(g, bus.echo, echo); if (room) send(g, bus.room, room);
+  for (const d of apart ? [-apart, apart] : [0]) { const o = osc(type, f, at, len, l); o.detune.value = d; if (wave) { const lfo = ac.createOscillator(), a = ac.createGain(); lfo.frequency.value = 5.2; a.gain.setValueAtTime(0, at); a.gain.linearRampToValueAtTime(wave, at + Math.min(len, .5)); lfo.connect(a); a.connect(o.detune); lfo.start(at); lfo.stop(end + .05); } }
+}
+// A wide chord that breathes: each note once to the left and once to the right.
+function pad(notes, at, len, v, bright) {
+  const l = ac.createBiquadFilter(), g = ac.createGain(); l.type = 'lowpass'; l.Q.value = .6; l.frequency.setValueAtTime(bright * .55, at); l.frequency.linearRampToValueAtTime(bright, at + len * .6); l.frequency.linearRampToValueAtTime(bright * .5, at + len * 1.1);
+  g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(v, at + len * .18); g.gain.setValueAtTime(v, at + len * .85); g.gain.linearRampToValueAtTime(.0001, at + len * 1.08); l.connect(g); g.connect(bus.duck); send(g, bus.room, .7);
+  for (const side of [-1, 1]) { const p = ac.createStereoPanner(); p.pan.value = side * .7; p.connect(l); for (const n of notes) osc('sawtooth', hz(n), at, len * 1.1, p).detune.value = side * 9; }
+}
+function kick(at, v) { osc('sine', 165, at, .11, voice(at, .34, v, .002, bus.dry), 48); osc('sine', 50, at + .06, .25, voice(at + .05, .28, v * .8, .01, bus.dry), 42); bus.duck.gain.setTargetAtTime(.42, at, .006); bus.duck.gain.setTargetAtTime(1, at + .07, .09); }
+// The big snare of the eighties: a crack, then a burst of hall that is cut short.
+function snare(at, v) { osc('triangle', 210, at, .12, voice(at, .14, v * .7, .001, bus.dry), 150); noise(at, .2, voice(at, .2, v * .6, .001, bus.dry), 'bandpass', 1900, .6); const g = ac.createGain(); g.gain.setValueAtTime(v * .3, at); g.gain.setValueAtTime(v * .22, at + .17); g.gain.linearRampToValueAtTime(.0001, at + .22); g.connect(bus.dry); noise(at, .22, g, 'bandpass', 1100, .5); }
+function hat(at, v, open) { const len = open ? .18 : .045; noise(at, len, voice(at, len, v, .001, bus.dry), 'highpass', 7500, .8); }
+function tom(at, f, v) { osc('sine', f * 1.6, at, .3, voice(at, .32, v, .002, bus.dry), f); }
 
 // ---------- music ----------
-// Each place has its own scale, chords (as steps of the scale), and a tune of four phrases, written as [step, beats]. null rests.
+// Original synthwave, one piece for each place, in minor keys. A chord lasts two bars, four chords make a round and four rounds a piece.
+// chords and tune are semitones above `root`. tune: [semitone, sixteenths] over the two bars of its chord, null rests.
+// bass and arp: sixteen steps of a bar. bass: 1 low, 2 an octave up. arp: which note of the chord, counting on into the next octave.
 const PLACES = {
-  heath: { root: 50, scale: [0, 2, 3, 5, 7, 8, 10], beat: 1.02, chords: [0, 5, 3, 4], tune: [[[4, 2], [2, 1], [0, 3], [null, 2]], [[4, 2], [5, 1], [2, 3], [null, 2]], [[7, 1.5], [5, 1.5], [4, 2], [2, 3]], [[1, 2], [0, 4], [null, 2]]], lead: 'bell', dark: 420, wind: .02 },
-  wood: { root: 45, scale: [0, 1, 3, 5, 7, 8, 10], beat: .56, chords: [0, 1, 0, 6], tune: [[[7, 1], [8, 1], [7, 1], [4, 2], [null, 3]], [[7, 1], [5, 1], [4, 1], [1, 2], [null, 3]], [[4, 1], [5, 1], [8, 2], [7, 1], [null, 3]], [[3, 1], [1, 1], [0, 3], [null, 3]]], lead: 'wood', dark: 360, wind: .012, pulse: true },
-  crypt: { root: 48, scale: [0, 2, 3, 5, 7, 8, 11], beat: .92, chords: [0, 3, 5, 4], tune: [[[9, 1], [7, 3], [null, 4]], [[8, 1], [6, 3], [null, 4]], [[4, 1], [6, 1], [7, 2], [null, 4]], [[2, 2], [0, 2], [null, 4]]], lead: 'drip', dark: 300, wind: .008 },
-  tower: { root: 41, scale: [0, 1, 3, 5, 6, 8, 10], beat: .4, chords: [0, 0, 1, 4], tune: [[[7, 2], [8, 1], [7, 1], [4, 4]], [[7, 2], [9, 1], [8, 1], [5, 4]], [[4, 1], [5, 1], [7, 1], [8, 1], [9, 4]], [[8, 2], [5, 2], [7, 4]]], lead: 'horn', dark: 520, wind: .014, drums: true, toll: true },
-  town: { root: 55, scale: [0, 2, 4, 5, 7, 9, 10], beat: .5, chords: [0, 3, 6, 0], tune: [[[4, 1], [5, .5], [4, .5], [2, 2], [0, 1], [2, 1], [4, 2]], [[5, 1], [4, .5], [2, .5], [3, 2], [1, 1], [3, 1], [null, 2]], [[6, 1], [5, 1], [4, 1], [6, 1], [8, 2], [7, 2]], [[4, 1], [2, 1], [1, 1], [2, 1], [0, 3], [null, 1]]], lead: 'reed', dark: 700, wind: 0, sway: true },
+  // D minor, a night drive over burnt fields.
+  heath: { bpm: 92, root: 50, bright: 1500, chords: [[0, 3, 7, 14], [-4, 0, 3, 7], [5, 8, 12, 15], [-5, -2, 2, 5]], bass: '1.1.1.121.1.1.12', arp: '0213021302130213', lead: 'glass',
+    tune: [[[7, 6], [5, 2], [3, 4], [2, 4], [0, 8], [null, 8]], [[7, 6], [3, 6], [0, 12], [null, 8]], [[5, 6], [8, 6], [10, 4], [12, 8], [null, 8]], [[10, 6], [7, 6], [2, 12], [null, 8]]] },
+  // E minor, quicker and stalking. The third chord is half diminished.
+  wood: { bpm: 104, root: 52, bright: 1150, chords: [[0, 3, 7, 14], [-4, 0, 3, 7], [2, 5, 8, 12], [-5, -2, 2, 5]], bass: '1..1..1.1..1..12', arp: '0.2.4.2.0.3.5.3.', lead: 'reed',
+    tune: [[[0, 3], [3, 3], [7, 2], [5, 8], [null, 16]], [[7, 3], [3, 3], [2, 2], [0, 8], [null, 16]], [[8, 3], [5, 3], [2, 2], [5, 8], [null, 16]], [[5, 3], [2, 3], [-2, 2], [-5, 8], [null, 16]]] },
+  // C minor, slow and under water. It ends each round on a diminished chord.
+  crypt: { bpm: 80, root: 48, bright: 900, chords: [[0, 3, 7, 11], [-4, 0, 3, 7], [5, 8, 12, 19], [-1, 2, 5, 8]], bass: '1.......1..1....', arp: '0.1.2.3.4.3.2.1.', lead: 'glass', deep: true,
+    tune: [[[7, 4], [3, 12], [null, 16]], [[7, 4], [0, 12], [null, 16]], [[5, 4], [8, 8], [7, 4], [null, 16]], [[8, 4], [5, 4], [2, 8], [null, 16]]] },
+  // F sharp minor for the boss, with diminished sevenths in every round and a bell that keeps tolling.
+  tower: { bpm: 132, root: 54, bright: 1900, chords: [[0, 3, 7, 12], [0, 3, 6, 9], [1, 5, 8, 13], [-1, 2, 5, 8]], bass: '1112111211121122', arp: '0123432101234567', lead: 'saw', always: .7, toll: true,
+    tune: [[[12, 4], [11, 4], [12, 8], [null, 16]], [[9, 4], [6, 4], [3, 4], [0, 4], [null, 16]], [[13, 8], [8, 8], [null, 16]], [[11, 4], [8, 4], [5, 4], [2, 4], [11, 8], [null, 8]]] },
+  // G minor with warm sevenths, for rest.
+  town: { bpm: 76, root: 55, bright: 1300, chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 10]], bass: '1.....1.2.......', arp: '0.2.1.3.2.4.3.1.', lead: 'glass', calm: true,
+    tune: [[[10, 4], [7, 4], [3, 8], [null, 16]], [[7, 8], [3, 8], [null, 16]], [[10, 4], [14, 8], [10, 4], [null, 16]], [[5, 4], [10, 4], [9, 8], [null, 16]]] },
+};
+const LEADS = {
+  glass: (n, at, len, v) => { synth(hz(n), at, len, v * .5, { type: 'triangle', apart: 5, from: 1500, top: 5000, close: .6, q: .7, echo: .5, room: .5, wave: 7, to: bus.dry }); osc('sine', hz(n + 12), at, len * .6, voice(at, len * .6, v * .14, .003, bus.dry)); },
+  reed: (n, at, len, v) => synth(hz(n), at, len, v * .3, { type: 'square', apart: 6, from: 700, top: 2200, attack: .02, close: .5, q: 1.5, echo: .45, room: .4, wave: 9, to: bus.dry }),
+  saw: (n, at, len, v) => synth(hz(n), at, len, v * .3, { apart: 11, from: 1100, top: 4200, attack: .012, close: .5, q: 1.5, echo: .35, room: .4, wave: 12, to: bus.dry }),
 };
 let place = null, heat = 0, next = 0, bar = 0;
-const note = (p, step, up = 0) => hz(p.root + 12 * (Math.floor(step / 7) + up) + p.scale[((step % 7) + 7) % 7]);
-// One phrase of eight beats: chord, bass, tune, and drums when there is fighting.
+const step = p => 15 / p.bpm;
+// One bar. Pads, bass and arpeggio always play. A fight brings in the kick, then snare and hats, and opens the filters.
 function phrase(p, at) {
-  const b = p.beat, len = 8 * b, root = p.chords[(bar >> 1) % 4], rest = bar % 16 >= 12, q = bar % 4;
-  if (bar % 2 === 0) for (const s of [0, 2, 4]) pad(note(p, root + s), at, len * 2, .03, p.dark * 1.7 * (1 + heat * .5)); osc('sine', note(p, root, -1), at, len, voice(at, len * 1.05, .055, .2, tune));
-  if (p.wind) noise(at, len, voice(at, len * 1.1, p.wind, len * .5, tune), 'bandpass', 380 + 200 * Math.random(), .8, 300 + 500 * Math.random());
-  if (!rest) { let t = at; const lift = bar % 8 >= 4 && q === 2 ? 1 : 0; for (const [s, n] of p.tune[q]) { if (s !== null) { const f = note(p, s, p.lead === 'horn' ? 0 : 1), soft = .85 + Math.random() * .3; if (p.lead === 'bell') bell(f, t, 3.6, .09 * soft); else if (p.lead === 'wood') pluck(f, t, .22 * soft, true); else if (p.lead === 'drip') { pluck(note(p, s, 2), t, .15 * soft); pluck(note(p, s, 2), t + b * .75, .05); } else if (p.lead === 'reed') { reed(f, t, n * b * .95, .06 * soft); if (lift) pluck(f * 2, t, .03); } else pad(f, t, n * b * 1.1, .11, 1500); } t += n * b; } }
-  if (p.pulse) for (let i = 0; i < 8; i++) pluck(note(p, root + [0, 4, 2, 4][i % 4]), at + i * b, i % 4 ? .05 : .08, true);
-  if (p.sway) for (let i = 0; i < 8; i += 2) { pluck(note(p, root, 0), at + i * b, .06); pluck(note(p, root + 2, 0), at + (i + 1) * b, .035); pluck(note(p, root + 4, 0), at + (i + 1.5) * b, .025); }
-  if (p.toll && bar % 4 === 0) bell(hz(p.root + 12), at, 6, .09);
-  const k = p.drums ? Math.max(.6, heat) : heat; if (k > .15) { const step = b > .7 ? b / 2 : b, n = Math.round(len / step); for (let i = 0; i < n; i++) { const t = at + i * step; if ([0, 3, 6].includes(i % 8)) drum(t, .3 * k, i % 8 ? 78 : 62); else if (k > .5 && i % 2) tick(t, .05 * k); } }
+  const s = step(p), len = 16 * s, i = (bar >> 1) % 4, half = bar % 2, round = (bar >> 3) % 4, chord = p.chords[i], k = Math.max(p.always || 0, p.calm ? 0 : heat), open = 1 + k * .8, soft = () => .88 + Math.random() * .24;
+  if (!half) pad(chord.map(n => p.root + n), at, len * 2, .034, p.bright * (1 + k * .35));
+  let low = p.root + chord[0]; while (low > 42) low -= 12; while (low < 31) low += 12;
+  for (let n = 0; n < 16; n++) {
+    const t = at + n * s, b = p.bass[n], a = p.arp[n];
+    if (b !== '.') synth(hz(low + (b === '2' ? 12 : 0)), t, s * (p.deep || p.calm ? 5 : 1.05), (p.calm ? .13 : .17) * (1 + k * .15), { from: 90, top: 420 * open, close: p.deep || p.calm ? .5 : .13, q: 4, apart: p.bpm > 120 && b === '1' && n % 4 ? 0 : 6 });
+    // The arpeggio thins out in the first round, so the piece can grow.
+    if (a !== '.' && (round || n % 2 === 0)) { const m = +a, up = Math.floor(m / 4); synth(hz(p.root + 12 + chord[m % 4] + 12 * up), t, s * 1.4, .05 * soft() * (n % 4 ? .8 : 1), { type: p.deep ? 'triangle' : 'sawtooth', apart: 0, from: 380, top: 1500 * open + 500 * Math.sin((bar + n / 16) * .4), close: .12, q: 3, echo: .4, room: p.deep ? .7 : .15 }); }
+  }
+  // The tune rests in the first round and goes up an octave in the last one.
+  if (round && !half) { let t = at; for (const [n, l] of p.tune[i]) { if (n !== null) LEADS[p.lead](p.root + 12 + n + (round === 3 && p.lead === 'saw' ? 12 : 0), t, l * s * .96, .17 * soft()); t += l * s; } }
+  if (p.toll && !half && i % 2 === 0) bell(hz(p.root - 12), at, 5, .1);
+  if (k > .15) for (let n = 0; n < 16; n++) {
+    const t = at + n * s, fill = bar % 8 === 7 && n >= 12;
+    if (p.bpm > 120 ? n % 4 === 0 : [0, 8, 10].includes(n)) kick(t, .5 * Math.min(1, .6 + k * .4)); if (k > .4 && n % 8 === 4) snare(t, .34 * k); if (k > .3 && n % 2 === 0) hat(t, (n % 4 ? .07 : .035) * k, n === 14); else if (k > .8) hat(t, .022);
+    if (fill && k > .4) tom(t, [190, 150, 120, 90][n - 12], .3 * k);
+  }
   bar++; return len;
 }
 function run() { if (!ac || !place || ac.state !== 'running') return; if (next < ac.currentTime - .2) next = ac.currentTime + .1; while (next < ac.currentTime + 1.2) next += phrase(PLACES[place], next); }
-export function music(where, h = 0) { heat += (clamp(h, 0, 1) - heat) * .5; const to = PLACES[where] ? where : null; if (to === place) return; place = to; bar = 0; if (ac) { const t = ac.currentTime, old = tune; old.gain.setTargetAtTime(.0001, t, .5); setTimeout(() => old.disconnect(), 4000); tune = ac.createGain(); tune.gain.setValueAtTime(level.music ** 1.6 * 1.5, t); tune.connect(out); next = t + .6; } }
+export function music(where, h = 0) {
+  heat += (clamp(h, 0, 1) - heat) * .5; const to = PLACES[where] ? where : null; if (to === place) return; place = to; bar = 0; if (!ac) return;
+  const t = ac.currentTime, old = tune; for (const n of [old, old.room]) n?.gain.setTargetAtTime(.0001, t, .5); setTimeout(() => { old.disconnect(); old.room?.disconnect(); }, 4000); patch(to ? step(PLACES[to]) * 3 : .4); next = t + .6;
+}
 
 // ---------- effects ----------
 const HITS = { phys: 'low', fire: 'fire', cold: 'ice', storm: 'zap' };
@@ -92,4 +141,4 @@ const own = k => Object.prototype.hasOwnProperty.call(PLAY, k);
 export function wake() { if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; build(new C()); next = ac.currentTime + .3; timer ||= setInterval(run, 250); } if (ac.state !== 'running') ac.resume(); }
 if (typeof document !== 'undefined') { for (const k of ['pointerdown', 'keydown', 'touchend']) addEventListener(k, wake, { passive: true, capture: true }); document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); }); }
 // For tests: writes a stretch of music straight into the given context.
-export function compose(where, from, len, h = 0) { place = where; heat = h; bar = 0; for (let t = from; t < from + len;) t += phrase(PLACES[where], t); }
+export function compose(where, from, len, h = 0, start = 0) { place = where; heat = h; bar = start; patch(step(PLACES[where]) * 3); for (let t = from; t < from + len;) t += phrase(PLACES[where], t); }

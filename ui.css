@@ -470,3 +470,7 @@ button.who1{width:100%;background:none;border:0;padding:0;color:inherit;font:inh
 @media(max-width:759px){#merc:is(:empty,[hidden])+#mates{margin-top:32px}}
 .because{display:block;font-weight:400;font-size:15px;color:var(--soft)}
 .causes{list-style:none;margin:0 0 8px;padding:0}.causes li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:2px solid #433541}.causes li b{text-align:right;min-width:52px}.causes .sum{border:0;font-weight:700}.why{margin-top:12px}.why h4{margin:8px 0 3px}
+.turn{background:var(--raise);border:3px solid var(--line);padding:8px 10px;margin:8px 0;display:grid;gap:6px}.turn.part{border-style:dashed}
+.step2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.step2 .btn{min-width:42px;min-height:42px;padding:0;font-size:22px}.step2>b{min-width:28px;text-align:center}.step2 select{flex:1 1 150px;min-width:0;min-height:42px;padding:4px 8px;background:#150f18;color:var(--bone);border:2px solid #78614f;font:600 16px/1.2 inherit;font-family:inherit}.step2 .link{margin-left:auto}
+.turnlog li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}.run-win{color:#8fe0c8}.run-loss{color:#ff9c8a}
+@media(max-width:759px){#boss{top:calc(var(--low,150px) + 24px)}#field~#boss:not([hidden])~#toasts{top:calc(var(--low,150px) + 74px)}#app.open:has(#boss:not([hidden])) #place>div:first-child,.open:has(#boss:not([hidden])) #place>div:first-child{display:none}}

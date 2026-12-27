@@ -2,7 +2,7 @@
 // live play, time away and the automated players in tools/. All chance comes from
 // the generators saved in the game, so one seed and one set of choices always
 // gives the same result.
-import { ROLL, GEAR, CORNER, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
+import { ROAM, ROLL, GEAR, CORNER, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { village, standing, SIZE, layout } from './maps.js';
 export { SIZE };
 
@@ -208,13 +208,17 @@ export function rolls(it) {
 }
 export const needsLevel = it => BASES[it.slot][it.b][1];
 export const price = it => Math.round((4 + it.il * 2) * [1, 3, 10, 40][it.rar]);
+function improves(g, it) {
+  if (it.hid || needsLevel(it) > g.hero.lvl) return false; const gear = planned(g), a = power(g, gear), b = power(g, { ...gear, [bestSlot(g, it)]: it }); return b.dps > a.dps || b.tough > a.tough;
+}
 function take(g, it) {
   const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++;
   const wanted = it.rar >= g.filter.min;
   if (wanted && g.bag.length >= BAG) {
-    // A full bag gives up its least valuable item, never a unique.
-    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.lock && !queued(g, x.id) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
-    if (worst && (worst.rar < it.rar || it.rar === 3)) sell(g, worst.id); else { g.gold += price(it); return; }
+    // A full bag gives up its least valuable item, never a unique. With automatic upgrades on, every new item gets its chance,
+    // and what beats the gear worn now is kept until it can be put on.
+    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.lock && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
+    if (worst && (worst.rar < it.rar || it.rar === 3 || g.upgrade)) sell(g, worst.id); else { g.gold += price(it); return; }
   }
   if (wanted) { g.bag.push(it); emit(g, { k: 'loot', it }); } else g.gold += price(it);
 }
@@ -1476,19 +1480,19 @@ function boss(g, m, d) {
 // ---------- learning to dodge ----------
 // Every attack marked on the ground has its own lesson. Dying to it teaches most, then a perfect dodge by hand. Being hit hardly teaches anything.
 // The hero sees it coming 3 of 20 moments early at first and never more than 14, so some always land.
-function headStart(g, src) { return DODGE.first + (DODGE.most - DODGE.first) * (1 - Math.exp(-(g.lessons[src] || 0) / DODGE.lessons)); }
+export const practice = (g, src) => Math.min(1, DODGE.full * (1 - Math.exp(-(g.lessons[src] || 0) / DODGE.lessons)));
 // How likely the automatic hero dodges an attack perfectly, in percent. Part of the dodges it makes anyway, never more than DODGE.ace.
-export const aceChance = (g, src) => DODGE.ace * (headStart(g, src) - DODGE.first) / (DODGE.most - DODGE.first);
+export const aceChance = (g, src) => DODGE.ace * practice(g, src);
 // One throw decides how early the hero sees a blow coming, and at its low end whether the dodge is perfect.
-function notice(g, src, o) { if (o.late != null) return; const n = rnd(g.rng.fight); o.late = n * 20 - headStart(g, src); o.ace = n * 100 < aceChance(g, src); }
-export const dodgeChance = (g, src) => Math.round(headStart(g, src) * 5);
+function notice(g, src, o) { if (o.late != null) return; const n = rnd(g.rng.fight); o.late = n < DODGE.most * practice(g, src) ? -4 : 99; o.ace = n * 100 < aceChance(g, src); }
+export const dodgeChance = (g, src) => Math.round(100 * practice(g, src));
 // Every attack that could be dodged counts, whoever is in control. A player's clean dodge teaches the automatic hero too.
 const late = g => g.tick - (g.hero.rollAt ?? -99) <= DODGE.window * TPS;
 function judge(g, src, hit, marked = true, tight, ace) { if (g.ghost) return; const l = g.run.log; l.faced++; if (KIND[src]) page(g, KIND[src]).faced++; if (!hit) { l.dodged++; if (KIND[src]) page(g, KIND[src]).dodged++; if (marked && !g.manual) { if (ace && late(g)) perfect(g, src); } else if (marked) { if (tight ?? late(g)) perfect(g, src); else teach(g, src, DODGE.byHand * DODGE.plain); } } }
 // A clean dodge, by hand or by a practised automatic hero. `was` and `now` are the hero's own chance to dodge this attack, in percent.
 function perfect(g, src) {
-  const chance = () => Math.round(headStart(g, src) * 50) / 10, was = chance(), h = g.hero; teach(g, src, DODGE.byHand * (g.manual ? 1 : DODGE.byRules)); g.run.log.perfect = (g.run.log.perfect || 0) + 1; if (KIND[src]) page(g, KIND[src]).perfect++; const now = chance(), same = g.ev?.find(e => e.k === 'perfect' && e.src === src);
-  if (same) same.now = now; else emit(g, { k: 'perfect', x: h.x, y: h.y, src, was, now, most: now >= DODGE.most * 5 - .1, ...reward(g) });
+  const chance = () => Math.round(practice(g, src) * 1000) / 10, was = chance(), h = g.hero; teach(g, src, DODGE.byHand * (g.manual ? 1 : DODGE.byRules)); g.run.log.perfect = (g.run.log.perfect || 0) + 1; if (KIND[src]) page(g, KIND[src]).perfect++; const now = chance(), same = g.ev?.find(e => e.k === 'perfect' && e.src === src);
+  if (same) same.now = now; else emit(g, { k: 'perfect', x: h.x, y: h.y, src, was, now, most: now >= 100, ...reward(g) });
 }
 // What a perfect dodge gives, once for each roll: part of the wait for the next one, and what the gear adds.
 function reward(g) {
@@ -1499,8 +1503,8 @@ function reward(g) {
 }
 // Lessons remember for the zone's report where the hero started and whether they came by hand or by the rules.
 function teach(g, src, n) {
-  const from = headStart(g, src), log = g.run?.log; g.lessons[src] = (g.lessons[src] || 0) + n; if (!log) return;
-  const by = g.manual ? 'hand' : 'rules', all = log.taught ||= [], t = all.find(o => o.src === src && o.by === by); if (t) t.gain += headStart(g, src) - from; else all.push({ src, by, from, gain: headStart(g, src) - from });
+  const from = practice(g, src), log = g.run?.log; g.lessons[src] = (g.lessons[src] || 0) + n; if (!log) return;
+  const by = g.manual ? 'hand' : 'rules', all = log.taught ||= [], t = all.find(o => o.src === src && o.by === by); if (t) t.gain += practice(g, src) - from; else all.push({ src, by, from, gain: practice(g, src) - from });
 }
 function learnFrom(g, src, n) { if (!g.manual) teach(g, src, n); }
 function autoRoll(g, x, y) {
@@ -1511,7 +1515,7 @@ function autoRoll(g, x, y) {
 const SHOTS = { cinder: 'cinder-fire', thorn: 'thorn-arrow', wisp: 'wisp-spark' }, CLAWS = { husk: 'husk-claw', gnaw: 'gnaw-bite', drowned: 'drowned-claw', ember: 'ember-bite' };
 const tellOf = r => [r, ...(r.more || [])].find(c => c.c === 'tell' && !c.not);
 // One throw for each attack decides whether the hero sees it coming, so a rule never makes it safe. Practice in dodging that attack helps up to the usual limit.
-function noticed(g, id, o) { o.seen ??= rnd(g.rng.fight) * 100 < Math.max(LORE.react, dodgeChance(g, TELLS[id].src || MONSTERS[TELLS[id].kind].name)); return o.seen; }
+function noticed(g, id, o) { o.seen ??= rnd(g.rng.fight) * 100 < LORE.react + (100 * DODGE.most - LORE.react) * practice(g, TELLS[id].src || MONSTERS[TELLS[id].kind].name); return o.seen; }
 // The first attack of this sort that would reach the hero, where it comes from and how many moments are left. Only for kinds the player has mastered.
 function coming(g, id) {
   const def = TELLS[id], h = g.hero, run = g.run; if (!def || !mastered(g, def.kind)) return null;
@@ -1563,7 +1567,7 @@ function hazards(g) {
   }
   if (run.marks.some(k => k.gone)) run.marks = run.marks.filter(k => !k.gone);
   if (!g.manual) answer(g);
-  // The automatic hero notices each blow a little early or too late. Practice moves that moment forward.
+  // The automatic hero notices a blow in time or not at all. Practice makes the first more likely.
   if (!g.manual) for (const k of run.marks) {
     if (k.kind === 'line' || k.stay) continue;
     const d = dist(k, h), src = k.name || k.src; notice(g, src, k);
@@ -1724,10 +1728,27 @@ function turn(g) {
   if (g.manual) run.idle = 0; else if ((++run.idle > STUCK[ZONES[run.z].boss ? 1 : 0] * TPS || ++run.busy > STUCK[2] * TPS) && !g.mates && !g.guest) { const foe = run.mons.find(m => m.wake && m.hp > 0); record(g, true); emit(g, { k: 'stuck', zone: g.zone, name: foe?.name || (foe && MONSTERS[foe.kind].name) }); leaveLoot(g); g.run = null; g.losses = 2; fallBack(g); return false; }
   return true;
 }
+// Sleeping packs walk around together. Each member keeps its place in the pack.
+function roam(g) {
+  const run = g.run, plans = run.roam ||= {};
+  for (const m of run.mons) {
+    if (m.hp <= 0 || m.wake || m.back || m.stun > 0 || m.kind === 'toll') continue;
+    const p = plans[m.grp] ||= { x: 0, y: 0, at: g.tick + rnd(g.rng.fight) * ROAM.rest[1] * TPS };
+    if (g.tick >= p.at) { // the first of the pack picks the next spot, somewhere it can see from its own
+      p.at = g.tick + (ROAM.rest[0] + rnd(g.rng.fight) * (ROAM.rest[1] - ROAM.rest[0]) + ROAM.far / (m.spd * ROAM.speed)) * TPS;
+      const a = rnd(g.rng.fight) * 6.28, d = Math.sqrt(rnd(g.rng.fight)) * ROAM.far, x = Math.cos(a) * d, y = Math.sin(a) * d, to = { x: m.home.x + x, y: m.home.y + y };
+      if (open(run, to.x, to.y, .3) && clear(run, m.home, to) && Math.hypot(to.x - run.rooms[0].x, to.y - run.rooms[0].y) > ROAM.door) { p.x = x; p.y = y; }
+    }
+    const dx = m.home.x + p.x - m.x, dy = m.home.y + p.y - m.y, l = Math.hypot(dx, dy); if (l < .2) continue;
+    const v = Math.min(l, m.spd * ROAM.speed / TPS * legs(m)), x = m.x, y = m.y; move(run, m, dx / l * v, dy / l * v, .28);
+    if (Math.hypot(m.x - x, m.y - y) > v * .3) { m.fx = dx / l; m.fy = dy / l; m.moving = 3; }
+  }
+}
 // The monsters. The host runs them for both players: each one goes for whoever is closer or hurts it more.
 function world(g) {
   const run = g.run, all = party(g).filter(present); if (!all.length) return;
   for (const m of run.mons) if (m.hp > 0) monster(all.length > 1 ? quarry(g, m) : all[0], m);
+  roam(g);
   // Keep awake monsters from standing inside each other.
   if (g.tick % 2 === 0) { const w = run.mons.filter(m => m.hp > 0 && m.wake && all.some(p => dist(m, p.hero) < 9)); for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { const a = w[i], b = w[j], dx = b.x - a.x, dy = b.y - a.y, q = dx * dx + dy * dy, need = a.r + b.r; if (q < need * need) { const d = Math.sqrt(q) || .01, k = (need - d) * .25 / d; move(run, a, -dx * k, -dy * k, .28); move(run, b, dx * k, dy * k, .28); } } }
 }
@@ -1822,7 +1843,7 @@ export function hear(g, e) {
 }
 const nextOnRoute = g => g.route.find(z => z > g.zone) ?? g.route[0];
 // One line for every attack the hero now dodges more often, in percent: { k, name, from, to, by }. The gains of both ways of playing add up to the whole.
-const learned = log => (log.taught || []).map(t => ({ k: 'dodge', name: t.src, from: Math.round(t.from * 50) / 10, to: Math.round((t.from + t.gain) * 50) / 10, by: t.by })).filter(t => t.to > t.from).sort((a, b) => (b.to - b.from) - (a.to - a.from));
+const learned = log => (log.taught || []).map(t => ({ k: 'dodge', name: t.src, from: Math.round(t.from * 1000) / 10, to: Math.round((t.from + t.gain) * 1000) / 10, by: t.by })).filter(t => t.to > t.from).sort((a, b) => (b.to - b.from) - (a.to - a.from));
 // Keeps the last five visits to each zone, lost ones included.
 function record(g, lost) {
   const { log, z, start } = g.run, secs = (g.tick - start) / TPS, r = { ...log, z, lost, secs: Math.round(secs), dealt: Math.round(log.dealt), taken: Math.round(log.taken), hand: log.hand > (g.tick - start) / 2, lvl: [log.lvl0 ?? g.hero.lvl, g.hero.lvl], perfect: log.perfect || 0, learned: learned(log) }; delete r.taught; delete r.lvl0;
