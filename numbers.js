@@ -49,7 +49,7 @@ export const MODS = {
 // likes: the weapon types that most weapon drops are picked from. basic: a plain attack thrown over a distance.
 export const HEROES = {
   reaver: {
-    res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'blade', 'maul', 'pole'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
+    res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'thrust', 'great'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
     life: (vigour, l) => 40 + vigour * 3 + l * 5, spirit: (focus, l) => 15 + focus * 1.5 + l,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .7 + focus * .02 + maxSpirit * .007,
     rating: (agility, l) => 40 + agility * 4 + l * 6, defence: agility => agility * .8 + 5, critPerAgility: .15, damage: a => a.might, spell: () => 0,
@@ -61,8 +61,20 @@ export const HEROES = {
     rating: (agility, l) => 50 + agility * 4 + l * 9, defence: agility => agility * .8 + 5, critPerAgility: .12, damage: a => a.might * .5 + a.focus * .5, spell: a => a.focus * .4,
   },
 };
-// two: needs both hands. reach adds paces. stun and crit add chance in percent. shift: a small edge every weapon of the type has.
-export const WEAPONS = { axe: { dmgp: 10 }, blade: { crit: 4 }, maul: { two: 1, stunp: 10 }, pole: { two: 1, reach: .6 }, staff: { two: 1 }, wand: { cast: 8 } };
+// The weapon classes. two: needs both hands. reach adds paces to weapon attacks. aps: the usual attacks a second, `steady` skills that keep their own time hit
+// harder or softer by it, so no class gains from them. added: how much added fire, cold and storm damage counts for each hit, for the same reason.
+// Shape of the hit: cone is the cosine of half the angle of Cleaving Arc, spin the reach of Reaping Spin. A plain attack hits one enemy, unless the class has
+// `wide` (cosine of half the angle) or `line` (half its width in paces): then everyone in there is hit, all but the first for `rest` percent.
+// push: paces a hit moves an enemy back. needs: the attribute asked for, a start and so much for each level of the base.
+export const WEAPONS = {
+  axe: { dmgp: 10, aps: 1.2, cone: .1, spin: 1.8 },
+  thrust: { reach: .9, aps: 1.65, added: .73, cone: .85, spin: 1.7, line: .35, rest: 20, needs: ['agility', 14, .9] },
+  great: { two: 1, reach: .6, aps: .85, added: 1.41, cone: -.1, spin: 2.1, wide: .26, rest: 40, push: .3, needs: ['might', 18, 1] },
+  staff: { two: 1 },
+  wand: { cast: 8 },
+};
+// The least and most that modifiers can change the speed of attacks, in percent.
+export const PACE = { least: -30, most: 90 };
 export const DROPS = { chance: .11, flask: 1 / 18, fits: .75, perPeril: .15, unique: 1 / 130, rare: 1 / 14, magic: .43, champion: { chance: .6, luck: 3 }, leader: { items: 2, luck: 5 }, boss: { items: 5, luck: 16 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
 // Monsters give up a chase `far` paces from home, or when the hero stays out of sight. They walk back and heal a little on the way.
 // One hit within the last `sore` seconds doesn't heal, and follows `angry` times as far.
@@ -209,8 +221,8 @@ export const SCENERY = {
 // Saved items point at a row by its place, so add new rows at the end.
 export const BASES = {
   weapon: [
-    [1, 3, 6, 1.35, 'axe'], [1, 4, 9, 1.05, 'pole'], [4, 5, 9, 1.45, 'blade'], [5, 7, 14, 1.15, 'axe'], [8, 11, 22, 0.95, 'maul'], [8, 9, 15, 1.4, 'blade'], [12, 13, 24, 1.2, 'axe'], [13, 17, 34, 0.92, 'maul'],
-    [4, 6, 13, 1.08, 'pole'], [9, 11, 23, 1.05, 'pole'], [13, 13, 21, 1.45, 'blade'], [16, 17, 31, 1.18, 'axe'], [15, 17, 36, 1, 'pole'], [4, 7, 15, 0.95, 'maul'], [18, 17, 26, 1.45, 'blade'], [18, 24, 47, 0.9, 'maul'], [21, 23, 40, 1.18, 'axe'], [21, 23, 47, 1, 'pole'],
+    [1, 3, 6, 1.35, 'axe'], [1, 4, 8, 1.2, 'axe'], [4, 6, 11, 1.2, 'axe'], [5, 7, 14, 1.15, 'axe'], [8, 9, 17, 1.2, 'axe'], [8, 10, 18, 1.2, 'axe'], [12, 13, 24, 1.2, 'axe'], [13, 13, 26, 1.2, 'axe'],
+    [4, 5, 12, 1.2, 'axe'], [9, 10, 20, 1.2, 'axe'], [13, 16, 25, 1.2, 'axe'], [16, 17, 31, 1.18, 'axe'], [15, 14, 30, 1.2, 'axe'], [4, 6, 12, 1.2, 'axe'], [18, 21, 31, 1.2, 'axe'], [18, 18, 35, 1.2, 'axe'], [21, 23, 40, 1.18, 'axe'], [21, 19, 39, 1.2, 'axe'],
     [1, 2, 5, 1.2, 'staff', 14], [1, 2, 4, 1.4, 'wand', 6], [5, 4, 9, 1.15, 'staff', 24], [6, 3, 7, 1.4, 'wand', 12], [10, 7, 15, 1.15, 'staff', 36], [11, 6, 11, 1.4, 'wand', 19], [16, 11, 23, 1.15, 'staff', 50], [17, 9, 17, 1.4, 'wand', 27],
   ],
   offhand: [[1, 6, 10], [6, 14, 14], [12, 26, 18], [18, 40, 22]],
@@ -223,13 +235,18 @@ export const BASES = {
   amulet: [[1, 0]],
   charm: [[1, 0]],
 };
+// Swords came later. content.js puts them, with their better makes, behind everything above, so saved items keep their rows.
+export const SWORDS = [
+  [2, 3, 6, 1.65, 'thrust'], [7, 6, 11, 1.65, 'thrust'], [13, 10, 17, 1.65, 'thrust'], [19, 14, 24, 1.65, 'thrust'],
+  [3, 7, 15, .85, 'great'], [8, 14, 27, .85, 'great'], [14, 21, 43, .85, 'great'], [20, 30, 59, .85, 'great'],
+];
 // Every base comes back in three better makes, `up` levels higher. Their damage and armour grow with the level they ask for, and `block` is added for each make.
 // They follow the rows above in every list, and saves point at rows, so a new row above would shift them: add new ones behind the makes, in content.js.
 export const MAKES = { up: 20, count: 3, weapon: l => 3 + 1.45 * l, armour: l => 9 + 3 * l, block: 3 };
 // Past its last tier every modifier has three higher ones, from these levels. The numbers say how far each one goes compared with the last tier:
 // what has to keep up with the monsters' life and damage grows a lot, what is capped or strong by itself grows a little. `step` ones gain whole points.
 export const HIGHER = { at: [24, 42, 62], recent: 4, much: [1.5, 2.1, 2.9], most: [2, 3.5, 5.5], some: [1.2, 1.4, 1.6], step: [0, 1, 2],
-  kinds: { much: ['dmgp', 'hit', 'defp', 'life', 'spirit', 'might', 'agility', 'vigour', 'focus', 'spellp', 'cut', 'gold'], most: ['fire', 'cold', 'storm', 'thorns'], step: ['skills', 'regen', 'spkill'] } };
+  never: ['holes'], kinds: { much: ['dmgp', 'hit', 'defp', 'life', 'spirit', 'might', 'agility', 'vigour', 'focus', 'spellp', 'cut', 'gold'], most: ['fire', 'cold', 'storm', 'thorns'], step: ['skills', 'regen', 'spkill'] } };
 // Uniques roll these in the better makes as well. Everything else on them is special and stays as it is.
 export const GROWS = ['dmgp', 'hit', 'defp', 'life', 'spirit', 'might', 'agility', 'vigour', 'focus', 'spellp', 'cut', 'fire', 'cold', 'storm', 'thorns', 'pcold', 'pstorm', 'rall', 'rfire', 'rcold', 'rstorm', 'rblight', 'crit', 'aceDmg'];
 // 'weapon' means weapons that strike, 'spell' means staves and wands.
@@ -285,15 +302,20 @@ export const AFFIXES = [
   ['aceLife', ['feet', 'belt', 'body'], 's', [[3, 3, 5], [10, 6, 9]]],
   ['aceSp', ['spell', 'feet', 'amulet'], 's', [[3, 4, 8], [10, 9, 15]]],
   ['aceCd', ['feet', 'charm'], 's', [[4, 5, 10], [11, 11, 18]]],
+  // Two-sided ones: more of something for slower attacks. The last part is the slowing, one range for each tier.
+  ['dmgp', ['weapon'], 'p', [[1, 25, 40], [5, 50, 75], [10, 85, 120], [16, 130, 175]], [[5, 8], [6, 10], [8, 12], [10, 14]]],
+  ['big', ['weapon'], 'p', [[5, 25, 40], [13, 41, 65]], [[6, 10], [8, 12]]],
+  ['stunp', ['weapon'], 's', [[6, 8, 12], [13, 13, 18]], [[5, 8], [6, 10]]],
+  ['holes', ['weapon', 'spell', 'body', 'helm', 'offhand'], 's', [[4, 1, 1], [12, 1, 2]]],
 ];
 // How often each modifier turns up compared with the usual 10, and how often each better tier does compared with the one below it.
-export const ODDS = { usual: 10, tier: .55, rare: { skills: 3, rall: 4, move: 6, leech: 6, find: 7, learn: 6, big: 6, stunp: 6, cast: 7, pstorm: 7, pcold: 7, might: 8, agility: 8, vigour: 8, focus: 8, aceDmg: 6, aceLife: 6, aceSp: 6, aceCd: 6 } };
+export const ODDS = { usual: 10, slowing: .5, tier: .55, rare: { skills: 3, holes: 3, rall: 4, move: 6, leech: 6, find: 7, learn: 6, big: 6, stunp: 6, cast: 7, pstorm: 7, pcold: 7, might: 8, agility: 8, vigour: 8, focus: 8, aceDmg: 6, aceLife: 6, aceSp: 6, aceCd: 6 } };
 // What the optimize buttons look for: how much damage and toughness each count.
 export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1] };
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 10, zones: 3, price: 2.5, mate: 1.5 };
-export const COOP = { v: 5, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, guard: 2.5,
+export const COOP = { v: 7, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48 };
@@ -316,6 +338,51 @@ export const UNIQUES = [
   ['kitestring', 'weapon', 21, 8, { cast: [12, 18], pstorm: [12, 20], kites: [1, 1] }],
   ['barometer', 'amulet', 0, 9, { focus: [6, 10], frontCd: [20, 35], rstorm: [15, 25] }],
   ['the-near-miss', 'feet', 1, 6, { aceDmg: [30, 45], aceCd: [20, 30], move: [10, 16] }],
+  ['the-empty-setting', 'body', 1, 5, { holes: [2, 3], defp: [40, 60], life: [10, 20] }],
+  ['beggars-reliquary', 'helm', 2, 11, { holes: [1, 2], find: [12, 22], rall: [8, 14] }],
+  ['three-toothed-widow', 'weapon', 3, 7, { holes: [1, 3], dmgp: [35, 55], crit: [3, 6] }],
+  ['the-pierced-moon', 'weapon', 20, 8, { holes: [2, 3], spellp: [20, 35], spirit: [12, 20] }],
+];
+
+// ---------- gems, runes and rune words ----------
+// most: sockets an item can hold. drop: chance for each weight of a kill (`weight`), chest: the chance from a chest. gift: free sockets for the first broken bell.
+// sure: so much weight without one always brings the next. plain: the share of common drops that come with sockets. pry: gold for taking a stone out, by hero level. merge: how many make the next one.
+// trial: a shelf with socketed items for testing. pickCount: a free socket job lets the player choose how many. Both are meant to go later.
+export const SOCKETS = { most: { axe: 3, thrust: 3, great: 4, staff: 4, wand: 2, body: 4, helm: 3, offhand: 3, hands: 2, belt: 2, feet: 2 }, plain: .3, merge: 3, gift: 3, trial: true, pickCount: true,
+  gemFrom: [1, 11, 21, 31], gemNeed: [1, 8, 18, 28], lean: .6, rarer: .8, drop: { gem: .0025, rune: .0025 }, sure: 600, weight: { champion: 3, leader: 8, boss: 25 }, chest: .06, pry: l => 40 + 20 * l };
+// Each kind does related things in a weapon, in armour and in a shield, for its four tiers.
+export const GEMS = {
+  garnet: { col: '#d8433b', weapon: { fire: [3, 8, 16, 30] }, armour: { rfire: [6, 10, 15, 20] }, shield: { thorns: [4, 10, 22, 45] } },
+  rimestone: { col: '#8fd4ee', weapon: { cold: [2, 6, 12, 22], pcold: [4, 8, 12, 18] }, armour: { rcold: [6, 10, 15, 20] }, shield: { cut: [1, 3, 6, 12] } },
+  stormglass: { col: '#5d8cff', weapon: { storm: [4, 10, 20, 36], pstorm: [4, 8, 12, 18] }, armour: { rstorm: [6, 10, 15, 20] }, shield: { spregen: [6, 12, 18, 26] } },
+  bloodjasper: { col: '#a8323c', weapon: { leech: [1, 2, 3, 4] }, armour: { life: [6, 14, 26, 45] }, shield: { regen: [1, 2, 3, 5] } },
+  moonpearl: { col: '#d9cdf2', weapon: { spellp: [6, 12, 20, 30] }, armour: { spirit: [4, 9, 15, 24] }, shield: { focus: [2, 4, 7, 11] } },
+  catseye: { col: '#d6b13c', weapon: { crit: [2, 3, 5, 7] }, armour: { find: [4, 7, 11, 16] }, shield: { block: [2, 3, 5, 7] } },
+};
+export const RUNES = [
+  { id: 'r1', from: 1, need: 1, weapon: { gold: 20 }, armour: { find: 8 }, shield: { learn: 4 } },
+  { id: 'r2', from: 1, need: 1, weapon: { kindle: 8 }, armour: { rfire: 14 }, shield: { backfire: 25 } },
+  { id: 'r3', from: 3, need: 3, weapon: { gash: 10 }, armour: { thorns: 8 }, shield: { backgash: 30 } },
+  { id: 'r4', from: 5, need: 5, weapon: { chillp: 14 }, armour: { rcold: 14 }, shield: { backchill: 40 } },
+  { id: 'r5', from: 8, need: 8, weapon: { stunp: 5 }, armour: { cut: 5 }, shield: { block: 6 } },
+  { id: 'r6', from: 11, need: 11, weapon: { leech: 4 }, armour: { lifep: 6 }, shield: { kill: 5 } },
+  { id: 'r7', from: 14, need: 14, weapon: { ias: 12, cast: 12 }, armour: { move: 6 }, shield: { rollCd: 15 } },
+  { id: 'r8', from: 18, need: 17, weapon: { cull: 25 }, armour: { elite: 8 }, shield: { spkill: 3 } },
+  { id: 'r9', from: 22, need: 20, weapon: { dmgp: 40, spellp: 28 }, armour: { dmgp: 10, spellp: 10 }, shield: { big: 18 } },
+  { id: 'r10', from: 26, need: 24, weapon: { skills: 1 }, armour: { rall: 12 }, shield: { rall: 10, cap: 5 } },
+];
+// runes in the order they go in. on: slots, or weapon, armour and shield. st: [least, most] of what the word adds to its runes.
+export const WORDS = [
+  { id: 'due', runes: ['r1', 'r2'], on: ['helm', 'hands', 'belt', 'feet'], st: { find: [15, 25], gold: [40, 70], life: [8, 16] } },
+  { id: 'vow', runes: ['r2', 'r3', 'r1'], on: ['axe', 'thrust', 'great'], st: { dmgp: [45, 70], kindle: [8, 12], gash: [8, 12] } },
+  { id: 'choir', runes: ['r4', 'r1'], on: ['staff', 'wand'], st: { spellp: [30, 45], cast: [8, 14], spirit: [12, 24] } },
+  { id: 'oath', runes: ['r3', 'r5', 'r2'], on: ['body'], st: { defp: [50, 80], life: [25, 45], rall: [8, 14] } },
+  { id: 'wake', runes: ['r4', 'r5', 'r3'], on: ['shield'], st: { block: [6, 10], backchill: [20, 30], cut: [6, 12], life: [20, 35] } },
+  { id: 'deep', runes: ['r6', 'r5', 'r3'], on: ['axe', 'thrust', 'great'], st: { dmgp: [90, 130], leech: [3, 5], might: [8, 14] } },
+  { id: 'watch', runes: ['r7', 'r6', 'r4', 'r5'], on: ['body'], st: { move: [8, 12], lifep: [8, 12], aceCd: [15, 25], defp: [80, 120] } },
+  { id: 'gale', runes: ['r7', 'r4', 'r8'], on: ['staff'], st: { spellp: [80, 115], pstorm: [15, 25], pcold: [15, 25], spregen: [25, 40] } },
+  { id: 'light', runes: ['r9', 'r8', 'r6', 'r7'], on: ['great'], st: { dmgp: [160, 220], ias: [12, 20], cull: [15, 25] } },
+  { id: 'crown', runes: ['r10', 'r9', 'r7'], on: ['helm'], st: { skills: [1, 2], rall: [12, 20], crit: [5, 9] } },
 ];
 
 // The rule each skill gets when it is first learned, in the order they should be read.
@@ -331,8 +398,8 @@ export const SUGGESTED = {
 // Each light (aura) works while the mercenary is alive and within `near` paces. The second one opens at level `second`.
 export const MERCS = {
   // Hesper's shout also clears one ailment from the hero. Every third arrow of Ilse's is poisoned. Corvin's oil sets fire to what it hits.
-  hesper: { clears: true, life: l => 50 + 18 * l, dmg: l => 2 + 1 * l, every: 1.1, range: 1.4, speed: 4.1, pull: 2.2, sturdy: 30, taunt: { every: 8, reach: 4, sec: 3 }, auras: ['shelter', 'nettles'], arms: ['axe', 'blade', 'maul', 'pole'], shield: true },
-  ilse: { venom: 3, life: l => 40 + 14 * l, dmg: l => 2 + 1.1 * l, every: 1.2, range: 6.5, speed: 4.4, pull: .7, sturdy: 10, shot: 14, tag: 4, auras: ['keen', 'road'], arms: ['blade', 'axe'] },
+  hesper: { clears: true, life: l => 50 + 18 * l, dmg: l => 2 + 1 * l, every: 1.1, range: 1.4, speed: 4.1, pull: 2.2, sturdy: 30, taunt: { every: 8, reach: 4, sec: 3 }, auras: ['shelter', 'nettles'], arms: ['axe', 'great'], shield: true },
+  ilse: { venom: 3, life: l => 40 + 14 * l, dmg: l => 2 + 1.1 * l, every: 1.2, range: 6.5, speed: 4.4, pull: .7, sturdy: 10, shot: 14, tag: 4, auras: ['keen', 'road'], arms: ['axe', 'thrust'] },
   corvin: { kindles: .5, life: l => 45 + 16 * l, dmg: l => 2 + 1.4 * l, every: 1.6, range: 5, speed: 4, pull: 1, sturdy: 15, blast: 1.6, el: 'fire', auras: ['lamp', 'hearth'], arms: ['staff', 'wand'] },
 };
 export const LIGHTS = { shelter: 12, nettles: 12, keen: 25, road: 12, lamp: 60, hearth: 1.2 };

@@ -498,18 +498,25 @@ button.who1{width:100%;background:none;border:0;padding:0;color:inherit;font:inh
 .perils button{min-height:46px;padding:0 10px;border:3px solid var(--edge,#584a5e);background:none;color:var(--bone);font:inherit;cursor:pointer}.perils button[aria-pressed=true]{background:#3a2c40;border-color:var(--bone)}.perils button:disabled{cursor:default}
 
 /* Gems and runes */
-.gemmy svg.stone{width:62%;height:auto;display:block;margin:6% auto 0;filter:drop-shadow(0 2px 0 #0008)}.gemmy .many{position:absolute;right:8%;bottom:6%;font-size:15px;line-height:1;padding:2px 4px;background:#150f18;color:var(--bone);z-index:1}.gemmy.bare{--c:#54434f;border-style:dashed}
+.gemmy img.stone{width:86%;height:auto;display:block;margin:7% auto 0}.gemmy svg.stone{width:62%;height:auto;display:block;margin:6% auto 0;filter:drop-shadow(0 2px 0 #0008)}.gemmy .many{position:absolute;right:8%;bottom:6%;font-size:15px;line-height:1;padding:2px 4px;background:#150f18;color:var(--bone);z-index:1}.gemmy.bare{--c:#54434f;border-style:dashed}
 .dots{position:absolute;left:0;right:0;top:9px;display:flex;justify-content:center;gap:3px;z-index:1}.dots i{width:7px;height:7px;background:#150f18;box-shadow:0 0 0 2px #a98a63}
 .holes{margin-top:12px}.hole{display:flex;align-items:center;gap:10px;padding:5px 0;line-height:1.25;flex-wrap:wrap}.hole .niche{width:40px;flex:none}.hole>span:nth-child(2):not(.niche){flex:1;min-width:0}.duel .hole .niche{width:30px}.duel .hole .btn{font-size:16px;padding:4px 8px;min-height:40px}
 .gives b{text-align:right}.gives em{font-style:normal}.join{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 14px}.join .niche{width:58px}.join i{border:9px solid transparent;border-left:13px solid var(--go);border-right:0;margin:0 4px 0 8px}
 .heap{display:flex;flex-wrap:wrap;gap:10px}.heap>div{width:68px;text-align:center;line-height:1.15}.heap .niche{width:54px;margin:0 auto 3px}.found{display:flex;gap:10px;align-items:center;text-align:left}.found svg{width:34px;height:34px;flex:none}.found strong{color:var(--c)}
 .pouch .head h3{margin:4px 0}@media(max-width:759px){#sheet:has(.pouch){height:80dvh}#sheet:has(.pouch) #foot{max-height:48%}.open:has(.pouch) #place{visibility:hidden}}
 .pouch .head{margin-top:10px;margin-bottom:8px}.pouch .grid+.head{margin-top:16px}
-/* Inked pictures are drawn smoothly, pixel art keeps its squares */
-.ink .niche .pic,.ink .sm,.ink .face i,.ink .pic{image-rendering:auto}
 .word{background:var(--raise);border:3px solid var(--line);padding:10px 12px;margin:10px 0}.word h3{margin:0}.word .head{margin:0}.word .traits{margin:8px 0}.order{list-style:none;display:flex;flex-wrap:wrap;gap:8px 12px;margin:8px 0;padding:0}.order li{display:flex;gap:7px;align-items:center;line-height:1.15;font-size:14px}.order .niche{width:38px;flex:none}.order li+li::before{content:"";border:6px solid transparent;border-left:9px solid var(--bronze);border-right:0}.miss .niche{filter:grayscale(.8) brightness(.6)}.order .hot small{font-weight:700}
 .omen{background:var(--raise);border:3px solid var(--go);padding:9px 12px;margin:10px 0}.ware{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--raise);border:3px solid var(--line);line-height:1.15}.ware>span:nth-child(2){flex:1;min-width:0}.ware .btn{flex:none}.pick button:disabled{opacity:.75}.gives small{align-self:center}
 .niche.sock{--c:#8fa3a8}.gains{margin:8px 0}
 .why .ba>span:not(:nth-child(3n+1)){white-space:nowrap}.arms{display:flex;gap:10px;align-items:center}.arms svg{flex:none;width:28px;height:28px;color:var(--go)}.arm{position:absolute;left:calc(50% - 40px);top:-4px;width:24px;height:24px;background:#150f18;border:2px solid var(--go);display:grid;place-items:center;color:var(--go);z-index:1}.arm svg{width:16px;height:16px}
 .rolls{display:grid;gap:4px}
 div.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}
+.lvbox{display:grid;gap:8px;margin:10px 0}.lvbox p{margin:0}.lvbox .row{margin:0}.lvnums{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lvnum{display:grid;gap:4px}.lvnum input{width:100%;min-height:44px;font-size:18px}.lvstops{list-style:none;margin:0;padding:0}.lvstops li{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-left:4px solid var(--edge,#584a5e)}.lvstops li[aria-current]{border-color:var(--bone);background:#3a2c40}
+.perils .in{outline:2px solid #6fd0b4;outline-offset:3px}.perils .out{opacity:.45}
+.lvbox select{min-height:44px;width:100%}.lvbox .row{padding:4px 0;border:0;min-height:0}.lvbox p .link{min-height:0;padding:4px 0}
+.lvbox select,.lvnum input{padding:4px 10px;background:#150f18;color:var(--bone);border:2px solid #78614f}.perils button:disabled:has(.in){opacity:1}
+.seek.book{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:10px 0}.seek.book input{grid-column:1/-1}.entry{margin:8px 0;padding:9px 12px}.entry .who1 strong{font-size:19px}.entry .niche{width:52px;height:56px}.entry .niche svg.i{width:28px;height:28px}
+.tiers,.spots{list-style:none;margin:6px 0 0;padding:0}.tiers li{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 76px;gap:8px;padding:5px 0;border-bottom:1px solid #433541}.tiers li>:last-child{text-align:right}.spots li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #433541}.make{margin:10px 0}.make p{margin:0 0 4px}.entry .word{margin:8px 0}
+@media(max-width:759px){.chips.parts{gap:5px}.chips.parts button{padding:4px 9px;min-height:40px;font-size:16px}}
+.ink .niche .pic,.ink .sm,.ink .face i,.ink .pic{image-rendering:auto}
+.found img.stone{width:34px;margin:0;flex:none}

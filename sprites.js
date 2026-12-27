@@ -16,7 +16,8 @@ const small = () => Math.min(innerWidth, innerHeight) < 620 || navigator.deviceM
 // `soon` names the sheets the first picture needs. The page starts once they, the props and the ground are there. The other figures follow quietly,
 // and until one of them has arrived the game draws its simple shape.
 export async function loadArt(say = () => {}, soon = null) {
-  const [base, top] = await Promise.all([fetch('art/sprites.json').then(r => r.json()), ink ? fetch('ink/sprites.json').then(r => r.ok ? r.json() : null).catch(() => null) : null]); list = index('art/', base); list.pics = top?.pics || {};
+  const [base, all0] = await Promise.all([fetch('art/sprites.json').then(r => r.json()), fetch('ink/sprites.json').then(r => r.ok ? r.json() : null).catch(() => null)]), top = ink ? all0 : null; list = index('art/', base);
+  list.pics = ink ? top?.pics || {} : Object.fromEntries(Object.entries(all0?.pics || {}).filter(([k]) => /-(gem|rune|socket|thrust|great)/.test(k))); // these exist only inked
   if (top) { if (small()) for (const n in top.lite) Object.assign(top.sheets[n], top.lite[n]); index('ink/', top); Object.assign(list.sheets, top.sheets); for (const n in top.props) list.props[n] = { ...list.props[n], ...top.props[n] }; for (const n in top.zones) Object.assign(list.zones[n], top.zones[n]); }
   const now = n => !top || !soon || soon.some(s => n === s || n === s + '-back'), later = Object.keys(list.sheets).filter(n => !now(n)).map(n => list.sheets[n].file);
   let n = 0; const names = [...new Set([...Object.keys(list.sheets).filter(now).map(n => list.sheets[n].file), ...Object.values(list.props).map(e => e.file)])], all = names.length + Object.values(list.zones).length * 4;
@@ -24,7 +25,8 @@ export async function loadArt(say = () => {}, soon = null) {
   (async () => { for (const f of later) img[f] ||= await load(f); })();
 }
 // Where the picture of an icon is, such as 'icon-axe', 'skill-arc' or 'small-ring'.
-export const picUrl = n => list?.pics?.[n] ? 'ink/' + list.pics[n] : `art/${n}.png`;
+// The new swords have no pixel art of their own, so there they borrow the old one.
+export const picUrl = n => list?.pics?.[n] ? 'ink/' + list.pics[n] : `art/${n.replace(/(thrust|great)(-\d)?$/, 'sword')}.png`;
 export const texture = z => tex[z] || Object.values(tex)[0];
 export const props = z => list?.zones[z]?.props || {};
 export const sheet = n => { const s = list?.sheets[n]; return s && img[s.file] ? s : null; };

@@ -9,10 +9,10 @@ import { BASES } from './content.js';
 import { picUrl } from './sprites.js';
 export const SLOT_ICON = { weapon: 'at-weapon', offhand: 'at-offhand', helm: 'at-helm', body: 'at-body', hands: 'at-hands', belt: 'at-belt', feet: 'at-feet', amulet: 'at-amulet', ring: 'at-ring', ring2: 'at-ring', charm: 'at-charm', charm2: 'at-charm', charm3: 'at-charm', flask: 'at-flask', spirit: 'at-vial' };
 export const GLOW = [['#d8d3c5', 0], ['#86b6ff', .45], ['#ffd75e', .75], ['#ff8f5a', 1]];
-export const SMALL = { weapon: 'sword', offhand: 'shield', helm: 'helm', body: 'coat', hands: 'gloves', belt: 'belt', feet: 'boots', amulet: 'amulet', ring: 'ring', ring2: 'ring', charm: 'charm', charm2: 'charm', charm3: 'charm', axe: 'axe', blade: 'sword', maul: 'maul', pole: 'spear', staff: 'staff', wand: 'wand', bow: 'bow', flask: 'flask', spirit: 'spiritflask', gold: 'gold' };
+export const SMALL = { weapon: 'sword', offhand: 'shield', helm: 'helm', body: 'coat', hands: 'gloves', belt: 'belt', feet: 'boots', amulet: 'amulet', ring: 'ring', ring2: 'ring', charm: 'charm', charm2: 'charm', charm3: 'charm', axe: 'axe', thrust: 'thrust', great: 'great', staff: 'staff', wand: 'wand', bow: 'bow', flask: 'flask', spirit: 'spiritflask', gold: 'gold' };
 const kept = new Map(), pics = {};
-const kindOf = w => typeof w === 'string' ? w.replace(/\d/, '') : w.slot === 'weapon' ? BASES.weapon[w.b][5] : w.slot;
-function pic(k) { const n = SMALL[k]; if (!n) return null; if (!pics[n]) { pics[n] = new Image(); pics[n].src = picUrl('small-' + n); } return pics[n].complete && pics[n].naturalWidth ? pics[n] : null; }
+const kindOf = w => typeof w === 'string' ? /^(gem|rune)-/.test(w) ? w : w.replace(/\d/, '') : w.slot === 'weapon' ? BASES.weapon[w.b][5] : w.slot;
+function pic(k) { const n = SMALL[k] || (/^(gem|rune)-/.test(k) ? k : null); if (!n) return null; if (!pics[n]) { pics[n] = new Image(); pics[n].src = picUrl('small-' + n); } return pics[n].complete && pics[n].naturalWidth ? pics[n] : null; }
 // Drawn once for each picture, size and rarity, then copied, so a floor full of loot costs little.
 function stamp(kind, size, rar) {
   const p = pic(kind), key = kind + size + rar + !!p; if (kept.has(key)) return kept.get(key);

@@ -1,4 +1,5 @@
 // Draws the fight. Reads the game, never changes it.
+import { STONES } from './sockets.js';
 import { SIZE, joins, gateOpen, states } from './sim.js';
 import { scenery } from './maps.js';
 import { makeTerrain } from './terrain.js';
@@ -10,11 +11,12 @@ import * as Plates from './plates.js';
 const { drawPlate, startPlates } = Plates;
 import { drawDrop } from './drops.js';
 import { threat } from './gear.js';
-import { ZONES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, unnamed, TOWN, TPS } from './content.js';
+import { ZONES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, WEAPONS, unnamed, TOWN, TPS } from './content.js';
 const TW = 32, TH = 16, SHRINE_ART = { bell: 'shrine-gold', ember: 'shrine-red', salt: 'shrine-blue', magpie: 'shrine-violet', post: 'shrine-green', candle: 'shrine-teal' };
 export const iso = (x, y) => [(x - y) * TW, (x + y) * TH];
 const DARK = '#120d12'; // beyond the walls
 const EL = { phys: '#f3ead6', fire: '#ff9a4d', cold: '#9fdcf2', storm: '#cdb8ff', blight: '#a9d65c' };
+const STONE = Object.fromEntries(STONES.map(s => [s.id, s]));
 export const RAR = ['#d8d3c5', '#86b6ff', '#ffd75e', '#ff8f5a'];
 const OUT = '#1a1418';
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
@@ -119,9 +121,27 @@ export function makeView(canvas) {
     c.restore();
   }
   const TELL = { swift: '#7fd4ff', burning: '#ff8a3c', stone: '#c9c1ae', leech: '#ff5a72', bell: '#cdb8ff', frost: '#dff4f7', ward: '#a9d65c', grudge: '#ff6a4d' };
+  // The class of the weapon a hero holds. A teammate only says which one it is.
+  const armFor = m => m.arm || (m.gear?.weapon ? BASES.weapon[m.gear.weapon.b][5] : 'axe');
+  // The path of a sword, over the ground the rules count as hit: a greatsword sweeps low from the hero's left to the right, a thrusting sword shoots straight out.
+  function slash(m, x, y, a) {
+    const w = WEAPONS[armFor(m)], id = m.act?.id; if (m.cls !== 'reaver' || !(w.wide || w.line) || !['basic', 'heavy', 'arc', 'rust', 'brand'].includes(id)) return;
+    const q = (m.act.t + a - m.act.at + 2.5) / (w.line ? 5 : 6); if (q <= 0 || q >= 1) return;
+    const far = (id === 'arc' ? 2.2 : id === 'basic' ? 1.7 : 1.9) + w.reach, to = Math.atan2(m.fy, m.fx), half = id === 'arc' ? Math.acos(w.cone) : w.line ? 0 : id === 'basic' ? Math.acos(w.wide) : .9, col = { rust: '169,214,92', brand: '255,154,61' }[id] || '255,243,224';
+    const at = (g, r) => { const [i, j] = iso(Math.cos(g) * r, Math.sin(g) * r); return [x + i, y + j - (w.line ? 27 : 13)]; };
+    c.save(); c.lineCap = 'round';
+    if (w.line) for (const g of half ? [to, to - half * .8, to + half * .8] : [to]) { // the point goes out fast and the streak follows it
+      const tip = Math.min(1, q * 2.2) * far, tail = Math.max(.7, (q * 1.9 - .7) * far); if (tip <= tail) continue; const p = at(g, tail), e = at(g, tip), n = [p[1] - e[1], e[0] - p[0]], l = Math.hypot(...n) || 1, b = [(p[0] + e[0] * 2) / 3, (p[1] + e[1] * 2) / 3];
+      c.fillStyle = `rgba(${col},${.85 * (1 - q)})`; c.beginPath(); c.moveTo(...p); c.lineTo(b[0] + n[0] / l * 3.5, b[1] + n[1] / l * 3.5); c.lineTo(...e); c.lineTo(b[0] - n[0] / l * 3.5, b[1] - n[1] / l * 3.5); c.fill();
+    } else {
+      const lead = to - half + Math.min(1, q * 1.5) * half * 2, from = Math.max(to - half, lead - half * 1.3 * (1 - q * .6)), N = 14;
+      for (let i = 0; i < N; i++) { const g0 = from + (lead - from) * i / N, g1 = from + (lead - from) * (i + 1) / N, t0 = i / N, t1 = (i + 1) / N; c.fillStyle = `rgba(${col},${.85 * t1 * (1 - q * .7)})`; c.beginPath(); c.moveTo(...at(g0, far)); c.lineTo(...at(g1, far)); c.lineTo(...at(g1, far * (1 - .28 * t1))); c.lineTo(...at(g0, far * (1 - .28 * t0))); c.fill(); }
+    }
+    c.restore();
+  }
   function actor(m, x, y, hero, g) {
     const kind = hero ? 'hero' : MONSTERS[m.kind].art, flip = (m.fx - m.fy) < 0 ? -1 : 1;
-    const own = hero ? m.cls : MONSTERS[m.kind].art === 'archer' ? 'thorn' : MONSTERS[m.kind].art, art = !!sheet(own), rank = !hero && (m.mod || m.aura || m.named) && kind !== 'toll' ? 1.15 : 1;
+    const held = hero && m.cls === 'reaver' && 'reaver-' + armFor(m), own = hero ? held && sheet(held) && sheet(held + '-back') ? held : m.cls : MONSTERS[m.kind].art === 'archer' ? 'thorn' : MONSTERS[m.kind].art, art = !!sheet(own), rank = !hero && (m.mod || m.aura || m.named) && kind !== 'toll' ? 1.15 : 1;
     const big = kind === 'brute' ? 1.5 : kind === 'toll' ? 2.5 : 1, id = m.id || 0, tall = art ? sheet(own).height * rank : (kind === 'gnaw' ? 30 : 56) * big;
     shade(x, y, (kind === 'toll' ? 46 : 14 * big) * rank);
     if (m.mod) { c.strokeStyle = TELL[m.mod]; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 18 * big, 9 * big, 0, 0, 7); c.stroke(); }
@@ -138,7 +158,7 @@ export function makeView(canvas) {
       if (m.roll > 0) { c.translate(0, -16); c.rotate((7 - m.roll) * .9); c.translate(0, 16); }
       if (m.act?.id === 'spin') c.scale(Math.cos(time * 26), 1);
       if (m.dead) { c.rotate(1.45); c.globalAlpha *= .8; }
-      const w = m.gear.weapon, b = m.gear.body, hl = m.gear.helm, wk = w ? { axe: 'axe', maul: 'maul', blade: 'sword', pole: 'pole', staff: 'rod', wand: 'wand' }[BASES.weapon[w.b][5]] : 'axe';
+      const w = m.gear.weapon, b = m.gear.body, hl = m.gear.helm, wk = w ? { axe: 'axe', maul: 'maul', thrust: 'sword', great: 'sword', staff: 'rod', wand: 'wand' }[BASES.weapon[w.b][5]] : 'axe';
       if (m.cls === 'gale') person({ s: 1.04, walk, hit, robe: 1, coat: ['#2f6f86', '#3b7d92', '#5b86a8', '#4a5f9c'][b ? b.b : 0], legs: '#27343f', skin: '#d9a582', trim: '#d9f0f2', cape: '#22495e', hair: hl ? null : '#5b3524', hood: hl ? '#22495e' : null, shield: m.gear.offhand ? ['#8a6a48', '#7d8a90', '#a9b4ba', '#6d4a36'][m.gear.offhand.b] : null, wpn: w ? wk : null, edge: w && w.rar > 1 ? RAR[w.rar] : '#a8e4ff' });
       else person({ s: 1.08, walk, hit, coat: ['#8c3b33', '#7d8a90', '#a9b4ba', '#b8955a'][b ? b.b : 0], legs: '#3b3440', skin: '#e2b08a', trim: '#e3b04b', cape: '#b5342f', pads: b && b.b ? '#bfc8cc' : '#6d4a36', hair: hl ? null : '#e6d3a0', helm: hl ? ['#a58a62', '#8f9aa0', '#c5ccd1', '#b8955a'][hl.b] : null, shield: m.gear.offhand ? ['#8a6a48', '#7d8a90', '#a9b4ba', '#6d4a36'][m.gear.offhand.b] : null, wpn: w ? wk : null, edge: w && w.rar > 1 ? RAR[w.rar] : null });
     } else if (kind === 'gnaw') {
@@ -320,9 +340,9 @@ export function makeView(canvas) {
       if (k === 0) { const [x, y] = iso(o, p), dx = o - hx, dy = p - hy, hide = dx + dy > 0 && dx + dy < 7 && Math.abs(dx - dy) < 2.6; c.globalAlpha = hide ? .4 : 1; c.imageSmoothingEnabled = !!land.fine; land.wall(c, o, p, x, y); c.globalAlpha = 1; }
       else if (k === 7) { const [x, y] = iso(o.x + .5, o.y + .5), i = prop(o.k), dx = o.x + .5 - hx, dy = o.y + .5 - hy; if (o.solid && land.ground) shade(x, y - 1, Math.min(26, (i?.width || 40) * .34)); c.globalAlpha = i?.height > 70 && dx + dy > 0 && dx + dy < i.height / 16 && Math.abs(dx - dy) < 2 ? .4 : 1; picture(c, o.k, x, y); c.globalAlpha = 1; }
       else if (k === 8) { const [x, y] = iso(o.x, o.y); shade(x, y - 1, 13); if (o.k === 'chest') picture(c, o.used ? 'chestopen' : 'chest', x, y); else { picture(c, o.used ? 'shrine' : SHRINE_ART[o.kind], x, y); if (!o.used && time % .5 < .25) { c.fillStyle = '#efe6d6'; bit(near0(x + Math.sin(time * 9 + o.x) * 12), near0(y - 20 - (time * 30 + o.y * 7) % 34), ink ? 2 : 1, 2); } } if (!o.used && Math.hypot(o.x - hx, o.y - hy) < 6) text(o.k === 'chest' ? 'Chest' : SHRINE_TEXT[o.kind][0], x, y - (o.k === 'chest' ? 38 : 62), 16, '#ffbe54'); }
-      else if (k === 1 || k === 2) { const [x, y] = iso(...p); actor(o, x, y, k === 2, g); }
+      else if (k === 1 || k === 2) { const [x, y] = iso(...p), away = o.fx + o.fy < 0; if (k === 2 && away) slash(o, x, y, a); actor(o, x, y, k === 2, g); if (k === 2 && !away) slash(o, x, y, a); }
       else if (k === 3) { const [x, y0] = iso(...p), y = y0 - 22, col = EL[o.el]; if (o.own && o.how === 'needle') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); c.lineCap = 'round'; for (const [w, l, cc] of [[5, 15, '#4aa8d855'], [2.4, 12, '#d8f4ff']]) { c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); c.moveTo(-l, 0); c.lineTo(6, 0); c.stroke(); } c.restore(); } else if (o.own && o.el !== 'storm') { c.save(); c.translate(x, y); c.rotate(time * 22); line('#6d4a36', 3, 0, 10, 0, -10); blob('#c5ccd1', () => { c.moveTo(0, -11); c.lineTo(9, -13); c.lineTo(9, -2); c.lineTo(0, -5); }); c.restore(); } else if (o.el === 'phys') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); line('#d9c9a0', 1.8, -11, 0, 8, 0); c.restore(); } else { c.globalCompositeOperation = 'lighter'; const r = c.createRadialGradient(x, y, 0, x, y, 15); r.addColorStop(0, '#fff'); r.addColorStop(.35, col); r.addColorStop(1, col + '00'); c.fillStyle = r; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; } }
-      else if (k === 9) { const [x, y] = iso(...p), col = MATES[o.who % MATES.length]; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 20, 10, 0, 0, 7); c.stroke(); actor(o.hero, x, y, true, g); const top = Math.round(y - 84), n = Math.round(30 * Math.max(0, Math.min(1, o.hero.hp / o.hero.max))); if (!o.dead) { c.fillStyle = '#161016'; c.fillRect(Math.round(x) - 16, top, 32, 5); c.fillStyle = '#d6524a'; c.fillRect(Math.round(x) - 15, top + 1, n, 3); } text(o.dead ? `${o.name} has fallen` : o.name, x, top - 5, 16, col); }
+      else if (k === 9) { const [x, y] = iso(...p), col = MATES[o.who % MATES.length]; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 20, 10, 0, 0, 7); c.stroke(); const away = o.hero.fx + o.hero.fy < 0; if (away) slash(o.hero, x, y, a); actor(o.hero, x, y, true, g); if (!away) slash(o.hero, x, y, a); const top = Math.round(y - 84), n = Math.round(30 * Math.max(0, Math.min(1, o.hero.hp / o.hero.max))); if (!o.dead) { c.fillStyle = '#161016'; c.fillRect(Math.round(x) - 16, top, 32, 5); c.fillStyle = '#d6524a'; c.fillRect(Math.round(x) - 15, top + 1, n, 3); } text(o.dead ? `${o.name} has fallen` : o.name, x, top - 5, 16, col); }
       else if (k === 10) { const [x, y] = iso(o.x, o.y), st = o.closing ? 'close' : 'open', n = sheet('portal')?.states[st].frames || 1; shade(x, y, 24); figure(c, x, y, { name: 'portal', state: st, frame: Math.min(n - 1, Math.floor((o.closing ? 1 - Math.min(1, o.q) : o.q) * n)) }); }
       else if (k === 12) { // a gateway to another zone, lit once it can be used
         const [x, y] = iso(o.x, o.y), open = run.town || gateOpen(g, o), name = o.to < 0 ? PLACES.town : PLACES.gate(ZONES[o.to].name), art = 'exit-' + (run.town ? 'town' : ZONES[run.z].theme), far = Math.hypot(o.x - hx, o.y - hy);
@@ -346,7 +366,7 @@ export function makeView(canvas) {
       else { // something on the ground: its slot's icon, with the glow of its rarity
         const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8);
         if (it?.rar > 1) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
-        drawDrop(c, it || 'flask', x, yy, 20, it?.rar || 0, time, K); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
+        const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || 'flask', x, yy, st ? 22 : 20, st ? 2 : it?.rar || 0, time, K); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
       }
     }
     for (const e of fx) {

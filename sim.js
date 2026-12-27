@@ -2,9 +2,10 @@
 // live play, time away and the automated players in tools/. All chance comes from
 // the generators saved in the game, so one seed and one set of choices always
 // gives the same result.
-import { MOVING, ROAM, ROLL, GEAR, CORNER, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
+import { MOVING, ROAM, ROLL, GEAR, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { village, standing, SIZE, layout } from './maps.js';
-export { SIZE };
+import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, noSet, wordFits, spelled, withStone, withWord, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, withStone, withWord };
+export { SIZE }; import { sources as sourcesOf, GOODS, see, seeItem, seeAll } from './compendium.js'; export { GOODS }; export const sources = (kind, id) => sourcesOf(kind, id, { stones: STONES, words: WORDS });
 
 export const BAG = 40;
 const N = SIZE * SIZE;
@@ -81,7 +82,7 @@ export function classRules(g, hits = []) {
 }
 // Parts that are rebuilt rather than saved.
 export function attach(g) {
-  g.run = null; g.town = null; g.input = freshInput(); g.ev = null; g.d = null;
+  g.run = null; g.town = null; g.input = freshInput(); g.ev = null; g.d = null; g.stones ||= {}; g.stoneLuck ||= {}; g.stoneMin ||= { gem: 1, rune: 1 }; g.freeHoles ??= 0; seeAll(g);
   return g;
 }
 export function pack(g) {
@@ -91,6 +92,7 @@ export function pack(g) {
 export function unpack(text) {
   const g = JSON.parse(text);
   if (g?.v !== 1 || !g.hero || !g.rng) throw new Error('Not a save from this game');
+  g.freeHoles ??= g.bossKills ? SOCKETS.gift : 0; // the gift for the first broken bell, also for whoever broke it before there were sockets
   g.rng.shop ||= seedRng(g.seed, 3); g.wait ||= {}; g.stash ||= newStash(); g.called = false; g.auto ??= null;
   if (!g.demo) { // saves from before the demo had six zones
     const to = [0, 1, 2, 2, 2, 3], at = z => to[z] ?? 0; g.demo = 1; g.zone = at(g.zone); g.unlocked = at(g.unlocked); g.route = [...new Set((g.route || []).map(at))]; g.report = null; g.lastRun = null;
@@ -99,6 +101,7 @@ export function unpack(text) {
   const id = Object.fromEntries([...UNIQUES.map(u => [u[0], u[6]]), ...LEADERS.map(l => [l.name, l.id])]), keys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [id[k] || k, v]));
   g.uniques = keys(g.uniques); g.leaders = keys(g.leaders);
   for (const it of [...g.bag, ...Object.values(g.hero.gear)]) if (it.rar === 3 && !it.u) it.u = id[it.name];
+  for (const it of [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items), ...Object.values(g.mercs || {}).flatMap(m => Object.values(m.gear || {})), ...(g.lost || []).map(l => l.it), ...(g.shop?.items || [])]) if (it?.slot === 'weapon' && it.rar < 2) it.name = renamed(it.name);
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
   const n = newGame(1, g.hero.cls);
@@ -117,16 +120,19 @@ export function critParts(g) {
   const s = stats(g), craft = valuesOf(g.hero, 'craft', skillLevel(g, 'craft')).crit, own = s.attr.agility * kind(g).critPerAgility;
   return { crit: [['base', HERO.crit], ['attributes', own], ['skills', craft], ['gear', s.crit - HERO.crit - own - craft]].filter(([, n]) => n > .004), critd: [['base', HERO.critDmg], ['gear', s.critd - HERO.critDmg]].filter(([, n]) => n > 0) };
 }
+export const armOf = it => it?.slot === 'weapon' ? BASES.weapon[it.b][5] : 'axe'; // a hero without a weapon swings like one with an axe
 export const twoHanded = it => !!it && it.slot === 'weapon' && !!WEAPONS[BASES.weapon[it.b][5]].two;
 // `only` leaves out part of what gear gives, to show where a number comes from: 'flat' keeps the weapon and added damage, 'plus' keeps those and +skills.
 const FLAT = ['fire', 'cold', 'storm'];
 export function derive(g, gear, only = null) {
   const h = g.hero, K = kind(g), s = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, crit: HERO.crit, critd: HERO.critDmg, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, hit: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0 };
   let min = 1, max = 3, aps = 1.2, def = 0;
+  Object.assign(s, { holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0 });
+  s.slow = 0; s.arm = WEAPONS[armOf(gear.weapon)];
   const both = twoHanded(gear.weapon);
   for (const k in gear) {
     const it = gear[k]; if (!it || (both && k === 'offhand')) continue; // no hand left for a shield
-    for (const x in it.st) if (!only || FLAT.includes(x) || (only === 'plus' && x === 'skills')) s[x] += it.st[x];
+    const st = given(it); for (const x in st) if (!only || FLAT.includes(x) || (only === 'plus' && x === 'skills')) s[x] += st[x];
     const b = BASES[it.slot][it.b];
     if (it.slot === 'weapon') { min = b[2]; max = b[3]; aps = b[4]; if (!only) { const w = WEAPONS[b[5]]; for (const x in w) if (x in s) s[x] += w[x]; s.spellp += b[6] || 0; } } else def += b[2];
     if (it.slot === 'offhand') s.block += b[3];
@@ -137,28 +143,45 @@ export function derive(g, gear, only = null) {
   const on = id => valuesOf(h, id, lv(id)), craft = on('craft'), hide = on('hide'), wind = on('wind'), tail = on('tail'), clear = on('clear');
   s.dmgp += K.damage(a) + craft.dmg; s.spellp += K.spell(a); s.crit += craft.crit + a.agility * K.critPerAgility; s.kill += wind.kill; s.move += tail.move; s.spregen += tail.regen; s.cast += clear.cast;
   s.wound = on('wound'); s.stand = on('stand'); s.live = on('live'); s.charge = on('charge'); s.drench = lv('drench') ? on('drench') : { dmg: WET.storm, sec: 0 }; s.calm = K.calm ? K.calm.dmg + clear.calm : 0;
-  s.min = min; s.max = max; s.aps = aps * (1 + s.ias / 100);
+  s.min = min; s.max = max; s.aps = aps * tempo(s.ias - s.slow);
   s.def = (def + K.defence(a.agility)) * (1 + (s.defp + hide.def) / 100);
   s.rating = K.rating(a.agility, h.lvl) + s.hit; s.block = Math.min(F.blockCap, s.block);
-  s.maxHp = Math.round(K.life(a.vigour, h.lvl) + s.life); s.maxSp = Math.round(K.spirit(a.focus, h.lvl) + s.spirit);
+  s.maxHp = Math.round((K.life(a.vigour, h.lvl) + s.life) * (1 + s.lifep / 100)); s.maxSp = Math.round(K.spirit(a.focus, h.lvl) + s.spirit);
   s.spRegen = K.spiritRegen(a.focus, s.maxSp) * (1 + s.spregen / 100); s.hpRegen = K.lifeRegen(s.maxHp) + s.regen;
   s.flask = HERO.flask + wind.flask; s.speed = HERO.speed * (1 + Math.min(F.speedCap, s.move) / 100);
   s.attr = a;
   if (h.wear > TOWN.tired) { s.dmgp -= TOWN.weaker; s.def *= 1 - TOWN.weaker / 100; }
-  for (const e of ['fire', 'cold', 'storm', 'blight']) { s['x' + e] = (K.res?.[e] || 0) + s['r' + e] + s.rall + hide.res; s['r' + e] = Math.min(F.resistCap, s['x' + e]); }
+  for (const e of ['fire', 'cold', 'storm', 'blight']) { s['x' + e] = (K.res?.[e] || 0) + s['r' + e] + s.rall + hide.res; s['r' + e] = Math.min(F.resistCap + s.cap, s['x' + e]); }
   return s;
 }
+// How much faster or slower attacks get from the modifiers, within limits.
+const tempo = pct => 1 + clamp(pct, PACE.least, PACE.most) / 100;
+// What a weapon's class does: the numbers for its card. Speed counts the modifiers on the weapon itself.
+export function weaponFacts(it) {
+  const b = BASES.weapon[it.b], w = WEAPONS[b[5]], [cls] = WEAPON_TEXT[b[5]], aps = b[4] * tempo((it.st.ias || 0) - (it.st.slow || 0)); if (!w.aps) return { cls, aps };
+  const size = x => (SKILLS.arc.range + (x.reach || 0)) ** 2 * Math.acos(x.cone); return { cls, aps, reach: Math.round((1.7 + (w.reach || 0)) * 10) / 10, area: Math.round(20 * size(w) / size(WEAPONS.axe)) * 5 };
+}
+// The attribute a weapon asks for, or null: {might: 24}.
+export function needsAttr(it) { const w = it?.slot === 'weapon' && WEAPONS[armOf(it)].needs; return w ? { [w[0]]: Math.round(w[1] + w[2] * needsLevel(it)) } : null; }
+// Why the hero can't put an item on, or ''. What the rest of the gear adds to an attribute counts, what the item itself or the one it replaces adds doesn't.
+export function canWear(g, it, gear = g.hero.gear) {
+  if (needsLevel(it) > g.hero.lvl) return `Needs level ${needsLevel(it)}`;
+  const need = needsAttr(it); for (const k in need) if (g.hero.attr[k] + Object.values(gear).reduce((n, x) => n + (x && x !== it && x.id !== it.id && x.slot !== it.slot ? x.st[k] || 0 : 0), 0) < need[k]) return `Needs ${need[k]} ${ATTRS[k][0]}`;
+  return '';
+}
+const worn = (g, it) => Object.values(g.hero.gear).some(x => x?.id === it.id);
 // Rough strength used for the upgrade preview: damage a second and damage survivable.
 export function power(g, gear = g.hero.gear) {
   const s = derive(g, gear), ml = zoneLevel(g.zone, g.peril);
   const hit = hitChance(s.rating, g.hero.lvl, monDef(ml), ml);
-  const dps = ((s.min + s.max) / 2 * (1 + s.dmgp / 100) + s.fire + s.cold + s.storm) * (1 + s.crit * s.critd / 1e4) * s.aps * hit;
+  const dps = ((s.min + s.max) / 2 * (1 + s.dmgp / 100) + (s.fire + s.cold + s.storm) * (s.arm.added || 1)) * (1 + s.crit * s.critd / 1e4) * s.aps * hit;
   const cut = 1 - Math.min(.6, s.cut / F.monDamage(ml));
   const taken = .55 * hitChance(monRating(ml), ml, s.def, g.hero.lvl) * (1 - s.block / 100) * cut + .45 * (1 - (s.rfire + s.rstorm + s.rblight) / 300);
   // A caster's own spells, judged by a plain spell of the hero's level.
   const spell = kind(g).calm ? (5 + 2.2 * g.hero.lvl) * (1 + (s.spellp + (s.pstorm + s.pcold) / 2) / 100) * (1 + s.skills * .09) * (1 + s.crit * s.critd / 1e4) * castRate(s) * (1 + s.spregen / 400) : 0;
-  if (spell) return { dps: spell + dps * .1, tough: s.maxHp / taken };
-  return { dps, tough: s.maxHp / taken + s.leech * dps * .15 };
+  const more = extras(s), tough = s.maxHp / taken / (1 - s.elite / 300) * (1 + s.rollCd / 400);
+  if (spell) return { dps: (spell + dps * .1) * more, tough };
+  return { dps: dps * more, tough: tough + s.leech * dps * .15 };
 }
 const castRate = s => TPS / castTime(s), castTime = s => Math.max(4, Math.round(9 / (1 + s.cast / 100)));
 const monDef = F.monDefence, monRating = F.monRating, hitChance = F.hit;
@@ -175,7 +198,7 @@ export function makeItem(g, il, rar, slot, base) {
     if (can.length) {
       const u = pick(r, can), make = uniqueMake(u, il), range = uniqueStats(u, make), st = {}; let sum = 0, n = 0;
       for (const k in range) { const [a, b] = range[k]; st[k] = int(r, a, b); if (b > a) { sum += (st[k] - a) / (b - a); n++; } }
-      return { id: g.nextId++, slot: u[1], b: uniqueBase(u, make), rar, il, name: u[0], st, gr: Math.round(50 + 50 * sum / (n || 1)), hid: true, lore: u[5], u: u[6] };
+      return { id: g.nextId++, slot: u[1], b: uniqueBase(u, make), rar, il, name: u[0], st, gr: Math.round(50 + 50 * sum / (n || 1)), hid: true, lore: u[5], u: u[6], ...(st.holes ? { holes: st.holes } : {}) };
     }
     rar = 2;
   }
@@ -183,19 +206,22 @@ export function makeItem(g, il, rar, slot, base) {
   if (slot === 'charm') rar = 1;
   if (!rar && (slot === 'ring' || slot === 'amulet')) rar = 1;
   const bases = BASES[slot].map((b, i) => i).filter(i => BASES[slot][i][1] <= il + 1).sort((x, y) => BASES[slot][x][1] - BASES[slot][y][1]);
-  const mine = slot === 'weapon' && base == null && rnd(r) < DROPS.fits ? bases.filter(i => kind(g).likes.includes(BASES.weapon[i][5])) : bases;
-  const b = base ?? pick(r, mine.slice(slot === 'weapon' ? -6 : -3)), tag = itemTag(slot, b), st = {}, tier = {}, used = [];
+  let mine = slot === 'weapon' && base == null && rnd(r) < DROPS.fits ? bases.filter(i => kind(g).likes.includes(BASES.weapon[i][5])) : bases;
+  if (slot === 'weapon' && base == null) { const arm = pick(r, [...new Set(mine.map(i => BASES.weapon[i][5]))]); mine = mine.filter(i => BASES.weapon[i][5] === arm); } // first the class, so a class with many bases isn't found more often
+  const b = base ?? pick(r, mine.slice(-3)), tag = itemTag(slot, b), st = {}, tier = {}, used = [];
   const want = rar === 1 ? int(r, 1, 2) : rar === 2 ? int(r, 3, 5) : 0, slots = rar === 1 ? 2 : 5;
   const count = { p: 0, s: 0 }, cap = rar === 1 ? 1 : 3; let sum = 0;
   while (used.length < want) {
-    const can = AFFIXES.filter(a => a[1].includes(tag) && !(a[0] in st) && count[a[2]] < cap && a[4][0][0] <= il); if (!can.length) break;
-    const a = weighted(r, can, a => ODDS.rare[a[0]] || ODDS.usual), open = openTiers(a[4], il), ti = weighted(r, open, i => ODDS.tier ** (i - open[0])), t = a[4][ti], v = int(r, t[1], t[2]);
-    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); sum += v / a[4][open.at(-1)][2];
+    const can = AFFIXES.filter(a => (a[0] !== 'holes' || rar === 2) && a[1].includes(tag) && !(a[0] in st) && !(a[5] && 'slow' in st) && count[a[2]] < cap && a[4][0][0] <= il); if (!can.length) break;
+    const a = weighted(r, can, a => (ODDS.rare[a[0]] || ODDS.usual) * (a[5] ? ODDS.slowing : 1)), open = openTiers(a[4], il), ti = weighted(r, open, i => ODDS.tier ** (i - open[0])), t = a[4][ti], v = int(r, t[1], t[2]);
+    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); if (a[5]) { st.slow = int(r, ...a[5][ti]); tier.slow = a[0]; } sum += worthOf(a, ti, v, a[4][open.at(-1)][2], st.slow);
   }
   const bn = BASES[slot][b][0]; let name = bn;
   if (rar === 1) { const p = used.find(u => u[0][2] === 'p'), s = used.find(u => u[0][2] === 's'); name = `${p ? p[0][3][p[1]] + ' ' : ''}${bn}${s ? ' ' + s[0][3][s[1]] : ''}`; }
   if (rar === 2) name = `${pick(r, RARE_A)} ${pick(r, RARE_B[slot])}`;
-  return { id: g.nextId++, slot, b, rar, il, name, st, ti: tier, gr: Math.round(100 * sum / slots), hid: rar >= 2 };
+  const it = { id: g.nextId++, slot, b, rar, il, name, st, ti: tier, gr: Math.round(100 * sum / slots), hid: rar >= 2 }, most = maxHoles(it);
+  if (st.holes) it.holes = st.holes; else if (!rar && most && base == null && rnd(r) < SOCKETS.plain) it.holes = int(r, 1, most); // sockets of its own
+  return it;
 }
 function weighted(r, list, w) { let x = rnd(r) * list.reduce((n, a) => n + w(a), 0); for (const a of list) if ((x -= w(a)) < 0) return a; return list.at(-1); }
 // Where each value sits: the least and most of the tier it was rolled from, the best this kind of item can have at its level,
@@ -207,26 +233,26 @@ export function rolls(it) {
     return { base: 50, open: 0, lines: list.map(([k, v]) => { const [lo, hi] = u[k] || [v, v], can = hi > lo ? 50 / n : 0; return { k, v, lo, hi, best: hi, can, adds: can && can * (v - lo) / (hi - lo) }; }) };
   }
   const places = it.rar === 1 ? 2 : 5, can = 100 / places, tag = itemTag(it.slot, it.b);
-  const lines = list.map(([k, v]) => {
-    const a = AFFIXES.find(x => x[0] === k && x[1].includes(tag)); if (!a) return { k, v, lo: v, hi: v, best: v, tier: 1, of: 1, can: 0, adds: 0 };
+  const lines = list.filter(([k]) => !(k === 'slow' && it.ti?.slow)).map(([k, v]) => {
+    const a = affixOf(it, k, tag); if (!a) return { k, v, lo: v, hi: v, best: v, tier: 1, of: 1, can: 0, adds: 0 };
     const open = openTiers(a[4], it.il), top = open.at(-1), i = Math.min(top, it.ti?.[k] ?? Math.max(0, a[4].findLastIndex((t, j) => j <= top && v >= t[1]))), t = a[4][i], best = a[4][top][2];
-    return { k, v, lo: t[1], hi: t[2], best, tier: top - i + 1, of: Math.max(open.length, top - i + 1), title: a[3][i], can, adds: can * Math.min(1, v / best) };
+    return { k, v, lo: t[1], hi: t[2], best, tier: top - i + 1, of: Math.max(open.length, top - i + 1), title: a[3][i], can, adds: can * worthOf(a, i, v, best, it.st.slow), ...(a[5] ? { with: [{ k: 'slow', v: it.st.slow, lo: a[5][i][0], hi: a[5][i][1] }] } : {}) };
   });
   return { base: 0, open: it.rar ? places - lines.length : 0, can, lines };
 }
-export const needsLevel = it => BASES[it.slot][it.b][1];
+export const needsLevel = it => Math.max(BASES[it.slot][it.b][1], ...(it.set || []).map(id => stoneOf(id).need));
 export const price = it => Math.round((4 + it.il * 2) * [1, 3, 10, 40][it.rar]);
 function improves(g, it) {
-  if (it.hid || needsLevel(it) > g.hero.lvl) return false; const gear = planned(g), a = power(g, gear), b = power(g, { ...gear, [bestSlot(g, it)]: it }); return b.dps > a.dps || b.tough > a.tough;
+  if (it.hid || canWear(g, it)) return false; const gear = planned(g), a = power(g, gear), b = power(g, { ...gear, [bestSlot(g, it)]: it }); return b.dps > a.dps || b.tough > a.tough;
 }
-const found = (g, it) => { const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++; };
+const found = (g, it) => { const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++; seeItem(g, it); };
 // Picks an item up. False when it has to stay where it is.
 function take(g, it) {
   const wanted = it.rar >= g.filter.min;
   if (wanted && g.bag.length >= BAG) {
     // A full bag gives up its least valuable item for a rarer one, never a unique. With automatic upgrades on, a common or magic item
     // also goes for any new one, unless it beats the gear worn now. A rare item without room stays on the ground, where Maud finds it.
-    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.lock && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
+    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.holes && !x.lock && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
     if (worst && (worst.rar < it.rar || it.rar === 3 || (g.upgrade && worst.rar < 2))) sell(g, worst.id); else if (it.rar > 1) { emit(g, { k: 'noroom', it }); return false; } else { found(g, it); g.gold += price(it); return true; }
   }
   found(g, it);
@@ -235,12 +261,13 @@ function take(g, it) {
 }
 export function sell(g, id) {
   const i = g.bag.findIndex(x => x.id === id); if (i < 0 || g.bag[i].lock) return;
+  if (!g.bag[i].word) for (const s of g.bag[i].set || []) g.stones[s] = (g.stones[s] || 0) + 1; // the stones stay with the hero
   g.gold += price(g.bag[i]); g.bag.splice(i, 1);
 }
 export function reveal(g, id) {
   const it = g.bag.find(x => x.id === id); if (!it || !it.hid) return null;
   it.hid = false;
-  if (it.rar === 3) g.uniques[it.u] = Math.max(g.uniques[it.u] || 0, it.gr);
+  seeItem(g, it); if (it.rar === 3) g.uniques[it.u] = Math.max(g.uniques[it.u] || 0, it.gr);
   if (it.rar === 2 && it.gr < g.filter.below) { sell(g, id); return { ...it, sold: true }; }
   return it;
 }
@@ -255,7 +282,7 @@ export const queued = (g, id) => Object.values(g.wait).includes(id);
 function changeGear(g) { const w = g.wait; g.wait = {}; for (const slot in w) if (w[slot]) equip(g, w[slot], slot); else unequip(g, slot); }
 export function equip(g, id, slot) {
   const i = g.bag.findIndex(x => x.id === id); if (i < 0) return;
-  const it = g.bag[i]; if (it.hid || needsLevel(it) > g.hero.lvl) return;
+  const it = g.bag[i]; if (it.hid || canWear(g, it)) return;
   if (!canChange(g)) { slot = slot || bestSlot(g, it); for (const k in g.wait) if (g.wait[k] === id) delete g.wait[k]; g.wait[slot] = id; if (slot === 'offhand') { if (twoHanded(g.bag.find(x => x.id === g.wait.weapon))) delete g.wait.weapon; } else if (twoHanded(it)) delete g.wait.offhand; return; }
   if (it.slot === 'offhand' && twoHanded(g.hero.gear.weapon)) { emit(g, { k: 'hands' }); return; }
   const shield = twoHanded(it) && g.hero.gear.offhand; if (shield && g.hero.gear.weapon && g.bag.length >= BAG) { emit(g, { k: 'full' }); return; }
@@ -277,7 +304,7 @@ export function lock(g, id) { const it = [...g.bag, ...Object.values(g.hero.gear
 export function optimize(g, how = 'balanced', skill = 'basic') {
   const [d, t] = OPTIMIZE[how], now = planned(g), slots = Object.keys(HOLDS), seen = new Set();
   const worth = gear => { const m = { ...g, d: null, hero: { ...g.hero, gear } }; return { dps: skillDamage(m, skill).dps, tough: power(m, gear).tough, life: stats(m).maxHp }; }, rate = gear => { const w = worth(gear); return Math.max(w.dps, .01) ** d * w.tough ** t; };
-  const pool = [...Object.values(now), ...g.bag, ...(g.town ? g.stash.flatMap(t => t.items) : [])].filter(i => i && !i.hid && needsLevel(i) <= g.hero.lvl && !seen.has(i.id) && seen.add(i.id));
+  const pool = [...Object.values(now), ...g.bag, ...(g.town ? g.stash.flatMap(t => t.items) : [])].filter(i => i && !i.hid && (!canWear(g, i, {}) || (needsLevel(i) <= g.hero.lvl && Object.values(now).includes(i))) && !seen.has(i.id) && seen.add(i.id));
   // Climbs one change at a time, once from what is worn and once from nothing, since a two-handed weapon and a shield exclude each other.
   const climb = gear => { let at = rate(gear); for (let pass = 0; pass < 6; pass++) { let moved = false;
     for (const s of slots) { if (gear[s]?.lock) continue; for (const it of pool) {
@@ -295,6 +322,7 @@ export function wearSet(g, ids) {
   if (!canChange(g)) { g.wait = {}; for (const s in want) if (want[s] !== (g.hero.gear[s]?.id || 0) && (!want[s] || g.bag.some(x => x.id === want[s]) || Object.values(g.hero.gear).some(x => x?.id === want[s]))) g.wait[s] = want[s]; return true; }
   const own = [...Object.values(g.hero.gear), ...g.bag, ...(g.town || !g.run ? g.stash.flatMap(t => t.items) : [])].filter(Boolean), gear = {};
   for (const s in want) { const it = own.find(x => x.id === want[s]) || (want[s] ? now[s] : null); if (it && !Object.values(gear).includes(it)) gear[s] = it; }
+  if (gear.weapon && !worn(g, gear.weapon) && canWear(g, gear.weapon, gear)) { if (now.weapon && worn(g, now.weapon)) gear.weapon = now.weapon; else delete gear.weapon; }
   if (twoHanded(gear.weapon)) delete gear.offhand;
   const used = new Set(Object.values(gear)), left = own.filter(i => !used.has(i) && !g.stash.some(t => t.items.includes(i))); if (left.length > BAG) return false;
   for (const t of g.stash) t.items = t.items.filter(i => !used.has(i)); g.hero.gear = gear; g.bag = left; g.wait = {}; settle(g); return true;
@@ -365,9 +393,9 @@ const linkOpen = (g, l) => l.shut == null || !!g.way[l.shut];
 // Whether a gate can be walked through now. The way on opens when the zone is cleared, a far gate once its other side has been visited.
 export const gateOpen = (g, l) => l.to < 0 || (l.to <= g.unlocked && linkOpen(g, l));
 // Items still on the ground when a zone ends. The scavenger in town picks them up and sells them back, the best ones first.
-function leaveLoot(g) { const got = (g.run?.items || []).filter(i => i.it && !i.got && i.it.rar); if (!got.length) return; for (const i of got) i.got = 1; g.lost = [...(g.lost || []), ...got.map(i => ({ it: i.it, till: g.runs + LOST.zones }))].sort((a, b) => b.it.rar - a.it.rar || (b.it.hid ? 50 : b.it.gr) - (a.it.hid ? 50 : a.it.gr)).slice(0, LOST.most); emit(g, { k: 'left', n: got.length }); }
+function leaveLoot(g) { for (const i of g.run?.items || []) if (i.stone && !i.got) takeStone(g, i); /* a stone is never left behind */ const got = (g.run?.items || []).filter(i => i.it && !i.got && i.it.rar); if (!got.length) return; for (const i of got) i.got = 1; g.lost = [...(g.lost || []), ...got.map(i => ({ it: i.it, till: g.runs + LOST.zones }))].sort((a, b) => b.it.rar - a.it.rar || (b.it.hid ? 50 : b.it.gr) - (a.it.hid ? 50 : a.it.gr)).slice(0, LOST.most); emit(g, { k: 'left', n: got.length }); }
 export const lostPrice = (it, mate) => Math.round(price(it) * LOST.price * (mate ? LOST.mate : 1));
-export function buyLost(g, id) { const i = (g.lost || []).findIndex(l => l.it.id === id), it = g.lost?.[i]?.it; if (!it || !g.town || g.gold < lostPrice(it) || g.bag.length >= BAG) return false; pay(g, lostPrice(it)); g.lost.splice(i, 1); g.bag.push(it); return true; }
+export function buyLost(g, id) { const i = (g.lost || []).findIndex(l => l.it.id === id), it = g.lost?.[i]?.it; if (!it || !g.town || g.gold < lostPrice(it) || g.bag.length >= BAG) return false; pay(g, lostPrice(it)); g.lost.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
 // Lets teammates have it. Without teammates the find is simply dropped from the list.
 export function passLost(g, id) { const l = g.lost?.find(l => l.it.id === id); if (!l) return; if (g.mates || g.guest) l.open = true; else g.lost = g.lost.filter(x => x !== l); }
 // The route: only these zones, in this order of depth, round and round.
@@ -402,7 +430,7 @@ export function stow(g, id, tab = 0) { const t = g.stash[tab], i = g.bag.findInd
 export function fetch(g, id) { const t = g.stash.find(t => t.items.some(x => x.id === id)); if (!g.town || !t || g.bag.length >= BAG) return false; g.bag.push(t.items.splice(t.items.findIndex(x => x.id === id), 1)[0]); return true; }
 export function addTab(g, name) { if (g.stash.length >= STASH.tabs) return false; g.stash.push({ name: name || `Tab ${g.stash.length + 1}`, items: [] }); return true; }
 // The stash travels between heroes, so its items take numbers this hero has not used.
-export function adopt(g, stash) { g.stash = stash; for (const t of stash) for (const it of t.items) it.id = g.nextId++; return g; }
+export function adopt(g, stash) { g.stash = stash; for (const t of stash) for (const it of t.items) it.id = g.nextId++; seeAll(g); return g; }
 export const askingPrice = it => price(it) * SHOP.markup;
 // New goods come in on a timer of play, so walking in and out changes nothing.
 export function goods(g) {
@@ -411,7 +439,7 @@ export function goods(g) {
   for (let i = 0; i < SHOP.goods; i++) { const it = makeItem(g, il, weighted(g.rng.shop, [0, 1, 2, 3], k => SHOP.rar[k])); it.hid = false; items.push(it); }
   g.rng.loot = loot; g.shop = { until: g.tick + SHOP.every * TPS, items }; emit(g, { k: 'goods' }); return items;
 }
-export function buy(g, id) { const i = goods(g).findIndex(x => x.id === id), it = g.shop.items[i]; if (!g.town || !it || g.bag.length >= BAG || g.gold < askingPrice(it)) return false; pay(g, askingPrice(it)); g.shop.items.splice(i, 1); g.bag.push(it); return true; }
+export function buy(g, id) { const i = goods(g).findIndex(x => x.id === id), it = g.shop.items[i]; if (!g.town || !it || g.bag.length >= BAG || g.gold < askingPrice(it)) return false; pay(g, askingPrice(it)); g.shop.items.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
 // Sends the automatic hero to town as soon as nothing is in the way. It waits there until told to go.
 export function callTown(g) { if (g.town || !g.run) return; if (g.manual) g.input.portal = true; else g.called = !g.called; }
 
@@ -423,11 +451,11 @@ function pay(g, n) { g.gold -= n; if (g.run) g.run.log.cost += n; }
 export const places = (g, kind) => kind === 'spirit' ? g.vials : HERO.flasks.most - g.vials;
 const held = kind => kind === 'spirit' ? 'vials' : 'flasks';
 export function setVials(g, n) { if (!canChange(g)) return false; g.vials = clamp(Math.round(n), 0, HERO.flasks.most); const h = g.hero; h.flasks = Math.min(h.flasks, places(g)); h.vials = Math.min(h.vials, places(g, 'spirit')); return true; }
-export function buyFlask(g, kind) { const h = g.hero, p = flaskPrice(g), k = held(kind); if (h[k] >= places(g, kind) || g.gold < p) return false; pay(g, p); h[k]++; return true; }
+export function buyFlask(g, kind) { const h = g.hero, p = flaskPrice(g), k = held(kind); if (h[k] >= places(g, kind) || g.gold < p) return false; pay(g, p); h[k]++; see(g, 'goods', kind); return true; }
 // One more flask, of the kind that is shorter of its share.
 function addFlask(g) {
   const h = g.hero, lack = kind => places(g, kind) ? 1 - h[held(kind)] / places(g, kind) : 0, kind = lack('spirit') > lack() ? 'spirit' : 'life'; if (!lack(kind)) return false;
-  h[held(kind)]++; emit(g, { k: 'flaskgain', kind }); return true;
+  h[held(kind)]++; see(g, 'goods', kind); emit(g, { k: 'flaskgain', kind }); return true;
 }
 // Flasks fill up again very slowly, and faster with every kill.
 // How far the next flask of each kind has filled, 0 to 1, and whether there is room for one. A kill moves it on by REFILL.kill seconds.
@@ -436,7 +464,7 @@ function refill(g, secs) { const h = g.hero; for (const kind of ['life', 'spirit
 function drink(g, kind) { const h = g.hero; if (h[held(kind)] <= 0 || (kind === 'spirit' ? h.flow > 0 : h.heal > 0)) return false; h[held(kind)]--; g.run.log.flasks++; if (kind === 'spirit') h.flow = 1.5 * TPS; else { h.heal = 1.5 * TPS; cure(h, 'blight'); } emit(g, { k: 'flask', kind }); return true; }
 // Repairs as much as the purse allows.
 export function repair(g) { const h = g.hero, p = repairPrice(g), part = p > 0 ? Math.min(1, g.gold / p) : 0; if (!part) return; pay(g, Math.min(g.gold, p)); h.wear = part === 1 ? 0 : h.wear * (1 - part); g.d = null; }
-export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && it.rar < g.sellBelow && !queued(g, it.id)) sell(g, it.id); }
+export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && it.rar < g.sellBelow && !queued(g, it.id)) sell(g, it.id); }
 function wear(g, n) { const h = g.hero, was = h.wear; h.wear = Math.min(100, h.wear + n); if (was <= TOWN.tired && h.wear > TOWN.tired) { g.d = null; emit(g, { k: 'worn' }); } }
 function openPortal(g) { const h = g.hero; if (h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
 function leaveForTown(g) {
@@ -532,9 +560,9 @@ const comeBack = g => canRevive(g) && revive(g);
 export function revive(g) { const m = g.merc, p = revivePrice(g); if (!m?.down || g.gold < p) return false; pay(g, p); m.down = false; return true; }
 // What a mercenary is worth: its own growth with the hero's level, plus what it wears.
 export function mercStats(g, id = g.merc.id, gear = g.mercs[id]?.gear || {}) {
-  const k = MERCS[id], l = g.hero.lvl, s = { life: 0, dmgp: 0, crit: HERO.crit, critd: HERO.critDmg, ias: 0, defp: 0, rall: 0, leech: 0, fire: 0, cold: 0, storm: 0, spellp: 0, vigour: 0, might: 0, regen: 0 }; let def = 0, arm = 0;
-  for (const it of Object.values(gear)) { if (!it) continue; for (const x in it.st) if (x in s) s[x] += it.st[x]; const b = BASES[it.slot][it.b]; if (it.slot === 'weapon') arm = (b[2] + b[3]) / 2; else def += b[2]; }
-  return { max: Math.round(k.life(l) + s.life + s.vigour * 3), dmg: (k.dmg(l) + arm * .35) * (1 + (s.dmgp + s.might + s.spellp * .5) / 100) + s.fire + s.cold + s.storm, crit: s.crit, critd: s.critd, every: k.every / (1 + s.ias / 100), cut: Math.min(65, k.sturdy + def * (1 + s.defp / 100) / (6 + l) * 5), res: Math.min(F.resistCap, k.sturdy + s.rall), leech: s.leech, regen: s.regen };
+  const k = MERCS[id], l = g.hero.lvl, s = { life: 0, dmgp: 0, crit: HERO.crit, critd: HERO.critDmg, ias: 0, slow: 0, defp: 0, rall: 0, leech: 0, fire: 0, cold: 0, storm: 0, spellp: 0, vigour: 0, might: 0, regen: 0 }; let def = 0, arm = 0;
+  for (const it of Object.values(gear)) { if (!it) continue; const st = given(it); for (const x in st) if (x in s) s[x] += st[x]; const b = BASES[it.slot][it.b]; if (it.slot === 'weapon') { const w = WEAPONS[b[5]]; arm = (b[2] + b[3]) / 2 * (w.aps ? b[4] / 1.2 : 1) * (w.two && w.aps ? 1.2 : 1); } else def += b[2]; }
+  return { max: Math.round(k.life(l) + s.life + s.vigour * 3), dmg: (k.dmg(l) + arm * .35) * (1 + (s.dmgp + s.might + s.spellp * .5) / 100) + s.fire + s.cold + s.storm, crit: s.crit, critd: s.critd, every: k.every / tempo(s.ias - s.slow), cut: Math.min(65, k.sturdy + def * (1 + s.defp / 100) / (6 + l) * 5), res: Math.min(F.resistCap, k.sturdy + s.rall), leech: s.leech, regen: s.regen };
 }
 function joinRun(g) {
   const run = g.run, h = g.hero; if (!g.merc || g.alone) { run.ally = null; return; }
@@ -773,7 +801,7 @@ function blow(s, base, roar, pct, el, crit, m) {
   let n = base * (1 + (s.dmgp + roar) / 100) * pct / 100 * (crit ? 1 + s.critd / 100 : 1) * shell(m, el) * (m?.tag > 0 ? 1 + HIRE.tag / 100 : 1);
   // Immune enemies still take a sliver, so nothing is ever impossible, only slow.
   if (m && immune(m, el)) n *= F.immuneLeft;
-  for (const e of ['fire', 'cold', 'storm']) n += s[e] * Math.min(1, pct / 100) * (m && immune(m, e) ? F.immuneLeft : 1);
+  for (const e of ['fire', 'cold', 'storm']) n += s[e] * (s.arm.added || 1) * Math.min(1, pct / 100) * (m && immune(m, e) ? F.immuneLeft : 1);
   return n;
 }
 // A spell's damage is its own, raised by spell power. Weapons only help through the bonuses on them.
@@ -785,18 +813,18 @@ function spellBlow(s, base, el, crit, m, wet, big = 0) {
 // What a skill does to one enemy on average: a hit, a second, and the chance to land against this zone's level.
 // `level` previews a skill that is not learned. Pass an enemy to count what it resists.
 export function skillDamage(g, id, m = null, level = id === 'basic' ? 1 : skillLevel(g, id) || 1) {
-  const s = stats(g), h = g.hero, k = SKILLS[id], K = kind(g), v = k && valuesOf(h, id, level), pct = id === 'basic' ? 100 : (v.dmg || 0) * synergy(g, id), el = k?.el || (id === 'basic' && K.basic?.el) || 'phys', ml = m ? m.lvl : ZONES[g.zone].lvl, c = Math.min(1, s.crit / 100);
+  const s = stats(g), h = g.hero, k = SKILLS[id], K = kind(g), v = k && valuesOf(h, id, level), pct = id === 'basic' ? 100 : (v.dmg || 0) * synergy(g, id) * even(s, id), el = k?.el || (id === 'basic' && K.basic?.el) || 'phys', ml = m ? m.lvl : ZONES[g.zone].lvl, c = Math.min(1, s.crit / 100);
   if (v?.hit) {
     s.calmNow = s.calm; const base = (v.hit[0] + v.hit[1]) / 2 * synergy(g, id) * sparked(s, id), one = spellBlow(s, base, el, false, m, m?.wet > 0) * (1 + c * s.critd / 100) * edge(g, m), gap = Math.max(castTime(s), cooldown(g, id));
     // Something that keeps going counts every pulse it gets in before it can be cast again.
     const times = k.hits || (k.pulse ? id === 'kite' ? 1 + s.kites : 1 : 1), each = k.pulse && !k.hits ? k.pulse * TPS : gap;
-    return { hit: one, land: 1, over: overTime(g, id, el, one), dps: one * times * TPS / each * (k.pulse && !k.hits ? Math.min(1, lasts(g, id, v) * TPS / gap) : 1) };
+    return { hit: one, land: 1, over: overTime(g, id, el, one), dps: extras(s) * one * times * TPS / each * (k.pulse && !k.hits ? Math.min(1, lasts(g, id, v) * TPS / gap) : 1) };
   }
   if (!pct || k?.passive || k?.aim === 'self') return null;
   const roar = roared(g).dmg + (K.crowd?.dmg || 0), avg = (s.min + s.max) / 2;
   const one = (blow(s, avg, roar, pct, el, false, m) * (1 - c) + blow(s, avg, roar, pct, el, true, m) * c) * edge(g, m);
   const len = duration(g, id), hits = id === 'spin' ? Math.floor(len / 6) : 1, land = hitChance(s.rating, h.lvl, monDef(ml), ml);
-  return { hit: one, land, over: overTime(g, id, el, one), dps: one * hits * land * TPS / Math.max(len, id === 'basic' ? 0 : cooldown(g, id)) };
+  return { hit: one, land, over: overTime(g, id, el, one), dps: extras(s) * one * hits * land * TPS / Math.max(len, id === 'basic' ? 0 : cooldown(g, id)) };
 }
 // What one hit goes on doing afterwards, when the skill always sets fire or poisons.
 const overTime = (g, id, el, one) => id !== 'basic' && STATES[el]?.part ? one * STATES[el].part * (valuesOf(g.hero, id, 1).stacks || 1) : 0;
@@ -812,20 +840,46 @@ export const crowded = g => { const c = kind(g).crowd; return c ? Math.min(c.mos
 const crowdDmg = g => crowded(g) * (kind(g).crowd?.dmg || 0), crowdDef = g => crowded(g) * (kind(g).crowd?.def || 0);
 function duration(g, id) { const n = pace(g, id); return blessed(g, 'post') && id !== 'spin' ? Math.max(4, Math.round(n / (1 + SHRINES.post.n / 100))) : n; }
 function pace(g, id) { return id === 'spin' ? Math.round(2 * TPS * (1 + stats(g).spinLong / 100)) : id === 'lunge' ? 8 : id === 'step' ? 4 : SKILLS[id]?.hero === 'gale' ? castTime(stats(g)) : SKILLS[id]?.tree === 'Voice' ? 9 : Math.max(5, Math.round(TPS / stats(g).aps)); }
+// These take the same time with every weapon, so a heavy weapon must not make them stronger: their damage is evened out by the usual speed of the class.
+const STEADY = ['spin', 'lunge', 'brand', 'stomp'], PUSHES = ['basic', 'sweep', 'heavy', 'arc', 'rust'], even = (s, id) => STEADY.includes(id) && s.arm.aps ? s.arm.aps / 1.2 : 1;
+// Everyone a swing passes besides the target: `cone` is the cosine of half its angle, `line` half the width of a thrust.
+const passed = (g, far, cone, line) => { const h = g.hero; return near(g, far).filter(m => { const x = m.x - h.x, y = m.y - h.y, d = Math.sqrt(x * x + y * y) || 1, along = x * h.fx + y * h.fy; return line ? along > 0 && Math.abs(x * h.fy - y * h.fx) < line + m.r && sees(g.run, h, m) : along / d > cone; }); };
+function plain(g, t) {
+  const h = g.hero, s = stats(g), w = s.arm, far = 1.7 + s.reach; if (t && dist(h, t) < far + t.r) strike(g, t, 100, 'basic'); else t = null;
+  if (!w.wide && !w.line) return;
+  for (const m of passed(g, far, w.wide, w.line).sort((a, b) => dist(a, h) - dist(b, h))) if (m !== t && m.hp > 0 && sees(g.run, h, m)) { strike(g, m, t ? w.rest : 100, t ? 'sweep' : 'basic'); t ||= m; }
+}
+// A wound adds to what the old one still had to give.
+function gash(g, m, dmg, sec) {
+  const left = m.bleedT > 0 ? m.bleed * Math.ceil(m.bleedT / 10) / 2 : 0; if (!left) emit(g, { k: 'wound', x: m.x, y: m.y });
+  m.bleed = (left + dmg) / sec; m.bleedT = sec * TPS; m.cuts = Math.min(STATES.bleed.most, (left ? m.cuts : 0) + 1);
+}
+// What runes in the weapon can do with a hit, also with a spell, and runes in the shield with a block. Without them no luck is rolled.
+function spark(g, m, n) {
+  const s = stats(g), r = g.rng.fight; if (s.kindle && rnd(r) * 100 < s.kindle) afflict(g, m, 'fire', n);
+  if (s.chillp && rnd(r) * 100 < s.chillp) afflict(g, m, 'cold'); if (s.gash && rnd(r) * 100 < s.gash) gash(g, m, n * .8, STATES.bleed.secs);
+}
+function rebuke(g, m) {
+  const s = stats(g), r = g.rng.fight, n = F.monLife(m.lvl) * .25; if (s.backfire && rnd(r) * 100 < s.backfire) afflict(g, m, 'fire', n * 2);
+  if (s.backgash && rnd(r) * 100 < s.backgash) gash(g, m, n, STATES.bleed.secs); if (s.backchill && rnd(r) * 100 < s.backchill) afflict(g, m, 'cold');
+}
+const rollWait = g => Math.round(DODGE.every * TPS * (1 - stats(g).rollCd / 100));
+const grand = m => !!m && !!(m.mod || m.aura || m.named || m.kind === 'toll');
+// What those chances are worth on average, for the numbers that compare gear.
+const extras = s => 1 + (s.kindle * .5 + s.gash * .8 + s.cull * .35) / 100;
 function strike(g, m, pct, how, el = 'phys') {
-  const s = stats(g), h = g.hero, r = g.rng.fight;
+  const s = stats(g), h = g.hero, r = g.rng.fight; pct *= even(s, how);
   if (rnd(r) > hitChance(s.rating, h.lvl, monDef(m.lvl), m.lvl)) { emit(g, { k: 'miss', x: m.x, y: m.y }); return; }
   const roar = roared(g).dmg + crowdDmg(g);
   const base = s.min + rnd(r) * (s.max - s.min), crit = rnd(r) * 100 < s.crit, total = blow(s, base, roar, pct, el, crit, m) * (s.big && (m.mod || m.aura || m.kind === 'toll') ? 1 + s.big / 100 : 1);
   if (s.stunp && m.kind !== 'toll' && rnd(r) * 100 < s.stunp) { m.stun = Math.max(m.stun, .8 * TPS); m.act = null; }
   if (s.cold) afflict(g, m, 'cold');
+  spark(g, m, total);
   if (el === 'fire' || (s.fire && rnd(r) < STATES.fire.chance)) afflict(g, m, 'fire', el === 'fire' ? total : s.fire * 2);
   if (el === 'blight') afflict(g, m, 'blight', total, SKILLS.rust.v(1).stacks);
-  if (rnd(r) * 100 < s.wound.chance) { // a new wound adds to what the old one still had to give
-    const left = m.bleedT > 0 ? m.bleed * Math.ceil(m.bleedT / 10) / 2 : 0; if (!left) emit(g, { k: 'wound', x: m.x, y: m.y });
-    m.bleed = (left + total * s.wound.bleed / 100) / s.wound.sec; m.bleedT = s.wound.sec * TPS; m.cuts = Math.min(STATES.bleed.most, (left ? m.cuts : 0) + 1);
-  }
+  if (rnd(r) * 100 < s.wound.chance) gash(g, m, total * s.wound.bleed / 100, s.wound.sec);
   h.hp = Math.min(s.maxHp, h.hp + ill(h) * total * s.leech / 100);
+  if (s.arm.push && PUSHES.includes(how) && m.kind !== 'toll' && !m.push) { const d = dist(h, m) || 1, v = s.arm.push / 2; m.push = { x: (m.x - h.x) / d * v, y: (m.y - h.y) / d * v, t: 2 }; }
   wear(g, TOWN.wear.dealt);
   if (how === 'basic') h.sp = Math.min(s.maxSp, h.sp + 1.5);
   land(g, m, total, crit, el);
@@ -834,6 +888,7 @@ function strike(g, m, pct, how, el = 'phys') {
 function land(g, m, total, crit, el, ally = false) {
   if (!ally && blessed(g, 'ember')) total *= 1 + SHRINES.ember.n / 100;
   if (!ally && g.hero.keen > 0) total *= 1 + stats(g).aceDmg / 100;
+  if (!ally && stats(g).cull && m.hp < m.max * .35) total *= 1 + stats(g).cull / 100;
   if (!ally) { total *= edge(g, m); page(g, m.kind).dealt += Math.min(total, m.hp); m.met ??= g.tick; }
   const mad = 2 * total / m.max; if (ally) m.madA = (m.madA || 0) + mad; else m.mad = (m.mad || 0) + mad;
   g.run.log.dealt += Math.min(total, m.hp);
@@ -852,7 +907,7 @@ function zap(g, m, id, v, extra = 0) {
   if (!k.big && s.charge.each && ['needle', 'seeds', 'surge'].includes(id)) g.hero.charges = Math.min(s.charge.most, g.hero.charges + 1);
   wear(g, TOWN.wear.dealt / 2);
   if (v.wet && id !== 'front') soak(g, m, v.wet); if (k.el === 'blight') afflict(g, m, 'blight', n);
-  land(g, m, n, crit, k.el);
+  spark(g, m, n); land(g, m, n, crit, k.el);
 }
 const linked = (h, id) => { let n = 1; for (const [from, each] of SKILLS[id].syn) n += (h.skills[from] || 0) * each / 100; return n; };
 const synergy = (g, id) => SKILLS[id].grow ? 1 : linked(g.hero, id);
@@ -861,7 +916,14 @@ function valuesOf(h, id, l) { const k = SKILLS[id], v = k.v(l); if (k.grow && l)
 // For the talent page: the text of a skill, its synergies, and what one use takes.
 export const skillText = (g, id, l) => SKILLS[id].say(valuesOf(g.hero, id, l));
 export const synergies = (g, id) => SKILLS[id].syn.map(([from, each]) => ({ from, each, points: g.hero.skills[from] || 0, now: (g.hero.skills[from] || 0) * each, what: SKILLS[id].grow || ['damage'] }));
-export const skillFacts = (g, id) => { const k = SKILLS[id]; return { req: k.req, passive: !!k.passive, cost: cost(g, id), cast: k.passive ? 0 : duration(g, id) / TPS, cooldown: k.passive ? 0 : cooldown(g, id) / TPS, range: k.range || 0, el: k.el || null }; };
+// Whether the weapon sets a skill's speed and size, and how far and wide it hits. A wide of null in the class means one enemy.
+const TIMED = ['basic', 'heavy', 'arc', 'hurl', 'rust'], SIZED = ['heavy', 'arc', 'spin', 'brand', 'rust'], deg = cos => Math.round(Math.acos(cos) * 360 / Math.PI / 5) * 5;
+function hold(g, id) {
+  const s = stats(g), w = s.arm, thrown = id === 'basic' && kind(g).basic, speed = TIMED.includes(id), area = SIZED.includes(id) || (id === 'basic' && !thrown), out = speed || area ? { weapon: { speed, area } } : {}, r = n => Math.round(n * 10) / 10;
+  if (area) out.area = id === 'spin' ? { far: w.spin || 1.8, round: true } : id === 'arc' ? s.arcFull ? { far: r(2.2 + s.reach), round: true } : { far: r(2.2 + s.reach), wide: deg(w.cone ?? .1) } : { far: r((id === 'basic' ? 1.7 : 1.9) + s.reach), ...(id === 'basic' && w.wide ? { wide: deg(w.wide) } : {}) };
+  return out;
+}
+export const skillFacts = (g, id) => { if (id === 'basic') return { req: 1, passive: false, cost: 0, cast: duration(g, id) / TPS, cooldown: 0, range: skillRange(g, 'attack'), el: kind(g).basic?.el || null, ...hold(g, id) }; const k = SKILLS[id]; return { ...hold(g, id), req: k.req, passive: !!k.passive, cost: cost(g, id), cast: k.passive ? 0 : duration(g, id) / TPS, cooldown: k.passive ? 0 : cooldown(g, id) / TPS, range: k.range || 0, el: k.el || null }; };
 // The same sum as in a fight, worked out again with one more thing switched on each time. The parts add up to the whole.
 export function skillParts(g, id, m = null, gear = g.hero.gear) {
   const h = g.hero, own = h.skills[id] || 0, only = own ? { [id]: own } : {}, links = Object.fromEntries((SKILLS[id]?.syn || []).filter(([k]) => h.skills[k] && !SKILLS[k].passive).map(([k]) => [k, h.skills[k]]));
@@ -912,26 +974,26 @@ function actStep(g) {
   if (a.id === 'spin') {
     const go = g.manual ? null : t || nearest(g);
     if (g.manual) manualWalk(g); else if (go) walkTo(g, go, .8);
-    if (a.t % 6 === 0) for (const m of near(g, 1.8)) strike(g, m, v.dmg * syn, 'spin');
+    if (a.t % 6 === 0) for (const m of near(g, stats(g).arm.spin || 1.8)) strike(g, m, v.dmg * syn, 'spin');
   } else if (a.id === 'lunge') {
     if (t && dist(h, t) > t.r + .7) { const d = dist(h, t); move(run, h, (t.x - h.x) / d * Math.min(1, d - .6), (t.y - h.y) / d * Math.min(1, d - .6), .3); }
     if (a.t === a.at && t && dist(h, t) < t.r + 1.8) { strike(g, t, v.dmg * syn, 'lunge'); emit(g, { k: 'thud', x: t.x, y: t.y }); }
   } else if (a.t === a.at) {
     if (SKILLS[a.id]?.hero === 'gale') castSpell(g, a, v, t);
     else if (a.id === 'basic' && kind(g).basic) throwBasic(g, t);
-    else if (a.id === 'basic') { if (t && dist(h, t) < 1.7 + stats(g).reach + t.r) strike(g, t, 100, 'basic'); }
+    else if (a.id === 'basic') plain(g, t);
     else if (a.id === 'heavy') { if (t && dist(h, t) < 1.9 + stats(g).reach + t.r) { strike(g, t, v.dmg * syn, 'heavy'); emit(g, { k: 'thud', x: t.x, y: t.y }); } }
     else if (a.id === 'rust') { if (t && dist(h, t) < 1.9 + stats(g).reach + t.r) { strike(g, t, v.dmg * syn, 'rust', 'blight'); emit(g, { k: 'thud', x: t.x, y: t.y }); } }
     else if (a.id === 'brand') { if (t && dist(h, t) < 1.9 + stats(g).reach + t.r) { strike(g, t, v.dmg * syn, 'brand', 'fire'); emit(g, { k: 'thud', x: t.x, y: t.y }); } }
     else if (a.id === 'hurl') { const v0 = SKILLS.hurl.speed / TPS; g.run.shots.push({ x: h.x, y: h.y, px: h.x, py: h.y, vx: h.fx * v0, vy: h.fy * v0, own: v.dmg * syn, el: 'phys', life: .8 * TPS }); }
     else if (a.id === 'arc') {
       const all = stats(g).arcFull;
-      for (const m of near(g, 2.2 + stats(g).reach)) { const d = dist(h, m) || 1; if (all || ((m.x - h.x) * h.fx + (m.y - h.y) * h.fy) / d > .1) strike(g, m, v.dmg * syn, 'arc'); }
+      for (const m of all ? near(g, 2.2 + stats(g).reach) : passed(g, 2.2 + stats(g).reach, stats(g).arm.cone ?? .1)) strike(g, m, v.dmg * syn, 'arc');
     } else if (a.id === 'roar') h.buff = v.sec * TPS;
     else if (a.id === 'banner') { g.run.fields = g.run.fields.filter(f => f.k !== 'banner'); g.run.fields.push({ k: 'banner', x: h.x, y: h.y, t: 0, life: v.sec * TPS, v }); }
     else if (a.id === 'sear') {
       const lit0 = near(g, SKILLS.sear.range).filter(m => m.burn > 0).length; cure(h, 'blight'); cure(h, 'cold'); mend(g, h, stats(g).maxHp, v.heal + v.each * Math.min(v.most, lit0));
-      for (const m of near(g, SKILLS.sear.range)) afflict(g, m, 'fire', (stats(g).min + stats(g).max) / 2 * (1 + stats(g).dmgp / 100)); emit(g, { k: 'blast', x: h.x, y: h.y, r: SKILLS.sear.range });
+      for (const m of near(g, SKILLS.sear.range)) afflict(g, m, 'fire', (stats(g).min + stats(g).max) / 2 * (1 + stats(g).dmgp / 100) * (stats(g).arm.aps || 1.2) / 1.2); emit(g, { k: 'blast', x: h.x, y: h.y, r: SKILLS.sear.range });
     }
     else if (a.id === 'dread') for (const m of near(g, 4)) { m.weak = v.sec * TPS; m.weakBy = v.weak; m.slow = v.sec * TPS; }
     else if (a.id === 'stomp') { for (const m of near(g, reach(g, 'stomp'))) { strike(g, m, v.dmg * syn, 'stomp', 'storm'); if (m.kind !== 'toll') { m.stun = v.stun * TPS; m.act = null; } } }
@@ -1167,10 +1229,10 @@ function flee(g, known) {
 // A trip is only worth making if the hero can buy, mend or sell something there.
 // A fallen mercenary alone is no reason for a trip, unless the rule asks for it.
 const wantsBack = r => [r, ...(r?.more || [])].some(c => c?.c === 'mdown' && !c.not);
-const useful = (g, r) => wantsBack(r) && !r.more?.some(c => c.j === 'or') ? canRevive(g) : (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (wantsBack(r) && canRevive(g)) || g.bag.some(i => !i.hid && i.rar < g.sellBelow);
+const useful = (g, r) => wantsBack(r) && !r.more?.some(c => c.j === 'or') ? canRevive(g) : (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (wantsBack(r) && canRevive(g)) || g.bag.some(i => !i.hid && !i.holes && i.rar < g.sellBelow);
 // The closest thing on the ground worth walking to.
 const roomFor = (g, i) => !i.stays || g.bag.length < BAG;
-function loose(g) { let b = null, bd = PICK.seek + 1; for (const i of g.run.items) if (i.t > 10 && !i.got && ((i.it && roomFor(g, i)) || (i.flask && (g.hero.flasks < places(g) || g.hero.vials < places(g, 'spirit'))))) { const d = steps(g.run, i); if (d < bd) { bd = d; b = i; } } return b; }
+function loose(g) { let b = null, bd = PICK.seek + 1; for (const i of g.run.items) if (i.t > 10 && !i.got && ((i.it && roomFor(g, i)) || (i.stone && wantsStone(g, i)) || (i.flask && (g.hero.flasks < places(g) || g.hero.vials < places(g, 'spirit'))))) { const d = steps(g.run, i); if (d < bd) { bd = d; b = i; } } return b; }
 function autoHero(g) {
   const h = g.hero, run = g.run, list = foes(g), s = stats(g);
   if (h.fleeing > 0) h.fleeing--; else h.fleeTo = null;
@@ -1266,7 +1328,7 @@ function manualHero(g) {
     i.dodge = false;
     if (h.rollCd <= g.tick) {
       if (i.vx || i.vy) { const l = Math.sqrt(i.vx ** 2 + i.vy ** 2); h.fx = i.vx / l; h.fy = i.vy / l; } else if (i.go) face(h, i.go);
-      h.roll = ROLL.ticks; h.rollV = ROLL.v; h.rollAt = g.tick; h.rollCd = g.tick + DODGE.every * TPS; h.act = null; emit(g, { k: 'dodge' });
+      h.roll = ROLL.ticks; h.rollV = ROLL.v; h.rollAt = g.tick; h.rollCd = g.tick + rollWait(g); h.act = null; emit(g, { k: 'dodge' });
     }
   }
   if (h.roll > 0) return;
@@ -1407,7 +1469,8 @@ function monHit(g, m, mult = 1) {
   if (rnd(g.rng.fight) > hitChance(monRating(m.lvl), m.lvl, def, h.lvl)) { emit(g, { k: 'block', x: h.x, y: h.y }); return; }
   const prick = s.thorns + (lit(g, 'nettles') ? F.monLife(m.lvl) * LIGHTS.nettles / 100 : 0);
   if (prick) { const n = Math.min(m.hp, prick); m.hp -= n; g.run.log.dealt += n; if (m.hp <= 0) { die(g, m); return; } }
-  if (rnd(g.rng.fight) * 100 < s.block) { emit(g, { k: 'block', x: h.x, y: h.y }); return; }
+  if (rnd(g.rng.fight) * 100 < s.block) { rebuke(g, m); emit(g, { k: 'block', x: h.x, y: h.y }); return; }
+  if (s.elite && grand(m)) mult *= 1 - s.elite / 100;
   if (h.coat > 0) { soak(g, m, 5); m.slow = Math.max(m.slow, 2 * TPS); }
   hurt(g, power1(g, m) * mult, MONSTERS[m.kind].el, m.name);
   if (MONSTERS[m.kind].chill) { put(g, h, 'cold', 0, s.rcold); h.chill = Math.max(h.chill, MONSTERS[m.kind].chill * TPS * (1 - s.rcold / 100)); }
@@ -1477,7 +1540,7 @@ function visitStep(g) {
     if (t.k === 'shrine') { const d = SHRINES[t.kind]; if (t.kind === 'bell') { const s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; if (run.ally && !run.ally.dead) run.ally.hp = run.ally.max; } else h.bless = { id: t.kind, t: d.sec * TPS }; emit(g, { k: 'shrine', id: t.kind, x: t.x, y: t.y }); continue; }
     const lvl = zoneLevel(run.z, g.peril), better = (1 + stats(g).find / 100) * CHEST.luck; run.log.chests = (run.log.chests || 0) + 1;
     for (let i = int(r, ...CHEST.items); i > 0; i--) { const x = rnd(r), rar = x < better * DROPS.unique ? 3 : x < better * (DROPS.unique + DROPS.rare) ? 2 : x < .75 ? 1 : 0; drop(g, { x: t.x + rnd(r) - .5, y: t.y + rnd(r) - .5 }, makeItem(g, lvl, rar)); }
-    run.log.gold += coin(g, Math.round(CHEST.gold * (1 + lvl * .5) * (1 + rnd(r)))); if (rnd(r) < CHEST.flask) run.items.push({ x: t.x, y: t.y + .4, flask: 1, t: 0 }); emit(g, { k: 'chest', x: t.x, y: t.y });
+    run.log.gold += coin(g, Math.round(CHEST.gold * (1 + lvl * .5) * (1 + rnd(r)))); if (rnd(r) < SOCKETS.chest) dropStone(g, t, pickStone(rnd(r) < .5 ? 'gem' : 'rune', lvl, rnd(r))); if (rnd(r) < CHEST.flask) run.items.push({ x: t.x, y: t.y + .4, flask: 1, t: 0 }); emit(g, { k: 'chest', x: t.x, y: t.y });
   }
 }
 // The nearest unused one, no further than n steps.
@@ -1539,7 +1602,7 @@ function teach(g, src, n) {
 function learnFrom(g, src, n) { if (!g.manual) teach(g, src, n); }
 function autoRoll(g, x, y) {
   const h = g.hero; if (h.roll > 0 || h.rollCd > g.tick) return false;
-  const d = Math.sqrt(x * x + y * y) || 1; h.fx = x / d; h.fy = y / d; h.roll = ROLL.ticks; h.rollV = ROLL.v; h.rollAt = g.tick; h.rollCd = g.tick + DODGE.every * TPS; h.act = null; emit(g, { k: 'dodge' }); return true;
+  const d = Math.sqrt(x * x + y * y) || 1; h.fx = x / d; h.fy = y / d; h.roll = ROLL.ticks; h.rollV = ROLL.v; h.rollAt = g.tick; h.rollCd = g.tick + rollWait(g); h.act = null; emit(g, { k: 'dodge' }); return true;
 }
 // ---------- rolls set by a rule ----------
 const SHOTS = { cinder: 'cinder-fire', thorn: 'thorn-arrow', wisp: 'wisp-spark' }, CLAWS = { husk: 'husk-claw', gnaw: 'gnaw-bite', drowned: 'drowned-claw', ember: 'ember-bite' };
@@ -1683,12 +1746,16 @@ function die(g, m) {
     drop(g, m, makeItem(g, m.lvl, rar, loves));
   }
   if (isBoss) shard(g, m, D.shard.boss, D.shard.bossWorth);
+  const w = isBoss ? SOCKETS.weight.boss : m.aura || m.named ? SOCKETS.weight.leader : m.mod && !m.minion ? SOCKETS.weight.champion : 1;
+  for (const kind of ['gem', 'rune']) {
+    const dry = g.stoneLuck[kind] = (g.stoneLuck[kind] || 0) + w, hit = rnd(r) < SOCKETS.drop[kind] * w; if (hit || dry >= SOCKETS.sure) { g.stoneLuck[kind] = 0; dropStone(g, m, pickStone(kind, m.lvl, rnd(r))); }
+  }
   // The opening always brings a first rare find.
   if (g.kills === D.firstRareAt) drop(g, m, makeItem(g, Math.max(2, m.lvl), 2, 'weapon'));
-  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (!g.bossKills) quest(g, QUEST.boss, m.name); g.bossKills++; g.cleared = true; run.marks = []; const opens = !g.guest && g.peril === perilOpen(g) && g.peril < PERIL.most ? g.perils = g.peril + 1 : 0; emit(g, { k: 'victory', manual: g.manual, opens }); }
+  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (!g.bossKills) { quest(g, QUEST.boss, m.name); g.freeHoles = (g.freeHoles || 0) + SOCKETS.gift; emit(g, { k: 'holes', n: SOCKETS.gift }); } g.bossKills++; g.cleared = true; run.marks = []; const opens = !g.guest && g.peril === perilOpen(g) && g.peril < PERIL.most ? g.perils = g.peril + 1 : 0; emit(g, { k: 'victory', manual: g.manual, opens }); }
 }
 // Shards pay for taking points back. Bad luck cannot last: the count makes sure one falls in the end.
-function shard(g, m, chance, worth) { g.shardLuck += worth; if (rnd(g.rng.loot) < chance || g.shardLuck >= DROPS.shard.sure) { g.shardLuck = 0; g.shards++; emit(g, { k: 'shard', x: m.x, y: m.y }); } }
+function shard(g, m, chance, worth) { g.shardLuck += worth; if (rnd(g.rng.loot) < chance || g.shardLuck >= DROPS.shard.sure) { g.shardLuck = 0; g.shards++; see(g, 'goods', 'shard'); emit(g, { k: 'shard', x: m.x, y: m.y }); } }
 function leaderFell(g, m) {
   if (!Object.keys(g.leaders).length) { g.freeReset = 1; emit(g, { k: 'free', name: m.name }); }
   if (!g.leaders[m.lead]) quest(g, QUEST.leader, m.name);
@@ -1697,6 +1764,9 @@ function leaderFell(g, m) {
 // Skill points for a deed, once each.
 function quest(g, n, name) { g.hero.skillPts += n; emit(g, { k: 'quest', n, name }); }
 const coin = (g, n) => { g.gold += n; return n; };
+function dropStone(g, m, id) { g.run.items.push({ x: m.x, y: m.y, stone: id, t: 0 }); emit(g, { k: 'stonedrop', id, x: m.x, y: m.y }); }
+const wantsStone = (g, i) => { const s = stoneOf(i.stone); return s.level >= (g.stoneMin?.[s.kind] ?? 1); };
+function takeStone(g, i) { const id = i.stone; i.got = 1; if (!wantsStone(g, i)) return; g.stones[id] = (g.stones[id] || 0) + 1; see(g, 'stone', id); emit(g, { k: 'stone', id, n: 1 }); }
 function drop(g, m, it) { g.run.items.push({ x: m.x, y: m.y, it, t: 0 }); emit(g, { k: 'drop', x: m.x, y: m.y, rar: it.rar }); }
 function gain(g, n) {
   const h = g.hero; h.xp += n;
@@ -1833,7 +1903,7 @@ function aftermath(g, run) {
   if (g.run === run && !h.dead) weather(g);
   if (g.run !== run || h.dead) return;
   // Things on the ground are picked up by walking close, once they have landed. A flask nobody has room for stays.
-  for (const i of run.items) if (++i.t > 10 && dist(i, h) < PICK.reach) { if (!i.flask) { if (roomFor(g, i)) { if (take(g, i.it)) i.got = 1; else i.stays = 1; } } else if (addFlask(g)) i.got = 1; }
+  for (const i of run.items) if (++i.t > 10 && dist(i, h) < PICK.reach) { if (i.stone) { if (wantsStone(g, i)) takeStone(g, i); } else if (!i.flask) { if (roomFor(g, i)) { if (take(g, i.it)) i.got = 1; else i.stays = 1; } } else if (addFlask(g)) i.got = 1; }
   if (run.items.some(i => i.got)) run.items = run.items.filter(i => !i.got);
   if (!g.guest && !g.mates && run.left <= 0 && ++run.done > 20 && (g.manual || !loose(g) || run.done > PICK.wait * TPS)) {
     if (!run.over) settleZone(g); if (g.manual) return;
@@ -1920,3 +1990,63 @@ export function barMarks(g) {
 }
 // Which conditions of a rule are true right now, one answer for each part, for the rule editor.
 export function checkRule(g, r) { if (!g.run || g.hero.dead) return null; const list = foes(g), t = list.length ? choose(g, r.t, fits(g, r, list)) : null, close = near(g, 3).filter(m => m.wake && sees(g.run, g.hero, m)).length; return [r, ...(r.more || [])].map(c => !!CONDITIONS[c.c] && !!holds(g, c, r, t, close)); }
+
+// ---------- gems, runes and sockets ----------
+// Every item the hero owns, wherever it is.
+const possessions = g => [...Object.values(g.hero.gear), ...g.bag, ...g.stash.flatMap(t => t.items), ...Object.values(g.mercs || {}).flatMap(m => Object.values(m.gear || {}))].filter(Boolean);
+const mine = (g, id) => possessions(g).find(x => x.id === id);
+const fresh = g => { g.d = null; const s = stats(g), h = g.hero; h.hp = Math.min(h.hp, s.maxHp); h.sp = Math.min(h.sp, s.maxSp); };
+const give = (g, id, n) => { g.stones[id] = (g.stones[id] || 0) + n; if (!g.stones[id]) delete g.stones[id]; if (n > 0) see(g, 'stone', id); };
+export const MERGE = SOCKETS.merge;
+export const canSet = (g, it, id) => it.word || noSet(it) ? 'No free socket' : g.hero.lvl < stoneOf(id).need ? `Needs hero level ${stoneOf(id).need}` : '';
+const complete = (g, it, w) => { finishWord(it, w, (lo, hi) => int(g.rng.shop, lo, hi)); seeItem(g, it); };
+export function setStone(g, itemId, id) {
+  const it = mine(g, itemId); if (!it || it.hid || !g.stones[id] || !stoneOf(id) || canSet(g, it, id)) return false;
+  give(g, id, -1); (it.set ||= []).push(id); const w = spelled(it); if (w) complete(g, it, w); fresh(g); return true;
+}
+// Gold for taking one stone out again. A rune word can't be taken apart, null.
+export const pryPrice = (g, it) => it.word || spelled(it) ? null : SOCKETS.pry(g.hero.lvl);
+export function pryStone(g, itemId, i) {
+  const it = mine(g, itemId), p = it && pryPrice(g, it); if (p == null || !it.set?.[i] || g.gold < p) return false;
+  pay(g, p); give(g, it.set.splice(i, 1)[0], 1); fresh(g); return true;
+}
+export function merge(g, id, times = 1) {
+  const up = stoneOf(id)?.next; if (!up || !(times > 0) || !Number.isInteger(times) || (g.stones[id] || 0) < MERGE * times) return false;
+  give(g, id, -MERGE * times); give(g, up, times); return true;
+}
+// Combines everything of a kind from the lowest up, and says what came out: [[id, count]].
+export function mergeAll(g, kind) {
+  const was = { ...g.stones }; for (const s of STONES) if (s.kind === kind && s.next) { const n = Math.floor((g.stones[s.id] || 0) / MERGE); if (n) merge(g, s.id, n); }
+  return STONES.filter(s => s.kind === kind && (g.stones[s.id] || 0) > (was[s.id] || 0)).map(s => [s.id, g.stones[s.id] - (was[s.id] || 0)]);
+}
+// Puts the runes that are still missing in, in the right order. All of them are used up for good.
+export function makeWord(g, itemId, wordId) {
+  const it = mine(g, itemId), w = wordOf(wordId); if (!it || !wordFits(it, w) || g.hero.lvl < w.need) return false;
+  const miss = w.runes.slice(it.set?.length || 0), need = {}; for (const r of miss) need[r] = (need[r] || 0) + 1; for (const r in need) if ((g.stones[r] || 0) < need[r]) return false;
+  for (const r of miss) give(g, r, -1); it.set = [...w.runes]; complete(g, it, w); fresh(g); return true;
+}
+// New sockets, at Odo Pell's. A plain item gets a random number up to its most, magic and better ones get one. The boss's gift lets the player choose, for now.
+export const drillCost = () => STONES.filter(s => s.kind === 'gem' && !s.next).map(s => s.id);
+export const canDrill = (g, it) => !maxHoles(it) ? 'Jewellery and charms cannot have sockets' : it.hid ? 'Reveal it first' : it.holes ? 'Already has sockets' : '';
+export function drill(g, itemId, free, n) {
+  const it = mine(g, itemId); if (!g.town || !it || canDrill(g, it)) return false; const most = it.rar ? 1 : maxHoles(it);
+  if (free) { if (!(g.freeHoles > 0) || (n != null && !(Number.isInteger(n) && n >= 1 && n <= most))) return false; g.freeHoles--; }
+  else { if (!drillCost().every(id => g.stones[id])) return false; for (const id of drillCost()) give(g, id, -1); }
+  it.holes = it.rar ? 1 : free && n && SOCKETS.pickCount ? n : int(g.rng.shop, 1, most); return true;
+}
+// A shelf for testing: for every rune word one plain item that takes it. Made without the game's luck, so looking changes nothing.
+const shelves = new WeakMap();
+export function trialGoods(g) {
+  if (!SOCKETS.trial) return []; const key = g.hero.cls + g.hero.lvl, had = shelves.get(g); if (had?.key === key) return had.items; const seen = new Set(), items = [];
+  for (const w of WORDS) {
+    const on = w.on.find(k => kind(g).likes.includes(k)) || (WEAPONS[w.on[0]] ? null : w.on[0] === 'shield' ? 'offhand' : w.on[0]); if (!on) continue;
+    const slot = WEAPONS[on] ? 'weapon' : on, id = on + w.runes.length; if (seen.has(id)) continue; seen.add(id);
+    const b = BASES[slot].map((x, i) => i).filter(i => BASES[slot][i][1] <= g.hero.lvl && (slot !== 'weapon' || BASES.weapon[i][5] === on)).sort((x, y) => BASES[slot][y][1] - BASES[slot][x][1])[0]; if (b == null) continue;
+    items.push({ id: -1 - items.length, slot, b, rar: 0, il: Math.max(1, BASES[slot][b][1]), name: BASES[slot][b][0], st: {}, ti: {}, gr: 0, hid: false, holes: w.runes.length });
+  }
+  shelves.set(g, { key, items }); return items;
+}
+export function buyTrial(g, id) {
+  const it = trialGoods(g).find(x => x.id === id), p = it && askingPrice(it); if (!it || !g.town || g.gold < p || g.bag.length >= BAG) return false;
+  pay(g, p); g.bag.push({ ...structuredClone(it), id: g.nextId++ }); return true;
+}

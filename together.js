@@ -187,7 +187,7 @@ export function together(u) {
   // Closing the trade window by its cross or the Escape key ends the trade.
   const closed = () => { if (trade) setTimeout(changed); if (trade && room?.trade && room.trade.state === 'open') { link.cancel(); toast('Trade cancelled. You keep everything'); } trade = ''; };
   try { name = localStorage.getItem('hollowmark.name') || ''; } catch { /* fine without */ }
-  return { DO, paceSays, self, page, hud, marks, says, found, routes, onStop, typed: word, askRow, askFlag, askFor, chatPage, chatFoot, openChat, say, person, goalOf, colour, muted: hush, wrote: v => { draft = v; }, get asks() { return asksNow().length; }, gleaner, back, count, use, tell, closed, badge, guest,
+  return { DO, paceSays, self, page, hud, marks, says, found, routes, onStop, typed: word, askRow, askFlag, askFor, chatPage, chatFoot, openChat, say, person, goalOf, colour, muted: hush, wrote: v => { draft = v; }, get asks() { return asksNow().length; }, gleaner, back, count, use, tell, closed, badge, guest, get levels() { return others().map(p => p.lvl).filter(Boolean); },
     get room() { return room; }, get key() { return [rev, look, why, lost().length && document.querySelector('.left') ? Math.floor(Date.now() / 1000) : 0].join(); }, get busy() { return !!trade; },
     gold: v => { if (room?.trade) { link.gold(Math.max(0, Math.min(u.g.gold, Math.floor(+v || 0)))); } }, skill: v => { u.mine.goal.skill = v; link?.say(u.mine.goal); }, suggest: l => link.route(l) };
 }

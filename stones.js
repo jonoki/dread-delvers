@@ -1,8 +1,9 @@
 // Gems and runes: the pouch, sockets on items, putting a stone in with a preview, combining, and the loot settings for them.
 // The rules are in sim.js: STONES, stoneGives, canSet, withStone, setStone, pryPrice, pryStone, MERGE, merge, mergeAll, and g.stones, g.stoneMin, it.holes, it.set.
 import * as S from './sim.js';
+import { picUrl } from './sprites.js';
 import * as G from './gear.js';
-import { STATS, SLOTS, RARITY, SKILLS, MERC_TEXT } from './content.js';
+import { BASES, WEAPON_TEXT, STATS, SLOTS, RARITY, SKILLS, MERC_TEXT } from './content.js';
 
 // A common item with sockets is its own kind, so it has its own name for the rarity.
 export const kindOf = it => it.rar === 0 && it.holes ? 'Socketed' : RARITY[it.rar];
@@ -18,13 +19,14 @@ const lines = st => Object.entries(st).filter(([k, v]) => v && STATS[k]).map(([k
 const effect = (id, k) => { const t = S.stoneText?.(id, k); return [...lines(S.stoneGives(id, k)), ...(t ? [t] : [])]; };
 const ranged = w => [...lines(Object.fromEntries(Object.entries(w.st).map(([k, [lo, hi]]) => [k, lo === hi ? hi : `${lo} to ${hi}`]))), ...(w.text ? [w.text] : [])];
 // A rune word needs a socketed item (common, with sockets) with exactly as many sockets as it has runes, and nothing else in them.
-const suits = (it, w) => w.on.includes(it.slot) || w.on.includes(groupOf(it)), begun = (it, w) => (it.set || []).every((id, i) => id === w.runes[i]);
+const suits = (it, w) => w.on.includes(it.slot) || (it.slot === 'weapon' && w.on.includes(BASES.weapon[it.b][5])) || w.on.includes(groupOf(it)), begun = (it, w) => (it.set || []).every((id, i) => id === w.runes[i]);
 const holds = (it, w) => !it.hid && it.rar === 0 && !it.word && it.holes === w.runes.length && suits(it, w) && begun(it, w);
-const needsItem = w => `Socketed ${listed(w.on.map(k => NICHES[k] || SLOTS[k].toLowerCase()), 'or')} with ${w.runes.length} sockets`;
+const needsItem = w => `Socketed ${listed(w.on.map(k => NICHES[k] || (SLOTS[k] || WEAPON_TEXT[k][0]).toLowerCase()), 'or')} with ${w.runes.length} sockets`;
 
-// Stand-in pictures until painted ones exist: a cut gem that grows with its level, and a stone tablet with its own sign.
+// The painted picture, or a drawn one: a cut gem that grows with its level, and a stone tablet with its own sign.
 const FAMILIES = [...new Set(LIST.map(s => s.family))];
 function face(s) {
+  if (s.pic) return `<img class="stone" src="${picUrl('icon-' + s.pic)}" alt="">`;
   if (s.kind === 'gem') { const r = 5 + Math.min(4, s.level); return `<svg class="stone" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12) scale(${r / 9})" fill="${s.col}"><path d="M-5-9H5L10-3 0 10-10-3z"/><path fill="#0004" d="M-10-3H10L0 10zM-4-3 0 10 4-3z"/><path fill="#fff7" d="M-5-9H0L-4-3H-10z"/></g></svg>`; }
   const n = FAMILIES.indexOf(s.family) * 37 + s.level * 11 + 5, legs = ['M12 5V19', n & 1 ? 'M12 6L16 10' : 'M12 6L8 10', n & 2 ? 'M12 11L16 15' : 'M12 11H16', n & 4 ? 'M12 18L8 14' : 'M8 6V11', n & 8 ? 'M12 18H16' : ''].join('');
   return `<svg class="stone" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7d7484" d="M6 2H18L21 6V19L17 22H7L3 19V6z"/><path fill="#0004" d="M3 19L7 22H17L21 19V15L17 18H7L3 15z"/><path fill="none" stroke="${s.col}" stroke-width="2" d="${legs}"/></svg>`;
@@ -171,5 +173,7 @@ export function stones(u) {
     stall: k => allBox(k), stallok: () => { const made = S.mergeAll(u.g, sure), top = made?.at(-1); u.close(); if (top) { pick = top[0]; u.done(`Combined. Your best new one is ${byId[top[0]].name}`); } },
     stmin: v => { const [k, d] = v.split(','); (u.g.stoneMin ||= { gem: 1, rune: 1 })[k] = Math.max(1, Math.min(TOP[k] + 1, lowest(k) + +d)); }, stsay: v => { u.mine.stoneSay = !!v; },
   };
-  return { DO, vendor, gift, get trades() { return HAS && !!S.drill; }, row, marks, views, page, foot, notice, loot, count: all, get shown() { return HAS && shown; }, get key() { return [shown, pick, JSON.stringify(u.g.stones), JSON.stringify(u.g.stoneMin), u.g.freeHoles, u.mine.stoneSay].join(); } };
+  // For the compendium: the effects of a stone (as plain words for the search), its picture, and the page of a rune word.
+  const about = (id, plain) => plain ? Object.keys(WHERE).flatMap(k => effect(id, k)).join(' ') : `${gives(id)}${byId[id].kind === 'rune' && WORDS.length ? `<h4>Rune words with it</h4>${WORDS.filter(w => w.runes.includes(id)).map(w => wordCard(w, id)).join('') || '<p class="soft">No rune word uses it.</p>'}` : ''}`;
+  return { DO, about, face: id => face(byId[id]), wordAbout: id => wordCard(wordById[id]), vendor, gift, get trades() { return HAS && !!S.drill; }, row, marks, views, page, foot, notice, loot, count: all, get shown() { return HAS && shown; }, get key() { return [shown, pick, JSON.stringify(u.g.stones), JSON.stringify(u.g.stoneMin), u.g.freeHoles, u.mine.stoneSay].join(); } };
 }

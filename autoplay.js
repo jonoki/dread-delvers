@@ -19,7 +19,7 @@ export function tend(g, b, st) {
   for (let k = 0; g.hero.skillPts > 0 && b.sk.length && k < 40; k++) { const id = b.sk[st.s % b.sk.length], gap = SKILLS[id].req - g.hero.lvl; if (!g.hero.skills[id] && gap > 0 && gap < 5) break; st.s++; S.learn(g, id); }
   if (!b.at.length) return;
   for (const i of [...g.bag]) {
-    if (!g.bag.includes(i) || S.needsLevel(i) > g.hero.lvl) continue;
+    if (!g.bag.includes(i) || S.canWear(g, i)) continue;
     if (S.queued(g, i.id)) continue;
     const gear = S.planned(g), slot = S.bestSlot(g, i), a = S.power(g, gear), next = { ...gear, [slot]: i }; if (S.twoHanded(i)) delete next.offhand; if (slot === 'offhand' && S.twoHanded(gear.weapon)) continue; const n = S.power(g, next);
     if (n.dps * n.tough > a.dps * a.tough * 1.01) S.equip(g, i.id, slot);

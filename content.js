@@ -1,7 +1,7 @@
 // Joins the numbers and the names into the tables that the rest of the game reads.
 import * as N from './numbers.js';
 import * as T from './names.js';
-export { MOVING, ROAM, ROLL, GEAR, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
+export { SOCKETS, MOVING, ROAM, ROLL, GEAR, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
 export { STATES as STATE_TEXT, HABITS, ROLLS, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v, k)]));
 export const SKILLS = map(N.SKILLS, (s, k) => ({ ...s, req: s.at[0], needs: s.needs || [], syn: s.syn || [], name: T.SKILLS[k][0], text: l => T.SKILLS[k][1](s.v(l)), say: T.SKILLS[k][1] }));
@@ -23,15 +23,24 @@ export const BASES = map(N.BASES, (rows, slot) => { // [name, level, ...]
     const l = b[0] + M.up * k, x = slot === 'weapon' ? M.weapon(l) / M.weapon(b[0]) : M.armour(l) / M.armour(b[0]), up = n => Math.round(n * x);
     all.push([`${T.MAKES[k - 1]} ${T.BASES[slot][i]}`, l, ...(slot === 'weapon' ? [up(b[1]), up(b[2]), b[3], b[4], ...(b[5] ? [Math.round(b[5] * (1 + .45 * k))] : [])] : [up(b[1]), ...(b[2] ? [b[2] + M.block * k] : [])])]);
   });
+  // The swords and their makes. The last number says which picture they have.
+  if (slot === 'weapon') for (let k = 0; k <= M.count; k++) N.SWORDS.forEach(([lvl, lo, hi, aps, type], i) => { const l = lvl + M.up * k, x = M.weapon(l) / M.weapon(lvl); all.push([`${k ? T.MAKES[k - 1] + ' ' : ''}${T.SWORDS[i]}`, l, Math.round(lo * x), Math.round(hi * x), aps, type, 0, i % 4 + 1]); });
   return all;
 });
 // What the player may know about an item before it is revealed: its rarity and its kind, such as "Unidentified rare two-handed staff".
 export const kindOf = it => (it.slot === 'weapon' ? T.WEAPONS[BASES.weapon[it.b][5]][0] : T.SLOTS[it.slot]).toLowerCase();
 export const unnamed = it => `Unidentified ${T.RARITY[it.rar].toLowerCase()} ${kindOf(it)}`;
 const H = N.HIGHER, sort = k => Object.keys(H.kinds).find(s => H.kinds[s].includes(k)) || 'some';
-const higher = (stat, tiers) => { const out = [...tiers], [, , top] = tiers.at(-1); H.at.forEach((l, i) => { const lo = out.at(-1)[2] + 1, x = H[sort(stat)][i]; if (sort(stat) !== 'step') out.push([l, lo, Math.max(lo, Math.round(top * x))]); else if (x) out.push([l, top + x, top + x]); }); return out; };
-const titles = (names, side, n) => [...names, ...T.HIGHER.slice(-n)].map((h, i) => i < names.length ? h : side === 'p' ? `${h} ${names.at(-1)}` : names.at(-1).replace(/^of (the )?/, `of the ${h} `));
-export const AFFIXES = N.AFFIXES.map(([stat, slots, side, tiers], i) => { const all = higher(stat, tiers), names = T.AFFIXES[i][1].slice(0, tiers.length); return [stat, slots, side, titles(names, side, all.length - tiers.length), all]; });
+const higher = (stat, tiers) => { if (H.never.includes(stat)) return tiers; const out = [...tiers], [, , top] = tiers.at(-1); H.at.forEach((l, i) => { const lo = out.at(-1)[2] + 1, x = H[sort(stat)][i]; if (sort(stat) !== 'step') out.push([l, lo, Math.max(lo, Math.round(top * x))]); else if (x) out.push([l, top + x, top + x]); }); return out; };
+const titles = (names, side, n) => [...names, ...(n ? T.HIGHER.slice(-n) : [])].map((h, i) => i < names.length ? h : side === 'p' ? `${h} ${names.at(-1)}` : names.at(-1).replace(/^of (the )?/, `of the ${h} `));
+// A row can end with what it costs: the range of slower attacks for each tier.
+export const AFFIXES = N.AFFIXES.map(([stat, slots, side, tiers, slow], i) => { const all = higher(stat, tiers), names = T.AFFIXES[i][1].slice(0, tiers.length); return [stat, slots, side, titles(names, side, all.length - tiers.length), all, ...(slow ? [all.map((t, k) => slow[Math.min(k, slow.length - 1)])] : [])]; });
+// The row a modifier of an item came from. `ti.slow` names the modifier that brought the slower attacks.
+export const affixOf = (it, k, tag) => AFFIXES.find(a => a[0] === k && a[1].includes(tag) && !!a[5] === (it.ti?.slow === k));
+// How good a roll is next to the best one, from 0 to 1. With slower attacks, a fifth of it is how little they slow.
+export const worthOf = (a, ti, v, best, slow) => { const n = Math.min(1, v / best); return a[5] ? n * .8 + .2 * a[5][ti][0] / slow : n; };
+// Items from before the weapon classes get today's name.
+export const renamed = name => { for (const k in T.RENAMED) if (name?.includes(k)) return name.replace(k, T.RENAMED[k]); return name; };
 // The tiers an item of this level can roll: only the latest few, so better places bring better finds.
 export const openTiers = (tiers, il) => tiers.map((t, i) => i).filter(i => tiers[i][0] <= il).slice(-H.recent);
 // The better makes of a unique: the row of its base, and the range of each stat.

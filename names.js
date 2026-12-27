@@ -80,7 +80,7 @@ export const HEROES = {
   reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% defence.` },
   gale: { name: 'Galewright', role: 'Weather caster. Weak, busy spells soak and spark the ground until the storm front is ready.', trait: t => `Spells do ${t.calm.dmg}% more damage while no enemy is within ${t.calm.reach} paces.` },
 };
-export const WEAPONS = { axe: ['Axe', '+10% damage'], blade: ['Blade', '+4% critical chance'], maul: ['Two-handed maul', '10% chance to stun'], pole: ['Two-handed polearm', 'Reaches further'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
+export const WEAPONS = { axe: ['Greataxe', '+10% damage'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', 'Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
 
 const hits = v => `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`;
 // v holds the numbers of the skill at the level shown.
@@ -165,7 +165,7 @@ export const ZONES = [
   ['The Bell Tower', 'Old Toll rings for the drowned.'],
 ];
 export const BASES = {
-  weapon: ['Notched Hatchet', 'Ditch Spade', 'Reaping Hook', 'Felling Axe', 'Gravedigger Maul', 'Hooked Falchion', 'Pit Cleaver', 'Bell Hammer', 'Boar Spear', 'Ferry Hook', 'Salt Cutlass', 'Headsman Axe', 'Watch Halberd', 'Quarry Maul', 'Grave Saw', 'Anchor Maul', 'Widowmaker Axe', 'Gate Pike', 'Weathervane', 'Tuning Fork', 'Lightning Rod', 'Glass Reed', 'Mast of the Lost Ship', 'Copper Quill', 'Steeple Spike', 'Thunderhead Fork'],
+  weapon: ['Notched Hatchet', 'Ditch Axe', 'Reaping Axe', 'Felling Axe', 'Gravedigger Axe', 'Hooked Axe', 'Pit Cleaver', 'Bell-Cutter Axe', 'Boar Axe', 'Ferry Axe', 'Salt Axe', 'Headsman Axe', 'Watch Axe', 'Quarry Axe', 'Ossuary Axe', 'Anchor Axe', 'Widowmaker Axe', 'Gate Axe', 'Weathervane', 'Tuning Fork', 'Lightning Rod', 'Glass Reed', 'Mast of the Lost Ship', 'Copper Quill', 'Steeple Spike', 'Thunderhead Fork'],
   helm: ['Sackcloth Hood', 'Kettle Cap', 'Barred Helm', 'Warden Visor'],
   offhand: ['Plank Shield', 'Rider Shield', 'Barred Shield', 'Church Door'],
   body: ['Quilted Coat', 'Ring Hauberk', 'Warden Plate', 'Bell-Bronze Plate'],
@@ -176,6 +176,9 @@ export const BASES = {
   amulet: ['Amulet'],
   charm: ['Bone Charm'],
 };
+export const SWORDS = ['Drain Spike', 'Duelling Needle', 'Vestry Estoc', 'Gravewire Rapier', 'Fencepost Blade', 'Barge Greatsword', 'Lychgate Greatsword', 'Mourner\'s Greatsword'];
+// What some axes were called when there were blades, mauls and polearms. Saved items still carry the old names.
+export const RENAMED = {'Ditch Spade': 'Ditch Axe', 'Reaping Hook': 'Reaping Axe', 'Gravedigger Maul': 'Gravedigger Axe', 'Hooked Falchion': 'Hooked Axe', 'Bell Hammer': 'Bell-Cutter Axe', 'Boar Spear': 'Boar Axe', 'Ferry Hook': 'Ferry Axe', 'Salt Cutlass': 'Salt Axe', 'Watch Halberd': 'Watch Axe', 'Quarry Maul': 'Quarry Axe', 'Grave Saw': 'Ossuary Axe', 'Anchor Maul': 'Anchor Axe', 'Gate Pike': 'Gate Axe'};
 // The three better makes of every base, and the three higher tiers of every modifier.
 export const MAKES = ['Tempered', 'Dread', 'Sovereign'];
 export const HIGHER = ['Elder', 'Fabled', 'Undying'];
@@ -231,6 +234,10 @@ export const AFFIXES = [
   ['aceLife', ['of the Close Call', 'of the Second Breath']],
   ['aceSp', ['of the Held Breath', 'of the Still Pool']],
   ['aceCd', ['of the Eel', 'of the Swallow']],
+  ['dmgp', ['Leaden', 'Ponderous', 'Millstone', 'Landslide']],
+  ['big', ['Ox-Felling', 'Giant-Felling']],
+  ['stunp', ['of the Anvil', 'of the Quarry']],
+  ['holes', ['of the Setting', 'of the Jeweller']],
 ];
 export const UNIQUES = {
   tollbreaker: ['Tollbreaker', 'It cracked the first bell. The second is waiting.'],
@@ -249,6 +256,10 @@ export const UNIQUES = {
   kitestring: ['Kitestring', 'Held too tightly, it leads up instead of down.'],
   barometer: ['Barometer', 'It has only ever been wrong once.'],
   'the-near-miss': ['The Near Miss', 'The arrow is still out there somewhere.'],
+  'the-empty-setting': ['The Empty Setting', 'Someone took the stones and left the armour.'],
+  'beggars-reliquary': ['Beggar\'s Reliquary', 'It holds whatever you can spare.'],
+  'three-toothed-widow': ['Three-Toothed Widow', 'Each gap was once worth a village.'],
+  'the-pierced-moon': ['The Pierced Moon', 'You can see the storm through it.'],
 };
 export const AURAS = {
   might: ['Warlike', 'its followers hit 35% harder', '#ff6a4d'],
@@ -257,12 +268,21 @@ export const AURAS = {
   chill: ['Chilling', 'you move 30% slower near it', '#c4e6ff'],
   burn: ['Searing', 'you burn when close to it', '#ff9a3d'],
 };
+export const GEMS = { tiers: ['Cracked', 'Dull', 'Clear', 'Radiant'], types: { garnet: 'Garnet', rimestone: 'Rimestone', stormglass: 'Stormglass', bloodjasper: 'Bloodjasper', moonpearl: 'Moonpearl', catseye: 'Cat\'s-Eye' } };
+export const RUNES = ['Tallow Rune', 'Wick Rune', 'Briar Rune', 'Brine Rune', 'Cairn Rune', 'Marrow Rune', 'Vigil Rune', 'Hollow Rune', 'Wrath Rune', 'Eclipse Rune'];
+export const WORDS = { due: 'Gravedigger\'s Due', vow: 'Ashen Vow', choir: 'Drowned Choir', oath: 'Old Oath', wake: 'Winter Wake', deep: 'Marrowdeep', watch: 'Nightwatch', gale: 'Weathercock', light: 'Last Light', crown: 'Crown of the Eclipse' };
 export const STATS = {
+  holes: v => `${v} socket${v > 1 ? 's' : ''}`,
+  kindle: v => `${v}% chance to set enemies on fire`, gash: v => `${v}% chance to make enemies bleed`, chillp: v => `${v}% chance to chill enemies`,
+  backfire: v => `A block has a ${v}% chance to set the attacker on fire`, backgash: v => `A block has a ${v}% chance to make the attacker bleed`, backchill: v => `A block has a ${v}% chance to chill the attacker`,
+  lifep: v => `+${v}% maximum life`, rollCd: v => `The dodge roll is ready ${v}% sooner`, cull: v => `+${v}% damage to enemies below 35% life`,
+  elite: v => `Champions, leaders and bosses strike you for ${v}% less`, cap: v => `+${v}% to the highest possible resistances`,
   dmgp: v => `+${v}% damage`,
   fire: v => `Adds ${v} fire damage`,
   cold: v => `Adds ${v} cold damage`,
   storm: v => `Adds ${v} storm damage`,
   ias: v => `+${v}% attack speed`,
+  slow: v => `${v}% slower attacks`,
   leech: v => `${v}% of damage returned as life`,
   crit: v => `+${v}% critical chance`,
   critd: v => `+${v}% critical damage`,

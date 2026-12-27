@@ -68,8 +68,8 @@ export function fits(kind, r, x) { if (!finished(kind, r)) return false; const v
 export const verdict = (kind, list, x) => list.find(r => fits(kind, r, x)) || null;
 // Why the hero cannot wear an item in a place, or nothing.
 export function blocked(g, it, slot = it.slot) {
-  if (it.hid) return 'Reveal it first'; const lvl = S.needsLevel(it);
-  return lvl > g.hero.lvl ? `Needs level ${lvl}` : slot === 'offhand' && S.twoHanded(g.hero.gear.weapon) ? 'Your weapon needs both hands' : '';
+  if (it.hid) return 'Reveal it first'; const why = S.canWear(g, it);
+  return why ? why : slot === 'offhand' && S.twoHanded(g.hero.gear.weapon) ? 'Your weapon needs both hands' : '';
 }
 // What the filters can ask about an item.
 export function about(g, it, slot = S.bestSlot(g, it)) {
@@ -101,7 +101,7 @@ export function why(g, gear, id) {
 export function choose(g, set, pool, hold) {
   const slots = Object.keys(SLOTS), kind = s => s.replace(/\d/, ''), ids = new Set();
   const worn = Object.values(g.hero.gear);
-  pool = pool.filter(i => !i.hid && (worn.includes(i) || S.needsLevel(i) <= g.hero.lvl) && !ids.has(i.id) && ids.add(i.id));
+  pool = pool.filter(i => !i.hid && (worn.includes(i) || !S.canWear(g, i, {})) && !ids.has(i.id) && ids.add(i.id));
   const rate = (gear, goal) => { let miss = 0; for (const m of set.min) miss += Math.max(0, (m.n - measure(g, gear, m.k, m.el)) / Math.max(1, m.n)); return [miss, measure(g, gear, goal.k, goal.el) + measure(g, gear, 'tough') * 1e-5]; };
   const beats = (a, b) => a[0] < b[0] - 1e-9 || (a[0] < b[0] + 1e-9 && a[1] > b[1] + 1e-9);
   const climb = (gear, goal) => {

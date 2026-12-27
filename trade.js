@@ -1,7 +1,8 @@
 // Trading and sharing between players in a room. No screen code and no network code.
 import * as S from './sim.js';
-import { openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, OPTIMIZE_NAMES, COOP } from './content.js';
+import { openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, OPTIMIZE_NAMES, COOP } from './content.js';
 import { OPTIMIZE } from './numbers.js';
+import { checkSockets } from './sockets.js';
 
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const TOP = 99, GOLD = 1e9, ASK = { open: 3, gap: 3 }, MARK = { test: m => typeof m === 'string' && /^[\w-]{8,40}:\d{1,12}$/.test(m) };
@@ -10,7 +11,7 @@ export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007
 
 // ---------- items from another player ----------
 // What is sent of an item. The mark stays with it for good, so the same item can never be in one save twice.
-export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, rar, il, name, st, ti, u, hid, mark } = it; return { slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
+export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, rar, il, name, st, ti, u, hid, mark, holes, set, word, wordSt } = it; return { ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
 // Builds the item again from what arrived, and only if this game could have made it. Anything else gives null.
 export function sound(o) {
   try {
@@ -20,17 +21,20 @@ export function sound(o) {
     if (o.rar === 3) {
       const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length !== Object.keys(u[4]).length) return null;
       let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
+      if (!checkSockets(o, out)) return null;
       return { ...out, name: u[0], lore: u[5], u: u[6], gr: Math.round(50 + 50 * sum / (n || 1)) };
     }
     if (base[1] > o.il + 1) return null;
-    const places = [0, 2, 5][o.rar], cap = o.rar === 1 ? 1 : 3, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; let sum = 0; if (keys.length > places || (o.rar && !keys.length)) return null;
+    const places = [0, 2, 5][o.rar], cap = o.rar === 1 ? 1 : 3, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; let sum = 0; const slow = o.ti?.slow; if (slow != null && (!own(o.st, slow) || !own(o.st, 'slow') || slow === 'slow')) return null; if (keys.length - (slow ? 1 : 0) > places || (o.rar && !keys.length)) return null;
     for (const k of keys) {
-      const a = AFFIXES.find(x => x[0] === k && x[1].includes(tag)), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !openTiers(a[4], o.il).includes(t) || !whole(o.st[k], a[4][t][1], a[4][t][2]) || ++count[a[2]] > cap) return null;
-      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; sum += o.st[k] / a[4][openTiers(a[4], o.il).at(-1)][2];
+      if (k === 'slow' && slow) continue; // checked with the modifier it belongs to
+      const a = affixOf(o, k, tag), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !openTiers(a[4], o.il).includes(t) || !whole(o.st[k], a[4][t][1], a[4][t][2]) || ++count[a[2]] > cap) return null;
+      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; if (a[5]) { if (!whole(o.st.slow, ...a[5][t])) return null; out.st.slow = o.st.slow; ti.slow = k; } sum += worthOf(a, t, o.st[k], a[4][openTiers(a[4], o.il).at(-1)][2], o.st.slow);
     }
     if (o.rar === 1) out.name = `${named.p ? named.p + ' ' : ''}${base[0]}${named.s ? ' ' + named.s : ''}`;
     if (o.rar === 2) { const list = RARE_A.flatMap(a => RARE_B[o.slot].map(b => `${a} ${b}`)); out.name = list.includes(o.name) ? o.name : list[0]; }
-    return { ...out, ti, gr: places ? Math.round(100 * sum / places) : 0 };
+    if (!checkSockets(o, out)) return null;
+    return { gr: places ? Math.round(100 * sum / places) : 0, ...out, ti };
   } catch { return null; }
 }
 const owned = g => [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items)].filter(Boolean);
@@ -78,7 +82,7 @@ export function asking(g, { post, changed }) {
 const PLACES = { ring: ['ring', 'ring2'], charm: ['charm', 'charm2', 'charm3'] };
 // How much better an item would make a player, in percent. 0 when it doesn't help or can't be worn yet.
 export function gain(g, it) {
-  if (!it || it.hid || S.needsLevel(it) > g.hero.lvl) return 0; const { how, skill } = wish(g), [d, t] = OPTIMIZE[how];
+  if (!it || it.hid || S.canWear(g, it)) return 0; const { how, skill } = wish(g), [d, t] = OPTIMIZE[how];
   const rate = gear => { const m = { ...g, d: null, hero: { ...g.hero, gear } }; return Math.max(S.skillDamage(m, skill)?.dps || 0, .01) ** d * S.power(m, gear).tough ** t; }, now = rate(g.hero.gear);
   if (it.slot === 'offhand' && S.twoHanded(g.hero.gear.weapon)) return 0;
   const best = Math.max(...(PLACES[it.slot] || [it.slot]).map(s => { const gear = { ...g.hero.gear, [s]: it }; if (S.twoHanded(it)) delete gear.offhand; return rate(gear); })), up = best / now - 1;
