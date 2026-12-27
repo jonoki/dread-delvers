@@ -187,6 +187,8 @@ export const ZONES = [
 // Which zones touch, always the same. A third name closes the way until that zone has been visited: a gate that opens from the far side.
 export const LINKS = [['town', 'heath'], ['heath', 'wood'], ['wood', 'crypt'], ['crypt', 'heath', 'crypt'], ['crypt', 'tower']];
 // How far a hero reveals the map, and how close to a gate counts as walking through it.
+// What walking does to the hero: `avoid` percent of plain projectiles (arrows, not spells) miss, but blows meet `armour` percent less defence.
+export const MOVING = { avoid: 20, armour: 25 };
 // Packs that haven't noticed anyone stroll around their spot together, now and then into somebody's fight.
 // far: paces from their spot. rest: seconds between walks, from and to. speed: part of their usual one. door: paces they keep from the entrance.
 export const ROAM = { far: 7, rest: [2, 8], speed: .4, door: 11 };

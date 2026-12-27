@@ -1,7 +1,7 @@
 // Joins the numbers and the names into the tables that the rest of the game reads.
 import * as N from './numbers.js';
 import * as T from './names.js';
-export { ROAM, ROLL, GEAR, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
+export { MOVING, ROAM, ROLL, GEAR, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
 export { STATES as STATE_TEXT, HABITS, ROLLS, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v, k)]));
 export const SKILLS = map(N.SKILLS, (s, k) => ({ ...s, req: s.at[0], needs: s.needs || [], syn: s.syn || [], name: T.SKILLS[k][0], text: l => T.SKILLS[k][1](s.v(l)), say: T.SKILLS[k][1] }));

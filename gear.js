@@ -133,6 +133,17 @@ export function dress(g, how, el, pool) {
   return choose(g, { damage: { best: { k: 'dps', el }, min: [floor('tough')] }, survive: { best: { k: 'tough' }, min: [floor('dps')] }, even: { best: { k: 'both', el }, min: [] } }[how], pool, true);
 }
 
+// The one item from the list that helps most, or null. The goal itself has to grow, and the other side may shrink only if the goal grows more for it.
+// Every step raises the same sum, so many small upgrades can't slowly wear the other side away.
+export function upgradeFor(g, how, el, list) {
+  const now = g.hero.gear, log = (a, b) => Math.log(Math.max(b, .01) / Math.max(a, .01)), was = [measure(g, now, 'dps', el), measure(g, now, 'tough')]; let best = null;
+  for (const it of list) for (const slot of Object.keys(SLOTS)) {
+    if (it.hid || it.lock || slot.replace(/\d/, '') !== it.slot || now[slot]?.lock || (S.twoHanded(it) && now.offhand?.lock) || blocked(g, it, slot)) continue;
+    const x = about(g, it, slot), d = log(was[0], x.after('dps', el)), t = log(was[1], x.after('tough')), aim = { damage: d, survive: t, even: d + t }[how], sum = { damage: d + t / 2, survive: t + d / 2, even: d + t }[how];
+    if (aim > .005 && sum > .005 && (!best || sum > best.sum)) best = { it, slot, sum, d: 100 * (Math.exp(d) - 1), t: 100 * (Math.exp(t) - 1) };
+  }
+  return best;
+}
 // ---------- mercenaries ----------
 // How each compares, from 1 to 5: holds enemies, damage, support. Names, auras and numbers come from the game.
 export const COMPANY = { hesper: { icon: 'shieldmaid', rate: [5, 2, 2] }, ilse: { icon: 'archerm', rate: [1, 4, 4] }, corvin: { icon: 'lamplighter', rate: [2, 5, 3] } };
