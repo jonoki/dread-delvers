@@ -5,7 +5,7 @@ const COLS = ['#ffe9a8', '#ffbe54', '#d98a56', '#a5411f', '#562917', '#1a0f12'];
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 let buf = null, bits = null;
-export function travel(c, w, h, p, calm = matchMedia('(prefers-reduced-motion: reduce)').matches) {
+export function travel(c, w, h, p, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, soft = false) {
   if (p <= 0 || p >= 1) return;
   const cover = p < .42 ? p / .42 : p > .58 ? (1 - p) / .42 : 1, into = p < .5;
   if (calm) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = cover; c.fillStyle = '#1a0f12'; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); return; }
@@ -25,5 +25,5 @@ export function travel(c, w, h, p, calm = matchMedia('(prefers-reduced-motion: r
   const q = buf.getContext('2d'); q.putImageData(bits, 0, 0);
   // Embers fly out from the tear on the way in and drift up on the way out.
   for (let i = 0; i < 90; i++) { const a = hash(i) * 6.283, v = .3 + hash(i + 200) * .9, u = into ? p / .5 : (p - .5) / .5, x = into ? W / 2 + Math.cos(a) * v * u * W * .7 : hash(i + 400) * W + Math.sin(t * .3 + i) * 3, y = into ? H / 2 + Math.sin(a) * v * u * H * .7 : H * (1.1 - u * v) - hash(i + 600) * H * .4, s = hash(i + 800) < .3 ? 2 : 1; q.fillStyle = COLS[i % 3]; q.fillRect(Math.round(x), Math.round(y), s, s); }
-  c.save(); c.imageSmoothingEnabled = false; c.globalAlpha = 1; c.drawImage(buf, 0, 0, W * 2, H * 2); c.restore();
+  c.save(); c.imageSmoothingEnabled = soft; c.globalAlpha = 1; c.drawImage(buf, 0, 0, W * 2, H * 2); c.restore();
 }

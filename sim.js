@@ -50,6 +50,13 @@ export function newGame(seed, cls = 'reaver') {
 }
 // A flee rule, then one suggested rule for each skill already learned, as far as the slots go.
 export function startRules(g) { const r = [{ c: 'dry', n: 30, a: 'flee', t: 'near' }]; if (kind(g).calm) r.push({ c: 'crowd', n: 1, a: 'back', t: 'near' }); for (const id in SUGGESTED) if (g.hero.skills[id] && r.length < ruleSlots(g.hero.lvl)) r.push({ ...SUGGESTED[id] }); return r; }
+// The usual rule for a fallen mercenary: once nobody is awake nearby, fetch them from town. It joins the ruleset with the first mercenary, and players can change or remove it.
+export const reviveRule = () => ({ c: 'mdown', n: 0, more: [{ j: 'and', c: 'alone', n: 1, op: '<' }], a: 'town', t: 'near' });
+const strikes = r => ['attack', 'chase', ''].includes(r.a) || !!SKILLS[r.a] && SKILLS[r.a].aim !== 'self';
+function addRevive(g) {
+  if (g.fetch) return; g.fetch = 1; if (g.revival?.on === false || g.rules.some(r => r.a === 'town' && wantsBack(r))) return;
+  const at = g.rules.findIndex(strikes); g.rules.splice(at < 0 ? g.rules.length : at, 0, reviveRule()); // after what saves the hero, before the attacks
+}
 // A fresh set of rules around the player's three attacks, for starting over. hits: skill names or 'attack', any of them can be missing or not learned.
 // Rules for an attack carry `as`, its place among the three, so they follow when the player picks another one.
 export function classRules(g, hits = []) {
@@ -58,6 +65,7 @@ export function classRules(g, hits = []) {
   add(0, { c: 'dry', n: 30, a: 'flee', t: 'near' });
   for (const k of ['sear', 'rinse']) if (knows(k) && !own.includes(k)) add(4, { ...SUGGESTED[k] });
   if (kind(g).calm) add(3, { c: 'crowd', n: 1, a: 'back', t: 'near' });
+  if (g.merc) add(2, reviveRule());
   for (const k in SUGGESTED) if (SUGGESTED[k].c === 'fresh' && knows(k) && !own.includes(k)) add(5, { ...SUGGESTED[k] });
   // Something else for enemies the first attack can't hurt.
   const spare = own.findIndex((k, i) => i && harms(k) && el(k) !== el(main)); if (spare > 0 && usual(own[spare]).c !== 'immune') add(6, { c: 'immune', el: el(main), a: own[spare], t: 'near', as: spare });
@@ -94,7 +102,7 @@ export function unpack(text) {
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
   const n = newGame(1, g.hero.cls);
-  const out = attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } }); out.hero.flasks = Math.min(out.hero.flasks, places(out)); out.zone = Math.min(out.zone, out.unlocked); /* saved as a guest in a zone of the host */ return out; // a save from an older build gets the newer fields
+  const out = attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } }); out.hero.flasks = Math.min(out.hero.flasks, places(out)); out.zone = Math.min(out.zone, out.unlocked); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); return out; // a save from an older build gets the newer fields
 }
 const emit = (g, e) => { if (g.ev) g.ev.push(e); };
 
@@ -436,7 +444,7 @@ function leaveForTown(g) {
   // Whoever was chasing goes home, and a boss recovers, so a portal is never a way to win a fight.
   if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) { if (m.kind === 'toll') { m.hp = m.max; m.wake = false; m.act = null; } else if (m.wake) giveUp(g, m); m.x = m.px = m.home.x; m.y = m.py = m.home.y; m.back = null; }
   if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) m.hp = Math.min(m.max, m.hp + m.max * CHASE.rest);
-  changeGear(g); goods(g); if (!g.manual && !g.called) { sellJunk(g); while (buyFlask(g)); while (buyFlask(g, 'spirit')); repair(g); if (g.hero.errand) revive(g); else if (g.revival?.on !== false) comeBack(g); }
+  changeGear(g); goods(g); if (!g.manual && !g.called) { sellJunk(g); while (buyFlask(g)); while (buyFlask(g, 'spirit')); repair(g); if (g.hero.errand) comeBack(g); else if (g.revival?.on !== false) comeBack(g); }
   g.hero.errand = false; emit(g, { k: 'town', manual: g.manual || g.called }); g.called = false;
 }
 // The village is each player's own. The hero's place in the zone stays as it was.
@@ -489,7 +497,7 @@ export const canHire = g => g.unlocked >= 1;
 export function hire(g, id) {
   if (!canHire(g) || !MERCS[id] || g.merc?.id === id) return false;
   if (g.merc) { if (g.gold < changePrice(g)) return false; g.gold -= changePrice(g); }
-  g.mercs[id] ||= { gear: {}, aura: MERCS[id].auras[0] }; g.merc = { id, down: false }; if (g.run) joinRun(g); return true;
+  g.mercs[id] ||= { gear: {}, aura: MERCS[id].auras[0] }; g.merc = { id, down: false }; addRevive(g); if (g.run) joinRun(g); return true;
 }
 export function setLight(g, id) { const m = g.merc; if (m && MERCS[m.id].auras.includes(id) && (id === MERCS[m.id].auras[0] || g.hero.lvl >= HIRE.second)) g.mercs[m.id].aura = id; }
 export function giveGear(g, id) { const i = g.bag.findIndex(x => x.id === id), it = g.bag[i]; if (!g.merc || !it || it.hid || !mercFits(g.merc.id, it)) return; const gear = g.mercs[g.merc.id].gear, old = gear[it.slot]; g.bag.splice(i, 1); if (old) g.bag.push(old); gear[it.slot] = it; }
@@ -515,8 +523,8 @@ export function optimizeMerc(g, how = 'balanced') {
 export function takeGear(g, slot) { const gear = g.merc && g.mercs[g.merc.id].gear, it = gear?.[slot]; if (!it || g.bag.length >= BAG) return; delete gear[slot]; g.bag.push(it); }
 // Whether the mercenary comes back by itself whenever the hero is in town anyway, and how much gold has to be left after that.
 export function setRevival(g, v) { g.revival = { on: v.on !== false, keep: clamp(Math.round(v.keep) || 0, 0, 1e6) }; }
-const canRevive = g => !!g.merc?.down && g.gold >= revivePrice(g);
-const comeBack = g => g.merc?.down && g.gold - revivePrice(g) >= (g.revival?.keep || 0) && revive(g);
+const canRevive = g => !!g.merc?.down && g.gold - revivePrice(g) >= (g.revival?.keep || 0);
+const comeBack = g => canRevive(g) && revive(g);
 export function revive(g) { const m = g.merc, p = revivePrice(g); if (!m?.down || g.gold < p) return false; pay(g, p); m.down = false; return true; }
 // What a mercenary is worth: its own growth with the hero's level, plus what it wears.
 export function mercStats(g, id = g.merc.id, gear = g.mercs[id]?.gear || {}) {
@@ -654,7 +662,7 @@ function spawn(g, kind, x, y, lvl, grp, { mod = null, lead = null, named = null,
 }
 // ---------- ailments ----------
 // Kept on whoever has them. burn, venom and chill count down in ticks; burnN and dose are damage every half second.
-export const states = e => [e.burn > 0 && { k: 'fire', left: e.burn / TPS, n: 1 }, e.venom > 0 && { k: 'blight', left: e.venom / TPS, n: e.doses }, e.chill > 0 && { k: 'cold', left: e.chill / TPS, n: 1 }].filter(Boolean);
+export const states = e => [['fire', e.burn, 1], ['blight', e.venom, e.doses], ['cold', e.chill, 1], ['bleed', e.bleedT, e.cuts]].filter(([, t]) => t > 0).map(([k, t, n]) => ({ k, left: t / TPS, n, of: STATES[k].secs }));
 const ill = e => e.venom > 0 ? STATES.blight.heal : 1, legs = m => (m.slow > 0 ? .65 : 1) * (m.chill > 0 && !(m.slow > 0) ? m.rank === 'boss' ? STATES.cold.boss : STATES.cold.walk : 1);
 export function cure(e, what) { if (!what || what === 'fire') e.burn = 0; if (!what || what === 'blight') e.venom = e.doses = e.dose = 0; if (!what || what === 'cold') e.chill = 0; }
 function mend(g, e, most, pct) { const n = Math.min(most - e.hp, most * pct / 100); e.hp += n; if (n >= 1) emit(g, { k: 'mend', x: e.x, y: e.y, n: Math.round(n) }); }
@@ -810,8 +818,8 @@ function strike(g, m, pct, how, el = 'phys') {
   if (el === 'fire' || (s.fire && rnd(r) < STATES.fire.chance)) afflict(g, m, 'fire', el === 'fire' ? total : s.fire * 2);
   if (el === 'blight') afflict(g, m, 'blight', total, SKILLS.rust.v(1).stacks);
   if (rnd(r) * 100 < s.wound.chance) { // a new wound adds to what the old one still had to give
-    const left = m.bleedT > 0 ? m.bleed * m.bleedT / TPS : 0; if (!left) emit(g, { k: 'wound', x: m.x, y: m.y });
-    m.bleed = (left + total * s.wound.bleed / 100) / s.wound.sec; m.bleedT = s.wound.sec * TPS;
+    const left = m.bleedT > 0 ? m.bleed * Math.ceil(m.bleedT / 10) / 2 : 0; if (!left) emit(g, { k: 'wound', x: m.x, y: m.y });
+    m.bleed = (left + total * s.wound.bleed / 100) / s.wound.sec; m.bleedT = s.wound.sec * TPS; m.cuts = Math.min(STATES.bleed.most, (left ? m.cuts : 0) + 1);
   }
   h.hp = Math.min(s.maxHp, h.hp + ill(h) * total * s.leech / 100);
   wear(g, TOWN.wear.dealt);
@@ -965,10 +973,15 @@ function castSpell(g, a, v, t) {
 // Sparks near enough to join up. The page draws the same pairs.
 export function joins(run) { const all = run.fields.filter(f => f.k === 'spark' && f.t > 5), out = []; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (dist(all[i], all[j]) < 2.9) out.push([all[i], all[j]]); return out; }
 function offLine(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, q = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.sqrt((p.x - a.x - dx * q) ** 2 + (p.y - a.y - dy * q) ** 2); }
+// Open wounds drip twice a second. In a room the host deals the damage and a guest only shows it.
+function bleed(g, m) {
+  if (--m.bleedT % 10 === 0) { if (!g.guest) land(g, m, m.bleed / 2, false, 'bleed'); else emit(g, { k: 'hit', x: m.x, y: m.y, n: Math.round(m.bleed / 2), id: m.id, el: 'bleed' }); }
+  if (m.bleedT <= 0) m.bleed = m.cuts = 0;
+}
 // Everything the hero left on the field: sparks, hail, the storm front, kites and the banner.
 function weather(g) {
   const run = g.run, h = g.hero, beat = g.tick % 10 === 0, live = run.mons.filter(m => m.hp > 0);
-  for (const m of live) { if (m.wet > 0) m.wet--; if (m.bleedT > 0 && --m.bleedT % 10 === 0) land(g, m, m.bleed / 2, false, 'bleed'); }
+  for (const m of live) { if (m.wet > 0) m.wet--; if (m.bleedT > 0) bleed(g, m); }
   wanes(g);
   if (h.coatT > 0 && --h.coatT <= 0) h.coat = 0;
   if (!run.fields.length) return;
@@ -1150,7 +1163,7 @@ function flee(g, known) {
 // A trip is only worth making if the hero can buy, mend or sell something there.
 // A fallen mercenary alone is no reason for a trip, unless the rule asks for it.
 const wantsBack = r => [r, ...(r?.more || [])].some(c => c?.c === 'mdown' && !c.not);
-const useful = (g, r) => (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (wantsBack(r) && canRevive(g)) || g.bag.some(i => !i.hid && i.rar < g.sellBelow);
+const useful = (g, r) => wantsBack(r) && !r.more?.some(c => c.j === 'or') ? canRevive(g) : (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (wantsBack(r) && canRevive(g)) || g.bag.some(i => !i.hid && i.rar < g.sellBelow);
 // The closest thing on the ground worth walking to.
 const roomFor = (g, i) => !i.stays || g.bag.length < BAG;
 function loose(g) { let b = null, bd = PICK.seek + 1; for (const i of g.run.items) if (i.t > 10 && !i.got && ((i.it && roomFor(g, i)) || (i.flask && (g.hero.flasks < places(g) || g.hero.vials < places(g, 'spirit'))))) { const d = steps(g.run, i); if (d < bd) { bd = d; b = i; } } return b; }
@@ -1164,7 +1177,7 @@ function autoHero(g) {
     // A target that ran out of reach can still be hunted, before the hero stops to rest.
     const gone = awake(g); if (gone.length) for (const [i, r] of g.rules.entries()) { const t = choose(g, r.t, fits(g, r, gone)); if (applies(g, r, t, 0)) { if (r.a === 'chase' && t) { h.rule = i; engage(g, t); return; } if (r.a === 'flee') break; } }
   }
-  if (!list.length) for (const [i, r] of g.rules.entries()) if (r.a === 'visit' && applies(g, r, null, 0)) { const t = sight(g, 60); if (t && walkTo(g, t, .5)) { h.rule = i; return; } } else if (r.a === 'aid' && applies(g, r, null, 0) && aid(g)) return; else if (r.a === 'town' && !h.act && applies(g, r, null, 0) && useful(g) && openPortal(g)) { h.rule = i; return; }
+  if (!list.length) for (const [i, r] of g.rules.entries()) if (r.a === 'visit' && applies(g, r, null, 0)) { const t = sight(g, 60); if (t && walkTo(g, t, .5)) { h.rule = i; return; } } else if (r.a === 'aid' && applies(g, r, null, 0) && aid(g)) return; else if (r.a === 'town' && !h.act && applies(g, r, null, 0) && useful(g, r) && openPortal(g)) { h.rule = i; h.errand = wantsBack(r); return; }
   const near1 = !list.length && loose(g); if (near1 && !h.act && walkTo(g, near1, .4)) return;
   if (!list.length) { // nobody near: catch your breath, then look for the next pack
     if (h.hp < s.maxHp * g.restAt / 100) { h.rest = 1; return; }
@@ -1735,6 +1748,8 @@ function turn(g) {
   if (g.manual) run.log.hand++;
   if (g.manual) manualHero(g); else if (run.over && run.out) { h.act = null; walkTo(g, run.out, .2); } else if (!h.act) autoHero(g);
   if (g.run !== run) return false; // it moved on to the next zone
+  // Somebody woke up during a trip that should wait for a quiet moment: fight first and try again later.
+  if (!g.manual && h.errand && h.act?.id === 'portal' && !(g.rules[h.rule] && applies(g, g.rules[h.rule], null, near(g, 3).filter(m => m.wake).length))) { h.act = null; h.errand = false; }
   if (h.act && h.roll <= 0) actStep(g);
   if (g.manual && gates(g)) return false;
   visitStep(g);
@@ -1847,7 +1862,7 @@ export function moveGhost(m, o) { if (!m?.run) return; const h = m.hero; h.px = 
 export function ghostHit(g, p, id, d) {
   const m = g.run?.mons.find(m => m.id === id); if (!m || m.hp <= 0) return;
   if (d.hp) { scare(m, g.mates.indexOf(p) + 1, d.hp); m.hitAt = g.tick; wakePack(g, m); m.hp -= d.hp; }
-  if (d.wet) m.burn = 0; if (d.chill) m.burn = 0; if (d.burn) m.chill = 0; for (const k of ['slow', 'stun', 'weak', 'wet', 'tag', 'taunt', 'chill', 'burn', 'burnN', 'venom', 'doses', 'dose']) if (d[k]) { m[k] = Math.max(m[k] || 0, d[k]); if (k === 'stun' && m.kind !== 'toll') m.act = null; } if (d.weakBy) m.weakBy = d.weakBy; if (d.push && m.kind !== 'toll') m.push = d.push;
+  if (d.wet) m.burn = 0; if (d.chill) m.burn = 0; if (d.burn) m.chill = 0; for (const k of ['slow', 'stun', 'weak', 'wet', 'tag', 'taunt', 'chill', 'burn', 'burnN', 'venom', 'doses', 'dose']) if (d[k]) { m[k] = Math.max(m[k] || 0, d[k]); if (k === 'stun' && m.kind !== 'toll') m.act = null; } if (d.bleedT) Object.assign(m, { bleed: d.bleed, bleedT: d.bleedT, cuts: d.cuts }); if (d.weakBy) m.weakBy = d.weakBy; if (d.push && m.kind !== 'toll') m.push = d.push;
   if (m.hp <= 0) die(g, m);
 }
 // The guest builds the same zone from the host's card and walks in.

@@ -100,7 +100,7 @@ export const SKILLS = {
   heavy: { hero: 'reaver', tree: 'Fury', at: [1, 0], aim: 'melee', cost: 3, cd: 0, range: 1.7, syn: [['arc', 6]], v: l => ({ dmg: 150 + 15 * l }) },
   arc: { hero: 'reaver', tree: 'Fury', at: [1, 2], aim: 'melee', cost: 4, cd: 0, range: 2.2, syn: [['heavy', 5]], v: l => ({ dmg: 80 + 8 * l }) },
   hurl: { hero: 'reaver', tree: 'Fury', at: [3, 0], needs: ['heavy'], aim: 'shot', cost: 4, cd: 1, range: 7.5, speed: 11, syn: [['heavy', 5]], v: l => ({ dmg: 75 + 9 * l }) },
-  wound: { hero: 'reaver', tree: 'Fury', at: [6, 1], needs: ['arc'], passive: true, syn: [['rust', 4], ['spin', 4]], grow: ['bleed'], v: l => ({ chance: l ? 14 + 3 * l : 0, bleed: 50 + 5 * l, sec: 2 }) },
+  wound: { hero: 'reaver', tree: 'Fury', at: [6, 1], needs: ['arc'], passive: true, syn: [['rust', 4], ['spin', 4]], grow: ['bleed'], v: l => ({ chance: l ? 14 + 3 * l : 0, bleed: 80 + 8 * l, sec: 4 }) },
   spin: { hero: 'reaver', tree: 'Fury', at: [12, 1], needs: ['wound'], aim: 'around', cost: 10, cd: 5, range: 2.2, syn: [['arc', 6]], v: l => ({ dmg: 50 + 6 * l }) },
   roar: { hero: 'reaver', tree: 'Voice', at: [1, 1], aim: 'self', cost: 6, cd: 1, range: 9, syn: [['dread', 4]], grow: ['dmg', 'def'], v: l => ({ dmg: 14 + 4 * l, def: 20 + 6 * l, sec: 20 }) },
   brand: { hero: 'reaver', tree: 'Voice', at: [3, 0], needs: ['roar'], aim: 'melee', cost: 4, cd: 0, range: 1.7, el: 'fire', syn: [['roar', 5]], v: l => ({ dmg: 110 + 13 * l }) },
@@ -143,6 +143,7 @@ export const STATES = {
   fire: { secs: 3, part: .5, chance: .3, reach: 1.7, jump: .5 },
   blight: { secs: 6, part: .18, most: 5, gap: .8, heal: .5 },
   cold: { secs: 3, walk: .75, boss: .9, beat: 4, freeze: .9, again: 8 },
+  bleed: { secs: 4, most: 9 }, // most: the highest count shown. The damage itself has no limit, a new wound adds the rest of the old one
 };
 export const WET = { storm: 25, most: 12 }; // percent more storm damage to a soaked enemy, and the most sparks on the ground
 // Points from quests: the first time each zone leader falls, and the first broken bell.
@@ -191,6 +192,8 @@ export const LINKS = [['town', 'heath'], ['heath', 'wood'], ['wood', 'crypt'], [
 export const MOVING = { avoid: 20, armour: 25 };
 // Packs that haven't noticed anyone stroll around their spot together, now and then into somebody's fight.
 // far: paces from their spot. rest: seconds between walks, from and to. speed: part of their usual one. door: paces they keep from the entrance.
+// Which art the game shows: 'pixel' or 'ink'. ?art=ink or ?art=pixel in the address changes it for one browser.
+export const LOOK = 'pixel';
 export const ROAM = { far: 7, rest: [2, 8], speed: .4, door: 11 };
 export const WALK = { sight: 9, gate: .95, off: 2.2, leave: 25 };
 // The only scenery each zone may show. The art is checked against this list when it is packed, and the tests check finished maps.
@@ -279,7 +282,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 10, zones: 3, price: 2.5, mate: 1.5 };
-export const COOP = { v: 2, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, guard: 2.5 };
+export const COOP = { v: 3, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, guard: 2.5 };
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48 };
 export const SHOP = { every: 600, goods: 10, markup: 4, above: 2, rar: [28, 50, 21, 1] };

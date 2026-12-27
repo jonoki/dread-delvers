@@ -1,7 +1,7 @@
 // Names over champions and unique monsters, with one small icon for each modifier. Their followers carry only small marks.
 //   startPlates()                    once at the start of each frame
 //   drawPlate(ctx, m, x, y, wide)    x, y is the spot just above the head, wide is the width of the view in the same units
-//   drawStates(ctx, list, x, y)    aflame, poisoned and chilled as small icons in a row, centered on x, bottom at y. list is S.states(m)
+//   drawStates(ctx, list, x, y)    aflame, poisoned, chilled and bleeding as small icons with the time left below and how often on top, in a row, centered on x, bottom at y. list is S.states(m)
 //   rankOf(m)                        'boss', 'unique', 'leader', 'champion', 'minion' or null
 // Kinds differ in frame and symbol, not only in color.
 import { ICONS } from './icons.js';
@@ -9,7 +9,7 @@ export const RANKS = { boss: ['Boss', '#ff8f5a'], unique: ['Unique', '#f2c14e'],
 export const MOD_ICON = Object.fromEntries(['swift', 'burning', 'stone', 'leech', 'bell', 'frost', 'ward', 'grudge'].map(k => [k, 'mod-' + k])); // modifier id: name in icons.js. One without an entry shows its first letter
 export const modsOf = m => m.mods || (m.mod ? [m.mod] : []);
 export const rankOf = m => m.rank || (m.minion ? 'minion' : null);
-export const STATE = { fire: ['mod-burning', '#ff9a4d'], blight: ['st-blight', '#a5dd5a'], cold: ['mod-frost', '#8fd6ff'] }; // icon and color
+export const STATE = { fire: ['mod-burning', '#ff9a4d'], blight: ['st-blight', '#a5dd5a'], cold: ['mod-frost', '#8fd6ff'], bleed: ['st-bleed', '#ff5560'] }; // icon and color
 let taken = [];
 export const startPlates = () => { taken = []; };
 const DARK = '#150f18', paths = new Map(), path = k => { if (!paths.has(k)) paths.set(k, (ICONS[k] || ICONS.always).map(p => new Path2D(p))); return paths.get(k); };
@@ -41,4 +41,11 @@ export function drawPlate(c, m, x, y, wide = 900) {
   symbol(c, rank, l + 14, t + 4 + size / 2, col); c.fillStyle = '#f3ead6'; c.textAlign = 'left'; c.font = `400 ${size}px "Jersey 15", sans-serif`; c.fillText(name, l + 24, t + size);
   const mw = mods.length * (s + 5) - 5; mods.forEach((id, i) => badge(c, id, x - mw / 2 + i * (s + 5), t + size + 4, s, col)); c.restore();
 }
-export function drawStates(c, list, x, y, s = 9) { const w = list.length * (s + 3) - 3; c.save(); list.forEach((e, i) => badge(c, e.k, Math.round(x - w / 2 + i * (s + 3)), Math.round(y - s), s, STATE[e.k][1], STATE[e.k][0])); c.restore(); }
+export function drawStates(c, list, x, y, s = 12) {
+  const gap = s + 5, w = list.length * gap - 5; c.save();
+  list.forEach((e, i) => {
+    const [icon, col] = STATE[e.k], l = Math.round(x - w / 2 + i * gap), t = Math.round(y - s - 3); badge(c, e.k, l, t, s, col, icon);
+    c.fillStyle = DARK; c.fillRect(l - 1, t + s + 1, s + 2, 3); c.fillStyle = col; c.fillRect(l, t + s + 1, Math.max(1, s * Math.min(1, e.left / e.of)), 2);
+    if (e.n > 1) { c.font = '400 11px "Jersey 15", sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = DARK; c.strokeText(e.n, l + s, t + 2); c.fillStyle = '#fff6e2'; c.fillText(e.n, l + s, t + 2); }
+  }); c.restore();
+}

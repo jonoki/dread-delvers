@@ -487,3 +487,8 @@ button.who1{width:100%;background:none;border:0;padding:0;color:inherit;font:inh
 .chips.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.chips.four button{padding-inline:4px;text-align:center}
 @media(max-width:759px){#sheet[data-tab=mate]{height:80dvh}.open:has(#sheet[data-tab=mate]) #place{visibility:hidden}#sheet[data-tab=mate] #foot{max-height:52%}}
 @media(max-width:759px){#merc.fell{max-width:166px}#merc.fell .ails small{font-size:13px}}
+
+/* The speed of the room, under the zone's name */
+#pace{display:block;margin:2px 0 0 auto;padding:2px 0;border:0;background:none;color:var(--bone);font:inherit;font-size:14px;line-height:1.2;text-align:right;text-shadow:0 1px 3px #000,0 0 6px #000;cursor:pointer}
+#pace[hidden]{display:none}#pace b{color:var(--go)}#pace.held,#pace.held b{color:var(--gold,#ffd45e)}
+@media(max-width:759px){#place{position:fixed}#app:not(.open) #pace{position:absolute;right:6px;top:138px;margin:0;white-space:nowrap}#app.manual.touch:not(.open) #pace{top:156px}}

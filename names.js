@@ -60,6 +60,7 @@ export const STATES = {
   fire: ['Aflame', 'Burns fast and jumps to whoever stands close.', 'Dodge roll or get soaked to put it out.'],
   blight: ['Poisoned', 'Each dose adds damage, and all healing is halved.', 'Drink a life flask to clear it.'],
   cold: ['Chilled', 'Moves and strikes slower. A soaked enemy freezes solid.', 'Fire thaws it.'],
+  bleed: ['Bleeding', 'Loses life twice a second. Every new wound adds to it.'],
 };
 export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first' };
 export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge roll' };

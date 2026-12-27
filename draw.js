@@ -2,7 +2,7 @@
 import { SIZE, joins, gateOpen, states } from './sim.js';
 import { scenery } from './maps.js';
 import { makeTerrain } from './terrain.js';
-import { figure, picture, prop, props, sheet, texture } from './sprites.js';
+import { figure, ink, picture, prop, props, sheet, texture } from './sprites.js';
 import { minimap } from './minimap.js';
 export { minimap };
 import { travel } from './travel.js';
@@ -21,13 +21,14 @@ const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 127412
 
 export function makeView(canvas) {
   const c = canvas.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let view = [0, 0], floorOf = null, W = 0, H = 0, Z = 1, cam = [0, 0], fx = [], shake = 0, time = 0;
+  let view = [0, 0], floorOf = null, W = 0, H = 0, Z = 1, K = 1, aw = 0, ah = 0, cam = [0, 0], fx = [], shake = 0, time = 0;
 
   const over = document.getElementById('words'), o2 = over.getContext('2d');
-  // One canvas pixel is one pixel of the art, shown at a whole number of screen pixels. Words stay at full sharpness.
+  // With pixel art, one canvas pixel is one pixel of the art, shown at a whole number of screen pixels. Inked art uses every pixel of the screen,
+  // so there one art unit is K canvas pixels. aw and ah are the size of the view in art units. Words stay at full sharpness.
   function size() {
     const r = canvas.parentElement.getBoundingClientRect(), dpr = devicePixelRatio || 1, k = Math.max(1, Math.round((r.width < 620 ? 1.1 : r.width < 1500 ? 1.6 : 2) * dpr)); W = r.width; H = r.height; Z = k / dpr;
-    canvas.width = Math.ceil(W * dpr / k); canvas.height = Math.ceil(H * dpr / k); canvas.d = dpr / k; canvas.style.width = canvas.width * Z + 'px'; canvas.style.height = canvas.height * Z + 'px'; const q = Math.min(2, dpr); over.width = W * q; over.height = H * q;
+    K = ink ? k : 1; aw = Math.ceil(W * dpr / k); ah = Math.ceil(H * dpr / k); canvas.width = aw * K; canvas.height = ah * K; canvas.d = dpr * K / k; canvas.style.width = aw * Z + 'px'; canvas.style.height = ah * Z + 'px'; if (ink) canvas.style.imageRendering = 'auto'; const q = Math.min(2, dpr); over.width = W * q; over.height = H * q;
   }
   new ResizeObserver(size).observe(canvas.parentElement); size();
 
@@ -53,7 +54,13 @@ export function makeView(canvas) {
     const t = threat(m.lvl, g.hero.lvl), n = Math.abs(t.up); text(m.lvl, x + (n ? 6 : 0), y, 17, t.col); if (!n) return;
     for (let i = 0; i < n; i++) for (const [grow, col] of [[1.5, '#150f18'], [0, t.col]]) { const ax = x - 7, ay = y - 5 - (n > 1 ? (i ? -3.5 : 3.5) : 0), k = t.up > 0 ? 1 : -1; o2.fillStyle = col; o2.beginPath(); o2.moveTo(ax - 5 - grow, ay + (2.5 + grow) * k); o2.lineTo(ax + 5 + grow, ay + (2.5 + grow) * k); o2.lineTo(ax, ay - (2.5 + grow * 1.6) * k); o2.fill(); }
   }
-  const shade = (x, y, r) => { c.fillStyle = 'rgba(22,16,22,.45)'; x = Math.round(x); y = Math.round(y); for (let j = -Math.round(r * .45); j <= r * .45; j++) { const w = Math.round(Math.sqrt(Math.max(0, 1 - (j / (r * .45 + .5)) ** 2)) * r); c.fillRect(x - w, y + j, w * 2, 1); } };
+  // Loose bits of light, blood and dust: squares in pixel art, round drops in inked art.
+  const bit = (x, y, w, h = w) => { if (!ink) return c.fillRect(x, y, w, h); c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w * .5, h * .5, 0, 0, 7); c.fill(); };
+  const near0 = v => ink ? v : Math.round(v); // whole pixels only for pixel art
+  function shade(x, y, r) {
+    if (ink) { c.save(); c.translate(x, y); c.scale(1, .45); const G = c.createRadialGradient(0, 0, r * .3, 0, 0, r * 1.15); G.addColorStop(0, 'rgba(14,9,14,.6)'); G.addColorStop(.7, 'rgba(14,9,14,.42)'); G.addColorStop(1, 'rgba(14,9,14,0)'); c.fillStyle = G; c.beginPath(); c.arc(0, 0, r * 1.15, 0, 7); c.fill(); c.restore(); return; }
+    c.fillStyle = 'rgba(22,16,22,.45)'; x = Math.round(x); y = Math.round(y); for (let j = -Math.round(r * .45); j <= r * .45; j++) { const w = Math.round(Math.sqrt(Math.max(0, 1 - (j / (r * .45 + .5)) ** 2)) * r); c.fillRect(x - w, y + j, w * 2, 1); }
+  }
   const MATES = ['#ffbe54', '#74d3b8', '#b79cff', '#7fd4ff'];
   const DYE = { drowned: ['#3f8fb0', 'color'], ember: ['#ff6a2a', 'color'] }, seenAct = new Map(), flash = new Map();
   // Draws one figure from its sheet. The frame that lands the blow falls on the moment the rules count it.
@@ -159,19 +166,19 @@ export function makeView(canvas) {
     c.restore(); }
     if (m.tag > 0) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; const ty = y - tall - 14; c.beginPath(); c.moveTo(x - 6, ty - 7); c.lineTo(x, ty); c.lineTo(x + 6, ty - 7); c.stroke(); }
     ailed(m, x, y, big);
-    if (m.wet > 0) { c.fillStyle = '#8fd8ff'; for (let i = 0; i < 4; i++) { const q = (time * 1.4 + i * .27) % 1; c.globalAlpha = 1 - q; c.fillRect(x - 11 + i * 7, y - 40 * big + q * 34 * big, 1.8, 6); } c.globalAlpha = 1; }
-    if (m.bleedT > 0) { c.fillStyle = '#d8323a'; for (let i = 0; i < 5; i++) { const q = (time * 1.1 + i * .37) % 1; c.fillRect(Math.round(x - 10 * big + i * 5 * big), Math.round(y - 34 * big + q * 32 * big), 3, 6); } }
-    if (m.stun > 0) { c.fillStyle = '#ffe27a'; for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; c.fillRect(x + Math.cos(a) * 11 - 1.5, y - 56 * big + Math.sin(a) * 4, 3, 3); } }
+    if (m.wet > 0) { c.fillStyle = '#8fd8ff'; for (let i = 0; i < 4; i++) { const q = (time * 1.4 + i * .27) % 1; c.globalAlpha = 1 - q; bit(x - 11 + i * 7, y - 40 * big + q * 34 * big, 1.8, 6); } c.globalAlpha = 1; }
+    if (m.bleedT > 0) { c.fillStyle = '#d8323a'; for (let i = 0; i < 5; i++) { const q = (time * 1.1 + i * .37) % 1; bit(near0(x - 10 * big + i * 5 * big), near0(y - 34 * big + q * 32 * big), 3, 6); } }
+    if (m.stun > 0) { c.fillStyle = '#ffe27a'; for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; bit(x + Math.cos(a) * 11 - 1.5, y - 56 * big + Math.sin(a) * 4, ink ? 4 : 3); } }
     if (!hero && m.wake && m.hp < m.max && kind !== 'toll') { const w = Math.round(26 * big), bx = Math.round(x - w / 2), by = Math.round(y - tall - 6); c.fillStyle = '#161016'; c.fillRect(bx - 1, by - 1, w + 2, 5); c.fillStyle = m.mod || m.aura ? '#ffbe54' : '#dc4f48'; c.fillRect(bx, by, Math.round(w * Math.max(0, m.hp / m.max)), 3); }
-    if (!hero && m.wake) level(m, x, y - tall - 9, g); if (!hero) ails(m, x, y - tall - (m.mods?.length && m.wake ? 44 : 22)); if (m.mods?.length && m.kind !== 'toll' && (m.wake || Math.hypot(m.x - g.hero.x, m.y - g.hero.y) < 10)) drawPlate(o2, m, x, y - tall - (m.wake ? 26 : 10), W / Z);
+    if (!hero && m.wake) level(m, x, y - tall - 9, g); if (!hero) ails(m, x, y - tall - (m.mods?.length && m.wake ? 46 : 25)); if (m.mods?.length && m.kind !== 'toll' && (m.wake || Math.hypot(m.x - g.hero.x, m.y - g.hero.y) < 10)) drawPlate(o2, m, x, y - tall - (m.wake ? 26 : 10), W / Z);
   }
 
   // Small icons over somebody's head, and what the ailment looks like on the body: flames, rising bubbles, a rim of frost.
-  const ails = (m, x, y) => { if (m.chill > 0 || m.burn > 0 || m.venom > 0) Plates.drawStates?.(o2, states(m), x, y); };
+  const ails = (m, x, y) => { if (m.chill > 0 || m.burn > 0 || m.venom > 0 || m.bleedT > 0) Plates.drawStates?.(o2, states(m), x, y); };
   function ailed(m, x, y, big = 1) {
-    if (m.burn > 0) { c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 12; i++) { const q = (time * 1.7 + i * .37) % 1, s = Math.round((1 - q) * 7) + 2; c.globalAlpha = 1 - q * .8; c.fillStyle = i % 2 ? '#ff8a3c' : '#ffd06b'; c.fillRect(Math.round(x + Math.sin(i * 2.4) * 11 * big + Math.sin(time * 6 + i) * 2), Math.round(y - 6 - q * 44 * big), s, s); } c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
-    if (m.venom > 0) { const n = 4 + (m.doses || 1) * 2; for (let i = 0; i < n; i++) { const q = (time * .8 + i * .41) % 1, s = 3 + i % 3; c.fillStyle = ['#a9c832', '#d8ee74', '#6f8f1e'][i % 3]; c.globalAlpha = 1 - q * .8; c.fillRect(Math.round(x + Math.sin(i * 3.1) * 12 * big), Math.round(y - 10 - q * 40 * big), s, s); } c.globalAlpha = 1; }
-    if (m.chill > 0) { const solid = m.stun > 0; c.globalAlpha = solid ? .75 : .45; c.strokeStyle = '#bfeaff'; c.lineWidth = solid ? 3 : 2; oval(x, y, solid ? .55 : .42); c.stroke(); c.fillStyle = '#dff6ff'; for (let i = 0; i < (solid ? 9 : 5); i++) c.fillRect(Math.round(x + Math.sin(i * 1.9) * 13 * big), Math.round(y - 6 - (i * 13 % 42) * big), 2, solid ? 5 : 3); c.globalAlpha = 1; }
+    if (m.burn > 0) { c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 12; i++) { const q = (time * 1.7 + i * .37) % 1, s = near0((1 - q) * 7) + 2; c.globalAlpha = 1 - q * .8; c.fillStyle = i % 2 ? '#ff8a3c' : '#ffd06b'; bit(near0(x + Math.sin(i * 2.4) * 11 * big + Math.sin(time * 6 + i) * 2), near0(y - 6 - q * 44 * big), s, ink ? s * 1.5 : s); } c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
+    if (m.venom > 0) { const n = 4 + (m.doses || 1) * 2; for (let i = 0; i < n; i++) { const q = (time * .8 + i * .41) % 1, s = 3 + i % 3; c.fillStyle = ['#a9c832', '#d8ee74', '#6f8f1e'][i % 3]; c.globalAlpha = 1 - q * .8; bit(near0(x + Math.sin(i * 3.1) * 12 * big), near0(y - 10 - q * 40 * big), s); } c.globalAlpha = 1; }
+    if (m.chill > 0) { const solid = m.stun > 0; c.globalAlpha = solid ? .75 : .45; c.strokeStyle = '#bfeaff'; c.lineWidth = solid ? 3 : 2; oval(x, y, solid ? .55 : .42); c.stroke(); c.fillStyle = '#dff6ff'; for (let i = 0; i < (solid ? 9 : 5); i++) bit(near0(x + Math.sin(i * 1.9) * 13 * big), near0(y - 6 - (i * 13 % 42) * big), 2, solid ? 5 : 3); c.globalAlpha = 1; }
   }
   function hired(m, x, y, g) {
     const flip = (m.fx - m.fy) < 0 ? -1 : 1, walk = m.moving ? (time * 2) % 1 : null, hit = m.act ? m.act.t / m.act.len : null, col = (LIGHT_TEXT[m.light || g.mercs[m.id]?.aura] || LIGHT_TEXT.lamp)[2];
@@ -190,7 +197,7 @@ export function makeView(canvas) {
     for (const e of ev) {
       if (fx.length > 160) fx.shift();
       const p = e.x != null ? { x: e.x, y: e.y } : { x: g.hero.x, y: g.hero.y };
-      if (e.k === 'hit') { fx.push({ ...p, t: 0, d: .7, k: 'num', s: e.n, col: e.crit ? '#ffd75e' : e.el === 'bleed' ? '#ff5560' : e.el === 'storm' ? '#e2d3ff' : e.el === 'cold' ? '#bfeaff' : '#fff6e2', big: e.crit, j: (fx.length * 37 % 20) - 10 }); sparks(p, '#e8573f', e.crit ? 7 : 3); }
+      if (e.k === 'hit') { fx.push({ ...p, t: 0, d: .7, k: 'num', s: e.n, col: e.crit ? '#ffd75e' : e.el === 'bleed' ? '#ff5560' : e.el === 'storm' ? '#e2d3ff' : e.el === 'cold' ? '#bfeaff' : '#fff6e2', big: e.crit, j: e.el === 'bleed' ? 24 : (fx.length * 37 % 20) - 10 }); sparks(p, '#e8573f', e.crit ? 7 : 3); }
       if (e.k === 'hit' && e.id && !(time < (flash.get(e.id) || 0) + .3)) flash.set(e.id, time + .07);
       if (e.k === 'ouch') flash.set('hero', time + .07);
       if (e.k === 'shrine') { fx.push({ ...p, t: 0, d: .7, k: 'ring', r: 3, col: '#ffe0b0' }); sparks(p, '#ffe0b0', 14); }
@@ -241,7 +248,7 @@ export function makeView(canvas) {
         const G = c.createRadialGradient(px, py, 0, px, py, r); G.addColorStop(0, '#fff'); G.addColorStop(.35, '#cdb8ff'); G.addColorStop(1, '#7a50ff00'); c.fillStyle = G; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); c.restore();
       } else if (f.k === 'hail') {
         c.fillStyle = '#9fdcf226'; oval(x, y, f.r); c.fill(); c.strokeStyle = '#bfeaff66'; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#eaf8ff';
-        for (let i = 0; i < 16; i++) { const q = (time * 1.9 + i * .37) % 1, an = i * 2.4, r = Math.sqrt((i + .5) / 16) * f.r, [hx, hy] = iso(f.x + Math.cos(an) * r, f.y + Math.sin(an) * r); c.fillRect(hx - 1.5 + (1 - q) * 12, hy - (1 - q) * 120, 3, 5); }
+        for (let i = 0; i < 16; i++) { const q = (time * 1.9 + i * .37) % 1, an = i * 2.4, r = Math.sqrt((i + .5) / 16) * f.r, [hx, hy] = iso(f.x + Math.cos(an) * r, f.y + Math.sin(an) * r); bit(hx - 1.5 + (1 - q) * 12, hy - (1 - q) * 120, 3, 5); }
       } else if (f.k === 'front') {
         const fade = Math.min(1, f.t / 6, (f.life - f.t) / 10), nx = -f.dy, ny = f.dx, ends = [-1, 1].map(q => iso(f.x + nx * f.wide / 2 * q, f.y + ny * f.wide / 2 * q)); c.save(); c.globalAlpha = Math.max(0, fade);
         const [A, B] = ends, G = c.createLinearGradient(0, Math.min(A[1], B[1]) - 90, 0, Math.max(A[1], B[1])); G.addColorStop(0, '#1b2a4400'); G.addColorStop(.35, '#36507fcc'); G.addColorStop(1, '#7fb6e044'); c.fillStyle = G; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.lineTo(B[0], B[1] - 90); c.lineTo(A[0], A[1] - 90); c.fill();
@@ -257,7 +264,7 @@ export function makeView(canvas) {
   function frame(g, a, dt) {
     if (g.town?.place) g = { ...g, run: g.town.place, hero: Object.assign(g.town.me, { cls: g.hero.cls, gear: g.hero.gear, hp: 1e9, lvl: g.hero.lvl }), town: null, with: null, manual: true, inTown: true };
     scene(g, a, dt); if (!trip) return;
-    const p = Math.min(1, (trip += dt) / TRIP), w = canvas.width, q = canvas.height; c.setTransform(1, 0, 0, 1, 0, 0); if (p < .5) c.drawImage(old, 0, 0, w, q); if (p > .2 && p < .8) { o2.setTransform(1, 0, 0, 1, 0, 0); o2.clearRect(0, 0, over.width, over.height); } travel(c, w, q, p, calm); if (p >= 1) trip = 0;
+    const p = Math.min(1, (trip += dt) / TRIP); c.setTransform(K, 0, 0, K, 0, 0); if (p < .5) c.drawImage(old, 0, 0, aw, ah); if (p > .2 && p < .8) { o2.setTransform(1, 0, 0, 1, 0, 0); o2.clearRect(0, 0, over.width, over.height); } travel(c, aw, ah, p, calm, ink); if (p >= 1) trip = 0;
   }
   // The portal rises beside the hero while it is cast, and sinks back when the cast is broken off.
   function portal(g, hx, hy, dt, list) {
@@ -273,8 +280,8 @@ export function makeView(canvas) {
     if (floorOf !== run) { build(run); cam = iso(h.x, h.y); }
     const [hx, hy] = lerp(h, a), [tx, ty] = iso(hx, hy), k = Math.min(1, dt * 7); cam[0] += (tx - cam[0]) * k; cam[1] += (ty - cam[1]) * k;
     shake *= .86; const ox = shake > .3 ? (Math.random() - .5) * shake : 0, oy = shake > .3 ? (Math.random() - .5) * shake : 0;
-    const mx = Math.round(canvas.width / 2 - cam[0] + ox), my = Math.round(canvas.height * .54 - cam[1] + oy), k2 = over.width / W * Z; c.setTransform(1, 0, 0, 1, mx, my); o2.setTransform(k2, 0, 0, k2, mx * k2, my * k2); view = [mx, my];
-    land.ground(c, -mx, -my, canvas.width - mx, canvas.height - my);
+    const snap = v => Math.round(v * K) / K, mx = snap(aw / 2 - cam[0] + ox), my = snap(ah * .54 - cam[1] + oy), k2 = over.width / W * Z; c.setTransform(K, 0, 0, K, mx * K, my * K); o2.setTransform(k2, 0, 0, k2, mx * k2, my * k2); view = [mx, my];
+    c.imageSmoothingEnabled = !!land.fine; land.ground(c, -mx, -my, aw - mx, ah - my);
     for (const e of fx) if (e.k === 'stain') { const [x, y] = iso(e.x, e.y); c.fillStyle = `rgba(60,20,24,${.4 * (1 - e.t / e.d)})`; c.beginPath(); c.ellipse(x, y, 15, 7, 0, 0, 7); c.fill(); }
     for (const m of run.marks) {
       const [x, y] = iso(m.x, m.y), q = Math.min(1, (m.t + a) / m.wait);
@@ -291,11 +298,11 @@ export function makeView(canvas) {
     ground(run, a);
     if (h.chill > 0 || h.burn > 0 || h.venom > 0) { const [x, y] = iso(hx, hy); ailed(h, x, y); }
     if (h.coat > 0) { const [x, y] = iso(hx, hy); c.globalAlpha = .5; c.fillStyle = '#dff4f7'; for (let i = 0; i < 6; i++) { const q = time * 1.6 + i * 1.05; c.beginPath(); c.ellipse(x + Math.cos(q) * 19, y - 8 + Math.sin(q) * 8, 8, 4, 0, 0, 7); c.fill(); } c.globalAlpha = 1; }
-    for (let i = 0; i < (h.charges || 0); i++) { const [x, y] = iso(hx, hy), q = time * 2.4 + i * 6.283 / h.charges; c.fillStyle = '#e9dcff'; c.fillRect(x + Math.cos(q) * 24 - 1.5, y - 26 + Math.sin(q) * 11, 3, 3); }
+    for (let i = 0; i < (h.charges || 0); i++) { const [x, y] = iso(hx, hy), q = time * 2.4 + i * 6.283 / h.charges; c.fillStyle = '#e9dcff'; bit(x + Math.cos(q) * 24 - 1.5, y - 26 + Math.sin(q) * 11, ink ? 4 : 3); }
     if (h.buff > 0) { c.strokeStyle = '#ffb45a99'; c.lineWidth = 2; const [x, y] = iso(hx, hy); oval(x, y, .55 + Math.sin(time * 4) * .04); c.stroke(); }
     startPlates(); tags = [];
     // Everything standing up, from back to front.
-    const list = [], R = Math.ceil(Math.max(canvas.width / TW / 2, canvas.height / TH / 2)) + 3, gx = hx | 0, gy = hy | 0, near = (x, y) => { const [sx, sy] = iso(x, y); return Math.abs(sx + view[0] - canvas.width / 2) < canvas.width / 2 + 70 && sy + view[1] > -50 && sy + view[1] < canvas.height + 80; };
+    const list = [], R = Math.ceil(Math.max(aw / TW / 2, ah / TH / 2)) + 3, gx = hx | 0, gy = hy | 0, near = (x, y) => { const [sx, sy] = iso(x, y); return Math.abs(sx + view[0] - aw / 2) < aw / 2 + 70 && sy + view[1] > -50 && sy + view[1] < ah + 80; };
     for (let y = Math.max(0, gy - R); y < Math.min(SIZE, gy + R); y++) for (let x = Math.max(0, gx - R); x < Math.min(SIZE, gx + R); x++) if (!(run.ground || run.grid)[y * SIZE + x] && land.solid(x, y) && near(x, y) && !lone.has(y * SIZE + x)) list.push([x + y + 1, 0, x, y]);
     for (const d of dressing) if (near(d.x, d.y)) list.push([d.x + d.y + 1 - (d.solid ? 0 : .3), 7, d]);
     for (const t of run.things) if (near(t.x, t.y)) list.push([t.x + t.y, 8, t]);
@@ -307,9 +314,9 @@ export function makeView(canvas) {
     portal(g, hx, hy, dt, list); for (const o of run.people || []) if (o.art) list.push([o.x + o.y, 11, o]);
     list.sort((p, q) => p[0] - q[0]);
     for (const [, k, o, p] of list) {
-      if (k === 0) { const [x, y] = iso(o, p), dx = o - hx, dy = p - hy, hide = dx + dy > 0 && dx + dy < 7 && Math.abs(dx - dy) < 2.6; c.globalAlpha = hide ? .4 : 1; land.wall(c, o, p, x, y); c.globalAlpha = 1; }
-      else if (k === 7) { const [x, y] = iso(o.x + .5, o.y + .5), i = prop(o.k)?.img, dx = o.x + .5 - hx, dy = o.y + .5 - hy; if (o.solid && land.ground) shade(x, y - 1, Math.min(26, (i?.width || 40) * .34)); c.globalAlpha = i?.height > 70 && dx + dy > 0 && dx + dy < i.height / 16 && Math.abs(dx - dy) < 2 ? .4 : 1; picture(c, o.k, x, y); c.globalAlpha = 1; }
-      else if (k === 8) { const [x, y] = iso(o.x, o.y); shade(x, y - 1, 13); if (o.k === 'chest') picture(c, o.used ? 'chestopen' : 'chest', x, y); else { picture(c, o.used ? 'shrine' : SHRINE_ART[o.kind], x, y); if (!o.used && time % .5 < .25) { c.fillStyle = '#efe6d6'; c.fillRect(Math.round(x + Math.sin(time * 9 + o.x) * 12), Math.round(y - 20 - (time * 30 + o.y * 7) % 34), 1, 2); } } if (!o.used && Math.hypot(o.x - hx, o.y - hy) < 6) text(o.k === 'chest' ? 'Chest' : SHRINE_TEXT[o.kind][0], x, y - (o.k === 'chest' ? 38 : 62), 16, '#ffbe54'); }
+      if (k === 0) { const [x, y] = iso(o, p), dx = o - hx, dy = p - hy, hide = dx + dy > 0 && dx + dy < 7 && Math.abs(dx - dy) < 2.6; c.globalAlpha = hide ? .4 : 1; c.imageSmoothingEnabled = !!land.fine; land.wall(c, o, p, x, y); c.globalAlpha = 1; }
+      else if (k === 7) { const [x, y] = iso(o.x + .5, o.y + .5), i = prop(o.k), dx = o.x + .5 - hx, dy = o.y + .5 - hy; if (o.solid && land.ground) shade(x, y - 1, Math.min(26, (i?.width || 40) * .34)); c.globalAlpha = i?.height > 70 && dx + dy > 0 && dx + dy < i.height / 16 && Math.abs(dx - dy) < 2 ? .4 : 1; picture(c, o.k, x, y); c.globalAlpha = 1; }
+      else if (k === 8) { const [x, y] = iso(o.x, o.y); shade(x, y - 1, 13); if (o.k === 'chest') picture(c, o.used ? 'chestopen' : 'chest', x, y); else { picture(c, o.used ? 'shrine' : SHRINE_ART[o.kind], x, y); if (!o.used && time % .5 < .25) { c.fillStyle = '#efe6d6'; bit(near0(x + Math.sin(time * 9 + o.x) * 12), near0(y - 20 - (time * 30 + o.y * 7) % 34), ink ? 2 : 1, 2); } } if (!o.used && Math.hypot(o.x - hx, o.y - hy) < 6) text(o.k === 'chest' ? 'Chest' : SHRINE_TEXT[o.kind][0], x, y - (o.k === 'chest' ? 38 : 62), 16, '#ffbe54'); }
       else if (k === 1 || k === 2) { const [x, y] = iso(...p); actor(o, x, y, k === 2, g); }
       else if (k === 3) { const [x, y0] = iso(...p), y = y0 - 22, col = EL[o.el]; if (o.own && o.how === 'needle') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); c.lineCap = 'round'; for (const [w, l, cc] of [[5, 15, '#4aa8d855'], [2.4, 12, '#d8f4ff']]) { c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); c.moveTo(-l, 0); c.lineTo(6, 0); c.stroke(); } c.restore(); } else if (o.own && o.el !== 'storm') { c.save(); c.translate(x, y); c.rotate(time * 22); line('#6d4a36', 3, 0, 10, 0, -10); blob('#c5ccd1', () => { c.moveTo(0, -11); c.lineTo(9, -13); c.lineTo(9, -2); c.lineTo(0, -5); }); c.restore(); } else if (o.el === 'phys') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); line('#d9c9a0', 1.8, -11, 0, 8, 0); c.restore(); } else { c.globalCompositeOperation = 'lighter'; const r = c.createRadialGradient(x, y, 0, x, y, 15); r.addColorStop(0, '#fff'); r.addColorStop(.35, col); r.addColorStop(1, col + '00'); c.fillStyle = r; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; } }
       else if (k === 9) { const [x, y] = iso(...p), col = MATES[o.who % MATES.length]; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 20, 10, 0, 0, 7); c.stroke(); actor(o.hero, x, y, true, g); const top = Math.round(y - 84), n = Math.round(30 * Math.max(0, Math.min(1, o.hero.hp / o.hero.max))); if (!o.dead) { c.fillStyle = '#161016'; c.fillRect(Math.round(x) - 16, top, 32, 5); c.fillStyle = '#d6524a'; c.fillRect(Math.round(x) - 15, top + 1, n, 3); } text(o.dead ? `${o.name} has fallen` : o.name, x, top - 5, 16, col); }
@@ -336,7 +343,7 @@ export function makeView(canvas) {
       else { // something on the ground: its slot's icon, with the glow of its rarity
         const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8);
         if (it?.rar > 1) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
-        drawDrop(c, it || 'flask', x, yy, 20, it?.rar || 0, time); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
+        drawDrop(c, it || 'flask', x, yy, 20, it?.rar || 0, time, K); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
       }
     }
     for (const e of fx) {
@@ -344,7 +351,7 @@ export function makeView(canvas) {
       const [x, y] = e.hero ? iso(hx, hy) : iso(e.x, e.y);
       if (e.k === 'num') text(e.s, x + e.j, y - 54 - q * 26, e.big ? 26 : 19, e.col, q < .6 ? 1 : (1 - q) / .4);
       else if (e.k === 'fall') { const n = sheet(e.kind) ? e.kind : MONSTERS[e.kind].art === 'archer' ? 'thorn' : MONSTERS[e.kind].art; if (sheet(n) && (e.t * 24 | 0) % 2 === 0) figure(c, x, y + q * 4, { name: n, state: 'walk', frame: 0, flip: 0, alpha: 1 - q, tint: ['#efe6d6', 'source-over'] }); }
-      else if (e.k === 'dot') { c.globalAlpha = 1 - q; c.fillStyle = e.col; c.fillRect(x + e.vx * e.t, y - 22 + e.vy * e.t + 190 * e.t * e.t, 3, 3); c.globalAlpha = 1; }
+      else if (e.k === 'dot') { c.globalAlpha = 1 - q; c.fillStyle = e.col; bit(x + e.vx * e.t, y - 22 + e.vy * e.t + 190 * e.t * e.t, 3); c.globalAlpha = 1; }
       else if (e.k === 'ring') { c.globalAlpha = 1 - q; c.strokeStyle = e.col; c.lineWidth = 6 * (1 - q) + 1; oval(x, y, e.r * (.25 + q * .75)); c.stroke(); c.globalAlpha = 1; }
       else if (e.k === 'sky') { c.globalAlpha = 1 - q; jag([x + 24, y - 420], [x, y], e.seed, 7, 26); c.globalAlpha = 1; }
       else if (e.k === 'fly') { const [tx, ty] = iso(...e.to), an = Math.atan2(ty - y, tx - x); c.save(); c.translate(x + (tx - x) * q, y + (ty - y) * q - 24); c.rotate(an); line('#e6d9b0', 1.8, -10, 0, 8, 0); c.restore(); }

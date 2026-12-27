@@ -2,7 +2,7 @@
 import * as S from './sim.js';
 import { COOP } from './content.js';
 const EVERY = 2, SEEN = 19, r2 = v => Math.round(v * 100) / 100;
-const FLAGS = ['slow', 'stun', 'weak', 'weakBy', 'wet', 'tag', 'taunt', 'chill', 'burn', 'burnN', 'venom', 'doses', 'dose'], AILS = FLAGS.slice(7), KEEP = ['weakBy', 'wet', ...AILS];
+const FLAGS = ['slow', 'stun', 'weak', 'weakBy', 'wet', 'tag', 'taunt', 'chill', 'burn', 'burnN', 'venom', 'doses', 'dose', 'bleed', 'bleedT', 'cuts'], AILS = FLAGS.slice(7), KEEP = ['weakBy', 'wet', ...AILS];
 const hero = g => { const h = g.hero; return { x: r2(h.x), y: r2(h.y), hp: Math.round(h.hp), max: Math.round(S.stats(g).maxHp), lvl: h.lvl, cls: h.cls, dead: h.dead ? 1 : 0, town: g.town ? 1 : 0, roll: h.roll, fx: r2(h.fx), fy: r2(h.fy), moving: h.moving ? 1 : 0, act: h.act ? { id: h.act.id, t: h.act.t, at: h.act.at, len: h.act.len } : null }; };
 const ally = g => { const a = g.run?.ally; return a ? { id: a.id, x: r2(a.x), y: r2(a.y), hp: Math.round(a.hp), max: Math.round(a.max), dead: !!a.dead, fx: r2(a.fx), fy: r2(a.fy), moving: a.moving ? 1 : 0, act: a.act, light: g.mercs[a.id]?.aura } : null; };
 const spells = g => (g.run?.fields || []).map(f => { const { v, hit, ...o } = f; return o; }), flying = g => (g.run?.shots || []).filter(s => s.own).map(s => ({ x: r2(s.x), y: r2(s.y), vx: r2(s.vx), vy: r2(s.vy), el: s.el, how: s.how, own: 1, life: s.life }));
@@ -22,7 +22,7 @@ export function hosting(g, name = 'Host') {
     leave(who) { const o = guests.get(who); if (!o || !g.with) return; guests.delete(who); S.dropGhost(g, o.ghost); g.with = g.with.filter(w => w.who !== who); for (const q of guests.values()) q.send({ k: 'left', who }); },
     step() {
       const had = g.run; S.step(g); glide(g); if (g.run && g.run !== had) zone++;
-      const mons = g.run?.mons || [], flat = m => [m.id, r2(m.x), r2(m.y), Math.round(m.hp * 10) / 10, m.wake ? 1 : 0, r2(m.fx), r2(m.fy), m.moving ? m.off > g.tick - 6 ? 2 : 1 : 0, m.act ? [m.act.k || 0, m.act.t, m.act.at] : 0, m.phase, ...FLAGS.slice(0, 5).map(k => Math.round(m[k] || 0)), m.max, m.chill > 0 || m.burn > 0 || m.venom > 0 ? AILS.map(k => r2(m[k] || 0)) : 0], beat = ++n % EVERY === 0, wide = n % 20 === 0, mine = beat && g.run && { who: 0, name, ...me(g) };
+      const mons = g.run?.mons || [], flat = m => [m.id, r2(m.x), r2(m.y), Math.round(m.hp * 10) / 10, m.wake ? 1 : 0, r2(m.fx), r2(m.fy), m.moving ? m.off > g.tick - 6 ? 2 : 1 : 0, m.act ? [m.act.k || 0, m.act.t, m.act.at] : 0, m.phase, ...FLAGS.slice(0, 5).map(k => Math.round(m[k] || 0)), m.max, m.chill > 0 || m.burn > 0 || m.venom > 0 || m.bleedT > 0 ? AILS.map(k => r2(m[k] || 0)) : 0], beat = ++n % EVERY === 0, wide = n % 20 === 0, mine = beat && g.run && { who: 0, name, ...me(g) };
       for (const o of guests.values()) {
         const out = o.ghost.out.splice(0); for (const e of out) if (e.k === 'zone') { e.zone = zone; o.known = new Set(e.mons.map(m => m.id)); }
         if (g.run) for (const m of mons) if (!o.known.has(m.id)) { o.known.add(m.id); if (m.hp > 0) out.push({ k: 'spawn', m: S.newcomer(m) }); }
@@ -50,7 +50,7 @@ export function visiting(g, send) {
       const run = g.run, was = run?.mons.map(m => [m, m.hp, FLAGS.map(k => m[k] || 0), m.push]), opened = run?.things.map(t => t.used);
       drain(); S.step(g); glide(g); if (!run) return;
       // Whatever this hero just did to a monster is told to the host.
-      for (const [m, hp, f, push] of was) { const d = {}; if (m.hp < hp) d.hp = Math.round((hp - Math.max(0, m.hp)) * 100) / 100; FLAGS.forEach((k, i) => { if ((m[k] || 0) > f[i]) d[k] = Math.round(m[k] * 100) / 100; else if (f[i] > 0 && !KEEP.includes(k)) m[k] = f[i] - 1; }); if (m.push && m.push !== push) d.push = { ...m.push }; if (m.push) m.push = null;
+      for (const [m, hp, f, push] of was) { const d = {}; if (m.hp < hp) d.hp = Math.round((hp - Math.max(0, m.hp)) * 100) / 100; FLAGS.forEach((k, i) => { if ((m[k] || 0) > f[i]) d[k] = Math.round(m[k] * 100) / 100; else if (f[i] > 0 && !KEEP.includes(k)) m[k] = f[i] - 1; }); if (d.bleedT || d.cuts) Object.assign(d, { bleed: r2(m.bleed), bleedT: m.bleedT, cuts: m.cuts }); else delete d.bleed; if (m.push && m.push !== push) d.push = { ...m.push }; if (m.push) m.push = null;
         for (const k in d) { const h = hits.get(m.id) || {}; h[k] = k === 'hp' ? r2((h.hp || 0) + d.hp) : d[k]; hits.set(m.id, h); }
         if (m.hp > 0) { m.px = m.x; m.py = m.y; if (m.tx !== undefined) { const far = Math.abs(m.tx - m.x) + Math.abs(m.ty - m.y) > 4; m.x += (m.tx - m.x) * (far ? 1 : .5); m.y += (m.ty - m.y) * (far ? 1 : .5); } if (m.act) m.act.t++; } }
       run.things.forEach((t, i) => { if (t.used && !opened[i]) used.add(i); });

@@ -14,7 +14,7 @@ export function pretend(u, tell) {
     return { who: i + 2, rev: 1, bag, asked: {}, name, cls, lvl, hp: 260, max: 280, town: false, dead: false, gone: false, goal: { how, skill }, hero: h, route: [[1, 2], [2], [0, 2]][i] };
   }
   const join = i => { if (!room || room.people.length > 2) return; const p = mate(i); room.people.push(p); tell.joined(p); tell.changed(); };
-  function open(code, host) { room = { code, host, state: host === 'me' ? 'opening' : 'joining', tries: 0, people: [], next: null, trade: null, lost: [], chat: [], asks: [] }; tell.room(room); }
+  function open(code, host) { room = { code, host, state: host === 'me' ? 'opening' : 'joining', tries: 0, people: [], next: null, trade: null, lost: [], chat: [], asks: [], pace: { want: 1, now: 1, why: '', who: 0 } }; tell.room(room); }
   const start = () => { room.state = 'open'; tell.changed(); beat = setInterval(step, 500); };
   function step() { for (const p of room.people) if (!p.town && !p.dead) { p.hp = Math.max(40, Math.min(p.max, p.hp + (Math.random() - .46) * 50)); } if (room.next && room.next.at <= Date.now()) { room.next = null; u.hold(false); tell.changed(); } const n = room.lost.length; room.lost = room.lost.filter(o => o.until > Date.now()); if (n !== room.lost.length) tell.changed(); }
   const stop = () => { timers.forEach(clearTimeout); timers = []; clearInterval(beat); room = null; u.hold(false); };
@@ -35,7 +35,8 @@ export function pretend(u, tell) {
   const count = () => { room.next = { at: Date.now() + 6000, zone: u.g.zone }; // the rules have already picked the next zone
     u.hold(true); tell.changed(); };
   return {
-    preview: true, moments: { town: 'Teammate in town', fell: 'Teammate falls', trade: 'Trade request', lost: 'Lost loot', next: 'Zone cleared', drop: 'Lost connection', ask: 'Teammate asks for an item', chat: 'Teammate writes', away: 'Messages while away' },
+    preview: true, moments: { town: 'Teammate in town', fell: 'Teammate falls', trade: 'Trade request', lost: 'Lost loot', next: 'Zone cleared', drop: 'Lost connection', ask: 'Teammate asks for an item', chat: 'Teammate writes', away: 'Messages while away', hand: 'Teammate plays by hand', slow: 'Slow connection' }, paces: [1, 2],
+    pace(n) { Object.assign(room.pace, { want: n, now: room.pace.why ? 1 : n }); tell.changed(); },
     ping(who, id) { const p = room.people.find(x => x.who === who); if (p.asked[id] || Object.values(p.asked).filter(x => x === 'sent').length > 2) return false; p.asked[id] = 'sent'; later(2500, () => { const it = p.bag.find(i => i.id === id); if (it.rar === 3 || room.trade) { p.asked[id] = 'no'; return tell.refused(who, id); } p.bag = p.bag.filter(i => i !== it); p.rev++; this.trade(who); Object.assign(room.trade, { theirs: [it], told: false }); tell.changed(); }); },
     rename() {}, unask(who, id) { room.asks = room.asks.filter(a => a.who !== who || a.id !== id); },
     write(text) { room.chat.push({ n: seq++, me: true, name: 'You', text, at: Date.now() }); later(2200, () => tell.heard([write(pick(room.people), pick(LINES))])); }, read() { for (const m of room.chat) m.new = false; },
@@ -50,6 +51,7 @@ export function pretend(u, tell) {
     cleared() { if (room && !room.next) count(); },
     moment(k) {
       const p = room.people[1] || room.people[0]; if (!p) return;
+      if (k === 'hand' || k === 'slow') { const on = room.pace.why !== k; Object.assign(room.pace, { why: on ? k : '', who: on ? p.who : 0, now: on ? 1 : room.pace.want }); }
       if (k === 'town') { p.town = !p.town; p.dead = false; } if (k === 'fell') { p.dead = !p.dead; p.town = false; }
       if (k === 'trade' && !room.trade) { this.trade(p.who); room.trade.told = false; } if (k === 'lost') { drop('me', 1); drop(p.who, 2); } if (k === 'next') count();
       if (k === 'ask') { const p = pick(room.people), it = pick(u.g.bag.filter(i => !i.hid && !i.lock)); if (it) { room.asks.push({ who: p.who, id: it.id }); tell.asked(p.who, it.id); } }

@@ -52,7 +52,7 @@ export function together(u) {
       ${others().map(p => `<li><span class="niche" style="--c:${colour(p.who)}">${icon(u.FACE[p.cls])}</span><div>${badge(p.who)} <strong>${esc(p.name)}</strong>${room.host === p.who ? ' <span class="soft">host</span>' : ''}<br><span class="soft">Level ${p.lvl} ${HERO_TEXT[p.cls].name}${p.gone ? ', <span class="down">reconnecting</span>' : p.dead ? ', <span class="down">fallen</span>' : p.town ? ', in town' : ''}<br>Wants ${goalOf(p)}</span></div><div class="duo"><button class="btn" data-do="mate" data-v="${p.who}">Look</button><button class="btn" data-do="trade" data-v="${p.who}" ${p.gone || room.state !== 'open' ? 'disabled' : ''}>Trade</button></div></li>`).join('')}
       ${free > 0 ? `<li class="free"><span class="niche empty">${icon('hero')}</span><span class="soft">${free} free place${free > 1 ? 's' : ''}. Send the code to a friend.</span></li>` : ''}</ul>
       <section class="opt"><h4>What should teammates look for?</h4><p class="soft small">They see a mark on items that help you with this.</p><div class="chips">${Object.entries(G.DRESS).map(([k, [n]]) => chip('wish', k, m.goal.how === k, n)).join('')}</div>${m.goal.how === 'survive' ? '' : `<div class="seek"><label for="goalskill">Skill</label><select id="goalskill">${Object.entries(G.MEASURES.dps.pick).map(([k, n]) => `<option value="${k}" ${m.goal.skill === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`}</section>
-      <h3>Coming back from town</h3>${back()}
+      ${paceBox()}<h3>Coming back from town</h3>${back()}
       <div class="btns"><button class="btn" data-do="roomleave">${room.host === 'me' ? 'Close the room' : 'Leave the room'}</button></div>${link.preview ? `<h3>Preview</h3><p class="soft">Try the moments that only happen with real players.</p><div class="chips">${Object.entries(link.moments).map(([k, n]) => `<button data-do="moment" data-v="${k}">${n}</button>`).join('')}</div>` : ''}`;
   }
   const back = () => { const m = u.mine; return `<div class="chips">${chip('back2', 'mates', m.back === 'mates', 'Beside teammates')}${chip('back2', 'portal', m.back === 'portal', 'Through my portal')}</div><p class="soft small">${m.back === 'mates' ? 'You arrive at a safe spot near the others.' : 'You arrive where you opened your portal, even if the others moved on.'}</p>`; };
@@ -83,8 +83,15 @@ export function together(u) {
   }
   function say() { const n = document.getElementById('say'), t = n?.value.trim(); if (!t || room?.state !== 'open') return; if (link.write(t) === false) return toast('Wait a moment before the next message'); n.value = draft = ''; mark = 0; n.focus(); setTimeout(() => { chatNow(); low(); }, 60); }
 
+  // ---------- the speed of the room ----------
+  // room.pace: { want, now, why, who }. The host picks `want`. The room slows down to `now` while somebody plays by hand or has a slow connection.
+  const slowed = () => { const p = room.pace; if (p.now >= p.want) return ''; const me = p.who === 'me', n = nameOf(p.who); return p.why === 'hand' ? (me ? 'you play by hand' : `${n} plays by hand`) : p.why === 'slow' ? (me ? 'your connection is slow' : `slow connection to ${n}`) : 'waiting for the others'; };
+  const paceSays = () => { const p = room.pace, why = slowed(); return why ? `Now ${p.now}×, because ${why.replace(/^slow connection to (.*)$/, 'the connection to $1 is slow')}. It goes back to ${p.want}× by itself.` : p.want > 1 ? `Everyone plays at ${p.want}×. It drops to 1× while somebody plays by hand.` : 'Everyone plays at normal speed.'; };
+  const paceBox = () => !room.pace ? '' : `<section class="opt"><h4>Game speed</h4>${room.host === 'me' ? `<div class="chips">${(link.paces || [1, 2]).map(n => chip('pace', n, room.pace.want === n, `${n}×`)).join('')}</div>` : `<p><strong>${room.pace.want}×</strong> <span class="soft">chosen by ${nameOf(room.host)}, the host</span></p>`}<p class="${slowed() ? 'warn' : 'soft'} small" aria-live="polite">${paceSays()}</p></section>`;
+
   // ---------- the fight screen ----------
   function hud() {
+    const pace = document.getElementById('pace'), quick = room?.pace?.want > 1 && room.state === 'open'; if (pace) { pace.hidden = !quick; if (quick) { const why = slowed(); html(pace, `<b>${room.pace.now}×</b>${why ? ` ${why}` : ' speed'}`); pace.classList.toggle('held', !!why); } }
     const c = document.getElementById('chat'); if (c) { c.hidden = !room || !link.write; const n = c.hidden ? 0 : unread(); c.classList.toggle('has', n > 0); set(c.lastChild, n ? String(Math.min(99, n)) : ''); c.setAttribute('aria-label', n ? `Chat, ${n} new` : 'Chat'); } chatNow();
     const n = document.getElementById('mates'), next = document.getElementById('next'), b = document.getElementById('party'); b.classList.toggle('on', !!room); b.classList.toggle('call', !!room?.trade && !trade || asksNow().length > 0); n.hidden = !others().length; next.hidden = !room?.next;
     if (!n.hidden) {
@@ -162,7 +169,7 @@ export function together(u) {
   const named = () => { if (name) return true; toast('Choose a name first'); why = ''; setTimeout(() => document.getElementById('pname')?.focus()); return false; };
   const DO = {
     rename: () => u.naming('Your name', name, n => { name = n.replace(/[<>]/g, '').trim().slice(0, 16) || name; try { localStorage.setItem('hollowmark.name', name); } catch { /* fine without */ } link.rename(name); changed(); }),
-    roomopen: () => { word(); if (!named()) return; why = ''; link.open(name); }, roomjoin: () => { word(); if (!named()) return; why = code.length === 6 ? '' : 'A code has 6 letters and numbers.'; if (!why) link.join(name, code); }, roomleave: () => link.leave(),
+    pace: v => { if (room?.host === 'me') link.pace?.(+v); }, roomopen: () => { word(); if (!named()) return; why = ''; link.open(name); }, roomjoin: () => { word(); if (!named()) return; why = code.length === 6 ? '' : 'A code has 6 letters and numbers.'; if (!why) link.join(name, code); }, roomleave: () => link.leave(),
     codecopy: async () => { try { await navigator.clipboard.writeText(room.code); toast('Code copied'); } catch { toast(`The code is ${esc(room.code)}`); } },
     wish: v => { u.mine.goal.how = v; link.say(u.mine.goal); }, back2: v => { u.mine.back = v; link.back?.(v); }, moment: v => link.moment(v),
     mate: v => { if (!room) return; if (room.trade?.who === +v) return DO.trade(v); u.look(+v); },
@@ -179,7 +186,7 @@ export function together(u) {
   // Closing the trade window by its cross or the Escape key ends the trade.
   const closed = () => { if (trade) setTimeout(changed); if (trade && room?.trade && room.trade.state === 'open') { link.cancel(); toast('Trade cancelled. You keep everything'); } trade = ''; };
   try { name = localStorage.getItem('hollowmark.name') || ''; } catch { /* fine without */ }
-  return { DO, self, page, hud, marks, says, found, routes, onStop, typed: word, askRow, askFlag, askFor, chatPage, chatFoot, openChat, say, person, goalOf, colour, muted: hush, wrote: v => { draft = v; }, get asks() { return asksNow().length; }, gleaner, back, count, use, tell, closed, badge, guest,
+  return { DO, paceSays, self, page, hud, marks, says, found, routes, onStop, typed: word, askRow, askFlag, askFor, chatPage, chatFoot, openChat, say, person, goalOf, colour, muted: hush, wrote: v => { draft = v; }, get asks() { return asksNow().length; }, gleaner, back, count, use, tell, closed, badge, guest,
     get room() { return room; }, get key() { return [rev, look, why, lost().length && document.querySelector('.left') ? Math.floor(Date.now() / 1000) : 0].join(); }, get busy() { return !!trade; },
     gold: v => { if (room?.trade) { link.gold(Math.max(0, Math.min(u.g.gold, Math.floor(+v || 0)))); } }, skill: v => { u.mine.goal.skill = v; link?.say(u.mine.goal); }, suggest: l => link.route(l) };
 }
