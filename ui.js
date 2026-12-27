@@ -1295,7 +1295,7 @@ async function start(hot) {
   if (data?.g) try { g = S.unpack(data.g); rest = data.rest || {}; } catch { g = null; } const known = !!g; g ||= begin('reaver'); settle();
   const [a, b] = $('mode').children; a.innerHTML = icon('rules') + 'Rules fight'; b.innerHTML = icon('hand') + 'I fight'; $('place').querySelector('[data-do]').innerHTML = icon('gears'); $('build').innerHTML = icon('swap'); $('party').innerHTML = icon('group'); $('party').hidden = !document.documentElement.hasAttribute('data-coop'); /* co-op screens still run on pretend teammates, so a release leaves this out */ $('home').innerHTML = `${icon('portal')}<span>Back to the fight</span>`; $('map').addEventListener('click', mapBox); $('stay').innerHTML = icon('defence'); new ResizeObserver(() => root.style.setProperty('--low', $('vitals').offsetTop + $('vitals').offsetHeight + 'px')).observe($('vitals'));
   setInterval(() => { if (busy) return; if (ledger.run !== g.run && g.run) study('first'); else study(); if (!paused) S.goods(g); if (redo && S.gearReady(g)) suit(); a.setAttribute('aria-pressed', !g.manual); b.setAttribute('aria-pressed', g.manual); if (!press) paint(); }, 200);
-  paint(true); requestAnimationFrame(loop); window.ui = { get g() { return g; }, get home() { return home; }, away, won, party };
+  paint(true); requestAnimationFrame(loop); window.ui = { get g() { return g; }, get home() { return home; }, away, won, party, link };
   view.filter(wanted);
   if (!known) heroes(true); else if (Date.now() - data.at > 90000) away((Date.now() - data.at) / 1000);
 }

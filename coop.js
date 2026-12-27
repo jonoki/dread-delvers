@@ -17,6 +17,7 @@ export function hosting(g, name = 'Host') {
   return {
     get players() { return guests.size + 1; },
     // A new guest: send is how to reach it. Returns its number, or 0 when the party is full.
+    rename(who, v) { if (!who) name = v; else if (guests.has(who)) guests.get(who).name = v; },
     join(send, name) { if (guests.size + 1 >= COOP.most) return 0; const who = next++; guests.set(who, { who, name, send, ghost: S.addGhost(g), known: new Set(), at: null }); return who; },
     leave(who) { const o = guests.get(who); if (!o || !g.with) return; guests.delete(who); S.dropGhost(g, o.ghost); g.with = g.with.filter(w => w.who !== who); for (const q of guests.values()) q.send({ k: 'left', who }); },
     step() {

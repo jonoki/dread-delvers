@@ -4,7 +4,7 @@ import { BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKIL
 import { OPTIMIZE } from './numbers.js';
 
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const TOP = 99, GOLD = 1e9;
+const TOP = 99, GOLD = 1e9, ASK = { open: 3, gap: 3 }, MARK = { test: m => typeof m === 'string' && /^[\w-]{8,40}:\d{1,12}$/.test(m) };
 export const selfId = g => g.pid ||= crypto.randomUUID();
 export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);
 
@@ -16,7 +16,7 @@ export function sound(o) {
   try {
     if (!o || typeof o !== 'object' || !own(BASES, o.slot) || !whole(o.b, 0, BASES[o.slot].length - 1) || !whole(o.rar, 0, 3) || !whole(o.il, 1, TOP) || !o.st || typeof o.st !== 'object') return null;
     const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1 };
-    if (typeof o.mark !== 'string' || !/^[\w-]{8,40}:\d{1,12}$/.test(o.mark)) return null; out.mark = o.mark;
+    if (!MARK.test(o.mark)) return null; out.mark = o.mark;
     if (o.rar === 3) {
       const u = UNIQUES.find(x => x[6] === o.u); if (!u || u[1] !== o.slot || u[2] !== o.b || keys.length !== Object.keys(u[4]).length) return null;
       let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = u[4][k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
@@ -49,6 +49,31 @@ export function readCard(o) {
     const p = o.plan || {}, zone = z => whole(z, 0, ZONES.length - 1); g.plan = { how: p.how === 'route' ? 'route' : 'advance', route: Array.isArray(p.route) ? [...new Set(p.route.filter(zone))].slice(0, ZONES.length) : [], zone: zone(p.zone) ? p.zone : 0 };
     g.lost = (Array.isArray(o.lost) ? o.lost.slice(0, LOST.most) : []).map(sound).filter(Boolean).map(it => ({ it: { ...it, id: id++ } })); return g;
   } catch { return null; }
+}
+// The bag of a player, for the teammates. What an unidentified item does stays a secret, also from them.
+export const showBag = g => g.bag.slice(0, S.BAG).map(it => { const w = wrap(g, it); return { ...(it.hid ? { slot: w.slot, b: w.b, rar: w.rar, il: w.il, hid: true, mark: w.mark } : w), lock: !!it.lock }; });
+export const readBag = l => (Array.isArray(l) ? l.slice(0, S.BAG) : []).map(o => {
+  if (!o?.hid) { const it = sound(o); return it && { ...it, lock: !!o.lock }; }
+  return own(BASES, o.slot) && whole(o.b, 0, BASES[o.slot].length - 1) && whole(o.rar, 0, 3) && whole(o.il, 1, TOP) && MARK.test(o.mark) ? { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: BASES[o.slot][o.b][0], st: {}, gr: 0, hid: true, mark: o.mark, lock: !!o.lock } : null;
+}).filter(Boolean);
+// Asking teammates for items. Both sides keep to the limits, so a changed game can't flood anyone.
+export function asking(g, { post, changed }) {
+  const open = [], no = new Set(), at = new Map(), mine = new Map(), key = (who, mark) => who + '|' + mark, of = who => mine.get(who) || mine.set(who, {}).get(who);
+  const may = (it, n, last) => it && !it.lock && !it.hid && n < ASK.open && Date.now() - (last || 0) >= ASK.gap * 1000;
+  return {
+    of, get open() { return open.map(o => ({ who: o.who, it: g.bag.find(i => i.mark === o.mark) })).filter(o => o.it); },
+    ask(who, it) { const list = of(who); if (!it || list[it.mark] || !may(it, Object.values(list).filter(v => v === 'sent').length, at.get('to' + who))) return false; at.set('to' + who, Date.now()); list[it.mark] = 'sent'; post(who, { k: 'ask', mark: it.mark }); return true; },
+    dismiss(who, it) { const i = open.findIndex(o => o.who === who && o.mark === it?.mark); if (i < 0) return; open.splice(i, 1); no.add(key(who, it.mark)); post(who, { k: 'nope', mark: it.mark }); },
+    hear(who, o) {
+      if (typeof o.mark !== 'string') return;
+      if (o.k === 'nope') { if (of(who)[o.mark] === 'sent') { of(who)[o.mark] = 'no'; changed('refused', { who, mark: o.mark }); } return; }
+      const it = g.bag.find(i => i.mark === o.mark), key1 = key(who, o.mark); if (no.has(key1) || open.some(x => key(x.who, x.mark) === key1) || !may(it, open.filter(x => x.who === who).length, at.get(who))) return;
+      at.set(who, Date.now()); open.push({ who, mark: o.mark }); changed('asked', { who, it });
+    },
+    // Forgets what is no longer in the bag, here or over there.
+    tidy(bagOf) { for (let i = open.length; i--;) if (!g.bag.some(b => b.mark === open[i].mark && !b.lock)) open.splice(i, 1); for (const [who, list] of mine) { const bag = bagOf(who); if (bag) for (const m in list) if (!bag.some(b => b.mark === m)) delete list[m]; } },
+    gone(who) { for (let i = open.length; i--;) if (open[i].who === who) open.splice(i, 1); mine.delete(who); at.delete(who); at.delete('to' + who); },
+  };
 }
 const PLACES = { ring: ['ring', 'ring2'], charm: ['charm', 'charm2', 'charm3'] };
 // How much better an item would make a player, in percent. 0 when it doesn't help or can't be worn yet.

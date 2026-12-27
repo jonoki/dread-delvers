@@ -211,16 +211,19 @@ export const price = it => Math.round((4 + it.il * 2) * [1, 3, 10, 40][it.rar]);
 function improves(g, it) {
   if (it.hid || needsLevel(it) > g.hero.lvl) return false; const gear = planned(g), a = power(g, gear), b = power(g, { ...gear, [bestSlot(g, it)]: it }); return b.dps > a.dps || b.tough > a.tough;
 }
+const found = (g, it) => { const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++; };
+// Picks an item up. False when it has to stay where it is.
 function take(g, it) {
-  const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++;
   const wanted = it.rar >= g.filter.min;
   if (wanted && g.bag.length >= BAG) {
-    // A full bag gives up its least valuable item, never a unique. With automatic upgrades on, every new item gets its chance,
-    // and what beats the gear worn now is kept until it can be put on.
+    // A full bag gives up its least valuable item for a rarer one, never a unique. With automatic upgrades on, a common or magic item
+    // also goes for any new one, unless it beats the gear worn now. A rare item without room stays on the ground, where Maud finds it.
     const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.lock && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
-    if (worst && (worst.rar < it.rar || it.rar === 3 || g.upgrade)) sell(g, worst.id); else { g.gold += price(it); return; }
+    if (worst && (worst.rar < it.rar || it.rar === 3 || (g.upgrade && worst.rar < 2))) sell(g, worst.id); else if (it.rar > 1) { emit(g, { k: 'noroom', it }); return false; } else { found(g, it); g.gold += price(it); return true; }
   }
+  found(g, it);
   if (wanted) { g.bag.push(it); emit(g, { k: 'loot', it }); } else g.gold += price(it);
+  return true;
 }
 export function sell(g, id) {
   const i = g.bag.findIndex(x => x.id === id); if (i < 0 || g.bag[i].lock) return;
@@ -433,8 +436,8 @@ function leaveForTown(g) {
   // Whoever was chasing goes home, and a boss recovers, so a portal is never a way to win a fight.
   if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) { if (m.kind === 'toll') { m.hp = m.max; m.wake = false; m.act = null; } else if (m.wake) giveUp(g, m); m.x = m.px = m.home.x; m.y = m.py = m.home.y; m.back = null; }
   if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) m.hp = Math.min(m.max, m.hp + m.max * CHASE.rest);
-  changeGear(g); goods(g); if (!g.manual && !g.called) { sellJunk(g); while (buyFlask(g)); while (buyFlask(g, 'spirit')); repair(g); revive(g); }
-  emit(g, { k: 'town', manual: g.manual || g.called }); g.called = false;
+  changeGear(g); goods(g); if (!g.manual && !g.called) { sellJunk(g); while (buyFlask(g)); while (buyFlask(g, 'spirit')); repair(g); if (g.hero.errand) revive(g); else if (g.revival?.on !== false) comeBack(g); }
+  g.hero.errand = false; emit(g, { k: 'town', manual: g.manual || g.called }); g.called = false;
 }
 // The village is each player's own. The hero's place in the zone stays as it was.
 function enterTown(g) {
@@ -510,6 +513,10 @@ export function optimizeMerc(g, how = 'balanced') {
   return { gear, changes: HIRE.slots.filter(s => (gear[s]?.id || 0) !== (now[s]?.id || 0)).map(slot => ({ slot, from: now[slot] || null, to: gear[slot] || null })), before: worth(now), after: worth(gear), undo: Object.fromEntries(HIRE.slots.map(s => [s, now[s]?.id || 0])) };
 }
 export function takeGear(g, slot) { const gear = g.merc && g.mercs[g.merc.id].gear, it = gear?.[slot]; if (!it || g.bag.length >= BAG) return; delete gear[slot]; g.bag.push(it); }
+// Whether the mercenary comes back by itself whenever the hero is in town anyway, and how much gold has to be left after that.
+export function setRevival(g, v) { g.revival = { on: v.on !== false, keep: clamp(Math.round(v.keep) || 0, 0, 1e6) }; }
+const canRevive = g => !!g.merc?.down && g.gold >= revivePrice(g);
+const comeBack = g => g.merc?.down && g.gold - revivePrice(g) >= (g.revival?.keep || 0) && revive(g);
 export function revive(g) { const m = g.merc, p = revivePrice(g); if (!m?.down || g.gold < p) return false; pay(g, p); m.down = false; return true; }
 // What a mercenary is worth: its own growth with the hero's level, plus what it wears.
 export function mercStats(g, id = g.merc.id, gear = g.mercs[id]?.gear || {}) {
@@ -628,7 +635,7 @@ function arrive(g) {
   h.px = h.x; h.py = h.y; g.d = null; h.hp = stats(g).maxHp; h.sp = stats(g).maxSp; 
   // On the way to a zone the hero passes through town. The well gives one flask, the rest cost gold.
   goods(g); for (const kind of ['life', 'spirit']) { const k = held(kind), most = places(g, kind); h[k] = Math.min(most, Math.max(h[k], HERO.flasks.least)); while (h[k] < Math.min(most, kind === 'life' ? HERO.flasks.usual : 2) && buyFlask(g, kind)); } repair(g); if (g.bag.length > BAG * .8) sellJunk(g);
-  revive(g); joinRun(g); if (!g.way[g.run.z]) { g.way[g.run.z] = 1; g.run.fresh = true; emit(g, { k: 'waypoint', zone: g.run.z }); }
+  if (g.revival?.on !== false) comeBack(g); joinRun(g); if (!g.way[g.run.z]) { g.way[g.run.z] = 1; g.run.fresh = true; emit(g, { k: 'waypoint', zone: g.run.z }); }
 }
 // The modifiers of a special enemy, never two that would leave no answer.
 function rollMods(r, rank, lvl) {
@@ -1088,7 +1095,7 @@ function meets(g, r, rule, t, close) {
     case 'mlife': return !!g.run.ally && !g.run.ally.dead && past(g.run.ally.hp / g.run.ally.max * 100);
     case 'chest': return near0('chest');
     case 'shrine': return near0('shrine');
-    case 'mdown': return !!g.merc && !!g.run.ally?.dead;
+    case 'mdown': return !!g.merc && (!!g.merc.down || !!g.run.ally?.dead);
     case 'spirit': return past(share(h.sp, stats(g).maxSp));
     case 'group': return past(awake(g).filter(m => dist(m, t) < 2.6).length);
     case 'soaked': return t.wet > 0;
@@ -1138,9 +1145,12 @@ function flee(g, known) {
   h.fleeing = 10; return walkTo(g, { x: h.fleeTo.x + .5, y: h.fleeTo.y + .5 }, .4);
 }
 // A trip is only worth making if the hero can buy, mend or sell something there.
-const useful = g => (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (!!g.run?.ally?.dead && g.gold >= revivePrice(g)) || g.bag.some(i => !i.hid && i.rar < g.sellBelow);
+// A fallen mercenary alone is no reason for a trip, unless the rule asks for it.
+const wantsBack = r => [r, ...(r?.more || [])].some(c => c?.c === 'mdown' && !c.not);
+const useful = (g, r) => (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (wantsBack(r) && canRevive(g)) || g.bag.some(i => !i.hid && i.rar < g.sellBelow);
 // The closest thing on the ground worth walking to.
-function loose(g) { let b = null, bd = PICK.seek + 1; for (const i of g.run.items) if (i.t > 10 && !i.got && (i.it || (i.flask && (g.hero.flasks < places(g) || g.hero.vials < places(g, 'spirit'))))) { const d = steps(g.run, i); if (d < bd) { bd = d; b = i; } } return b; }
+const roomFor = (g, i) => !i.stays || g.bag.length < BAG;
+function loose(g) { let b = null, bd = PICK.seek + 1; for (const i of g.run.items) if (i.t > 10 && !i.got && ((i.it && roomFor(g, i)) || (i.flask && (g.hero.flasks < places(g) || g.hero.vials < places(g, 'spirit'))))) { const d = steps(g.run, i); if (d < bd) { bd = d; b = i; } } return b; }
 function autoHero(g) {
   const h = g.hero, run = g.run, list = foes(g), s = stats(g);
   if (h.fleeing > 0) h.fleeing--; else h.fleeTo = null;
@@ -1165,7 +1175,7 @@ function autoHero(g) {
     h.rule++;
     const act = r.a, t = choose(g, r.t, fits(g, r, list)), d = t ? dist(h, t) : 0;
     if ((!t && !NO_TARGET.includes(act)) || !applies(g, r, t, close)) continue;
-    if (act === 'town') { if (useful(g) && openPortal(g)) return; continue; }
+    if (act === 'town') { if (useful(g, r) && openPortal(g) && (h.errand = wantsBack(r), true)) return; continue; }
     if (act === 'flee') { if (flee(g, r.known)) return; continue; }
     if (act === 'visit') { const t = sight(g, 60); if (t && walkTo(g, t, .5)) return; continue; }
     if (act === 'aid') { if (aid(g)) return; continue; }
@@ -1794,7 +1804,7 @@ function aftermath(g, run) {
   if (g.run === run && !h.dead) weather(g);
   if (g.run !== run || h.dead) return;
   // Things on the ground are picked up by walking close, once they have landed. A flask nobody has room for stays.
-  for (const i of run.items) if (++i.t > 10 && dist(i, h) < PICK.reach) { if (!i.flask) { take(g, i.it); i.got = 1; } else if (addFlask(g)) i.got = 1; }
+  for (const i of run.items) if (++i.t > 10 && dist(i, h) < PICK.reach) { if (!i.flask) { if (roomFor(g, i)) { if (take(g, i.it)) i.got = 1; else i.stays = 1; } } else if (addFlask(g)) i.got = 1; }
   if (run.items.some(i => i.got)) run.items = run.items.filter(i => !i.got);
   if (!g.guest && !g.mates && run.left <= 0 && ++run.done > 20 && (g.manual || !loose(g) || run.done > PICK.wait * TPS)) {
     if (!run.over) settleZone(g); if (g.manual) return;
