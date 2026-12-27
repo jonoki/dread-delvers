@@ -1,0 +1,7 @@
+{
+  "name": "dread-delvers-votes",
+  "description": "Counts votes for the art style of Dread Delvers",
+  "private": true,
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "4.177.0" }
+}
