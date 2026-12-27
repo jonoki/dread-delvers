@@ -10,7 +10,7 @@ import * as Plates from './plates.js';
 const { drawPlate, startPlates } = Plates;
 import { drawDrop } from './drops.js';
 import { threat } from './gear.js';
-import { ZONES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, TOWN, TPS } from './content.js';
+import { ZONES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, unnamed, TOWN, TPS } from './content.js';
 const TW = 32, TH = 16, SHRINE_ART = { bell: 'shrine-gold', ember: 'shrine-red', salt: 'shrine-blue', magpie: 'shrine-violet', post: 'shrine-green', candle: 'shrine-teal' };
 export const iso = (x, y) => [(x - y) * TW, (x + y) * TH];
 const DARK = '#120d12'; // beyond the walls
@@ -335,7 +335,7 @@ export function makeView(canvas) {
       else { // something on the ground: its slot's icon, with the glow of its rarity
         const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8);
         if (it?.rar > 1) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
-        drawDrop(c, it || 'flask', x, yy, 20, it?.rar || 0, time); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? (it.rar === 3 ? 'Unidentified unique' : 'Unidentified rare') : it.name, x, yy - 14, 16, col);
+        drawDrop(c, it || 'flask', x, yy, 20, it?.rar || 0, time); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
       }
     }
     for (const e of fx) {

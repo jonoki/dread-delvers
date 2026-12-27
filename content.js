@@ -18,6 +18,9 @@ export const LAST = ZONES.length - 1; // the boss
 // One leader per zone, in the order of the zones.
 export const LEADERS = ZONES.filter(z => z.lead).map(z => ({ ...N.LEADERS.find(l => l.id === z.lead), name: T.LEADERS[z.lead] }));
 export const BASES = map(N.BASES, (rows, slot) => rows.map((b, i) => [T.BASES[slot][i], ...b])); // [name, level, ...]
+// What the player may know about an item before it is revealed: its rarity and its kind, such as "Unidentified rare two-handed staff".
+export const kindOf = it => (it.slot === 'weapon' ? T.WEAPONS[N.BASES.weapon[it.b][4]][0] : T.SLOTS[it.slot]).toLowerCase();
+export const unnamed = it => `Unidentified ${T.RARITY[it.rar].toLowerCase()} ${kindOf(it)}`;
 export const AFFIXES = N.AFFIXES.map(([stat, slots, side, tiers], i) => [stat, slots, side, T.AFFIXES[i][1], tiers]);
 export const UNIQUES = N.UNIQUES.map(([id, ...u]) => [T.UNIQUES[id][0], ...u, T.UNIQUES[id][1], id]);
 
