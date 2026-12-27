@@ -4,16 +4,24 @@ import { LOOK } from './numbers.js';
 const asked = new URLSearchParams(location.search).get('art'), kept = () => { try { return localStorage.getItem('dread.art'); } catch { return null; } };
 if (asked) try { localStorage.setItem('dread.art', asked); } catch { /* fine without */ }
 export const ink = (asked || kept() || LOOK) === 'ink';
+// Another look starts with the next loading of the page.
+export const setLook = v => { try { localStorage.setItem('dread.art', v); } catch { /* fine without */ } };
 const SIDES = ['ground', 'road', 'wall', 'top'];
 let list = null; const img = {}, tex = {}, tinted = new Map();
 const load = src => new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
 const pixels = (i, s = 1) => { const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; const q = k.getContext('2d', { willReadFrequently: true }); q.drawImage(i, 0, 0); return { data: q.getImageData(0, 0, i.width, i.height).data, size: i.width, s }; };
 const index = (dir, o) => { for (const l of [o.sheets, o.props]) for (const e of Object.values(l)) e.file = dir + e.file; for (const z of Object.values(o.zones)) for (const k of SIDES) z[k] = dir + z[k]; return o; };
-export async function loadArt(say = () => {}) {
+// A small screen gets the lighter figures: it can't show more detail, and they need less than half the memory.
+const small = () => Math.min(innerWidth, innerHeight) < 620 || navigator.deviceMemory <= 4;
+// `soon` names the sheets the first picture needs. The page starts once they, the props and the ground are there. The other figures follow quietly,
+// and until one of them has arrived the game draws its simple shape.
+export async function loadArt(say = () => {}, soon = null) {
   const [base, top] = await Promise.all([fetch('art/sprites.json').then(r => r.json()), ink ? fetch('ink/sprites.json').then(r => r.ok ? r.json() : null).catch(() => null) : null]); list = index('art/', base); list.pics = top?.pics || {};
-  if (top) { index('ink/', top); Object.assign(list.sheets, top.sheets); for (const n in top.props) list.props[n] = { ...list.props[n], ...top.props[n] }; for (const n in top.zones) Object.assign(list.zones[n], top.zones[n]); }
-  let n = 0; const names = [...new Set([...Object.values(list.sheets), ...Object.values(list.props)].map(e => e.file))], all = names.length + Object.values(list.zones).length * 4;
+  if (top) { if (small()) for (const n in top.lite) Object.assign(top.sheets[n], top.lite[n]); index('ink/', top); Object.assign(list.sheets, top.sheets); for (const n in top.props) list.props[n] = { ...list.props[n], ...top.props[n] }; for (const n in top.zones) Object.assign(list.zones[n], top.zones[n]); }
+  const now = n => !top || !soon || soon.some(s => n === s || n === s + '-back'), later = Object.keys(list.sheets).filter(n => !now(n)).map(n => list.sheets[n].file);
+  let n = 0; const names = [...new Set([...Object.keys(list.sheets).filter(now).map(n => list.sheets[n].file), ...Object.values(list.props).map(e => e.file)])], all = names.length + Object.values(list.zones).length * 4;
   await Promise.all([...names.map(async f => { img[f] = await load(f); say(++n / all); }), ...Object.entries(list.zones).map(async ([z, t]) => { const got = await Promise.all(SIDES.map(k => load(t[k]))); say((n += 4) / all); if (got.every(Boolean)) tex[z] = Object.fromEntries(SIDES.map((k, i) => [k, pixels(got[i], t.s)])); })]);
+  (async () => { for (const f of later) img[f] ||= await load(f); })();
 }
 // Where the picture of an icon is, such as 'icon-axe', 'skill-arc' or 'small-ring'.
 export const picUrl = n => list?.pics?.[n] ? 'ink/' + list.pics[n] : `art/${n}.png`;

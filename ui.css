@@ -505,3 +505,11 @@ button.who1{width:100%;background:none;border:0;padding:0;color:inherit;font:inh
 .heap{display:flex;flex-wrap:wrap;gap:10px}.heap>div{width:68px;text-align:center;line-height:1.15}.heap .niche{width:54px;margin:0 auto 3px}.found{display:flex;gap:10px;align-items:center;text-align:left}.found svg{width:34px;height:34px;flex:none}.found strong{color:var(--c)}
 .pouch .head h3{margin:4px 0}@media(max-width:759px){#sheet:has(.pouch){height:80dvh}#sheet:has(.pouch) #foot{max-height:48%}.open:has(.pouch) #place{visibility:hidden}}
 .pouch .head{margin-top:10px;margin-bottom:8px}.pouch .grid+.head{margin-top:16px}
+/* Inked pictures are drawn smoothly, pixel art keeps its squares */
+.ink .niche .pic,.ink .sm,.ink .face i,.ink .pic{image-rendering:auto}
+.word{background:var(--raise);border:3px solid var(--line);padding:10px 12px;margin:10px 0}.word h3{margin:0}.word .head{margin:0}.word .traits{margin:8px 0}.order{list-style:none;display:flex;flex-wrap:wrap;gap:8px 12px;margin:8px 0;padding:0}.order li{display:flex;gap:7px;align-items:center;line-height:1.15;font-size:14px}.order .niche{width:38px;flex:none}.order li+li::before{content:"";border:6px solid transparent;border-left:9px solid var(--bronze);border-right:0}.miss .niche{filter:grayscale(.8) brightness(.6)}.order .hot small{font-weight:700}
+.omen{background:var(--raise);border:3px solid var(--go);padding:9px 12px;margin:10px 0}.ware{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--raise);border:3px solid var(--line);line-height:1.15}.ware>span:nth-child(2){flex:1;min-width:0}.ware .btn{flex:none}.pick button:disabled{opacity:.75}.gives small{align-self:center}
+.niche.sock{--c:#8fa3a8}.gains{margin:8px 0}
+.why .ba>span:not(:nth-child(3n+1)){white-space:nowrap}.arms{display:flex;gap:10px;align-items:center}.arms svg{flex:none;width:28px;height:28px;color:var(--go)}.arm{position:absolute;left:calc(50% - 40px);top:-4px;width:24px;height:24px;background:#150f18;border:2px solid var(--go);display:grid;place-items:center;color:var(--go);z-index:1}.arm svg{width:16px;height:16px}
+.rolls{display:grid;gap:4px}
+div.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}

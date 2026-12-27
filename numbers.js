@@ -195,7 +195,7 @@ export const MOVING = { avoid: 20, armour: 25 };
 // Packs that haven't noticed anyone stroll around their spot together, now and then into somebody's fight.
 // far: paces from their spot. rest: seconds between walks, from and to. speed: part of their usual one. door: paces they keep from the entrance.
 // Which art the game shows: 'pixel' or 'ink'. ?art=ink or ?art=pixel in the address changes it for one browser.
-export const LOOK = 'pixel';
+export const LOOK = 'ink';
 export const ROAM = { far: 7, rest: [2, 8], speed: .4, door: 11 };
 export const WALK = { sight: 9, gate: .95, off: 2.2, leave: 25 };
 // The only scenery each zone may show. The art is checked against this list when it is packed, and the tests check finished maps.

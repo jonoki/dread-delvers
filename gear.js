@@ -35,13 +35,13 @@ const BOSS = Object.fromEntries(ZONES.map((z, i) => [i, z.boss ? MONSTERS.toll.n
 export const COND = {
   loot: {
     rarity: { t: 'Rarity', icon: 'rarity', pick: { 1: 'Magic', 2: 'Rare', 3: 'Unique' }, say: c => c.el === '3' ? 'is unique' : `is ${RARITY[c.el].toLowerCase()} or better`, test: (x, c) => x.it.rar >= +c.el },
-    plain: { t: 'Common or magic', icon: 'trait', say: () => 'is common or magic', test: x => x.it.rar < 2 },
+    plain: { t: 'Common or magic', icon: 'trait', say: () => 'is common or magic', test: x => x.it.rar < 2 && !(x.it.rar === 0 && x.it.holes) },
     slot: { t: 'Type of item', icon: 'slot', pick: Object.fromEntries(Object.entries(SLOTS).filter(([k]) => !/\d/.test(k))), say: c => `is ${SLOTS[c.el].toLowerCase().replace(/^(?!gloves|boots|armour)/, m => 'a ' + m).replace('a amulet', 'an amulet')}`, test: (x, c) => x.it.slot === c.el },
     grade: { t: 'Score', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `score ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c) },
     low: { t: 'Score under', icon: 'weak', sign: '<', n: [5, 100, 5, 40, '%'], say: c => `score ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c, '<') },
     trait: { t: 'Has a trait', icon: 'trait', pick: TRAITS, n: [1, 100, 1, 10, ''], say: c => `${TRAITS[c.el].replace(/^% /, '')} ${than('loot', c, TRAITS[c.el][0] === '%' ? '%' : '')}`, test: (x, c) => !x.it.hid && meets(x.it.st[c.el] || 0, c) },
     up: { t: 'Better than worn', icon: 'level', say: () => 'is better than what I wear', test: x => x.better() },
-    ...(S.STONES ? { holes: { t: 'Sockets', icon: 'trait', n: [1, 6, 1, 2, ''], say: c => `sockets ${than('loot', c, '')}`, test: (x, c) => meets(x.it.holes || 0, c) } } : {}),
+    ...(S.STONES ? { sock: { t: 'Socketed item', icon: 'trait', say: () => 'is a socketed item', test: x => x.it.rar === 0 && x.it.holes > 0 }, holes: { t: 'Number of sockets', icon: 'trait', n: [1, 6, 1, 2, ''], say: c => `sockets ${than('loot', c, '')}`, test: (x, c) => meets(x.it.holes || 0, c) } } : {}),
     any: { t: 'Anything', icon: 'always', say: () => 'any item', test: () => true },
   },
   equip: {
@@ -58,7 +58,7 @@ export const COND = {
     choose: { t: 'Only when I choose', icon: 'hand', say: () => 'only when I choose it', test: () => false },
   },
 };
-export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'slot', 'grade', 'low', 'trait', 'holes', 'up'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'element', 'peril'], 'No condition': ['choose'] } };
+export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'sock', 'slot', 'grade', 'low', 'trait', 'holes', 'up'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'element', 'peril'], 'No condition': ['choose'] } };
 export const DEED = { loot: { keep: 'Keep it', ask: 'Keep it and tell me', sell: 'Sell it' }, equip: { keep: 'Wear it', ask: 'Ask me first', never: 'Leave it' } };
 // "And" ties conditions together first, "or" separates the groups, as in the hero's own rules.
 export function each(kind, r, x) { return [r, ...(r.more || [])].map(c => (!!COND[kind][c.c] && !!COND[kind][c.c].test(x, c) !== !!c.not)); }

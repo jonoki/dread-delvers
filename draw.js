@@ -23,13 +23,16 @@ export function makeView(canvas) {
   const c = canvas.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let view = [0, 0], floorOf = null, W = 0, H = 0, Z = 1, K = 1, aw = 0, ah = 0, cam = [0, 0], fx = [], shake = 0, time = 0;
 
+  let fine = 1, gaps = []; // the sharpness, and the time between the last pictures
   const over = document.getElementById('words'), o2 = over.getContext('2d');
   // With pixel art, one canvas pixel is one pixel of the art, shown at a whole number of screen pixels. Inked art uses every pixel of the screen,
   // so there one art unit is K canvas pixels. aw and ah are the size of the view in art units. Words stay at full sharpness.
   function size() {
     const r = canvas.parentElement.getBoundingClientRect(), dpr = devicePixelRatio || 1, k = Math.max(1, Math.round((r.width < 620 ? 1.1 : r.width < 1500 ? 1.6 : 2) * dpr)); W = r.width; H = r.height; Z = k / dpr;
-    K = ink ? k : 1; aw = Math.ceil(W * dpr / k); ah = Math.ceil(H * dpr / k); canvas.width = aw * K; canvas.height = ah * K; canvas.d = dpr * K / k; canvas.style.width = aw * Z + 'px'; canvas.style.height = ah * Z + 'px'; if (ink) canvas.style.imageRendering = 'auto'; const q = Math.min(2, dpr); over.width = W * q; over.height = H * q;
+    K = ink ? Math.max(1, (r.width < 620 ? Math.min(2, k) : k) * fine) : 1; aw = Math.ceil(W * dpr / k); ah = Math.ceil(H * dpr / k); canvas.width = Math.round(aw * K); canvas.height = Math.round(ah * K); canvas.d = dpr * K / k; canvas.style.width = aw * Z + 'px'; canvas.style.height = ah * Z + 'px'; if (ink) canvas.style.imageRendering = 'auto'; const q = Math.min(2, dpr); over.width = W * q; over.height = H * q;
   }
+  // A device that can't keep up gets a coarser picture, in two steps, instead of a jerky one. Long gaps are a page that was hidden, so they don't count.
+  function ease(dt) { if (!ink || fine <= .5 || dt > .24 || !dt) return; if (gaps.push(dt) < 60) return; const mid = gaps.sort((a, b) => a - b)[30]; gaps = []; if (mid > .04) { fine -= .25; size(); } }
   new ResizeObserver(size).observe(canvas.parentElement); size();
 
   // ---------- the zone and what stands in it ----------
@@ -261,7 +264,7 @@ export function makeView(canvas) {
   // The trip between places: the last picture stays until the light covers it, then the new place shows.
   const TRIP = 1.2, old = document.createElement('canvas'); let trip = 0, door = null;
   function depart() { if (!floorOf || trip) return; old.width = canvas.width; old.height = canvas.height; old.getContext('2d').drawImage(canvas, 0, 0); trip = .001; }
-  function frame(g, a, dt) {
+  function frame(g, a, dt) { ease(dt);
     if (g.town?.place) g = { ...g, run: g.town.place, hero: Object.assign(g.town.me, { cls: g.hero.cls, gear: g.hero.gear, hp: 1e9, lvl: g.hero.lvl }), town: null, with: null, manual: true, inTown: true };
     scene(g, a, dt); if (!trip) return;
     const p = Math.min(1, (trip += dt) / TRIP); c.setTransform(K, 0, 0, K, 0, 0); if (p < .5) c.drawImage(old, 0, 0, aw, ah); if (p > .2 && p < .8) { o2.setTransform(1, 0, 0, 1, 0, 0); o2.clearRect(0, 0, over.width, over.height); } travel(c, aw, ah, p, calm, ink); if (p >= 1) trip = 0;
