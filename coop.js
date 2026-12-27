@@ -58,7 +58,7 @@ export function visiting(g, send) {
     },
     hear(o) {
       if (o.k === 'news') { for (const e of o.e) { if (e.k === 'zone') { zone = e.zone; hits.clear(); used.clear(); } else if (o.zone !== zone) continue; if (e.k === 'zone' || e.k === 'finish') { drain(); S.hear(g, e); } else inbox.push(e); } return; }
-      if (o.k === 'left') { g.with = g.with.filter(w => w.who !== o.who); return; }
+      if (o.k === 'left') { g.with = (g.with || []).filter(w => w.who !== o.who); return; }
       if (o.k !== 'state') return; for (const p of o.all) follow(g, p.who, p); if (o.zone !== zone || !g.run) return; const run = g.run; run.left = o.left; run.going = o.going; run.to = o.to; for (const i of o.used) if (run.things[i]) run.things[i].used = true;
       const by = new Map(run.mons.map(m => [m.id, m]));
       for (const a of o.mons) { const m = by.get(a[0]); if (!m || m.dead) continue; const [, x, y, hp, wake, fx, fy, moving, act, phase, slow, stun, weak, weakBy, wet] = a, mine = hits.get(m.id)?.hp || 0;

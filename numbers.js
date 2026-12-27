@@ -49,16 +49,16 @@ export const MODS = {
 // likes: the weapon types that most weapon drops are picked from. basic: a plain attack thrown over a distance.
 export const HEROES = {
   reaver: {
-    res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'thrust', 'great'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
+    guard: 22, res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'thrust', 'great'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
     life: (vigour, l) => 40 + vigour * 3 + l * 5, spirit: (focus, l) => 15 + focus * 1.5 + l,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .7 + focus * .02 + maxSpirit * .007,
     rating: l => 40 + l * 6, defence: agility => agility * .4 + 5, spell: () => 0,
   },
   gale: {
     res: { storm: 10, cold: 5 }, attr: { might: 8, agility: 14, vigour: 15, focus: 28 }, weapon: 18, likes: ['staff', 'wand'], calm: { reach: 2.5, dmg: 20 }, basic: { range: 6.5, speed: 13, el: 'storm' },
-    life: (vigour, l) => 30 + vigour * 2.4 + l * 3.5, spirit: (focus, l) => 20 + focus * 1.4 + l * 2,
+    life: (vigour, l) => 14 + vigour * 2 + l * 4.6, spirit: (focus, l) => 20 + focus * 1.4 + l * 2,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .6 + focus * .015 + maxSpirit * .008,
-    rating: l => 50 + l * 9, defence: agility => agility * .4 + 5, spell: a => a.focus * .65,
+    rating: l => 50 + l * 9, defence: agility => agility * .4 + 5, spell: a => Math.max(0, a.focus * .7 - 16),
   },
 };
 // The weapon classes. two: needs both hands. reach adds paces to weapon attacks. aps: the usual attacks a second, `steady` skills that keep their own time hit
@@ -69,7 +69,7 @@ export const HEROES = {
 export const WEAPONS = {
   axe: { dmgp: 10, aps: 1.2, cone: .1, spin: 1.8 },
   thrust: { reach: .9, aps: 1.65, added: .73, cone: .85, spin: 1.7, line: .35, rest: 20, needs: ['agility', 14, .9] },
-  great: { dmgp: 10, two: 1, reach: .6, aps: .85, added: 1.41, cone: -.1, spin: 2.1, wide: .26, rest: 40, push: .3, needs: ['might', 18, 1] },
+  great: { dmgp: 10, guard: 10, two: 1, reach: .6, aps: .85, added: 1.41, cone: -.1, spin: 2.1, wide: .26, rest: 40, push: .3, needs: ['might', 18, 1] },
   staff: { two: 1 },
   wand: { cast: 8 },
 };
@@ -146,7 +146,7 @@ export const SKILLS = {
   burst: { hero: 'gale', tree: 'Spark', at: [6, 1], needs: ['seeds'], aim: 'sparks', cost: 6, cd: 3, range: 9, el: 'storm', syn: [['seeds', 6]], blast: 1.7, hits: 3, v: l => ({ hit: [4 + 2.2 * l, 8 + 3.6 * l] }) },
   charge: { hero: 'gale', tree: 'Spark', at: [9, 2], needs: ['burst'], passive: true, syn: [['bolt', 4]], grow: ['each'], v: l => ({ each: l ? 3 + .6 * l : 0, most: 10 }) },
   bolt: { hero: 'gale', tree: 'Spark', at: [12, 1], needs: ['live', 'charge'], aim: 'point', cost: 12, cd: 5, range: 8, el: 'storm', syn: [['burst', 5], ['needle', 4]], blast: 1.1, big: true, v: l => ({ hit: [30 + 13 * l, 60 + 21 * l] }) },
-  needle: { hero: 'gale', tree: 'Rain', at: [1, 1], aim: 'shot', cost: 3, cd: 0, range: 7, speed: 14, el: 'cold', syn: [['drench', 5]], v: l => ({ hit: [3 + 1.2 * l, 5 + 1.9 * l], wet: 4 }) },
+  needle: { hero: 'gale', tree: 'Rain', at: [1, 1], aim: 'shot', cost: 3, cd: 0, range: 7, speed: 14, el: 'cold', syn: [['drench', 5]], v: l => ({ hit: [3 + 1.7 * l, 5 + 2.6 * l], wet: 4 }) },
   surge: { hero: 'gale', tree: 'Rain', at: [3, 2], needs: ['needle'], aim: 'around', cost: 7, cd: 5, range: 3.4, el: 'cold', syn: [['needle', 6]], v: l => ({ hit: [4 + 1.5 * l, 7 + 2.3 * l], push: 2.6, wet: 6 }) },
   drench: { hero: 'gale', tree: 'Rain', at: [6, 1], needs: ['needle'], passive: true, syn: [['surge', 3]], grow: ['dmg'], v: l => ({ dmg: 25 + 3 * l, sec: .4 * l }) },
   hail: { hero: 'gale', tree: 'Rain', at: [9, 0], needs: ['drench'], aim: 'point', cost: 9, cd: 4, range: 7, el: 'cold', syn: [['needle', 5]], blast: 2.3, pulse: .5, v: l => ({ hit: [2 + 1.2 * l, 4 + 2 * l], sec: 4 }) },
@@ -413,8 +413,8 @@ export const SUGGESTED = {
   sear: { c: 'sick', st: 'any', a: 'sear', t: 'near', more: [{ j: 'or', c: 'life', n: 45 }] }, rinse: { c: 'sick', st: 'any', a: 'rinse', t: 'near', more: [{ j: 'or', c: 'life', n: 50 }] },
   roar: { c: 'fresh', a: 'roar', t: 'near' }, brand: { c: 'immune', el: 'phys', a: 'brand', t: 'near' }, lunge: { c: 'far', n: 3, a: 'lunge', t: 'near' }, hurl: { c: 'far', n: 3, a: 'hurl', t: 'shooter' },
   stomp: { c: 'crowd', n: 3, a: 'stomp', t: 'near' }, spin: { c: 'crowd', n: 3, a: 'spin', t: 'near' }, arc: { c: 'crowd', n: 2, a: 'arc', t: 'near' }, dread: { c: 'tough', a: 'dread', t: 'near' }, rust: { c: 'tough', a: 'rust', t: 'near' }, heavy: { c: 'always', a: 'heavy', t: 'near' }, banner: { c: 'crowd', n: 3, a: 'banner', t: 'near' },
-  coat: { c: 'fresh', a: 'coat', t: 'near' }, step: { c: 'crowd', n: 2, a: 'step', t: 'near' }, front: { c: 'group', n: 3, a: 'front', t: 'packed' }, bolt: { c: 'soaked', a: 'bolt', t: 'strong' }, kite: { c: 'fresh', a: 'kite', t: 'near' },
-  surge: { c: 'crowd', n: 2, a: 'surge', t: 'near' }, hail: { c: 'group', n: 3, a: 'hail', t: 'packed' }, illwind: { c: 'group', n: 2, a: 'illwind', t: 'packed' }, burst: { c: 'group', n: 2, a: 'burst', t: 'packed' }, seeds: { c: 'group', n: 2, a: 'seeds', t: 'packed', more: [{ j: 'and', c: 'spirit', n: 35 }, { j: 'or', c: 'immune', el: 'cold' }] }, needle: { c: 'always', a: 'needle', t: 'near' },
+  coat: { c: 'fresh', a: 'coat', t: 'near' }, step: { c: 'crowd', n: 2, a: 'step', t: 'near' }, front: { c: 'group', n: 3, a: 'front', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, bolt: { c: 'soaked', a: 'bolt', t: 'strong' }, kite: { c: 'fresh', a: 'kite', t: 'near' },
+  surge: { c: 'crowd', n: 2, a: 'surge', t: 'near' }, hail: { c: 'group', n: 3, a: 'hail', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, illwind: { c: 'group', n: 2, a: 'illwind', t: 'packed' }, burst: { c: 'group', n: 2, a: 'burst', t: 'packed' }, seeds: { c: 'group', n: 2, a: 'seeds', t: 'packed', more: [{ j: 'and', c: 'spirit', n: 35 }, { j: 'or', c: 'immune', el: 'cold' }] }, needle: { c: 'always', a: 'needle', t: 'near' },
 };
 
 // One mercenary at a time. pull: how strongly enemies are drawn to it compared with the hero. sturdy: percent less damage taken.

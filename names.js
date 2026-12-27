@@ -81,7 +81,7 @@ export const HEROES = {
   reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% defence.` },
   gale: { name: 'Galewright', role: 'Weather caster. Weak, busy spells soak and spark the ground until the storm front is ready.', trait: t => `Spells do ${t.calm.dmg}% more damage while no enemy is within ${t.calm.reach} paces.` },
 };
-export const WEAPONS = { axe: ['Greataxe', '+10% damage'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', '+10% damage. Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
+export const WEAPONS = { axe: ['Greataxe', '+10% damage'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', '+10% damage and 10% less damage taken. Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
 
 const hits = v => `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`;
 // v holds the numbers of the skill at the level shown.

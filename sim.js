@@ -128,7 +128,7 @@ export function derive(g, gear, only = null) {
   const h = g.hero, K = kind(g), s = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, crit: HERO.crit, critd: HERO.critDmg, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, hit: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0 };
   let min = 1, max = 3, aps = 1.2, def = 0;
   Object.assign(s, { holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0 });
-  s.pfire = s.pblight = s.dodge = s.cripple = 0; s.slow = 0; s.arm = WEAPONS[armOf(gear.weapon)];
+  s.pfire = s.pblight = s.dodge = s.cripple = 0; s.slow = 0; s.arm = WEAPONS[armOf(gear.weapon)]; s.guard = K.guard || 0;
   const both = twoHanded(gear.weapon);
   for (const k in gear) {
     const it = gear[k]; if (!it || (both && k === 'offhand')) continue; // no hand left for a shield
@@ -199,7 +199,7 @@ export function power(g, gear = g.hero.gear) {
   const hit = hitChance(s.rating, g.hero.lvl, monDef(ml), ml);
   const el = kind(g).basic && plainEl(g, gear), dps = ((s.min + s.max) / 2 * (1 + s.dmgp / 100) * (1 + (el ? s['p' + el] : 0) / 100) + (s.fire + s.cold + s.storm) * (s.arm.added || 1)) * (1 + s.crit * s.critd / 1e4) * s.aps * hit;
   const cut = 1 - Math.min(.6, s.cut / F.monDamage(ml));
-  const away = 1 - Math.min(EVADE.cap, s.dodge) / 100, taken = .55 * away * hitChance(monRating(ml), ml, s.def, g.hero.lvl) * (1 - s.block / 100) * cut + .45 * (.5 + away / 2) * (1 - (s.rfire + s.rstorm + s.rblight) / 300);
+  const away = 1 - Math.min(EVADE.cap, s.dodge) / 100, taken = (1 - s.guard / 100) * (.55 * away * hitChance(monRating(ml), ml, s.def, g.hero.lvl) * (1 - s.block / 100) * cut + .45 * (.5 + away / 2) * (1 - (s.rfire + s.rstorm + s.rblight) / 300));
   // A caster's own spells, judged by a plain spell of the hero's level.
   const spell = kind(g).calm ? (5 + 2.2 * g.hero.lvl) * (1 + (s.spellp + (s.pstorm + s.pcold + s.pblight * .5) / 2) / 100) * (1 + s.skills * .09) * (1 + s.scrit * s.scritd / 1e4) * castRate(s) * (1 + s.spregen / 400) : 0;
   const more = extras(s), tough = s.maxHp / taken / (1 - s.elite / 300) * (1 + s.rollCd / 400) * (1 + s.hpRegen * 8 / s.maxHp) * (1 + s.at.ailment / 600) * (1 + (spell ? 0 : s.cripple) * .007);
@@ -1430,7 +1430,7 @@ function hurt(g, n, el, src, marked, ail) {
   if ((h.roll > 0 && !ail) || h.dead) return;
   if (!ail) n = el === 'phys' ? Math.max(n * .4, n - s.cut) : n * (1 - s['r' + el] / 100);
   if (marked) n *= 1 - s.slamRes / 100;
-  n *= guard(g, src);
+  n *= guard(g, src) * (1 - s.guard / 100);
   if (h.hp < s.maxHp * s.stand.below / 100) n *= 1 - s.stand.less / 100;
   n *= 1 - blessed(g, 'salt') / 100;
   if (lit(g, 'shelter')) n *= 1 - LIGHTS.shelter / 100;
@@ -1628,8 +1628,8 @@ function boss(g, m, d) {
     m.cd = 34 - m.phase * 7;
     if (d > 4.5 && roll < .5) { m.act = { k: 'charge', t: 0, at: 34, x, y }; mark(g, m, { kind: 'line', x: m.x, y: m.y, dx: x, dy: y, len: 11, r: .9, wait: 16, dmg: 0 }); }
     else if (roll < .42 && d < 3) { m.act = { k: 'slam', t: 0, at: wound(m, 22) }; mark(g, m, { x: m.x + x * 1.5, y: m.y + y * 1.5, r: 2, wait: wound(m, 20), dmg: power1(g, m) * 1.25, name: 'Hammer slam', tell: 'toll-slam' }); }
-    else if (roll < .7) { m.act = { k: 'ring', t: 0, at: wound(m, 26) }; mark(g, m, { kind: 'ring', x: m.x, y: m.y, r: 0, max: 7.5, wait: wound(m, 18), dmg: power1(g, m) * .85, el: 'storm', name: 'Ringing wave', tell: 'toll-ring' }); emit(g, { k: 'bell' }); }
-    else { m.act = { k: 'bells', t: 0, at: 18 }; for (let i = 0; i < 3 + m.phase; i++) mark(g, m, { x: h.x + (i ? rnd(g.rng.fight) * 6 - 3 : 0), y: h.y + (i ? rnd(g.rng.fight) * 6 - 3 : 0), r: 1.25, wait: wound(m, 22 + i * 4), dmg: power1(g, m) * .9, name: 'Falling bell', bell: 1, tell: 'toll-bells' }); }
+    else if (roll < .7) { m.act = { k: 'ring', t: 0, at: wound(m, 26) }; mark(g, m, { kind: 'ring', x: m.x, y: m.y, r: 0, max: 7.5, wait: wound(m, 18), dmg: power1(g, m) * 1, el: 'storm', name: 'Ringing wave', tell: 'toll-ring' }); emit(g, { k: 'bell' }); }
+    else { m.act = { k: 'bells', t: 0, at: 18 }; for (let i = 0; i < 3 + m.phase; i++) mark(g, m, { x: h.x + (i ? rnd(g.rng.fight) * 6 - 3 : 0), y: h.y + (i ? rnd(g.rng.fight) * 6 - 3 : 0), r: 1.25, wait: wound(m, 22 + i * 4), dmg: power1(g, m) * 1.05, name: 'Falling bell', bell: 1, tell: 'toll-bells' }); }
   } else chase(g, m, 1.7);
 }
 // ---------- learning to dodge ----------
@@ -1765,7 +1765,7 @@ function track(points, at) { const need = Object.values(at), level = need.filter
 // Every attack a rule can wait for. Those of a kind that isn't mastered yet are locked, and a rule about one never acts.
 export const tells = g => Object.entries(TELLS).map(([id, t]) => ({ id, kind: t.kind, name: MONSTERS[t.kind].name, text: t.text, known: mastered(g, t.kind), points: g.know[t.kind] || 0, need: loreSteps(t.kind).tells }));
 // The ordinary and the strong attacks of a kind, with their damage before armour and resistance. windup in seconds.
-const BOSS = { 'toll-slam': [1.25, 20], 'toll-charge': [1.1, 16], 'toll-ring': [.85, 18, 'storm'], 'toll-bells': [.9, 22] };
+const BOSS = { 'toll-slam': [1.25, 20], 'toll-charge': [1.1, 16], 'toll-ring': [1, 18, 'storm'], 'toll-bells': [1.05, 22] };
 function attacksOf(k, hit) {
   const t = MONSTERS[k], o = t.strong; return Object.entries(TELLS).filter(([id, x]) => x.kind === k && id !== 'ember-burst').map(([id, x]) => { const strong = id === o?.id || !!BOSS[id], n = hit * (BOSS[id]?.[0] ?? (strong ? o.x : ['pool', 'slam'].includes(t.ai) ? STRONG.cuff : STRONG.usual)); return { id, strong, text: x.text, src: x.src || t.name, el: BOSS[id]?.[2] || t.el, low: Math.round(n * .8), high: Math.round(n * 1.2), windup: Math.round((BOSS[id]?.[1] ?? (strong ? o.wait : { melee: 8, ranged: 10, pool: 12, slam: 11 }[t.ai])) / TPS * 100) / 100 }; }).sort((a, b) => a.strong - b.strong);
 }
