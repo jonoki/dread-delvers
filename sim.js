@@ -809,7 +809,10 @@ function strike(g, m, pct, how, el = 'phys') {
   if (s.cold) afflict(g, m, 'cold');
   if (el === 'fire' || (s.fire && rnd(r) < STATES.fire.chance)) afflict(g, m, 'fire', el === 'fire' ? total : s.fire * 2);
   if (el === 'blight') afflict(g, m, 'blight', total, SKILLS.rust.v(1).stacks);
-  if (rnd(r) * 100 < s.wound.chance) { m.bleed = Math.max(m.bleed || 0, total * s.wound.bleed / 100 / s.wound.sec); m.bleedT = s.wound.sec * TPS; }
+  if (rnd(r) * 100 < s.wound.chance) { // a new wound adds to what the old one still had to give
+    const left = m.bleedT > 0 ? m.bleed * m.bleedT / TPS : 0; if (!left) emit(g, { k: 'wound', x: m.x, y: m.y });
+    m.bleed = (left + total * s.wound.bleed / 100) / s.wound.sec; m.bleedT = s.wound.sec * TPS;
+  }
   h.hp = Math.min(s.maxHp, h.hp + ill(h) * total * s.leech / 100);
   wear(g, TOWN.wear.dealt);
   if (how === 'basic') h.sp = Math.min(s.maxSp, h.sp + 1.5);
@@ -1404,7 +1407,7 @@ function chase(g, m, stop) {
   m.fx = dx / l; m.fy = dy / l; m.moving = 3; move(run, m, dx / l * v, dy / l * v, .28);
 }
 // A blow marked on the ground threatens both players, so each gets a copy.
-function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, ...o }; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else p.run.marks.push({ ...k }); }
+function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, ...o }; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else if (!p.town) p.run.marks.push({ ...k }); }
 // Everyone playing in this zone, seen from either player's side.
 const party = g => { const o = g.host || g; return o.mates ? [o, ...o.mates] : [o]; };
 const tell = (g, e) => { for (const p of g.mates || []) p.out.push(e); };
@@ -1498,7 +1501,7 @@ function notice(g, src, o) { if (o.late != null) return; const n = rnd(g.rng.fig
 export const dodgeChance = (g, src) => Math.round(100 * practice(g, src));
 // Every attack that could be dodged counts, whoever is in control. A player's clean dodge teaches the automatic hero too.
 const late = g => g.tick - (g.hero.rollAt ?? -99) <= DODGE.window * TPS;
-function judge(g, src, hit, marked = true, tight, ace) { if (g.ghost) return; const l = g.run.log; l.faced++; if (KIND[src]) page(g, KIND[src]).faced++; if (!hit) { l.dodged++; if (KIND[src]) page(g, KIND[src]).dodged++; if (marked && !g.manual) { if (ace && late(g)) perfect(g, src); } else if (marked) { if (tight ?? late(g)) perfect(g, src); else teach(g, src, DODGE.byHand * DODGE.plain); } } }
+function judge(g, src, hit, marked = true, tight, ace) { if (g.ghost || g.hero.dead) return; const l = g.run.log; l.faced++; if (KIND[src]) page(g, KIND[src]).faced++; if (!hit) { l.dodged++; if (KIND[src]) page(g, KIND[src]).dodged++; if (marked && !g.manual) { if (ace && late(g)) perfect(g, src); } else if (marked) { if (tight ?? late(g)) perfect(g, src); else teach(g, src, DODGE.byHand * DODGE.plain); } } }
 // A clean dodge, by hand or by a practised automatic hero. `was` and `now` are the hero's own chance to dodge this attack, in percent.
 function perfect(g, src) {
   const chance = () => Math.round(practice(g, src) * 1000) / 10, was = chance(), h = g.hero; teach(g, src, DODGE.byHand * (g.manual ? 1 : DODGE.byRules)); g.run.log.perfect = (g.run.log.perfect || 0) + 1; if (KIND[src]) page(g, KIND[src]).perfect++; const now = chance(), same = g.ev?.find(e => e.k === 'perfect' && e.src === src);
@@ -1576,9 +1579,9 @@ function hazards(g) {
     if (k.t >= k.wait + (k.stay || 0)) k.gone = 1;
   }
   if (run.marks.some(k => k.gone)) run.marks = run.marks.filter(k => !k.gone);
-  if (!g.manual) answer(g);
+  if (!g.manual && !h.dead) answer(g);
   // The automatic hero notices a blow in time or not at all. Practice makes the first more likely.
-  if (!g.manual) for (const k of run.marks) {
+  if (!g.manual && !h.dead) for (const k of run.marks) {
     if (k.kind === 'line' || k.stay) continue;
     const d = dist(k, h), src = k.name || k.src; notice(g, src, k);
     if (k.kind === 'ring' ? k.t <= k.wait || k.hit || d < k.r : d > k.r + .2) continue;
@@ -1591,7 +1594,7 @@ function hazards(g) {
     if (!m && solid(run, s.x, s.y)) s.life = 0;
     else if (s.own) { if (m) { if (s.v) zap(g, m, s.how, s.v); else strike(g, m, s.own, s.how || 'hurl', s.el); s.life = 0; } }
     else if (al && !al.dead && dist(s, al) < .5) { hurtAlly(g, s.dmg, s.el, null); s.life = 0; }
-    else if (s.past) ; // it missed a hero on the move and flies on
+    else if (s.past || h.dead) ; // it missed a hero on the move and flies on
     else if (dist(s, h) < .5 && h.roll <= 0 && h.moving > 0 && s.el === 'phys' && rnd(g.rng.fight) * 100 < MOVING.avoid) { s.past = 1; emit(g, { k: 'miss', x: h.x, y: h.y }); }
     else if (dist(s, h) < .5 && h.roll <= 0) { judge(g, s.src, true, false); s.near = 0; if (rnd(g.rng.fight) * 100 < stats(g).block) emit(g, { k: 'block', x: h.x, y: h.y }); else hurt(g, s.dmg, s.el, s.src); s.life = 0; }
   }
@@ -1717,7 +1720,7 @@ function gates(g) {
 function turn(g) {
   const h = g.hero, run = g.run, s = stats(g);
   h.px = h.x; h.py = h.y; h.rest = 0; if (h.safe > 0) h.safe = h.act ? 0 : h.safe - 1; if (h.moving) h.moving--; if (h.chill > 0) h.chill--;
-  if (h.dead) { if (--h.dead <= 0) { h.dead = 0; afterFall(g); return false; } if (!g.guest && !g.mates) for (const m of run.mons) { m.px = m.x; m.py = m.y; } return false; }
+  if (h.dead) { h.hp = 0; if (--h.dead <= 0) { h.dead = 0; afterFall(g); } if (g.run === run && h.dead) { if (mateStands(g)) fightOn(g); else rest(g); } return false; }
   const calm = !run.mons.some(m => m.wake && m.hp > 0); h.hp = Math.min(s.maxHp, h.hp + ill(h) * s.hpRegen * (calm ? 1 + s.maxHp * .05 : 1) / TPS); h.sp = Math.min(s.maxSp, h.sp + s.spRegen * (calm ? 3 : 1) * (lit(g, 'lamp') ? 1 + LIGHTS.lamp / 100 : 1) / TPS); if (h.buff > 0) h.buff--; if (h.keen > 0) h.keen--;
   if (lit(g, 'hearth')) h.hp = Math.min(s.maxHp, h.hp + ill(h) * s.maxHp * LIGHTS.hearth / 100 / TPS);
   if (h.roll > 0) h.burn = 0; wane(g, h, (n, el) => hurt(g, n, el, el === 'fire' ? 'Burning' : 'Poison', false, true)); if (h.dead) return false;
@@ -1739,6 +1742,13 @@ function turn(g) {
   // A fight that neither side can win ends here, so a hero left alone never stands still for good.
   if (g.manual) run.idle = 0; else if ((++run.idle > STUCK[ZONES[run.z].boss ? 1 : 0] * TPS || ++run.busy > STUCK[2] * TPS) && !g.mates && !g.guest) { const foe = run.mons.find(m => m.wake && m.hp > 0); record(g, true); emit(g, { k: 'stuck', zone: g.zone, name: foe?.name || (foe && MONSTERS[foe.kind].name) }); leaveLoot(g); g.run = null; g.losses = 2; fallBack(g); return false; }
   return true;
+}
+// A fallen hero waits while a teammate fights on: its mercenary guards the spot, and warnings, arrows and spells run their course.
+function fightOn(g) { allyStep(g); hazards(g); weather(g); g.hero.hp = 0; }
+// Nobody is left standing, so everything holds still. Without this the picture would keep replaying the last step.
+function rest(g) {
+  const { ally, mons, shots } = g.run; for (const o of [...mons, ...shots, ...(ally ? [ally] : [])]) { o.px = o.x; o.py = o.y; }
+  if (ally) { ally.act = null; ally.moving = 0; }
 }
 // Sleeping packs walk around together. Each member keeps its place in the pack.
 function roam(g) {
@@ -1850,8 +1860,8 @@ export const addMonster = (g, o) => { if (g.run && !g.run.mons.some(m => m.id ==
 // Messages from the host that act on the guest's own hero.
 export function hear(g, e) {
   const run = g.run; if (e.k === 'finish') { if (run) { const keep = [g.policy, g.route]; g.town = null; finish(g); [g.policy, g.route] = keep; g.run = null; } return; } if (e.k === 'zone') return enterZone(g, e); if (!run) return;
-  if (e.k === 'die') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) die(g, m); return; } if (e.k === 'spawn') return addMonster(g, e.m); if (!present(g)) return;
-  if (e.k === 'blow') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) { m.on = e.on; monHit(g, m, e.mult); } } else if (e.k === 'hurt') hurt(g, e.n, e.el, e.src, e.marked); else if (e.k === 'hurtAlly') hurtAlly(g, e.n, e.el, null, e.marked); else if (e.k === 'mark') run.marks.push(e.m); else if (e.k === 'shot') run.shots.push(e.s); else if (e.k === 'chill') g.hero.chill = Math.max(g.hero.chill, e.n);
+  if (e.k === 'die') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) die(g, m); return; } if (e.k === 'spawn') return addMonster(g, e.m); if (g.town) return; if (e.k === 'mark') return void run.marks.push(e.m); if (e.k === 'shot') return void run.shots.push(e.s); if (g.hero.dead) return;
+  if (e.k === 'blow') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) { m.on = e.on; monHit(g, m, e.mult); } } else if (e.k === 'hurt') hurt(g, e.n, e.el, e.src, e.marked); else if (e.k === 'hurtAlly') hurtAlly(g, e.n, e.el, null, e.marked); else if (e.k === 'chill') g.hero.chill = Math.max(g.hero.chill, e.n);
 }
 const nextOnRoute = g => g.route.find(z => z > g.zone) ?? g.route[0];
 // One line for every attack the hero now dodges more often, in percent: { k, name, from, to, by }. The gains of both ways of playing add up to the whole.

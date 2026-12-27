@@ -160,7 +160,7 @@ export function makeView(canvas) {
     if (m.tag > 0) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; const ty = y - tall - 14; c.beginPath(); c.moveTo(x - 6, ty - 7); c.lineTo(x, ty); c.lineTo(x + 6, ty - 7); c.stroke(); }
     ailed(m, x, y, big);
     if (m.wet > 0) { c.fillStyle = '#8fd8ff'; for (let i = 0; i < 4; i++) { const q = (time * 1.4 + i * .27) % 1; c.globalAlpha = 1 - q; c.fillRect(x - 11 + i * 7, y - 40 * big + q * 34 * big, 1.8, 6); } c.globalAlpha = 1; }
-    if (m.bleedT > 0) { c.fillStyle = '#d8323a'; for (let i = 0; i < 2; i++) { const q = (time * 1.1 + i * .5) % 1; c.fillRect(x - 4 + i * 8, y - 24 * big + q * 22 * big, 2.4, 4); } }
+    if (m.bleedT > 0) { c.fillStyle = '#d8323a'; for (let i = 0; i < 5; i++) { const q = (time * 1.1 + i * .37) % 1; c.fillRect(Math.round(x - 10 * big + i * 5 * big), Math.round(y - 34 * big + q * 32 * big), 3, 6); } }
     if (m.stun > 0) { c.fillStyle = '#ffe27a'; for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; c.fillRect(x + Math.cos(a) * 11 - 1.5, y - 56 * big + Math.sin(a) * 4, 3, 3); } }
     if (!hero && m.wake && m.hp < m.max && kind !== 'toll') { const w = Math.round(26 * big), bx = Math.round(x - w / 2), by = Math.round(y - tall - 6); c.fillStyle = '#161016'; c.fillRect(bx - 1, by - 1, w + 2, 5); c.fillStyle = m.mod || m.aura ? '#ffbe54' : '#dc4f48'; c.fillRect(bx, by, Math.round(w * Math.max(0, m.hp / m.max)), 3); }
     if (!hero && m.wake) level(m, x, y - tall - 9, g); if (!hero) ails(m, x, y - tall - (m.mods?.length && m.wake ? 44 : 22)); if (m.mods?.length && m.kind !== 'toll' && (m.wake || Math.hypot(m.x - g.hero.x, m.y - g.hero.y) < 10)) drawPlate(o2, m, x, y - tall - (m.wake ? 26 : 10), W / Z);
@@ -190,12 +190,13 @@ export function makeView(canvas) {
     for (const e of ev) {
       if (fx.length > 160) fx.shift();
       const p = e.x != null ? { x: e.x, y: e.y } : { x: g.hero.x, y: g.hero.y };
-      if (e.k === 'hit') { fx.push({ ...p, t: 0, d: .7, k: 'num', s: e.n, col: e.crit ? '#ffd75e' : e.el === 'storm' ? '#e2d3ff' : e.el === 'cold' ? '#bfeaff' : '#fff6e2', big: e.crit, j: (fx.length * 37 % 20) - 10 }); sparks(p, '#e8573f', e.crit ? 7 : 3); }
+      if (e.k === 'hit') { fx.push({ ...p, t: 0, d: .7, k: 'num', s: e.n, col: e.crit ? '#ffd75e' : e.el === 'bleed' ? '#ff5560' : e.el === 'storm' ? '#e2d3ff' : e.el === 'cold' ? '#bfeaff' : '#fff6e2', big: e.crit, j: (fx.length * 37 % 20) - 10 }); sparks(p, '#e8573f', e.crit ? 7 : 3); }
       if (e.k === 'hit' && e.id && !(time < (flash.get(e.id) || 0) + .3)) flash.set(e.id, time + .07);
       if (e.k === 'ouch') flash.set('hero', time + .07);
       if (e.k === 'shrine') { fx.push({ ...p, t: 0, d: .7, k: 'ring', r: 3, col: '#ffe0b0' }); sparks(p, '#ffe0b0', 14); }
       if (e.k === 'chest') sparks(p, '#ffbe54', 14);
       if (e.k === 'slip') sparks(p, '#8f6bff', 16);
+      if (e.k === 'wound') { fx.push({ ...p, t: 0, d: .9, k: 'num', s: 'bleeding', col: '#ff5560', j: 0 }); sparks(p, '#d8323a', 10); }
       if (e.k === 'miss') fx.push({ ...p, t: 0, d: .6, k: 'num', s: 'miss', col: '#c4bccb', j: 0 });
       if (e.k === 'block') fx.push({ ...p, t: 0, d: .6, k: 'num', s: 'dodged', col: '#a9e3d2', j: 0 });
       if (e.k === 'ouch' && e.n > 0) { fx.push({ ...p, t: 0, d: .8, k: 'num', s: '-' + e.n, col: EL[e.el] === EL.phys ? '#ff7a68' : EL[e.el], j: 14 }); if (!calm && e.n > 12) shake = Math.min(7, shake + e.n * .12); }
