@@ -519,4 +519,5 @@ div.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}
 .tiers,.spots{list-style:none;margin:6px 0 0;padding:0}.tiers li{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 76px;gap:8px;padding:5px 0;border-bottom:1px solid #433541}.tiers li>:last-child{text-align:right}.spots li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #433541}.make{margin:10px 0}.make p{margin:0 0 4px}.entry .word{margin:8px 0}
 @media(max-width:759px){.chips.parts{gap:5px}.chips.parts button{padding:4px 9px;min-height:40px;font-size:16px}}
 .ink .niche .pic,.ink .sm,.ink .face i,.ink .pic{image-rendering:auto}
+.ba.armsba{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr);gap:5px 10px}.why .ba.armsba>span:not(:nth-child(3n+1)){white-space:normal}
 .found img.stone{width:34px;margin:0;flex:none}

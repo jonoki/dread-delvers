@@ -26,7 +26,7 @@ const needsItem = w => `Socketed ${listed(w.on.map(k => NICHES[k] || (SLOTS[k] |
 // The painted picture, or a drawn one: a cut gem that grows with its level, and a stone tablet with its own sign.
 const FAMILIES = [...new Set(LIST.map(s => s.family))];
 function face(s) {
-  if (s.pic) return `<img class="stone" src="${picUrl('icon-' + s.pic)}" alt="">`;
+  const pic = s.pic && picUrl('icon-' + s.pic); if (pic?.startsWith('ink/')) return `<img class="stone" src="${pic}" alt="">`; // the pixel set has no stones
   if (s.kind === 'gem') { const r = 5 + Math.min(4, s.level); return `<svg class="stone" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12) scale(${r / 9})" fill="${s.col}"><path d="M-5-9H5L10-3 0 10-10-3z"/><path fill="#0004" d="M-10-3H10L0 10zM-4-3 0 10 4-3z"/><path fill="#fff7" d="M-5-9H0L-4-3H-10z"/></g></svg>`; }
   const n = FAMILIES.indexOf(s.family) * 37 + s.level * 11 + 5, legs = ['M12 5V19', n & 1 ? 'M12 6L16 10' : 'M12 6L8 10', n & 2 ? 'M12 11L16 15' : 'M12 11H16', n & 4 ? 'M12 18L8 14' : 'M8 6V11', n & 8 ? 'M12 18H16' : ''].join('');
   return `<svg class="stone" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7d7484" d="M6 2H18L21 6V19L17 22H7L3 19V6z"/><path fill="#0004" d="M3 19L7 22H17L21 19V15L17 18H7L3 15z"/><path fill="none" stroke="${s.col}" stroke-width="2" d="${legs}"/></svg>`;
