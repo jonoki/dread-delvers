@@ -1,6 +1,6 @@
 // Trading and sharing between players in a room. No screen code and no network code.
 import * as S from './sim.js';
-import { BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, OPTIMIZE_NAMES, COOP } from './content.js';
+import { openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, OPTIMIZE_NAMES, COOP } from './content.js';
 import { OPTIMIZE } from './numbers.js';
 
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -18,15 +18,15 @@ export function sound(o) {
     const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1 };
     if (!MARK.test(o.mark)) return null; out.mark = o.mark;
     if (o.rar === 3) {
-      const u = UNIQUES.find(x => x[6] === o.u); if (!u || u[1] !== o.slot || u[2] !== o.b || keys.length !== Object.keys(u[4]).length) return null;
-      let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = u[4][k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
+      const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length !== Object.keys(u[4]).length) return null;
+      let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
       return { ...out, name: u[0], lore: u[5], u: u[6], gr: Math.round(50 + 50 * sum / (n || 1)) };
     }
     if (base[1] > o.il + 1) return null;
     const places = [0, 2, 5][o.rar], cap = o.rar === 1 ? 1 : 3, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; let sum = 0; if (keys.length > places || (o.rar && !keys.length)) return null;
     for (const k of keys) {
-      const a = AFFIXES.find(x => x[0] === k && x[1].includes(tag)), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || a[4][t][0] > o.il || !whole(o.st[k], a[4][t][1], a[4][t][2]) || ++count[a[2]] > cap) return null;
-      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; sum += o.st[k] / a[4].filter(x => x[0] <= o.il).at(-1)[2];
+      const a = AFFIXES.find(x => x[0] === k && x[1].includes(tag)), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !openTiers(a[4], o.il).includes(t) || !whole(o.st[k], a[4][t][1], a[4][t][2]) || ++count[a[2]] > cap) return null;
+      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; sum += o.st[k] / a[4][openTiers(a[4], o.il).at(-1)][2];
     }
     if (o.rar === 1) out.name = `${named.p ? named.p + ' ' : ''}${base[0]}${named.s ? ' ' + named.s : ''}`;
     if (o.rar === 2) { const list = RARE_A.flatMap(a => RARE_B[o.slot].map(b => `${a} ${b}`)); out.name = list.includes(o.name) ? o.name : list[0]; }

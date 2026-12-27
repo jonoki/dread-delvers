@@ -12,20 +12,22 @@ export const F = {
   hit: (rating, l, defence, dl) => clamp(2 * rating / (rating + defence) * l / (l + dl), .1, .95),
   xpNeed: l => Math.round(150 * l ** 1.55),
   resistCap: 75, blockCap: 50, speedCap: 75, weak: 1.2, immuneLeft: .05,
-  monLife: (l, p = 0) => (9 + l * 5.2 + l * l * .62) * (1 + .5 * p),
-  monDamage: (l, p = 0) => (3.4 + l * 1.55) * (1 + .08 * p),
+  monLife: l => 9 + l * 5.2 + l * l * .62,
+  monDamage: l => 3.4 + l * 1.55,
   monDefence: l => 14 + l * 9,
   monRating: l => 40 + l * 16,
-  monXp: (l, p = 0) => (7 + l * 5.5) * (1 + .4 * p),
+  monXp: l => 7 + l * 5.5,
   // Experience by how far the monster's level is above (+) or below (-) the hero's. Up to two levels below costs nothing,
   // then a sixth less for each level. Above, 6% more for each level, and never more than 30%.
   levelGap: gap => gap >= 0 ? 1 + Math.min(.3, gap * .06) : Math.max(.05, 1 - Math.max(0, -gap - 2) / 6),
   oneKill: .35, // no single kill gives more than this share of a level
 };
+// Every peril after the first raises all monsters by `step` levels, so the first zone starts where the last boss stood. Beating the boss opens the next one.
+export const PERIL = { most: 8, step: 11 };
 // How much stronger the special ones are than their kind.
 export const RANK = { champion: { life: 2.6, dmg: 1.25, xp: 2.5, lvl: 1, chance: .13 }, leader: { life: 5, dmg: 1.25, xp: 6, lvl: 2 } };
 // What every hero shares. crit is the chance in percent, critDmg what a critical hit adds: 100 makes it 200%.
-export const HERO = { perLevel: { attr: 5, skill: 1 }, maxLevel: 30, crit: 5, critDmg: 100, speed: 4, flask: 45, flasks: { least: 1, usual: 3, most: 7 }, vial: 50, vials: { reaver: 2, gale: 3 } };
+export const HERO = { perLevel: { attr: 5, skill: 1 }, maxLevel: 90, crit: 5, critDmg: 100, speed: 4, flask: 45, flasks: { least: 1, usual: 3, most: 7 }, vial: 50, vials: { reaver: 2, gale: 3 } };
 // Each kind of flask refills by itself over this many seconds. Every kill takes some seconds off.
 export const REFILL = { secs: 120, kill: 3 };
 // Whether gear, flasks and mercenary gear change only in town. Rules that change gear by themselves wait `pause` seconds between two changes.
@@ -221,6 +223,15 @@ export const BASES = {
   amulet: [[1, 0]],
   charm: [[1, 0]],
 };
+// Every base comes back in three better makes, `up` levels higher. Their damage and armour grow with the level they ask for, and `block` is added for each make.
+// They follow the rows above in every list, and saves point at rows, so a new row above would shift them: add new ones behind the makes, in content.js.
+export const MAKES = { up: 20, count: 3, weapon: l => 3 + 1.45 * l, armour: l => 9 + 3 * l, block: 3 };
+// Past its last tier every modifier has three higher ones, from these levels. The numbers say how far each one goes compared with the last tier:
+// what has to keep up with the monsters' life and damage grows a lot, what is capped or strong by itself grows a little. `step` ones gain whole points.
+export const HIGHER = { at: [24, 42, 62], recent: 4, much: [1.5, 2.1, 2.9], most: [2, 3.5, 5.5], some: [1.2, 1.4, 1.6], step: [0, 1, 2],
+  kinds: { much: ['dmgp', 'hit', 'defp', 'life', 'spirit', 'might', 'agility', 'vigour', 'focus', 'spellp', 'cut', 'gold'], most: ['fire', 'cold', 'storm', 'thorns'], step: ['skills', 'regen', 'spkill'] } };
+// Uniques roll these in the better makes as well. Everything else on them is special and stays as it is.
+export const GROWS = ['dmgp', 'hit', 'defp', 'life', 'spirit', 'might', 'agility', 'vigour', 'focus', 'spellp', 'cut', 'fire', 'cold', 'storm', 'thorns', 'pcold', 'pstorm', 'rall', 'rfire', 'rcold', 'rstorm', 'rblight', 'crit', 'aceDmg'];
 // 'weapon' means weapons that strike, 'spell' means staves and wands.
 // [stat, slots, prefix or suffix, tiers as [item level, min, max]]. Names sit in the same order in names.js.
 export const AFFIXES = [
@@ -282,7 +293,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 10, zones: 3, price: 2.5, mate: 1.5 };
-export const COOP = { v: 4, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, guard: 2.5,
+export const COOP = { v: 5, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48 };

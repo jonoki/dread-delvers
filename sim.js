@@ -2,7 +2,7 @@
 // live play, time away and the automated players in tools/. All chance comes from
 // the generators saved in the game, so one seed and one set of choices always
 // gives the same result.
-import { MOVING, ROAM, ROLL, GEAR, CORNER, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
+import { MOVING, ROAM, ROLL, GEAR, CORNER, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { village, standing, SIZE, layout } from './maps.js';
 export { SIZE };
 
@@ -37,7 +37,7 @@ export function newGame(seed, cls = 'reaver') {
     tick: 0, nextId: 1, gold: 0, kills: 0, runs: 0, uniques: {}, champs: 0, bossKills: 0, deaths: 0,
     hero: { cls, lvl: 1, xp: 0, attr: { ...HEROES[cls].attr }, attrPts: 0, skillPts: 1, skills: {}, gear: {}, hp: 1, sp: 1, flasks: HERO.flasks.usual, vials: HERO.vials[cls], refill: { life: 0, spirit: 0 }, wear: 0 },
     rules: [], route: [], restAt: 60, sellBelow: 2,
-    flaskAt: 45, vialAt: 20, vials: HERO.vials[cls], bag: [], filter: { min: 1, below: 0 }, peril: 1, zone: 0, unlocked: 0, policy: 'advance', retryAt: 0, losses: 0,
+    flaskAt: 45, vialAt: 20, vials: HERO.vials[cls], bag: [], filter: { min: 1, below: 0 }, peril: 1, perils: 1, zone: 0, unlocked: 0, policy: 'advance', retryAt: 0, losses: 0,
     manual: false, report: null, cleared: false, lastRun: null,
     freeReset: 0, shards: 0, shardLuck: 0, leaders: {}, lessons: {}, know: {}, book: {}, traits: {}, marks: {}, records: {}, way: {}, merc: null, mercs: {}, met: {}, detour: CHEST.detour,
     goals: {}, elites: {}, wait: {}, stash: newStash(), shop: null, called: false, auto: null,
@@ -102,7 +102,7 @@ export function unpack(text) {
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
   const n = newGame(1, g.hero.cls);
-  const out = attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } }); out.hero.flasks = Math.min(out.hero.flasks, places(out)); out.zone = Math.min(out.zone, out.unlocked); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); return out; // a save from an older build gets the newer fields
+  const out = attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } }); out.hero.flasks = Math.min(out.hero.flasks, places(out)); out.zone = Math.min(out.zone, out.unlocked); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); out.perils = Math.max(g.perils || 1, out.peril, out.bossKills ? 2 : 1); /* perils used to be free to choose */ return out; // a save from an older build gets the newer fields
 }
 const emit = (g, e) => { if (g.ev) g.ev.push(e); };
 
@@ -150,7 +150,7 @@ export function derive(g, gear, only = null) {
 }
 // Rough strength used for the upgrade preview: damage a second and damage survivable.
 export function power(g, gear = g.hero.gear) {
-  const s = derive(g, gear), ml = ZONES[g.zone].lvl;
+  const s = derive(g, gear), ml = zoneLevel(g.zone, g.peril);
   const hit = hitChance(s.rating, g.hero.lvl, monDef(ml), ml);
   const dps = ((s.min + s.max) / 2 * (1 + s.dmgp / 100) + s.fire + s.cold + s.storm) * (1 + s.crit * s.critd / 1e4) * s.aps * hit;
   const cut = 1 - Math.min(.6, s.cut / F.monDamage(ml));
@@ -173,9 +173,9 @@ export function makeItem(g, il, rar, slot, base) {
   if (rar === 3) {
     const can = UNIQUES.filter(u => u[3] <= il + 1 && (!slot || u[1] === slot));
     if (can.length) {
-      const u = pick(r, can), st = {}; let sum = 0, n = 0;
-      for (const k in u[4]) { const [a, b] = u[4][k]; st[k] = int(r, a, b); if (b > a) { sum += (st[k] - a) / (b - a); n++; } }
-      return { id: g.nextId++, slot: u[1], b: u[2], rar, il, name: u[0], st, gr: Math.round(50 + 50 * sum / (n || 1)), hid: true, lore: u[5], u: u[6] };
+      const u = pick(r, can), make = uniqueMake(u, il), range = uniqueStats(u, make), st = {}; let sum = 0, n = 0;
+      for (const k in range) { const [a, b] = range[k]; st[k] = int(r, a, b); if (b > a) { sum += (st[k] - a) / (b - a); n++; } }
+      return { id: g.nextId++, slot: u[1], b: uniqueBase(u, make), rar, il, name: u[0], st, gr: Math.round(50 + 50 * sum / (n || 1)), hid: true, lore: u[5], u: u[6] };
     }
     rar = 2;
   }
@@ -189,8 +189,8 @@ export function makeItem(g, il, rar, slot, base) {
   const count = { p: 0, s: 0 }, cap = rar === 1 ? 1 : 3; let sum = 0;
   while (used.length < want) {
     const can = AFFIXES.filter(a => a[1].includes(tag) && !(a[0] in st) && count[a[2]] < cap && a[4][0][0] <= il); if (!can.length) break;
-    const a = weighted(r, can, a => ODDS.rare[a[0]] || ODDS.usual), open = a[4].filter(t => t[0] <= il), ti = weighted(r, open.map((_, i) => i), i => ODDS.tier ** i), t = open[ti], v = int(r, t[1], t[2]);
-    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); sum += v / open.at(-1)[2];
+    const a = weighted(r, can, a => ODDS.rare[a[0]] || ODDS.usual), open = openTiers(a[4], il), ti = weighted(r, open, i => ODDS.tier ** (i - open[0])), t = a[4][ti], v = int(r, t[1], t[2]);
+    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); sum += v / a[4][open.at(-1)][2];
   }
   const bn = BASES[slot][b][0]; let name = bn;
   if (rar === 1) { const p = used.find(u => u[0][2] === 'p'), s = used.find(u => u[0][2] === 's'); name = `${p ? p[0][3][p[1]] + ' ' : ''}${bn}${s ? ' ' + s[0][3][s[1]] : ''}`; }
@@ -203,14 +203,14 @@ function weighted(r, list, w) { let x = rnd(r) * list.reduce((n, a) => n + w(a),
 export function rolls(it) {
   const list = Object.entries(it.st);
   if (it.rar === 3) {
-    const u = UNIQUES.find(x => x[0] === it.name)[4], n = Object.values(u).filter(([a, b]) => b > a).length || 1;
+    const w = UNIQUES.find(x => x[0] === it.name), u = uniqueStats(w, uniqueMake(w, it.il)), n = Object.values(u).filter(([a, b]) => b > a).length || 1;
     return { base: 50, open: 0, lines: list.map(([k, v]) => { const [lo, hi] = u[k] || [v, v], can = hi > lo ? 50 / n : 0; return { k, v, lo, hi, best: hi, can, adds: can && can * (v - lo) / (hi - lo) }; }) };
   }
   const places = it.rar === 1 ? 2 : 5, can = 100 / places, tag = itemTag(it.slot, it.b);
   const lines = list.map(([k, v]) => {
     const a = AFFIXES.find(x => x[0] === k && x[1].includes(tag)); if (!a) return { k, v, lo: v, hi: v, best: v, tier: 1, of: 1, can: 0, adds: 0 };
-    const open = a[4].filter(t => t[0] <= it.il), i = Math.min(open.length - 1, it.ti?.[k] ?? Math.max(0, open.findLastIndex(t => v >= t[1]))), t = open[i], best = open.at(-1)[2];
-    return { k, v, lo: t[1], hi: t[2], best, tier: open.length - i, of: open.length, title: a[3][i], can, adds: can * Math.min(1, v / best) };
+    const open = openTiers(a[4], it.il), top = open.at(-1), i = Math.min(top, it.ti?.[k] ?? Math.max(0, a[4].findLastIndex((t, j) => j <= top && v >= t[1]))), t = a[4][i], best = a[4][top][2];
+    return { k, v, lo: t[1], hi: t[2], best, tier: top - i + 1, of: Math.max(open.length, top - i + 1), title: a[3][i], can, adds: can * Math.min(1, v / best) };
   });
   return { base: 0, open: it.rar ? places - lines.length : 0, can, lines };
 }
@@ -407,7 +407,7 @@ export const askingPrice = it => price(it) * SHOP.markup;
 // New goods come in on a timer of play, so walking in and out changes nothing.
 export function goods(g) {
   if (g.shop && g.tick < g.shop.until) return g.shop.items;
-  const il = ZONES[g.unlocked].lvl + SHOP.above, loot = g.rng.loot, items = []; g.rng.loot = g.rng.shop;
+  const il = zoneLevel(g.unlocked, g.peril) + SHOP.above, loot = g.rng.loot, items = []; g.rng.loot = g.rng.shop;
   for (let i = 0; i < SHOP.goods; i++) { const it = makeItem(g, il, weighted(g.rng.shop, [0, 1, 2, 3], k => SHOP.rar[k])); it.hid = false; items.push(it); }
   g.rng.loot = loot; g.shop = { until: g.tick + SHOP.every * TPS, items }; emit(g, { k: 'goods' }); return items;
 }
@@ -484,7 +484,11 @@ function besideMates(g) {
   }
   return best;
 }
-export function setPeril(g, n) { if (g.guest) return; g.peril = clamp(n, 1, 8); g.run = null; }
+// The level of ordinary monsters in a zone, and with it of what they drop.
+export const zoneLevel = (z, peril = 1) => ZONES[z].lvl + PERIL.step * (peril - 1), peakPeril = PERIL.most;
+// The highest peril this player may choose: beating the boss at the highest one opens the next.
+export const perilOpen = g => clamp(g.perils || 1, 1, PERIL.most);
+export function setPeril(g, n) { if (g.guest || n > perilOpen(g)) return false; if (n > g.peril && g.policy === 'advance') { g.zone = 0; g.losses = 0; g.retryAt = 0; } /* the higher levels start from the first zone */ g.peril = clamp(n, 1, PERIL.most); g.run = null; return true; }
 // What the player asks for. `go` is a spot to walk to and `target` an enemy to attack. `cast` uses a skill once ('basic' is the plain attack),
 // `hold` keeps using one while a button is down. `aim` is where the pointer is, and `still` (Shift) keeps the hero in place.
 const freshInput = () => ({ vx: 0, vy: 0, go: null, target: 0, cast: null, aim: null, hold: null, still: false, drink: null, dodge: false, portal: false, aid: false });
@@ -618,21 +622,21 @@ function startRun(g) {
   const run = g.run = { z: g.zone, seed, road: made.road || null, gates: made.gates, way: made.way, things: (made.things || []).map(t => ({ ...t, kind: t.k === 'shrine' ? pick(r, Object.keys(SHRINES)) : null, used: false })), grid, rooms, mons: [], ...freshRun(g) };
   arrive(g);
   const camps = [];
-  if (z.boss) spawn(g, 'toll', rooms[1].x + .5, rooms[1].y + .5, z.lvl, 0);
+  if (z.boss) spawn(g, 'toll', rooms[1].x + .5, rooms[1].y + .5, zoneLevel(run.z, g.peril), 0);
   else for (const i of [z.packs - 3, ...Array(z.packs).keys()].filter((v, n, l) => l.indexOf(v) === n)) {
     const lead = i === z.packs - 3, o = lead ? pick(r, made.spots.filter(p => p.k === 'p' && p.room === made.exit).concat(rooms[made.exit]).slice(0, 3)) : roomy(run, r, camps);
-    camps.push(o); const stood = [], put = (kind, n, how) => { for (let j = 0; j < n; j++) { const at = beside(run, r, o, stood); stood.push(at); spawn(g, kind, at.x, at.y, z.lvl, i + 1, how); } };
-    if (lead) { const l = LEADERS[g.zone], mods = rollMods(r, 'leader', z.lvl); put(l.kind, 1, { lead: l, mods }); put(l.with, int(r, ...l.n), { mods, minion: true }); continue; }
+    camps.push(o); const stood = [], put = (kind, n, how) => { for (let j = 0; j < n; j++) { const at = beside(run, r, o, stood); stood.push(at); spawn(g, kind, at.x, at.y, zoneLevel(run.z, g.peril), i + 1, how); } };
+    if (lead) { const l = LEADERS[g.zone], mods = rollMods(r, 'leader', zoneLevel(run.z, g.peril)); put(l.kind, 1, { lead: l, mods }); put(l.with, int(r, ...l.n), { mods, minion: true }); continue; }
     const kind = pick(r, z.mons), [lo, hi] = MONSTERS[kind].pack;
     // Now and then champions lead the pack, and it keeps its usual size.
     const champs = rnd(r) < RANK.champion.chance ? int(r, 1, 2) : 0, n = int(r, lo, hi);
-    const mods = champs ? rollMods(r, 'champion', z.lvl) : [];
+    const mods = champs ? rollMods(r, 'champion', zoneLevel(run.z, g.peril)) : [];
     if (champs) put(kind, champs, { mod: mods[0], mods });
     put(kind, champs ? Math.max(2, n - champs) : n, { mods, minion: champs > 0 });
   }
   run.mons.sort((a, b) => a.grp - b.grp);
   // Now and then a named monster waits at one of the places a piece offers for it.
-  if (!z.boss) { const who = NAMED.filter(n => n.zone === g.zone).find(n => rnd(r) < n.chance), at = made.spots.filter(p => p.k === 'u' && p.room > 1); if (who && at.length) { const o = pick(r, at), mods = rollMods(r, 'unique', z.lvl); for (let j = 0, k = int(r, ...who.n); j <= k; j++) spawn(g, j ? who.with : who.kind, o.x + (j ? rnd(r) * 3 - 1.5 : 0), o.y + (j ? rnd(r) * 3 - 1.5 : 0), z.lvl, 60, j ? { mods, minion: true } : { named: who, mods }); } }
+  if (!z.boss) { const who = NAMED.filter(n => n.zone === g.zone).find(n => rnd(r) < n.chance), at = made.spots.filter(p => p.k === 'u' && p.room > 1); if (who && at.length) { const o = pick(r, at), mods = rollMods(r, 'unique', zoneLevel(run.z, g.peril)); for (let j = 0, k = int(r, ...who.n); j <= k; j++) spawn(g, j ? who.with : who.kind, o.x + (j ? rnd(r) * 3 - 1.5 : 0), o.y + (j ? rnd(r) * 3 - 1.5 : 0), zoneLevel(run.z, g.peril), 60, j ? { mods, minion: true } : { named: who, mods }); } }
   run.left = run.mons.length;
   emit(g, { k: 'zone' });
 }
@@ -656,8 +660,8 @@ const shell = (m, el) => m ? (1 - (m.wet > 0 || m.stun > 0 ? 0 : has(m, 'stone')
 function spawn(g, kind, x, y, lvl, grp, { mod = null, lead = null, named = null, mods = [], minion = false } = {}) {
   const run = g.run, t = MONSTERS[kind], eased = mods.filter(k => traitKnown(g, k, 'ease'));
   if (!open(run, x, y, .3)) { const o = run.rooms.reduce((a, b) => (b.x - x) ** 2 + (b.y - y) ** 2 < (a.x - x) ** 2 + (a.y - y) ** 2 ? b : a); x = o.x + .5; y = o.y + .5; }
-  const p = g.peril - 1, rank = named ? NAMED_RANK : lead ? RANK.leader : mod ? RANK.champion : null, hp = F.monLife(lvl, p) * t.hp * (rank?.life || 1) * (1 + COOP.life * (g.mates?.length || 0)), top = mod || lead || named;
-  const m = { id: g.nextId++, kind, x, y, px: x, py: y, lvl: lvl + (rank?.lvl || 0), hp, max: hp, dmg: F.monDamage(lvl, p) * t.dmg * (rank?.dmg || 1) * (1 + COOP.dmg * (g.mates?.length || 0)), spd: t.spd * (1 + MODS.swift.speed * has({ mods, minion, eased }, 'swift')), eased, r: t.r * (top ? 1.2 : 1), grp, mod, mods, minion, rank: named ? 'unique' : lead ? 'leader' : mod ? 'champion' : t.boss || kind === 'toll' ? 'boss' : null, title: [...mods.map(k => MODS[k].name), (lead || named)?.name || t.name].join(' '), aura: (lead || named)?.aura || null, lead: lead?.id, named: named?.id, power: named?.power, slips: 0, home: { x, y }, back: null, name: (lead || named)?.name || t.name, wake: false, lost: 0, act: null, cd: 0, stun: 0, slow: 0, weak: 0, fx: 0, fy: 1, phase: 0 };
+  const rank = named ? NAMED_RANK : lead ? RANK.leader : mod ? RANK.champion : null, hp = F.monLife(lvl) * t.hp * (rank?.life || 1) * (1 + COOP.life * (g.mates?.length || 0)), top = mod || lead || named;
+  const m = { id: g.nextId++, kind, x, y, px: x, py: y, lvl: lvl + (rank?.lvl || 0), hp, max: hp, dmg: F.monDamage(lvl) * t.dmg * (rank?.dmg || 1) * (1 + COOP.dmg * (g.mates?.length || 0)), spd: t.spd * (1 + MODS.swift.speed * has({ mods, minion, eased }, 'swift')), eased, r: t.r * (top ? 1.2 : 1), grp, mod, mods, minion, rank: named ? 'unique' : lead ? 'leader' : mod ? 'champion' : t.boss || kind === 'toll' ? 'boss' : null, title: [...mods.map(k => MODS[k].name), (lead || named)?.name || t.name].join(' '), aura: (lead || named)?.aura || null, lead: lead?.id, named: named?.id, power: named?.power, slips: 0, home: { x, y }, back: null, name: (lead || named)?.name || t.name, wake: false, lost: 0, act: null, cd: 0, stun: 0, slow: 0, weak: 0, fx: 0, fy: 1, phase: 0 };
   run.mons.push(m); return m;
 }
 // ---------- ailments ----------
@@ -881,7 +885,7 @@ export function pointChange(g, id) {
 }
 // Percent of the damage kept out, by source. For blows: how much of an average blow in this zone defence, block and armour keep out together.
 export function resists(g, gear = g.hero.gear) {
-  const h = g.hero, ml = ZONES[g.zone].lvl, bare = { ...g, hero: { ...h, skills: {} } }, sets = [derive(bare, {}), derive(bare, gear), derive(g, gear)], hit = F.monDamage(ml), out = {};
+  const h = g.hero, ml = zoneLevel(g.zone, g.peril), bare = { ...g, hero: { ...h, skills: {} } }, sets = [derive(bare, {}), derive(bare, gear), derive(g, gear)], hit = F.monDamage(ml), out = {};
   const parts = (f, top) => { const [n, w, a] = sets.map(f); return { natural: n, gear: w - n, skills: a - w, sum: a, all: Math.min(top, a), cap: top }; };
   out.phys = parts(s => 100 * (1 - hitChance(monRating(ml), ml, s.def, h.lvl) * (1 - s.block / 100) * Math.max(.4, 1 - s.cut / hit)), 100);
   for (const e of ['fire', 'cold', 'storm', 'blight']) out[e] = parts(s => s['x' + e], F.resistCap); return out;
@@ -1342,7 +1346,7 @@ function fall(g, src, marked0) {
   if (top && top[0] === 'phys' && marked <= sum * .35) tips.push('Most of the damage was physical. More defence or life would help, and so would ' + (h.cls === 'gale' ? 'Cloudcoat.' : 'Dread Shout.'));
   const tough = [...new Set(run.mons.filter(m => m.hp > 0 && m.wake && immune(m, 'phys')).map(m => MONSTERS[m.kind].name))];
   if (tough.length && h.cls === 'reaver' && !h.skills.brand && !h.skills.stomp) tips.unshift(`${tough[0]}s are immune to physical damage. Learn Ember Brand or Thunder Stomp and give it a rule.`);
-  if (h.lvl < ZONES[run.z].lvl + 1) tips.push(`Enemies here are level ${ZONES[run.z].lvl}. Gain a level or two in an easier zone.`);
+  if (h.lvl < zoneLevel(run.z, g.peril) + 1) tips.push(`Enemies here are level ${zoneLevel(run.z, g.peril)}. Gain a level or two in an easier zone.`);
   g.report = { zone: run.z, src, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => [k, Math.round(100 * n / sum)]), tips: tips.slice(0, 3), boss: boss ? Math.max(1, Math.round(100 * boss.hp / boss.max)) : 0, tick: g.tick, manual: g.manual, rule: ran };
   if (marked0 && !g.manual) { const was = dodgeChance(g, src); learnFrom(g, src, DODGE.fall); g.report.lesson = [src, was, dodgeChance(g, src)]; }
   if (KIND[src]) { page(g, KIND[src]).deaths++; for (const k of run.mons.filter(m => m.name === src && m.hp > 0 && m.mods?.length).sort((a, b) => dist(a, h) - dist(b, h))[0]?.mods || []) (g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }).falls++; } if (boss) study(g, 'toll', LORE.fall);
@@ -1471,7 +1475,7 @@ function visitStep(g) {
   for (const t of run.things) if (!t.used && dist(t, h) < CHEST.reach) {
     t.used = true; const r = g.rng.loot;
     if (t.k === 'shrine') { const d = SHRINES[t.kind]; if (t.kind === 'bell') { const s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; if (run.ally && !run.ally.dead) run.ally.hp = run.ally.max; } else h.bless = { id: t.kind, t: d.sec * TPS }; emit(g, { k: 'shrine', id: t.kind, x: t.x, y: t.y }); continue; }
-    const lvl = ZONES[run.z].lvl + g.peril - 1, better = (1 + stats(g).find / 100) * CHEST.luck; run.log.chests = (run.log.chests || 0) + 1;
+    const lvl = zoneLevel(run.z, g.peril), better = (1 + stats(g).find / 100) * CHEST.luck; run.log.chests = (run.log.chests || 0) + 1;
     for (let i = int(r, ...CHEST.items); i > 0; i--) { const x = rnd(r), rar = x < better * DROPS.unique ? 3 : x < better * (DROPS.unique + DROPS.rare) ? 2 : x < .75 ? 1 : 0; drop(g, { x: t.x + rnd(r) - .5, y: t.y + rnd(r) - .5 }, makeItem(g, lvl, rar)); }
     run.log.gold += coin(g, Math.round(CHEST.gold * (1 + lvl * .5) * (1 + rnd(r)))); if (rnd(r) < CHEST.flask) run.items.push({ x: t.x, y: t.y + .4, flask: 1, t: 0 }); emit(g, { k: 'chest', x: t.x, y: t.y });
   }
@@ -1637,10 +1641,10 @@ export const tells = g => Object.entries(TELLS).map(([id, t]) => ({ id, kind: t.
 // One page of the bestiary. What isn't known yet is null.
 // Life and damage are those of a plain one at the zone's level, before armour and resistance. `record` is the hero's own history with them.
 export function lore(g, kind) {
-  const t = MONSTERS[kind], at = loreSteps(kind), points = g.know[kind] || 0, zones = ZONES.map((z, i) => i).filter(i => ZONES[i].mons.includes(kind)), lvl = ZONES[zones.includes(g.zone) ? g.zone : zones[0] ?? g.zone].lvl, p = g.peril - 1, on = f => points >= at[f];
-  const next = Object.keys(at).find(f => !on(f)), hit = F.monDamage(lvl, p) * t.dmg, book = g.book[kind] || page({ book: {} }, kind);
+  const t = MONSTERS[kind], at = loreSteps(kind), points = g.know[kind] || 0, zones = ZONES.map((z, i) => i).filter(i => ZONES[i].mons.includes(kind)), lvl = zoneLevel(zones.includes(g.zone) ? g.zone : zones[0] ?? g.zone, g.peril), on = f => points >= at[f];
+  const next = Object.keys(at).find(f => !on(f)), hit = F.monDamage(lvl) * t.dmg, book = g.book[kind] || page({ book: {} }, kind);
   return { kind, name: t.name, met: points > 0, points, zones, lvl, next: next ? { fact: next, need: at[next] - points, from: at[next] } : null, mastery: track(points, at), record: { ...book, rules: book.kills - book.hand },
-    life: on('life') ? Math.round(F.monLife(lvl, p) * t.hp) : null, weak: on('weak') ? { weak: t.weak || null, more: Math.round(100 * F.weak - 100), immune: t.im || [] } : null,
+    life: on('life') ? Math.round(F.monLife(lvl) * t.hp) : null, weak: on('weak') ? { weak: t.weak || null, more: Math.round(100 * F.weak - 100), immune: t.im || [] } : null,
     hit: on('hit') ? { el: t.el, low: Math.round(hit * .8), high: Math.round(hit * 1.2) } : null, speed: on('speed') ? { pace: t.spd, faster: t.spd > stats(g).speed, shot: t.shot || null } : null, skills: on('skills') ? { style: styleOf({ kind }), habits: HABITS[kind] } : null,
     tells: Object.entries(TELLS).filter(([, o]) => o.kind === kind).map(([id, o]) => ({ id, text: o.text })) };
 }
@@ -1667,7 +1671,7 @@ function die(g, m) {
   h.sp = Math.min(s.maxSp, h.sp + s.spkill);
   if (rnd(r) < DROPS.flask) { run.items.push({ x: m.x, y: m.y, flask: 1, t: 0 }); emit(g, { k: 'flaskdrop' }); }
   emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id });
-  gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl, p) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100))));
+  gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100))));
   if (rnd(r) < DROPS.coin || isBoss) run.log.gold += coin(g, Math.round(int(r, 1, 4) * (1 + m.lvl * .5) * (isBoss ? 25 : 1) * (1 + s.gold / 100)));
   const D = DROPS, better = 1 + (s.find + (lit(g, 'keen') ? LIGHTS.keen : 0) + blessed(g, 'magpie')) / 100, luck = isBoss ? D.boss.luck : m.named ? NAMED_RANK.luck : m.aura ? D.leader.luck : m.mod ? D.champion.luck : 1;
   const n = isBoss ? D.boss.items : m.named ? NAMED_RANK.items : m.aura ? D.leader.items : rnd(r) < (m.mod ? D.champion.chance : D.chance * (1 + D.perPeril * p)) ? 1 : 0;
@@ -1676,12 +1680,12 @@ function die(g, m) {
     let rar = x < uniq * luck ? 3 : x < uniq + better * D.rare ? 2 : x < uniq + better * D.rare + D.magic ? 1 : 0;
     if ((m.mod || m.aura) && rar < 1) rar = 1; if (isBoss && rar < 2) rar = i < 2 ? 2 : 1;
     const loves = m.named && rnd(r) < .7 ? pick(r, NAMED.find(n => n.id === m.named).loves) : undefined;
-    drop(g, m, makeItem(g, m.lvl + p, rar, loves)); // Peril raises item level, which opens better tiers
+    drop(g, m, makeItem(g, m.lvl, rar, loves));
   }
   if (isBoss) shard(g, m, D.shard.boss, D.shard.bossWorth);
   // The opening always brings a first rare find.
   if (g.kills === D.firstRareAt) drop(g, m, makeItem(g, Math.max(2, m.lvl), 2, 'weapon'));
-  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (!g.bossKills) quest(g, QUEST.boss, m.name); g.bossKills++; g.cleared = true; run.marks = []; emit(g, { k: 'victory', manual: g.manual }); }
+  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (!g.bossKills) quest(g, QUEST.boss, m.name); g.bossKills++; g.cleared = true; run.marks = []; const opens = !g.guest && g.peril === perilOpen(g) && g.peril < PERIL.most ? g.perils = g.peril + 1 : 0; emit(g, { k: 'victory', manual: g.manual, opens }); }
 }
 // Shards pay for taking points back. Bad luck cannot last: the count makes sure one falls in the end.
 function shard(g, m, chance, worth) { g.shardLuck += worth; if (rnd(g.rng.loot) < chance || g.shardLuck >= DROPS.shard.sure) { g.shardLuck = 0; g.shards++; emit(g, { k: 'shard', x: m.x, y: m.y }); } }

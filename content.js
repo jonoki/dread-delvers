@@ -1,7 +1,7 @@
 // Joins the numbers and the names into the tables that the rest of the game reads.
 import * as N from './numbers.js';
 import * as T from './names.js';
-export { MOVING, ROAM, ROLL, GEAR, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
+export { MOVING, ROAM, ROLL, GEAR, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
 export { STATES as STATE_TEXT, HABITS, ROLLS, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v, k)]));
 export const SKILLS = map(N.SKILLS, (s, k) => ({ ...s, req: s.at[0], needs: s.needs || [], syn: s.syn || [], name: T.SKILLS[k][0], text: l => T.SKILLS[k][1](s.v(l)), say: T.SKILLS[k][1] }));
@@ -17,11 +17,27 @@ export const OPTIMIZE_NAMES = T.OPTIMIZE;
 export const LAST = ZONES.length - 1; // the boss
 // One leader per zone, in the order of the zones.
 export const LEADERS = ZONES.filter(z => z.lead).map(z => ({ ...N.LEADERS.find(l => l.id === z.lead), name: T.LEADERS[z.lead] }));
-export const BASES = map(N.BASES, (rows, slot) => rows.map((b, i) => [T.BASES[slot][i], ...b])); // [name, level, ...]
+export const BASES = map(N.BASES, (rows, slot) => { // [name, level, ...]
+  const all = rows.map((b, i) => [T.BASES[slot][i], ...b]), M = N.MAKES; if (!rows.some(b => b[1])) return all; // rings, amulets and charms have no makes
+  for (let k = 1; k <= M.count; k++) rows.forEach((b, i) => {
+    const l = b[0] + M.up * k, x = slot === 'weapon' ? M.weapon(l) / M.weapon(b[0]) : M.armour(l) / M.armour(b[0]), up = n => Math.round(n * x);
+    all.push([`${T.MAKES[k - 1]} ${T.BASES[slot][i]}`, l, ...(slot === 'weapon' ? [up(b[1]), up(b[2]), b[3], b[4], ...(b[5] ? [Math.round(b[5] * (1 + .45 * k))] : [])] : [up(b[1]), ...(b[2] ? [b[2] + M.block * k] : [])])]);
+  });
+  return all;
+});
 // What the player may know about an item before it is revealed: its rarity and its kind, such as "Unidentified rare two-handed staff".
-export const kindOf = it => (it.slot === 'weapon' ? T.WEAPONS[N.BASES.weapon[it.b][4]][0] : T.SLOTS[it.slot]).toLowerCase();
+export const kindOf = it => (it.slot === 'weapon' ? T.WEAPONS[BASES.weapon[it.b][5]][0] : T.SLOTS[it.slot]).toLowerCase();
 export const unnamed = it => `Unidentified ${T.RARITY[it.rar].toLowerCase()} ${kindOf(it)}`;
-export const AFFIXES = N.AFFIXES.map(([stat, slots, side, tiers], i) => [stat, slots, side, T.AFFIXES[i][1], tiers]);
+const H = N.HIGHER, sort = k => Object.keys(H.kinds).find(s => H.kinds[s].includes(k)) || 'some';
+const higher = (stat, tiers) => { const out = [...tiers], [, , top] = tiers.at(-1); H.at.forEach((l, i) => { const lo = out.at(-1)[2] + 1, x = H[sort(stat)][i]; if (sort(stat) !== 'step') out.push([l, lo, Math.max(lo, Math.round(top * x))]); else if (x) out.push([l, top + x, top + x]); }); return out; };
+const titles = (names, side, n) => [...names, ...T.HIGHER.slice(-n)].map((h, i) => i < names.length ? h : side === 'p' ? `${h} ${names.at(-1)}` : names.at(-1).replace(/^of (the )?/, `of the ${h} `));
+export const AFFIXES = N.AFFIXES.map(([stat, slots, side, tiers], i) => { const all = higher(stat, tiers), names = T.AFFIXES[i][1].slice(0, tiers.length); return [stat, slots, side, titles(names, side, all.length - tiers.length), all]; });
+// The tiers an item of this level can roll: only the latest few, so better places bring better finds.
+export const openTiers = (tiers, il) => tiers.map((t, i) => i).filter(i => tiers[i][0] <= il).slice(-H.recent);
+// The better makes of a unique: the row of its base, and the range of each stat.
+export const uniqueMake = (u, il) => Math.max(0, Math.min(N.MAKES.count, Math.floor((il + 1 - u[3]) / N.MAKES.up)));
+export const uniqueBase = (u, k) => { const n = N.BASES[u[1]].length; return u[2] + (BASES[u[1]].length > n ? n * k : 0); };
+export const uniqueStats = (u, k) => map(u[4], ([lo, hi], s) => { const x = k && N.GROWS.includes(s) ? H[sort(s) === 'step' ? 'some' : sort(s)][k - 1] : 1; return [Math.round(lo * x), Math.round(hi * x)]; });
 export const UNIQUES = N.UNIQUES.map(([id, ...u]) => [T.UNIQUES[id][0], ...u, T.UNIQUES[id][1], id]);
 
 export const NAMED = N.NAMED.map(m => ({ ...m, zone: ZONES.findIndex(z => z.theme === m.zone), name: T.NAMED[m.id][0], tale: T.NAMED[m.id][1] })).filter(m => m.zone >= 0);

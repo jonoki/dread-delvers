@@ -176,6 +176,9 @@ export const BASES = {
   amulet: ['Amulet'],
   charm: ['Bone Charm'],
 };
+// The three better makes of every base, and the three higher tiers of every modifier.
+export const MAKES = ['Tempered', 'Dread', 'Sovereign'];
+export const HIGHER = ['Elder', 'Fabled', 'Undying'];
 // In the same order as the tiers in numbers.js.
 export const AFFIXES = [
   ['dmgp', ['Hacking', 'Butchering', 'Pitiless', 'Red-Handed']],
@@ -187,7 +190,7 @@ export const AFFIXES = [
   ['defp', ['Stout', 'Thick-Walled', 'Unyielding', 'Keep-Built']],
   ['rall', ['Warded', 'Hallowed', 'Twice-Blessed']],
   ['spirit', ['Quiet', 'Deep']],
-  ['find', ['Magpie\'s', 'Fated']],
+  ['find', ['Magpie\'s', 'Jackdaw\'s', 'Fated']],
   ['ias', ['of Quick Hands', 'of the Frenzy']],
   ['leech', ['of the Tick', 'of the Red Cup']],
   ['crit', ['of the Needle', 'of Ruin']],
@@ -200,7 +203,7 @@ export const AFFIXES = [
   ['move', ['of Pace', 'of the Hare']],
   ['life', ['of the Ox', 'of the Bear']],
   ['rall', ['Warded', 'Hallowed']],
-  ['find', ['Magpie\'s', 'Fated']],
+  ['find', ['Magpie\'s', 'Jackdaw\'s', 'Fated']],
   ['dmgp', ['Hacking', 'Butchering']],
   ['might', ['of the Smith', 'of the Ogre']],
   ['agility', ['of the Dancer', 'of the Cat']],
