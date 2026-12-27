@@ -844,17 +844,6 @@ export function skillParts(g, id, m = null, gear = g.hero.gear) {
   const all = steps[5][1]; if (!all) return null; const split = w => { const o = { all: all[w] }; let was = 0; for (const [k, n] of steps) { o[k] = n[w] - was; was = n[w]; } return o; };
   return { hit: split('hit'), dps: split('dps'), own, plus: own ? derive(g, gear).skills : 0 };
 }
-// Why a skill gets better or worse with other gear. `rows` are pairs of [now, after]: hit = damage of one use, critical hits averaged in, `cast` = seconds for one use, `wait` = seconds before it can be used again, `land` = percent that hits.
-// `causes` are the item properties behind it, strongest first, each with what it alone would change in damage a second, in percent. They don't quite add up, since they multiply each other. 'base' is the weapon itself.
-export function skillWhy(g, id, gear, m = null) {
-  const now = g.hero.gear, held = l => Object.fromEntries(Object.entries(l).filter(([k, it]) => it && !(k === 'offhand' && twoHanded(l.weapon)))), a = held(now), b = held(gear), r = n => Math.round(n * 100) / 100;
-  const look = l => { const q = { ...g, ev: null, hero: { ...g.hero, gear: l } }; q.d = derive(q, l); const d = skillDamage(q, id, m); if (!d) return null; return { hit: r(d.hit), cast: r(duration(q, id) / TPS), wait: id === 'basic' ? 0 : r(cooldown(q, id) / TPS), land: r(d.land * 100), crit: r(Math.min(100, q.d.crit)), critd: r(q.d.critd), cost: id === 'basic' ? 0 : cost(q, id), dps: r(d.dps) }; };
-  const from = look(a), to = look(b); if (!from || !to) return null;
-  const sum = l => { const o = {}; for (const k in l) for (const x in l[k].st) o[x] = (o[x] || 0) + l[k].st[x]; return o; }, was = sum(a), is = sum(b), change = l => Math.round(1000 * (look(l).dps / Math.max(.01, from.dps) - 1)) / 10, causes = [];
-  for (const x of new Set([...Object.keys(was), ...Object.keys(is)])) { const by = (is[x] || 0) - (was[x] || 0), n = by && change({ ...a, extra: { slot: 'charm', b: 0, st: { [x]: by } } }); if (n) causes.push({ stat: x, from: was[x] || 0, to: is[x] || 0, change: n }); }
-  if (a.weapon?.b !== b.weapon?.b) { const n = change({ ...a, weapon: b.weapon && { ...b.weapon, st: a.weapon?.st || {} } }); if (n) causes.push({ stat: 'base', from: a.weapon?.b ?? null, to: b.weapon?.b ?? null, change: n }); }
-  return { id, change: Math.round(1000 * (to.dps / Math.max(.01, from.dps) - 1)) / 10, rows: Object.fromEntries(Object.keys(from).map(k => [k, [from[k], to[k]]])), causes: causes.sort((x, y) => Math.abs(y.change) - Math.abs(x.change)) };
-}
 // What one more point in a skill changes, for the skill and for every other one that gains from it. Worked out on a copy of the hero.
 // [{ id, known, cost, hit, dps, cast, other: [{ what, now, after }] }], each pair being [now, after]. Something not learned yet has null as `now`, and a gaining skill that isn't known is shown at level 1.
 export function pointChange(g, id) {

@@ -468,3 +468,5 @@ button.who1{width:100%;background:none;border:0;padding:0;color:inherit;font:inh
 @media(max-width:759px){#ready{gap:4px}.spell1{width:38px}.spell1 .pic{width:32px;height:32px}}
 @media(max-width:759px){#mates{padding-right:46px}}
 @media(max-width:759px){#merc:is(:empty,[hidden])+#mates{margin-top:32px}}
+.because{display:block;font-weight:400;font-size:15px;color:var(--soft)}
+.causes{list-style:none;margin:0 0 8px;padding:0}.causes li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:2px solid #433541}.causes li b{text-align:right;min-width:52px}.causes .sum{border:0;font-weight:700}.why{margin-top:12px}.why h4{margin:8px 0 3px}

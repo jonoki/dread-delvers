@@ -77,6 +77,23 @@ export function about(g, it, slot = S.bestSlot(g, it)) {
   return { it, slot, gear, after, change: pct, better: () => { if (blocked(g, it)) return false; const d = pct('dps', 'basic'), t = pct('tough'); return d + t > .5 && Math.min(d, t) > -8; } };
 }
 
+// Why a skill does more or less with other gear. The hero's numbers are swapped one group at a time, so the parts add up to the whole change.
+// { now, then: { cast, every, crit, critd, land, dps }, parts: [{ k, a, b, d }], idle: [stats on the changed items that this skill does not use] }
+const CAUSES = [['skills'], ['weapon', 'min', 'max'], ['dmgp'], ['spellp'], ['pcold'], ['pstorm'], ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating'], ['ias', 'aps'], ['cast']];
+const POWERS = ['dmgp', 'spellp', 'pcold', 'pstorm', 'fire', 'cold', 'storm', 'crit', 'critd', 'hit', 'ias', 'cast', 'might', 'agility', 'focus'];
+export function why(g, gear, id) {
+  const base = measured(g, gear), a = { ...S.stats(measured(g, g.hero.gear)) }, b = { ...S.stats(base) }, at = d => S.skillDamage({ ...base, d: { ...d } }, id);
+  const face = d => { const q = { ...base, d: { ...d } }, x = S.skillDamage(q, id), f = SKILLS[id] ? S.skillFacts(q, id) : { cast: Math.max(5, Math.round(20 / d.aps)) / 20, cooldown: 0 }, every = Math.max(f.cast, f.cooldown); return { cast: x.dps * every, every, crit: Math.min(100, d.crit), critd: 100 + d.critd, land: 100 * x.land, dps: x.dps }; };
+  if (!at(a)) return null; const now = face(a), then = face(b), mix = { ...a }, parts = []; let was = now.dps;
+  const add = (k, x, y) => { const n = at(mix).dps; if (Math.abs(n - was) > .005) parts.push({ k, a: x, b: y, d: n - was }); was = n; };
+  for (const [k, ...l] of CAUSES) { for (const f of l.length ? l : [k]) mix[f] = b[f]; const f = l[0] || k; add(k, k === 'weapon' ? (a.min + a.max) / 2 : a[f], k === 'weapon' ? (b.min + b.max) / 2 : b[f]); }
+  Object.assign(mix, b); add('other');
+  const changed = Object.keys(gear).concat(Object.keys(g.hero.gear)).filter((k, i, l) => l.indexOf(k) === i && gear[k] !== g.hero.gear[k]), its = changed.flatMap(k => [gear[k], g.hero.gear[k]]).filter(i => i && !i.hid);
+  // An attribute works through the numbers above, so only its own kind of hero can be told that it does nothing.
+  const used = k => { const d = { ...b }, f = k === 'hit' ? 'rating' : k === 'ias' ? 'aps' : k; if (!(f in d)) return true; d[f] = d[f] * 2 + 50; return Math.abs(at(d).dps - then.dps) > .005; };
+  return { now, then, parts: parts.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)), idle: POWERS.slice(0, 12).filter(k => its.some(i => i.st[k]) && !used(k)), spell: !!SKILLS[id]?.v(1).hit };
+}
+
 // ---------- gear sets chosen by rule ----------
 // Climbs from several starting sets: first meet every minimum, then raise the wanted number.
 // With `hold`, locked pieces stay where they are.
