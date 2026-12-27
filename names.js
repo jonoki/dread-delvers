@@ -2,10 +2,10 @@
 export const TITLE = 'Dread Delvers';
 export const ELEMENTS = { phys: 'Physical', fire: 'Fire', cold: 'Cold', storm: 'Storm', blight: 'Blight' };
 export const ATTRS = {
-  might: ['Might', 'More weapon damage'],
-  agility: ['Agility', 'More chance to hit, dodge and crit'],
-  vigour: ['Vigour', 'More life'],
-  focus: ['Focus', 'More spirit, faster spirit recovery and stronger spells'],
+  might: ['Might', 'Cripples enemies with weapon hits, and strengthens axes and greatswords'],
+  agility: ['Agility', 'Dodges attacks, adds defence and strengthens thrusting swords'],
+  vigour: ['Vigour', 'More life and recovery, and shorter, weaker statuses'],
+  focus: ['Focus', 'More spirit, faster spirit recovery and critical hits with spells'],
 };
 export const TREES = {
   reaver: { Fury: 'Blades and brute force', Voice: 'Shouts that shape the fight', Grit: 'Staying alive and closing in' },
@@ -60,6 +60,7 @@ export const STATES = {
   fire: ['Aflame', 'Burns fast and jumps to whoever stands close.', 'Dodge roll or get soaked to put it out.'],
   blight: ['Poisoned', 'Each dose adds damage, and all healing is halved.', 'Drink a life flask to clear it.'],
   cold: ['Chilled', 'Moves and strikes slower. A soaked enemy freezes solid.', 'Fire thaws it.'],
+  cripple: ['Crippled', 'Walks at half speed, attacks a third slower and winds up a third longer.'],
   bleed: ['Bleeding', 'Loses life twice a second. Every new wound adds to it.'],
 };
 export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first' };
@@ -80,7 +81,7 @@ export const HEROES = {
   reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% defence.` },
   gale: { name: 'Galewright', role: 'Weather caster. Weak, busy spells soak and spark the ground until the storm front is ready.', trait: t => `Spells do ${t.calm.dmg}% more damage while no enemy is within ${t.calm.reach} paces.` },
 };
-export const WEAPONS = { axe: ['Greataxe', '+10% damage'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', 'Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
+export const WEAPONS = { axe: ['Greataxe', '+10% damage'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', '+10% damage. Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
 
 const hits = v => `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`;
 // v holds the numbers of the skill at the level shown.
@@ -142,12 +143,13 @@ export const LEVELS = {
 export const TELLS = {
   'husk-claw': 'claw', 'gnaw-bite': 'bite', 'cinder-fire': 'hit you with fire', 'thorn-arrow': 'hit you with an arrow', 'brute-slam': 'slam the ground', 'witch-pool': 'drop a pool of blight', 'wisp-spark': 'hit you with a spark',
   'drowned-claw': 'claw', 'ember-bite': 'bite', 'ember-burst': 'burst into flames', 'toll-slam': 'slam the ground', 'toll-charge': 'charge', 'toll-ring': 'send out a ringing wave', 'toll-bells': 'drop a bell',
+  'husk-smash': 'smash down with both fists', 'gnaw-pounce': 'pounce', 'cinder-fall': 'call down fire', 'thorn-rain': 'rain arrows', 'wisp-clap': 'call down lightning', 'drowned-grip': 'strike with a wave of cold', 'ember-pounce': 'pounce in flames', 'brute-cuff': 'strike with a fist', 'witch-hex': 'hit you with a hex',
 };
 // What each kind can do, shown once enough of them have fallen.
 export const HABITS = {
-  husk: ['Walks up and claws'], gnaw: ['Runs in and bites', 'Comes in large packs'], cinder: ['Throws fire from a distance', 'Its hits can set you aflame'], thorn: ['Shoots fast arrows from a distance'],
-  brute: ['Marks the ground, then slams it'], witch: ['Leaves pools of blight on the ground', 'Its hits can poison you'], wisp: ['Throws sparks from a distance', 'Blades and arrows barely touch it'],
-  drowned: ['Walks up and claws', 'Its hits chill you'], ember: ['Runs in and bites', 'Bursts into flames when it dies'], toll: ['Marks the ground, then slams it', 'Charges across the room', 'Sends out ringing waves', 'Calls down bells'],
+  husk: ['Walks up and claws', 'Winds up a heavy smash'], gnaw: ['Runs in and bites', 'Pounces where you stand', 'Comes in large packs'], cinder: ['Throws fire from a distance', 'Calls down fire where you stand', 'Its hits can set you aflame'], thorn: ['Shoots fast arrows from a distance', 'Rains arrows on where you stand'],
+  brute: ['Strikes with its fists', 'Marks the ground, then slams it'], witch: ['Throws hexes from a distance', 'Leaves pools of blight on the ground', 'Its hits can poison you'], wisp: ['Throws sparks from a distance', 'Calls down lightning where you stand', 'Blades and arrows barely touch it'],
+  drowned: ['Walks up and claws', 'Winds up a heavy blow', 'Its hits chill you'], ember: ['Runs in and bites', 'Pounces where you stand', 'Bursts into flames when it dies'], toll: ['Marks the ground, then slams it', 'Charges across the room', 'Sends out ringing waves', 'Calls down bells'],
 };
 export const LEADERS = {
   'maud-kindle': 'Maud Kindle',
@@ -176,6 +178,10 @@ export const BASES = {
   amulet: ['Amulet'],
   charm: ['Bone Charm'],
 };
+// What attributes give, by name.
+export const GIVES = { cripple: 'Chance to cripple', dodge: 'Dodge chance', defence: 'Defence', life: 'Life', regen: 'Life back a second', ailment: 'Shorter and weaker statuses', spirit: 'Spirit', spellpower: 'Spell damage', spellcrit: 'Spell critical chance', spellcritd: 'Spell critical damage' };
+// The kinds of staves, by the damage they strengthen.
+export const STAVES = { fire: 'Ashen', cold: 'Rimed', storm: 'Electrified', blight: 'Blighted' };
 export const SWORDS = ['Drain Spike', 'Duelling Needle', 'Vestry Estoc', 'Gravewire Rapier', 'Fencepost Blade', 'Barge Greatsword', 'Lychgate Greatsword', 'Mourner\'s Greatsword'];
 // What some axes were called when there were blades, mauls and polearms. Saved items still carry the old names.
 export const RENAMED = {'Ditch Spade': 'Ditch Axe', 'Reaping Hook': 'Reaping Axe', 'Gravedigger Maul': 'Gravedigger Axe', 'Hooked Falchion': 'Hooked Axe', 'Bell Hammer': 'Bell-Cutter Axe', 'Boar Spear': 'Boar Axe', 'Ferry Hook': 'Ferry Axe', 'Salt Cutlass': 'Salt Axe', 'Watch Halberd': 'Watch Axe', 'Quarry Maul': 'Quarry Axe', 'Grave Saw': 'Ossuary Axe', 'Anchor Maul': 'Anchor Axe', 'Gate Pike': 'Gate Axe'};
@@ -238,6 +244,9 @@ export const AFFIXES = [
   ['big', ['Ox-Felling', 'Giant-Felling']],
   ['stunp', ['of the Anvil', 'of the Quarry']],
   ['holes', ['of the Setting', 'of the Jeweller']],
+  ['dodge', ['of the Swallow', 'of the Weasel']],
+  ['cripple', ['Hobbling', 'Hamstringing']],
+  ['pblight', ['Mouldy', 'Festering', 'Plague-Fed']],
 ];
 export const UNIQUES = {
   tollbreaker: ['Tollbreaker', 'It cracked the first bell. The second is waiting.'],
@@ -315,7 +324,7 @@ export const STATS = {
   slamRes: v => `${v}% less damage from marked ground attacks`,
   block: v => `+${v}% chance to block`, cut: v => `Physical hits taken are reduced by ${v}`, thorns: v => `Attackers take ${v} damage`, stunp: v => `${v}% chance to stun with a hit`,
   big: v => `+${v}% damage to champions, leaders and bosses`, spkill: v => `+${v} spirit for each kill`, learn: v => `+${v}% experience`,
-  spellp: v => `+${v}% spell damage`, cast: v => `+${v}% casting speed`, pstorm: v => `+${v}% storm spell damage`, pcold: v => `+${v}% cold spell damage`, spregen: v => `${v}% faster spirit recovery`,
+  spellp: v => `+${v}% spell damage`, cast: v => `+${v}% casting speed`, pstorm: v => `+${v}% storm damage`, pcold: v => `+${v}% cold damage`, pfire: v => `+${v}% fire damage`, pblight: v => `+${v}% blight damage`, dodge: v => `+${v}% dodge chance`, cripple: v => `+${v}% chance to cripple`, spregen: v => `${v}% faster spirit recovery`,
   hailLong: v => `Hailfield lasts ${v}% longer`, kites: v => `Storm Kite flies with ${v} more`, frontCd: v => `Storm Front is ready ${v}% sooner`,
   spinLong: v => `Reaping Spin lasts ${v}% longer`,
 };

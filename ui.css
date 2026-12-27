@@ -2,7 +2,7 @@
 :root{color-scheme:dark;
   --ink:#1d1720;--deep:#150f18;--raise:#2e2431;--line:#54434f;--bronze:#a98a63;
   --bone:#efe6d6;--soft:#c2b3ae;--go:#74d3b8;--goink:#0f2a24;--life:#dc4f48;--spirit:#4f97f0;--bad:#ff9c8c;
-  --r0:#d8d3c5;--r1:#86b6ff;--r2:#ffd75e;--r3:#ff8f5a;
+  --r0:#d8d3c5;--r1:#86b6ff;--r2:#ffd75e;--r3:#ff8f5a;--rw:#ff45c0;
   --rail:84px;--sheet:470px;--title:"Grenze Gotisch","Alegreya Sans",serif;
   /* a cast plaque: scooped corners and one thin bright edge */
   --plaque:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M9 1H39A8 8 0 0 0 47 9V39A8 8 0 0 0 39 47H9A8 8 0 0 0 1 39V9A8 8 0 0 0 9 1Z' fill='%231d1720' fill-opacity='.96' stroke='%2378614f' stroke-width='1.5'/%3E%3C/svg%3E");
@@ -36,12 +36,12 @@ button:disabled{cursor:default;opacity:.45}
 button.niche:hover:not(:disabled){filter:brightness(1.18)}
 .niche svg.i{width:58%;height:auto;aspect-ratio:1;margin-top:8%}
 .niche.empty{color:#7c6a72;--c:#54434f;box-shadow:none}
-.niche.r0{--c:#9b9282;color:var(--r0)}.niche.r1{--c:var(--r1);color:var(--r1)}.niche.r2{--c:var(--r2);color:var(--r2)}.niche.r3{--c:var(--r3);color:var(--r3)}
+.niche.r0{--c:#9b9282;color:var(--r0)}.niche.r1{--c:var(--r1);color:var(--r1)}.niche.r2{--c:var(--r2);color:var(--r2)}.niche.r3{--c:var(--r3);color:var(--r3)}.niche.rw{--c:var(--rw);color:var(--rw)}
 .niche.on{outline:3px solid var(--go);outline-offset:2px}
 .pips{position:absolute;bottom:4px;left:0;right:0;display:flex;justify-content:center;gap:3px}.pips i{width:4px;height:4px;background:currentColor;transform:rotate(45deg)}
 .niche .better{position:absolute;right:3px;bottom:3px;width:17px;height:17px;border-radius:50%;background:var(--go);display:grid;place-items:center}.better::after{content:"";border:5px solid transparent;border-bottom:7px solid var(--goink);border-top:0}
 .niche .mark{font:600 30px/1 var(--title);margin-top:6%}
-.r0{color:var(--r0)}.r1{color:var(--r1)}.r2{color:var(--r2)}.r3{color:var(--r3)}
+.r0{color:var(--r0)}.r1{color:var(--r1)}.r2{color:var(--r2)}.r3{color:var(--r3)}.rw{color:var(--rw)}
 
 /* the fight */
 #field{position:fixed;inset:0 var(--rail) 0 0}
@@ -521,3 +521,8 @@ div.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}
 .ink .niche .pic,.ink .sm,.ink .face i,.ink .pic{image-rendering:auto}
 .ba.armsba{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr);gap:5px 10px}.why .ba.armsba>span:not(:nth-child(3n+1)){white-space:normal}
 .found img.stone{width:34px;margin:0;flex:none}
+.row.attr{align-items:start}.row.attr>div{flex:1;min-width:0}.gives2,.foes2,.blows{list-style:none;margin:6px 0 0;padding:0}.gives2 li,.foes2 li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;padding:5px 0;border-top:1px solid #433541;line-height:1.2}.gives2 small,.foes2 small,.gives2 .reach{grid-column:1/-1}.reach{height:6px;background:#150f18;margin:3px 0}.reach u{display:block;height:100%;background:var(--go)}
+.blows li{display:flex;gap:10px;padding:7px 0;border-top:1px solid #433541;line-height:1.25}.blows svg{flex:none;width:24px;height:24px;color:var(--bronze)}.blows strong,.facts li strong{display:block}
+.grades{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.grades button,.gr0{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:3px 10px;border:2px solid #584a5e;background:#150f18;color:var(--bone);font:inherit;font-size:15px}.grades button{cursor:pointer}.grades b{font:400 24px/1 var(--title)}.grS{color:#ffcf4a}.grA{color:#ff9a4d}.grB{color:#cdb8ff}.grC{color:#9fdcf2}.grD,.grE{color:#b9aeb4}.grades.big{margin:14px 0 4px}
+.foe1{display:flex;gap:10px;align-items:center;padding:5px 0;border-top:1px solid #433541}.foe1 p{margin:0;line-height:1.25}.zl{width:100%}.zl td,.zl th{vertical-align:middle}.zl td,.zl thead th{text-align:right}.zl th:first-child{text-align:left}.zl .now{background:#3a2c40}.entry h4+p{margin-top:4px}.entry .link,.beast p .link{min-height:32px;padding:2px 0;text-align:left}
+.sub.rw{color:var(--rw)}

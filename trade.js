@@ -1,6 +1,6 @@
 // Trading and sharing between players in a room. No screen code and no network code.
 import * as S from './sim.js';
-import { openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, OPTIMIZE_NAMES, COOP } from './content.js';
+import { STAVES, staffEl, staffRange, baseName, openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, OPTIMIZE_NAMES, COOP } from './content.js';
 import { OPTIMIZE } from './numbers.js';
 import { checkSockets } from './sockets.js';
 
@@ -11,13 +11,14 @@ export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007
 
 // ---------- items from another player ----------
 // What is sent of an item. The mark stays with it for good, so the same item can never be in one save twice.
-export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, rar, il, name, st, ti, u, hid, mark, holes, set, word, wordSt } = it; return { ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
+export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, rar, il, name, st, ti, u, hid, mark, holes, set, word, wordSt, own: extra } = it; return { ...(extra ? { own: { ...extra } } : {}), ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
 // Builds the item again from what arrived, and only if this game could have made it. Anything else gives null.
 export function sound(o) {
   try {
     if (!o || typeof o !== 'object' || !own(BASES, o.slot) || !whole(o.b, 0, BASES[o.slot].length - 1) || !whole(o.rar, 0, 3) || !whole(o.il, 1, TOP) || !o.st || typeof o.st !== 'object') return null;
     const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1 };
     if (!MARK.test(o.mark)) return null; out.mark = o.mark;
+    if (o.slot === 'weapon' && base[5] === 'staff') { const el = staffEl(o), [lo, hi] = staffRange(o.il); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null) return null;
     if (o.rar === 3) {
       const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length !== Object.keys(u[4]).length) return null;
       let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
@@ -31,7 +32,7 @@ export function sound(o) {
       const a = affixOf(o, k, tag), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !openTiers(a[4], o.il).includes(t) || !whole(o.st[k], a[4][t][1], a[4][t][2]) || ++count[a[2]] > cap) return null;
       out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; if (a[5]) { if (!whole(o.st.slow, ...a[5][t])) return null; out.st.slow = o.st.slow; ti.slow = k; } sum += worthOf(a, t, o.st[k], a[4][openTiers(a[4], o.il).at(-1)][2], o.st.slow);
     }
-    if (o.rar === 1) out.name = `${named.p ? named.p + ' ' : ''}${base[0]}${named.s ? ' ' + named.s : ''}`;
+    if (o.rar === 1) out.name = `${named.p ? named.p + ' ' : ''}${baseName(out)}${named.s ? ' ' + named.s : ''}`;
     if (o.rar === 2) { const list = RARE_A.flatMap(a => RARE_B[o.slot].map(b => `${a} ${b}`)); out.name = list.includes(o.name) ? o.name : list[0]; }
     if (!checkSockets(o, out)) return null;
     return { gr: places ? Math.round(100 * sum / places) : 0, ...out, ti };

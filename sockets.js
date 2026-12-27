@@ -25,8 +25,8 @@ export const stoneText = () => ''; // every effect has its own line in STATS
 
 // All an item gives: its own modifiers, what sits in its sockets, and its rune word.
 export function given(it) {
-  if (!it.set?.length && !it.wordSt) return it.st; const st = { ...it.st }, add = o => { for (const k in o) st[k] = (st[k] || 0) + o[k]; };
-  for (const id of it.set || []) add(stoneGives(id, placeOf(it))); if (it.wordSt) add(it.wordSt); return st;
+  if (!it.set?.length && !it.wordSt && !it.own) return it.st; const st = { ...it.st }, add = o => { for (const k in o) st[k] = (st[k] || 0) + o[k]; };
+  if (it.own) add(it.own); for (const id of it.set || []) add(stoneGives(id, placeOf(it))); if (it.wordSt) add(it.wordSt); return st;
 }
 
 export const maxHoles = it => it.slot === 'weapon' ? R.most[BASES.weapon[it.b][5]] || 0 : R.most[it.slot] || 0;

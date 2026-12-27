@@ -1,8 +1,8 @@
 // Joins the numbers and the names into the tables that the rest of the game reads.
 import * as N from './numbers.js';
 import * as T from './names.js';
-export { SOCKETS, MOVING, ROAM, ROLL, GEAR, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
-export { STATES as STATE_TEXT, HABITS, ROLLS, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
+export { SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, STAFF, CRIPPLE, STRONG, SOCKETS, MOVING, ROAM, ROLL, GEAR, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
+export { GIVES, STAVES as STAFF_NAMES, STATES as STATE_TEXT, HABITS, ROLLS, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v, k)]));
 export const SKILLS = map(N.SKILLS, (s, k) => ({ ...s, req: s.at[0], needs: s.needs || [], syn: s.syn || [], name: T.SKILLS[k][0], text: l => T.SKILLS[k][1](s.v(l)), say: T.SKILLS[k][1] }));
 export const MODS = { ...N.MODS }, MOD_IDS = Object.keys(T.MODS); for (const k of MOD_IDS) MODS[k] = { ...N.MODS[k], name: T.MODS[k][0], text: T.MODS[k][1] };
@@ -27,6 +27,11 @@ export const BASES = map(N.BASES, (rows, slot) => { // [name, level, ...]
   if (slot === 'weapon') for (let k = 0; k <= M.count; k++) N.SWORDS.forEach(([lvl, lo, hi, aps, type], i) => { const l = lvl + M.up * k, x = M.weapon(l) / M.weapon(lvl); all.push([`${k ? T.MAKES[k - 1] + ' ' : ''}${T.SWORDS[i]}`, l, Math.round(lo * x), Math.round(hi * x), aps, type, 0, i % 4 + 1]); });
   return all;
 });
+// What a staff adds by itself: its kind of damage, and the least and most of the bonus at an item level.
+export const staffEl = it => it?.own ? Object.keys(N.STAVES).find(e => N.STAVES[e] in it.own) || null : null;
+export const staffRange = il => { const [a, b] = N.STAFF.top; return [Math.min(a, Math.round(N.STAFF.lo(il))), Math.min(b, Math.round(N.STAFF.hi(il)))]; };
+// The name of the base, with the kind of staff in front.
+export const baseName = it => { const el = staffEl(it), n = BASES[it.slot][it.b][0]; return el ? `${T.STAVES[el]} ${n}` : n; };
 // What the player may know about an item before it is revealed: its rarity and its kind, such as "Unidentified rare two-handed staff".
 export const kindOf = it => (it.slot === 'weapon' ? T.WEAPONS[BASES.weapon[it.b][5]][0] : T.SLOTS[it.slot]).toLowerCase();
 export const unnamed = it => `Unidentified ${T.RARITY[it.rar].toLowerCase()} ${kindOf(it)}`;

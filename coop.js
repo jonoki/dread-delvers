@@ -2,7 +2,7 @@
 import * as S from './sim.js';
 import { COOP } from './content.js';
 const EVERY = 2, SEEN = 19, r2 = v => Math.round(v * 100) / 100;
-const FLAGS = ['slow', 'stun', 'weak', 'weakBy', 'wet', 'tag', 'taunt', 'chill', 'burn', 'burnN', 'venom', 'doses', 'dose', 'bleed', 'bleedT', 'cuts'], AILS = FLAGS.slice(7), KEEP = ['weakBy', 'wet', ...AILS];
+const FLAGS = ['slow', 'stun', 'weak', 'weakBy', 'wet', 'tag', 'taunt', 'chill', 'burn', 'burnN', 'venom', 'doses', 'dose', 'bleed', 'bleedT', 'cuts', 'lame'], AILS = FLAGS.slice(7), KEEP = ['weakBy', 'wet', ...AILS];
 const hero = g => { const h = g.hero; return { x: r2(h.x), y: r2(h.y), hp: Math.round(h.hp), max: Math.round(S.stats(g).maxHp), lvl: h.lvl, cls: h.cls, arm: S.armOf(h.gear.weapon), dead: h.dead ? 1 : 0, town: g.town ? 1 : 0, roll: h.roll, fx: r2(h.fx), fy: r2(h.fy), moving: h.moving ? 1 : 0, act: h.act ? { id: h.act.id, t: h.act.t, at: h.act.at, len: h.act.len } : null }; };
 const ally = g => { const a = g.run?.ally; return a ? { id: a.id, x: r2(a.x), y: r2(a.y), hp: Math.round(a.hp), max: Math.round(a.max), dead: !!a.dead, fx: r2(a.fx), fy: r2(a.fy), moving: a.moving ? 1 : 0, act: a.act, light: g.mercs[a.id]?.aura } : null; };
 const spells = g => (g.run?.fields || []).map(f => { const { v, hit, ...o } = f; return o; }), flying = g => (g.run?.shots || []).filter(s => s.own).map(s => ({ x: r2(s.x), y: r2(s.y), vx: r2(s.vx), vy: r2(s.vy), el: s.el, how: s.how, own: 1, life: s.life }));

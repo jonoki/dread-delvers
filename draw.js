@@ -235,6 +235,8 @@ export function makeView(canvas) {
       if (e.k === 'mend') fx.push({ ...p, t: 0, d: .8, k: 'num', s: '+' + e.n, col: '#8fe0a8', j: -18 });
       if (e.k === 'rinse') { fx.push({ ...p, t: 0, d: .7, k: 'ring', r: e.r, col: '#8fd8ff' }); sparks(p, '#dff6ff', 22); }
       if (e.k === 'gust') { fx.push({ ...p, t: 0, d: .6, k: 'ring', r: e.r, col: '#a9d65c' }); sparks(p, '#d8ff7a', 16); }
+      if (e.k === 'evade') fx.push({ ...p, t: 0, d: .7, k: 'num', s: 'dodged', col: '#9fe3d6', j: 0 });
+      if (e.k === 'cripple') fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .7, col: '#d9b36a' });
       if (e.k === 'freeze') { fx.push({ ...p, t: 0, d: .4, k: 'ring', r: .9, col: '#dff6ff' }); sparks(p, '#dff6ff', 8); }
       if (e.k === 'blast') { fx.push({ ...p, t: 0, d: .4, k: 'ring', r: e.r, col: '#cdb8ff' }); sparks(p, '#e9dcff', 10); }
       if (e.k === 'sky') { fx.push({ ...p, t: 0, d: .45, k: 'sky', seed: Math.random() * 99 }, { ...p, t: 0, d: .5, k: 'ring', r: 2, col: '#fff' }); if (!calm) shake = Math.min(9, shake + 6); }
@@ -364,7 +366,7 @@ export function makeView(canvas) {
         else { const yy = y - 74 + Math.sin(time * 3 + o.i) * 5; c.strokeStyle = '#dfe9ee88'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x - 10, yy + 34, x - 4, y - 30); c.stroke(); blob('#6b7fd0', () => { c.moveTo(x, yy - 15); c.lineTo(x + 13, yy - 2); c.lineTo(x, yy + 15); c.lineTo(x - 13, yy - 2); }); c.strokeStyle = '#fff3b8'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 2, yy - 8); c.lineTo(x - 3, yy); c.lineTo(x + 3, yy); c.lineTo(x - 2, yy + 8); c.stroke(); }
       }
       else { // something on the ground: its slot's icon, with the glow of its rarity
-        const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8);
+        const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = it?.word ? '#ff45c0' : RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8);
         if (it?.rar > 1) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
         const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || 'flask', x, yy, st ? 22 : 20, st ? 2 : it?.rar || 0, time, K); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
       }

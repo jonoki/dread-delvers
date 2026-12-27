@@ -9,7 +9,7 @@ export const RANKS = { boss: ['Boss', '#ff8f5a'], unique: ['Unique', '#f2c14e'],
 export const MOD_ICON = Object.fromEntries(['swift', 'burning', 'stone', 'leech', 'bell', 'frost', 'ward', 'grudge'].map(k => [k, 'mod-' + k])); // modifier id: name in icons.js. One without an entry shows its first letter
 export const modsOf = m => m.mods || (m.mod ? [m.mod] : []);
 export const rankOf = m => m.rank || (m.minion ? 'minion' : null);
-export const STATE = { fire: ['mod-burning', '#ff9a4d'], blight: ['st-blight', '#a5dd5a'], cold: ['mod-frost', '#8fd6ff'], bleed: ['st-bleed', '#ff5560'] }; // icon and color
+export const STATE = { fire: ['mod-burning', '#ff9a4d'], blight: ['st-blight', '#a5dd5a'], cold: ['mod-frost', '#8fd6ff'], bleed: ['st-bleed', '#ff5560'], cripple: ['feet', '#d9b36a'] }; // icon and color
 let taken = [];
 export const startPlates = () => { taken = []; };
 const DARK = '#150f18', paths = new Map(), path = k => { if (!paths.has(k)) paths.set(k, (ICONS[k] || ICONS.always).map(p => new Path2D(p))); return paths.get(k); };
@@ -42,7 +42,7 @@ export function drawPlate(c, m, x, y, wide = 900) {
   const mw = mods.length * (s + 5) - 5; mods.forEach((id, i) => badge(c, id, x - mw / 2 + i * (s + 5), t + size + 4, s, col)); c.restore();
 }
 export function drawStates(c, list, x, y, s = 12) {
-  const gap = s + 5, w = list.length * gap - 5; c.save();
+  list = list.filter(e => STATE[e.k]); const gap = s + 5, w = list.length * gap - 5; c.save();
   list.forEach((e, i) => {
     const [icon, col] = STATE[e.k], l = Math.round(x - w / 2 + i * gap), t = Math.round(y - s - 3); badge(c, e.k, l, t, s, col, icon);
     c.fillStyle = DARK; c.fillRect(l - 1, t + s + 1, s + 2, 3); c.fillStyle = col; c.fillRect(l, t + s + 1, Math.max(1, s * Math.min(1, e.left / e.of)), 2);
