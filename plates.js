@@ -6,7 +6,7 @@
 import { ICONS } from './icons.js';
 import { INK } from './icons-ink.js';
 import { FONT, ink } from './sprites.js';
-export const RANKS = { boss: ['Boss', '#ff8f5a'], unique: ['Unique', '#f2c14e'], nemesis: ['Nemesis', '#ff5a72'], leader: ['Pack leader', '#e08a4f'], champion: ['Champion', '#8fc1ff'], minion: ['Follower', '#cdbfae'] };
+export const RANKS = { boss: ['Boss', '#ff8f5a'], unique: ['Unique', '#f2c14e'], nemesis: ['Nemesis', '#ff5a72'], odd: ['Surprise', '#ff9be6'], leader: ['Pack leader', '#e08a4f'], champion: ['Champion', '#8fc1ff'], minion: ['Follower', '#cdbfae'] };
 export const MOD_ICON = Object.fromEntries(['swift', 'burning', 'stone', 'leech', 'bell', 'frost', 'ward', 'grudge'].map(k => [k, 'mod-' + k])); // modifier id: name in icons.js. One without an entry shows its first letter
 export const modsOf = m => m.mods || (m.mod ? [m.mod] : []);
 export const rankOf = m => m.nem ? 'nemesis' : m.rank || (m.minion ? 'minion' : null);
