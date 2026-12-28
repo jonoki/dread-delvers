@@ -1,6 +1,6 @@
 // Zones that go badly are left off the route for a while: too little gold, too slow, or too many defeats. The player's own route stays as chosen.
 // A stop is a zone at a peril. The limits and the stops set aside live in g.watch, the visits they are judged by in g.records.
-import { WATCH, PERIL } from './numbers.js';
+import { WATCH } from './numbers.js';
 
 const whole = (v, lo, hi, or) => Number.isFinite(+v) && v !== null ? Math.max(lo, Math.min(hi, Math.round(+v))) : or;
 const keyOf = s => `${s.z},${s.p}`, stopOf = k => { const [z, p] = k.split(',').map(Number); return { z, p }; };
@@ -58,7 +58,7 @@ export function setWatch(g, v) {
 }
 // Limits that fit how the player's own zones went lately: a bit under the middle one's gold, a bit over its time. null without enough visits.
 export function suggested(g) {
-  const l = Object.keys(g.records).flatMap(z => Array.from({ length: PERIL.most }, (_, i) => stopWorth(g, { z: +z, p: i + 1 }))).filter(o => o && o.visits > o.lost), mid = k => { const v = l.map(o => o[k]).sort((a, b) => a - b); return v[v.length >> 1]; };
+  const l = Object.keys(g.records).flatMap(z => [...new Set(g.records[z].map(r => r.peril))].map(p => stopWorth(g, { z: +z, p }))).filter(o => o && o.visits > o.lost), mid = k => { const v = l.map(o => o[k]).sort((a, b) => a - b); return v[v.length >> 1]; };
   if (!l.length) return null; const gold = Math.max(0, mid('goldHour') * WATCH.fits.gold), secs = mid('secs') * WATCH.fits.secs, to = stepOf('gold', gold); return { gold: Math.round(gold / to) * to, secs: Math.max(WATCH.step.secs, Math.ceil(secs / WATCH.step.secs) * WATCH.step.secs) };
 }
 // One press of plus or minus. Gold goes in larger steps the higher it is.

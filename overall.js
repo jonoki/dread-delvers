@@ -2,7 +2,7 @@
 // The rules are in sim.js: derive and mercStats add gear up from given(it) and the bases, and the limits here are read from what they return.
 import * as S from './sim.js';
 import { carried, effectSays } from './effects.js';
-import { BASES, SLOTS, STATS, ATTRS, WEAPONS, WEAPON_TEXT, ELEMENTS, SKILLS, EFFECTS, GIVES, HERO_TEXT, MERC_TEXT, F, EVADE, PACE, DODGE, TOWN } from './content.js';
+import { baseOf, SLOTS, STATS, ATTRS, WEAPONS, WEAPON_TEXT, ELEMENTS, SKILLS, EFFECTS, GIVES, HERO_TEXT, MERC_TEXT, F, EVADE, PACE, DODGE, TOWN } from './content.js';
 
 const r1 = v => Math.round(v * 10) / 10, sign = v => v < 0 ? '−' : '+', size = v => String(r1(Math.abs(v))), low = t => t[0].toLowerCase() + t.slice(1), listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
 const P = v => `${sign(v)}${size(v)}%`, N = v => `${sign(v)}${size(v)}`, p = v => `${r1(v)}%`, n = v => String(r1(v)), ON = () => 'Active';
@@ -24,7 +24,7 @@ const TIED = { arcFull: 'arc', stompR: 'stomp', lungeCd: 'lunge', spinLong: 'spi
 export function tally(gear, merc = false) {
   const out = {}, both = !merc && S.twoHanded(gear.weapon);
   for (const slot of Object.keys(SLOTS)) {
-    const it = gear[slot]; if (!it || (both && slot === 'offhand')) continue; const b = BASES[it.slot][it.b], own = {};
+    const it = gear[slot]; if (!it || (both && slot === 'offhand')) continue; const b = baseOf(it), own = {};
     const add = (k, v, where) => { if (!v) return; const o = own[k] ||= { it, slot, v: 0, parts: [] }, was = o.parts.find(x => x[0] === where); if (k === 'wd' || k === 'arcFull') o.v = v; else { o.v += v; if (was) was[1] += v; else o.parts.push([where, v]); } };
     const all = (st, where) => { for (const k in st) if (k === 'slow') add('ias', -st[k], where); else if (k === 'rall' && !merc) for (const e of RES) add('r' + e, st[k], where); else if (k !== 'holes') add(k, st[k], where); };
     if (it.slot === 'weapon') { add('wd', [b[2], b[3]]); if (!merc) { add('aps', b[4], 'the weapon'); add('spellp', b[6], 'the weapon'); for (const [k, v] of Object.entries(WEAPONS[b[5]])) if (['dmgp', 'cast', 'reach', 'guard'].includes(k)) add(k, v, 'the weapon type'); } }

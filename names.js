@@ -189,8 +189,8 @@ export const SWORDS = ['Drain Spike', 'Duelling Needle', 'Vestry Estoc', 'Gravew
 // What some axes were called when there were blades, mauls and polearms. Saved items still carry the old names.
 export const RENAMED = {'Ditch Spade': 'Ditch Axe', 'Reaping Hook': 'Reaping Axe', 'Gravedigger Maul': 'Gravedigger Axe', 'Hooked Falchion': 'Hooked Axe', 'Bell Hammer': 'Bell-Cutter Axe', 'Boar Spear': 'Boar Axe', 'Ferry Hook': 'Ferry Axe', 'Salt Cutlass': 'Salt Axe', 'Watch Halberd': 'Watch Axe', 'Quarry Maul': 'Quarry Axe', 'Grave Saw': 'Ossuary Axe', 'Anchor Maul': 'Anchor Axe', 'Gate Pike': 'Gate Axe'};
 // The three better makes of every base, and the three higher tiers of every modifier.
-export const MAKES = ['Tempered', 'Dread', 'Sovereign'];
-export const HIGHER = ['Elder', 'Fabled', 'Undying'];
+export const MAKES = ['Tempered', 'Dread', 'Sovereign', 'Ageless'];
+export const HIGHER = ['Elder', 'Fabled', 'Undying', 'Abyssal', 'Eternal'];
 // In the same order as the tiers in numbers.js.
 export const AFFIXES = [
   ['dmgp', ['Hacking', 'Butchering', 'Pitiless', 'Red-Handed']],

@@ -4,7 +4,7 @@
 // gives the same result.
 import { freshWatch, tidyWatch, watching, isOpen, judgeZone } from './routewatch.js';
 import { WATCH } from './numbers.js';
-import { RANGED, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
+import { RANGED, perilLevel, baseOf, spanAt, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { ranged } from './ranged.js';
 import { bestow, rollFx, carried, special, mean, effectSays } from './effects.js'; export { special };
 import { hiredMean, hiredSpecial, hiredWorth } from './mercfx.js'; export { hiredSpecial };
@@ -163,7 +163,7 @@ export function derive(g, gear, only = null, plus = null) {
   for (const k in gear) {
     const it = gear[k]; if (!it || (both && k === 'offhand')) continue; // no hand left for a shield
     const st = given(it); for (const x in st) if (!only || FLAT.includes(x) || (only === 'plus' && x === 'skills')) s[x] += st[x];
-    const b = BASES[it.slot][it.b];
+    const b = baseOf(it);
     if (it.slot === 'weapon') { min = b[2]; max = b[3]; aps = b[4]; if (!only) { const w = WEAPONS[b[5]]; for (const x in w) if (x in s) s[x] += w[x]; s.spellp += b[6] || 0; } } else def += b[2];
     if (it.slot === 'offhand') s.block += b[3];
   }
@@ -255,7 +255,7 @@ export function makeItem(g, il, rar, slot, base, only) {
   if (rar === 3) {
     const can = UNIQUES.filter(u => u[3] <= il + 1 && (!slot || u[1] === slot) && (!only || u[6] === only));
     if (can.length) {
-      const u = pick(r, can), make = uniqueMake(u, il), range = uniqueStats(u, make), st = {}; let sum = 0, n = 0;
+      const u = pick(r, can), make = uniqueMake(u, il), range = uniqueStats(u, make, il), st = {}; let sum = 0, n = 0;
       for (const k in range) { const [a, b] = range[k]; st[k] = int(r, a, b); if (b > a) { sum += (st[k] - a) / (b - a); n++; } }
       const it = { id: g.nextId++, slot: u[1], b: uniqueBase(u, make), rar, il, name: u[0], st, fx: rollFx(u[6], (lo, hi) => int(r, lo, hi)), gr: Math.round(50 + 50 * sum / (n || 1)), hid: true, lore: u[5], u: u[6], ...(st.holes ? { holes: st.holes } : {}) }; return armOf(it) === 'staff' ? typed(it, pick(r, Object.keys(STAVES)), rnd(r)) : it;
     }
@@ -272,8 +272,8 @@ export function makeItem(g, il, rar, slot, base, only) {
   const count = { p: 0, s: 0 }, cap = rar === 1 ? 1 : 3; let sum = 0;
   while (used.length < want) {
     const can = AFFIXES.filter(a => (a[0] !== 'holes' || rar === 2) && a[1].includes(tag) && !(a[0] in st) && !(a[5] && 'slow' in st) && count[a[2]] < cap && a[4][0][0] <= il); if (!can.length) break;
-    const a = weighted(r, can, a => (ODDS.rare[a[0]] || ODDS.usual) * (a[5] ? ODDS.slowing : 1)), open = openTiers(a[4], il), ti = weighted(r, open, i => ODDS.tier ** (i - open[0])), t = a[4][ti], v = int(r, t[1], t[2]);
-    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); if (a[5]) { st.slow = int(r, ...a[5][ti]); tier.slow = a[0]; } sum += worthOf(a, ti, v, a[4][open.at(-1)][2], st.slow);
+    const a = weighted(r, can, a => (ODDS.rare[a[0]] || ODDS.usual) * (a[5] ? ODDS.slowing : 1)), open = openTiers(a[4], il), ti = weighted(r, open, i => ODDS.tier ** (i - open[0])), v = int(r, ...spanAt(a[0], a[4][ti], il));
+    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); if (a[5]) { st.slow = int(r, ...a[5][ti]); tier.slow = a[0]; } sum += worthOf(a, ti, v, spanAt(a[0], a[4][open.at(-1)], il)[1], st.slow);
   }
   const bn = BASES[slot][b][0]; let name = bn;
   if (rar === 1) { const p = used.find(u => u[0][2] === 'p'), s = used.find(u => u[0][2] === 's'); name = `${p ? p[0][3][p[1]] + ' ' : ''}${bn}${s ? ' ' + s[0][3][s[1]] : ''}`; }
@@ -288,18 +288,18 @@ function weighted(r, list, w) { let x = rnd(r) * list.reduce((n, a) => n + w(a),
 export function rolls(it) {
   const list = Object.entries(it.st);
   if (it.rar === 3) {
-    const w = UNIQUES.find(x => x[0] === it.name), u = uniqueStats(w, uniqueMake(w, it.il)), n = Object.values(u).filter(([a, b]) => b > a).length || 1;
+    const w = UNIQUES.find(x => x[0] === it.name), u = uniqueStats(w, uniqueMake(w, it.il), it.il), n = Object.values(u).filter(([a, b]) => b > a).length || 1;
     return { base: 50, open: 0, lines: list.map(([k, v]) => { const [lo, hi] = u[k] || [v, v], can = hi > lo ? 50 / n : 0; return { k, v, lo, hi, best: hi, can, adds: can && can * (v - lo) / (hi - lo) }; }) };
   }
   const places = it.rar === 1 ? 2 : 5, can = 100 / places, tag = itemTag(it.slot, it.b);
   const lines = list.filter(([k]) => !(k === 'slow' && it.ti?.slow)).map(([k, v]) => {
     const a = affixOf(it, k, tag); if (!a) return { k, v, lo: v, hi: v, best: v, tier: 1, of: 1, can: 0, adds: 0 };
-    const open = openTiers(a[4], it.il), top = open.at(-1), i = Math.min(top, it.ti?.[k] ?? Math.max(0, a[4].findLastIndex((t, j) => j <= top && v >= t[1]))), t = a[4][i], best = a[4][top][2];
-    return { k, v, lo: t[1], hi: t[2], best, tier: top - i + 1, of: Math.max(open.length, top - i + 1), title: a[3][i], can, adds: can * worthOf(a, i, v, best, it.st.slow), ...(a[5] ? { with: [{ k: 'slow', v: it.st.slow, lo: a[5][i][0], hi: a[5][i][1] }] } : {}) };
+    const open = openTiers(a[4], it.il), top = open.at(-1), i = Math.min(top, it.ti?.[k] ?? Math.max(0, a[4].findLastIndex((t, j) => j <= top && v >= t[1]))), [lo, hi] = spanAt(k, a[4][i], it.il), best = spanAt(k, a[4][top], it.il)[1];
+    return { k, v, lo, hi, best, tier: top - i + 1, of: Math.max(open.length, top - i + 1), title: a[3][i], can, adds: can * worthOf(a, i, v, best, it.st.slow), ...(a[5] ? { with: [{ k: 'slow', v: it.st.slow, lo: a[5][i][0], hi: a[5][i][1] }] } : {}) };
   });
   return { base: 0, open: it.rar ? places - lines.length : 0, can, lines };
 }
-export const needsLevel = it => Math.max(BASES[it.slot][it.b][1], ...(it.set || []).map(id => stoneOf(id).need));
+export const needsLevel = it => Math.max(Math.min(HERO.maxLevel, BASES[it.slot][it.b][1]), ...(it.set || []).map(id => stoneOf(id).need));
 // What an item sells for, and what it is worth to somebody who buys it: by its level, its rarity and how well it rolled. An unidentified one counts as average.
 const rolled = it => 1 + PRICES.roll * ((it.hid || !it.rar ? 50 : clamp(it.gr || 0, 0, 100)) - 50) / 50;
 export const price = it => Math.max(1, Math.round((PRICES.base + it.il) * PRICES.sell[it.rar] * rolled(it)));
@@ -620,10 +620,12 @@ function besideMates(g) {
   return best;
 }
 // The level of ordinary monsters in a zone, and with it of what they drop.
-export const zoneLevel = (z, peril = 1) => ZONES[z].lvl + PERIL.step * (peril - 1), peakPeril = PERIL.most;
+export const zoneLevel = (z, peril = 1) => perilLevel(ZONES[z].lvl, peril), peakPeril = Infinity;
+// What a win over the boss of a zone opens: the highest peril that starts no higher than this boss stood, and always one more than now.
+export const opensNext = (z, peril) => { let to = peril + 1; while (to < PERIL.full && zoneLevel(0, to + 1) <= zoneLevel(z, peril)) to++; return to; };
 // The highest peril this player may choose: beating the boss at the highest one opens the next.
-export const perilOpen = g => clamp(g.perils || 1, 1, PERIL.most);
-export function setPeril(g, n) { if (g.guest || n > perilOpen(g)) return false; if (n > g.peril && g.policy === 'advance') { g.zone = 0; g.losses = 0; g.retryAt = 0; } /* the higher levels start from the first zone */ g.peril = clamp(n, 1, PERIL.most); if (watching(g) && g.route.includes(g.zone) && !isOpen(g, g.zone)) g.zone = nextOnRoute(g); g.run = null; return true; }
+export const perilOpen = g => Math.max(1, g.perils || 1);
+export function setPeril(g, n) { if (g.guest || n > perilOpen(g)) return false; if (n > g.peril && g.policy === 'advance') { g.zone = 0; g.losses = 0; g.retryAt = 0; } /* the higher levels start from the first zone */ g.peril = Math.max(1, n); if (watching(g) && g.route.includes(g.zone) && !isOpen(g, g.zone)) g.zone = nextOnRoute(g); g.run = null; return true; }
 // What the player asks for. `go` is a spot to walk to and `target` an enemy to attack. `cast` uses a skill once ('basic' is the plain attack),
 // `hold` keeps using one while a button is down. `aim` is where the pointer is, and `still` (Shift) keeps the hero in place.
 const freshInput = () => ({ vx: 0, vy: 0, go: null, target: 0, cast: null, aim: null, hold: null, still: false, drink: null, dodge: false, portal: false, aid: false });
@@ -670,7 +672,7 @@ export function revive(g) { const m = g.merc, p = revivePrice(g); if (!m?.down |
 // `plus` are stats from effects that are working. more, less, renew and blast come only from there.
 export function mercStats(g, id = g.merc.id, gear = g.mercs[id]?.gear || {}, plus = null) {
   const k = MERCS[id], l = g.hero.lvl, s = { life: 0, dmgp: 0, crit: HERO.crit, critd: HERO.critDmg, ias: 0, slow: 0, defp: 0, rall: 0, leech: 0, fire: 0, cold: 0, storm: 0, spellp: 0, vigour: 0, might: 0, regen: 0, pfire: 0, pcold: 0, pstorm: 0, pblight: 0, block: 0, move: 0, more: 0, less: 0, renew: 0, blast: 0 }; let def = 0, arm = 0;
-  for (const it of Object.values(gear)) { if (!it) continue; const st = given(it); for (const x in st) if (x in s) s[x] += st[x]; const b = BASES[it.slot][it.b]; if (it.slot === 'weapon') { const w = WEAPONS[b[5]]; arm = (b[2] + b[3]) / 2 * (w.aps ? b[4] / 1.2 : 1) * (w.two && w.aps ? 1.2 : 1); } else { def += b[2]; if (it.slot === 'offhand') s.block += b[3]; } }
+  for (const it of Object.values(gear)) { if (!it) continue; const st = given(it); for (const x in st) if (x in s) s[x] += st[x]; const b = baseOf(it); if (it.slot === 'weapon') { const w = WEAPONS[b[5]]; arm = (b[2] + b[3]) / 2 * (w.aps ? b[4] / 1.2 : 1) * (w.two && w.aps ? 1.2 : 1); } else { def += b[2]; if (it.slot === 'offhand') s.block += b[3]; } }
   s.move = 0; /* boots and charms have never made one faster, effects do */ for (const x in plus) if (x in s) s[x] += plus[x];
   const max = Math.round(k.life(l) + s.life + s.vigour * 3);
   return { fx: carried(gear, twoHanded(gear.weapon)), block: k.shield ? Math.min(F.blockCap, s.block) : 0, move: s.move, more: s.more, less: s.less, blast: s.blast, max, dmg: (k.dmg(l) + arm * .35) * (1 + (s.dmgp + s.might + s.spellp * .5) / 100) * (1 + (k.el ? s['p' + k.el] || 0 : 0) / 100) + s.fire + s.cold + s.storm, crit: s.crit, critd: s.critd, every: k.every / tempo(s.ias - s.slow), cut: Math.min(F.physCap, k.sturdy + def * (1 + s.defp / 100) / (6 + l) * 5), res: Math.min(F.resistCap, k.sturdy + s.rall), leech: s.leech, regen: s.regen + max * s.renew / 100 };
@@ -2085,7 +2087,7 @@ function die(g, m) {
   }
   // The opening always brings a first rare find.
   if (g.kills === D.firstRareAt) drop(g, m, makeItem(g, Math.max(2, m.lvl), 2, 'weapon'));
-  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (!g.bossKills) { quest(g, QUEST.boss, m.name); g.freeHoles = (g.freeHoles || 0) + SOCKETS.gift; emit(g, { k: 'holes', n: SOCKETS.gift }); } else if (ZONES[run.z].act && !g.bosses?.[m.kind]) quest(g, QUEST.boss, m.name); if (ZONES[run.z].act) (g.bosses ||= {})[m.kind] = (g.bosses[m.kind] || 0) + 1; g.bossKills++; g.cleared = true; run.marks = []; const to = Math.min(PERIL.most, g.peril + (ZONES[run.z].act || 1)), opens = !g.guest && to > perilOpen(g) ? g.perils = to : 0; emit(g, { k: 'victory', manual: g.manual, opens }); }
+  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (!g.bossKills) { quest(g, QUEST.boss, m.name); g.freeHoles = (g.freeHoles || 0) + SOCKETS.gift; emit(g, { k: 'holes', n: SOCKETS.gift }); } else if (ZONES[run.z].act && !g.bosses?.[m.kind]) quest(g, QUEST.boss, m.name); if (ZONES[run.z].act) (g.bosses ||= {})[m.kind] = (g.bosses[m.kind] || 0) + 1; g.bossKills++; g.cleared = true; run.marks = []; const to = opensNext(run.z, g.peril), opens = !g.guest && to > perilOpen(g) ? g.perils = to : 0; emit(g, { k: 'victory', manual: g.manual, opens }); }
 }
 // Shards pay for taking points back. Bad luck cannot last: the count makes sure one falls in the end.
 function shard(g, m, chance, worth) { g.shardLuck += worth; if (rnd(g.rng.loot) < chance || g.shardLuck >= DROPS.shard.sure) { g.shardLuck = 0; g.shards++; see(g, 'goods', 'shard'); emit(g, { k: 'shard', x: m.x, y: m.y }); } }

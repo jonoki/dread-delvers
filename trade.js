@@ -1,12 +1,13 @@
 // Trading and sharing between players in a room. No screen code and no network code.
 import * as S from './sim.js';
+import { spanAt } from './content.js';
 import { STAVES, staffEl, staffRange, baseName, openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, STASH, OPTIMIZE_NAMES, COOP } from './content.js';
 import { OPTIMIZE } from './numbers.js';
 import { checkSockets } from './sockets.js';
 import { checkFx } from './effects.js';
 
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const TOP = 99, GOLD = 1e9, ASK = { open: 3, gap: 3 }, MARK = { test: m => typeof m === 'string' && /^[\w-]{8,40}:\d{1,12}$/.test(m) };
+const TOP = 1e6, GOLD = 1e9, ASK = { open: 3, gap: 3 }, MARK = { test: m => typeof m === 'string' && /^[\w-]{8,40}:\d{1,12}$/.test(m) };
 export const selfId = g => g.pid ||= crypto.randomUUID();
 export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);
 
@@ -21,7 +22,7 @@ export function sound(o) {
     if (!MARK.test(o.mark)) return null; out.mark = o.mark;
     if (o.slot === 'weapon' && base[5] === 'staff') { const el = staffEl(o), [lo, hi] = staffRange(o.il); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null) return null;
     if (o.rar === 3) {
-      const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length !== Object.keys(u[4]).length) return null;
+      const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make, o.il); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length !== Object.keys(u[4]).length) return null;
       let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
       if (!checkFx(o.fx, u[6]) || !checkSockets(o, out)) return null; if (o.fx) out.fx = { ...o.fx };
       return { ...out, name: u[0], lore: u[5], u: u[6], gr: Math.round(50 + 50 * sum / (n || 1)) };
@@ -30,8 +31,8 @@ export function sound(o) {
     const places = [0, 2, 5][o.rar], cap = o.rar === 1 ? 1 : 3, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; let sum = 0; const slow = o.ti?.slow; if (slow != null && (!own(o.st, slow) || !own(o.st, 'slow') || slow === 'slow')) return null; if (keys.length - (slow ? 1 : 0) > places || (o.rar && !keys.length)) return null;
     for (const k of keys) {
       if (k === 'slow' && slow) continue; // checked with the modifier it belongs to
-      const a = affixOf(o, k, tag), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !openTiers(a[4], o.il).includes(t) || !whole(o.st[k], a[4][t][1], a[4][t][2]) || ++count[a[2]] > cap) return null;
-      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; if (a[5]) { if (!whole(o.st.slow, ...a[5][t])) return null; out.st.slow = o.st.slow; ti.slow = k; } sum += worthOf(a, t, o.st[k], a[4][openTiers(a[4], o.il).at(-1)][2], o.st.slow);
+      const a = affixOf(o, k, tag), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !openTiers(a[4], o.il).includes(t) || !whole(o.st[k], ...spanAt(k, a[4][t], o.il)) || ++count[a[2]] > cap) return null;
+      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; if (a[5]) { if (!whole(o.st.slow, ...a[5][t])) return null; out.st.slow = o.st.slow; ti.slow = k; } sum += worthOf(a, t, o.st[k], spanAt(k, a[4][openTiers(a[4], o.il).at(-1)], o.il)[1], o.st.slow);
     }
     if (o.rar === 1) out.name = `${named.p ? named.p + ' ' : ''}${baseName(out)}${named.s ? ' ' + named.s : ''}`;
     if (o.rar === 2) { const list = RARE_A.flatMap(a => RARE_B[o.slot].map(b => `${a} ${b}`)); out.name = list.includes(o.name) ? o.name : list[0]; }
@@ -50,7 +51,7 @@ export const plainLoot = l => (Array.isArray(l) ? l.slice(0, 20) : []).map(r => 
 export function card(g) { const h = g.hero; return { loot: plainLoot(g.ui?.loot), cls: h.cls, lvl: h.lvl, attr: { ...h.attr }, skills: { ...h.skills }, gear: Object.fromEntries(Object.entries(h.gear).filter(([, i]) => i).map(([k, i]) => [k, wrap(g, i)])), want: wish(g), plan: { how: g.hint?.length ? 'route' : g.policy, route: [...(g.hint?.length ? g.hint : g.route)], zone: g.pick ?? g.zone }, lost: (g.lost || []).filter(l => l.open).map(l => wrap(g, l.it)) }; }
 export function readCard(o) {
   try {
-    if (!own(HEROES, o.cls) || !whole(o.lvl, 1, TOP)) return null; const g = S.newGame(1, o.cls), h = g.hero; h.lvl = o.lvl;
+    if (!own(HEROES, o.cls) || !whole(o.lvl, 1, HERO.maxLevel)) return null; const g = S.newGame(1, o.cls), h = g.hero; h.lvl = o.lvl;
     for (const k in h.attr) if (whole(o.attr?.[k], 0, 999)) h.attr[k] = o.attr[k];
     h.skills = {}; for (const k in o.skills) if (own(SKILLS, k) && SKILLS[k].hero === o.cls && whole(o.skills[k], 0, MAX_SKILL)) h.skills[k] = o.skills[k];
     h.gear = {}; let id = 1; for (const k in o.gear) { const it = own(SLOTS, k) && sound(o.gear[k]); if (it && it.slot === k.replace(/\d/, '')) h.gear[k] = { ...it, id: id++ }; }

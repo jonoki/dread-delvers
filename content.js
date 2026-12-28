@@ -3,6 +3,7 @@ import './act2.js';
 import * as N from './numbers.js';
 import * as T from './names.js';
 import { RANGED, BOWS, BOW_NAMES, FIRST_BOW } from './ranged-data.js'; export { RANGED };
+export { BEYOND, beyond, perilLevel } from './numbers.js';
 export { AVOID, AUTOGAMBLE, BUYER, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, STAFF, CRIPPLE, STRONG, SOCKETS, PULSE, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
 export { HIRED_FX, GIVES, STAVES as STAFF_NAMES, STATES as STATE_TEXT, STATUS, HABITS, ROLLS, DODGES, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v, k)]));
@@ -32,8 +33,14 @@ export const BASES = map(N.BASES, (rows, slot) => { // [name, level, ...]
   // The swords and their makes. The last number says which picture they have.
   if (slot === 'weapon') for (let k = 0; k <= M.count; k++) N.SWORDS.forEach(([lvl, lo, hi, aps, type], i) => { const l = lvl + M.up * k, x = M.weapon(l) / M.weapon(lvl); all.push([`${k ? T.MAKES[k - 1] + ' ' : ''}${T.SWORDS[i]}`, l, Math.round(lo * x), Math.round(hi * x), aps, type, 0, i % 4 + 1]); });
   if (RANGED && slot === 'weapon') for (let k = 0; k <= M.count; k++) BOWS.forEach(([lvl, lo, hi, aps, type], i) => { const l = lvl + M.up * k, x = M.weapon(l) / M.weapon(lvl); all.push([`${k ? T.MAKES[k - 1] + ' ' : ''}${BOW_NAMES[i]}`, l, Math.round(lo * x), Math.round(hi * x), aps, type, 0, i % 4 + 1]); });
+  const top = T.MAKES[M.count - 1], last = T.MAKES[M.last - 1]; // the last make, from the one below it
+  for (const b of all.filter(b => b[0].startsWith(top + ' '))) { const l = b[1] + M.up, f = slot === 'weapon' ? M.weapon : M.armour, up = n => Math.round(n * f(l) / f(b[1])), c = [...b]; c[0] = last + b[0].slice(top.length); c[1] = l; c[2] = up(b[2]); if (slot === 'weapon') { c[3] = up(b[3]); if (b[6]) c[6] = Math.round(b[6] * 1.2); } else if (b[3]) c[3] = b[3] + M.block; all.push(c); }
   return all;
 });
+// The base of an item with its numbers at the item's level. Only past BEYOND.from do they differ from the table.
+export const baseOf = it => { const b = BASES[it.slot][it.b], x = N.beyond(it.il); if (x === 1) return b; const c = [...b]; for (const i of it.slot === 'weapon' ? [2, 3, 6] : [2]) if (c[i]) c[i] = Math.round(c[i] * x); return c; };
+// The least and most a modifier rolls in a tier at an item level.
+export const spanAt = (stat, t, il) => { const x = N.BEYOND.grows.includes(stat) ? N.beyond(il) : 1; return [Math.round(t[1] * x), Math.round(t[2] * x)]; };
 // What a staff adds by itself: its kind of damage, and the least and most of the bonus at an item level.
 export const staffEl = it => it?.own ? Object.keys(N.STAVES).find(e => N.STAVES[e] in it.own) || null : null;
 export const staffRange = il => { const [a, b] = N.STAFF.top; return [Math.min(a, Math.round(N.STAFF.lo(il))), Math.min(b, Math.round(N.STAFF.hi(il)))]; };
@@ -43,10 +50,10 @@ export const baseName = it => { const el = staffEl(it), n = BASES[it.slot][it.b]
 export const kindOf = it => (it.slot === 'weapon' ? T.WEAPONS[BASES.weapon[it.b][5]][0] : T.SLOTS[it.slot]).toLowerCase();
 export const unnamed = it => `Unidentified ${T.RARITY[it.rar].toLowerCase()} ${kindOf(it)}`;
 const H = N.HIGHER, sort = k => Object.keys(H.kinds).find(s => H.kinds[s].includes(k)) || 'some';
-const higher = (stat, tiers) => { if (H.never.includes(stat)) return tiers; const out = [...tiers], [, , top] = tiers.at(-1); H.at.forEach((l, i) => { const lo = out.at(-1)[2] + 1, x = H[sort(stat)][i]; if (sort(stat) !== 'step') out.push([l, lo, Math.max(lo, Math.round(top * x))]); else if (x) out.push([l, top + x, top + x]); }); return out; };
-const titles = (names, side, n) => [...names, ...(n ? T.HIGHER.slice(-n) : [])].map((h, i) => i < names.length ? h : side === 'p' ? `${h} ${names.at(-1)}` : names.at(-1).replace(/^of (the )?/, `of the ${h} `));
+const higher = (stat, tiers) => { if (H.never.includes(stat)) return tiers; const out = [...tiers], [, , top] = tiers.at(-1); H.at.forEach((l, i) => { const lo = out.at(-1)[2] + 1, x = H[sort(stat)][i]; if (sort(stat) !== 'step') out.push([l, lo, Math.max(lo, Math.round(top * x))]); else if (top + x > out.at(-1)[2]) out.push([l, top + x, top + x]); }); return out; };
+const titles = (names, side, more) => [...names, ...more.map(t => T.HIGHER[H.at.indexOf(t[0])])].map((h, i) => i < names.length ? h : side === 'p' ? `${h} ${names.at(-1)}` : names.at(-1).replace(/^of (the )?/, `of the ${h} `));
 // A row can end with what it costs: the range of slower attacks for each tier.
-export const AFFIXES = N.AFFIXES.map(([stat, slots, side, tiers, slow], i) => { const all = higher(stat, tiers), names = T.AFFIXES[i][1].slice(0, tiers.length); return [stat, slots, side, titles(names, side, all.length - tiers.length), all, ...(slow ? [all.map((t, k) => slow[Math.min(k, slow.length - 1)])] : [])]; });
+export const AFFIXES = N.AFFIXES.map(([stat, slots, side, tiers, slow], i) => { const all = higher(stat, tiers), names = T.AFFIXES[i][1].slice(0, tiers.length); return [stat, slots, side, titles(names, side, all.slice(tiers.length)), all, ...(slow ? [all.map((t, k) => slow[Math.min(k, slow.length - 1)])] : [])]; });
 // The row a modifier of an item came from. `ti.slow` names the modifier that brought the slower attacks.
 export const affixOf = (it, k, tag) => AFFIXES.find(a => a[0] === k && a[1].includes(tag) && !!a[5] === (it.ti?.slow === k));
 // How good a roll is next to the best one, from 0 to 1. With slower attacks, a fifth of it is how little they slow.
@@ -56,9 +63,9 @@ export const renamed = name => { for (const k in T.RENAMED) if (name?.includes(k
 // The tiers an item of this level can roll: only the latest few, so better places bring better finds.
 export const openTiers = (tiers, il) => tiers.map((t, i) => i).filter(i => tiers[i][0] <= il).slice(-H.recent);
 // The better makes of a unique: the row of its base, and the range of each stat.
-export const uniqueMake = (u, il) => Math.max(0, Math.min(N.MAKES.count, Math.floor((il + 1 - u[3]) / N.MAKES.up)));
-export const uniqueBase = (u, k) => { if (u[1] === 'weapon' && u[2] >= FIRST_BOW) return u[2] + BOWS.length * k; const n = N.BASES[u[1]].length; return u[2] + (BASES[u[1]].length > n ? n * k : 0); };
-export const uniqueStats = (u, k) => map(u[4], ([lo, hi], s) => { const x = k && N.GROWS.includes(s) ? H[sort(s) === 'step' ? 'some' : sort(s)][k - 1] : 1; return [Math.round(lo * x), Math.round(hi * x)]; });
+export const uniqueMake = (u, il) => Math.max(0, Math.min(H.at.length, Math.floor((il + 1 - u[3]) / N.MAKES.up)));
+export const uniqueBase = (u, k) => { if (k > N.MAKES.count) { const all = BASES[u[1]], i = all.findIndex(b => b[0] === `${T.MAKES[N.MAKES.last - 1]} ${all[u[2]][0]}`); return i < 0 ? u[2] : i; } if (u[1] === 'weapon' && u[2] >= FIRST_BOW) return u[2] + BOWS.length * k; const n = N.BASES[u[1]].length; return u[2] + (BASES[u[1]].length > n ? n * k : 0); };
+export const uniqueStats = (u, k, il = 0) => map(u[4], ([lo, hi], s) => { const x = (N.BEYOND.grows.includes(s) ? N.beyond(il) : 1) * (k && N.GROWS.includes(s) ? H[sort(s) === 'step' ? 'some' : sort(s)][k - 1] : 1); return [Math.round(lo * x), Math.round(hi * x)]; });
 export const UNIQUES = N.UNIQUES.map(([id, ...u]) => [T.UNIQUES[id][0], ...u, T.UNIQUES[id][1], id]);
 
 export const NAMED = N.NAMED.map(m => ({ ...m, zone: ZONES.findIndex(z => z.theme === m.zone), name: T.NAMED[m.id][0], tale: T.NAMED[m.id][1] })).filter(m => m.zone >= 0);
