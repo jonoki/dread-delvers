@@ -6,7 +6,7 @@ import { kindOf } from './stones.js';
 import { SLOTS, RARITY, TOWN } from './content.js';
 
 export const GAMBLES = !!S.gamble;
-const KINDS = { weapon: ['Weapon', 'sword', 'Any type of weapon'], armour: ['Armour', 'coat', 'Any piece you wear, or a shield'], jewelry: ['Jewellery', 'ring', 'A ring or an amulet'], charm: ['Charm', 'charm', 'Takes a bag place when worn'] };
+const KINDS = { weapon: ['Weapon', 'sword', 'Any type of weapon'], armour: ['Armor', 'coat', 'Any piece you wear, or a shield'], jewelry: ['Jewelry', 'ring', 'A ring or an amulet'], charm: ['Charm', 'charm', 'Takes a bag place when worn'] };
 const LAST = 6, tint = it => `r${it.word ? 'w' : it.rar}`, num = v => Math.round(v * 10) / 10;
 
 // u: g, esc, pic, traits, baseLine(it), gems(it), who(it), row(it, why, extra, button), gate(), inTown(), wear(it) -> { no, say }, can store: near(), full(), store(it), sell(it), sound(it), bought(), top(), toast
@@ -45,7 +45,7 @@ export function gambling(u) {
   // ---------- repair ----------
   // The rules lower the damage bonus by points and the defence by a share.
   function repair() {
-    if (!S.repairParts) return ''; const g = u.g, worn = g.hero.wear, price = S.repairPrice(g), parts = S.repairParts(g).filter(p => p.price > 0).sort((a, b) => b.price - a.price), pay = Math.min(price, g.gold), poor = pay < price, tired = worn > TOWN.tired, loss = `${TOWN.weaker} points of your damage bonus and ${TOWN.weaker}% of your defence`, one = parts.every(p => Math.round(p.wear) === Math.round(worn));
+    if (!S.repairParts) return ''; const g = u.g, worn = g.hero.wear, price = S.repairPrice(g), parts = S.repairParts(g).filter(p => p.price > 0).sort((a, b) => b.price - a.price), pay = Math.min(price, g.gold), poor = pay < price, tired = worn > TOWN.tired, loss = `${TOWN.weaker} points of your damage bonus and ${TOWN.weaker}% of your defense`, one = parts.every(p => Math.round(p.wear) === Math.round(worn));
     return `<section class="gbfix"><div class="row"><div><strong>Repair</strong><br><span class="soft">${price ? `${price} gold for everything you wear` : 'Your gear is as good as new'}</span></div><button class="btn ${tired ? 'go' : ''}" data-do="mend" ${u.inTown() && pay ? '' : 'disabled'}>${!price ? 'Repair' : poor && pay ? `Repair part for ${pay}` : `Repair for ${price}`}</button></div>
     <div class="gbworn ${tired ? 'tired' : ''}" role="img" aria-label="${Math.round(worn)}% worn, and gear gets weaker past ${TOWN.tired}%"><i style="width:${worn}%"></i><b style="left:${TOWN.tired}%"></b></div>
     <p class="small ${tired ? 'warn' : 'soft'}">${price ? `Your gear is ${Math.round(worn)}% worn. ` : ''}${tired ? `Past ${TOWN.tired}% wear you lose ${loss}, until you repair it.` : `${price ? 'This does nothing yet. ' : ''}Past ${TOWN.tired}% wear you lose ${loss}.`}</p>

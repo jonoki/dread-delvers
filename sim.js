@@ -2,7 +2,7 @@
 // live play, time away and the automated players in tools/. All chance comes from
 // the generators saved in the game, so one seed and one set of choices always
 // gives the same result.
-import { SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
+import { SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, LAST, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { bestow, rollFx, carried, special, mean, effectSays } from './effects.js'; export { special };
 import { village, standing, SIZE, layout } from './maps.js';
 import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, noSet, wordFits, spelled, withStone, withWord, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, withStone, withWord };
@@ -277,7 +277,10 @@ export function rolls(it) {
   return { base: 0, open: it.rar ? places - lines.length : 0, can, lines };
 }
 export const needsLevel = it => Math.max(BASES[it.slot][it.b][1], ...(it.set || []).map(id => stoneOf(id).need));
-export const price = it => Math.round((4 + it.il * 2) * [1, 3, 10, 40][it.rar]);
+// What an item sells for, and what it is worth to somebody who buys it: by its level, its rarity and how well it rolled. An unidentified one counts as average.
+const rolled = it => 1 + PRICES.roll * ((it.hid || !it.rar ? 50 : clamp(it.gr || 0, 0, 100)) - 50) / 50;
+export const price = it => Math.max(1, Math.round((PRICES.base + it.il) * PRICES.sell[it.rar] * rolled(it)));
+export const valueOf = it => Math.round((PRICES.base + it.il) * PRICES.buy[it.rar] * rolled(it));
 function improves(g, it) {
   if (it.hid || canWear(g, it)) return false; const gear = planned(g), a = power(g, gear), b = power(g, { ...gear, [bestSlot(g, it)]: it }); return b.dps > a.dps || b.tough > a.tough;
 }
@@ -450,7 +453,7 @@ function leaveLoot(g) { for (const i of g.run?.items || []) if (i.stone && !i.go
   const all = [...(g.lost || []), ...got.map(i => ({ it: i.it, till: g.runs + LOST.zones }))].map(l => [improves(g, l.it) ? 1 : 0, l]).sort(([a, x], [b, y]) => b - a || y.it.rar - x.it.rar || y.it.il - x.it.il).map(([, l]) => l);
   g.lost = all.slice(0, LOST.most); emit(g, { k: 'left', n: got.length, have: g.lost.length, most: LOST.most, gone: all.length - g.lost.length });
 }
-export const lostPrice = (it, mate) => Math.round(price(it) * LOST.price * (mate ? LOST.mate : 1));
+export const lostPrice = (it, mate) => Math.round(valueOf(it) * LOST.price * (mate ? LOST.mate : 1));
 export function buyLost(g, id) { const i = (g.lost || []).findIndex(l => l.it.id === id), it = g.lost?.[i]?.it; if (!it || !g.town || g.gold < lostPrice(it) || g.bag.length >= bagSize(g)) return false; pay(g, lostPrice(it)); g.lost.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
 // The player looked at her list: from now on each find waits for some more zones.
 export function sawLost(g) { for (const l of g.lost || []) if (!l.seen) { l.seen = 1; l.till = g.runs + LOST.zones; } }
@@ -491,7 +494,7 @@ export function fetch(g, id) { const t = g.stash.find(t => t.items.some(x => x.i
 export function addTab(g, name) { const n = g.stash.filter(t => !t.uniq).length; if (n >= STASH.tabs) return false; g.stash.splice(n, 0, { name: name || `Tab ${n + 1}`, items: [] }); return true; }
 // The stash travels between heroes, so its items take numbers this hero has not used.
 export function adopt(g, stash) { g.stash = stash; for (const t of stash) for (const it of t.items) bestow(it).id = g.nextId++; seeAll(g); return g; }
-export const askingPrice = it => price(it) * SHOP.markup;
+export const askingPrice = valueOf;
 // New goods come in on a timer of play, so walking in and out changes nothing.
 export function goods(g) {
   if (g.shop && g.tick < g.shop.until) return g.shop.items;
@@ -505,7 +508,9 @@ export function callTown(g) { if (g.town || !g.run) return; if (g.manual) g.inpu
 
 // ---------- town ----------
 export const flaskPrice = g => TOWN.flask(g.hero.lvl);
-export const repairPrice = g => Math.ceil(g.hero.wear * TOWN.repair(g.hero.lvl));
+// Wear is one number for everything worn. Each weapon and piece of armour adds to the price by its level and rarity; jewellery and charms don't wear.
+export const repairParts = g => Object.entries(g.hero.gear).filter(([, it]) => it && !GAMBLE.jewelry.of.includes(it.slot) && it.slot !== 'charm').map(([slot, it]) => ({ slot, it, wear: g.hero.wear, price: Math.ceil(g.hero.wear * TOWN.repair(it.il) * PRICES.repair[it.rar]) }));
+export const repairPrice = g => repairParts(g).reduce((n, p) => n + p.price, 0);
 function pay(g, n) { g.gold -= n; if (g.run) g.run.log.cost += n; }
 // The belt has a fixed number of places. The player decides how many of them hold spirit flasks.
 export const places = (g, kind) => kind === 'spirit' ? g.vials : HERO.flasks.most - g.vials;
@@ -523,7 +528,22 @@ export const nextFlask = g => Object.fromEntries(['life', 'spirit'].map(k => [k,
 function refill(g, secs) { const h = g.hero; for (const kind of ['life', 'spirit']) { if (h[held(kind)] >= places(g, kind)) { h.refill[kind] = 0; continue; } if ((h.refill[kind] += secs / REFILL.secs) >= 1) { h.refill[kind] = 0; h[held(kind)]++; emit(g, { k: 'flaskgain', kind }); } } }
 function drink(g, kind) { const h = g.hero; if (h[held(kind)] <= 0 || (kind === 'spirit' ? h.flow > 0 : h.heal > 0)) return false; h[held(kind)]--; g.run.log.flasks++; if (kind === 'spirit') h.flow = 1.5 * TPS; else { h.heal = 1.5 * TPS; cure(h, 'blight'); } spur(g, 'flask'); emit(g, { k: 'flask', kind }); return true; }
 // Repairs as much as the purse allows.
-export function repair(g) { const h = g.hero, p = repairPrice(g), part = p > 0 ? Math.min(1, g.gold / p) : 0; if (!part) return; pay(g, Math.min(g.gold, p)); h.wear = part === 1 ? 0 : h.wear * (1 - part); g.d = null; }
+export function repair(g) { const h = g.hero, p = repairPrice(g), part = p > 0 ? Math.min(1, g.gold / p) : 1; /* bare hands cost nothing */ if (!part) return; pay(g, Math.min(g.gold, p)); h.wear = part === 1 ? 0 : h.wear * (1 - part); g.d = null; }
+
+// ---------- gambling ----------
+// Gold from the game for a random item of one kind. It is revealed at once.
+export const GAMBLES = Object.keys(GAMBLE).filter(k => GAMBLE[k].of);
+export const gambleOdds = kind => kind === 'charm' ? { magic: 100 } : { unique: GAMBLE.unique, rare: GAMBLE.rare, magic: 100 - GAMBLE.unique - GAMBLE.rare };
+export const gambleLevels = g => [Math.max(1, g.hero.lvl - GAMBLE.below), g.hero.lvl + GAMBLE.above];
+export const gamblePrice = (g, kind) => Math.round(GAMBLE.price(g.hero.lvl) * GAMBLE[kind].price);
+export function gamble(g, kind) {
+  if (!GAMBLES.includes(kind) || !g.town || g.bag.length >= bagSize(g) || g.gold < gamblePrice(g, kind)) return null;
+  const r = g.rng.shop, il = int(r, ...gambleLevels(g)), odds = gambleOdds(kind), x = rnd(r) * 100; let of = GAMBLE[kind].of, rar = x < odds.unique ? 3 : x < odds.unique + odds.rare ? 2 : 1;
+  // A unique comes from the slots that have one at this level. Without any it is a rare item.
+  if (rar === 3) { const can = of.filter(s => UNIQUES.some(u => u[1] === s && u[3] <= il + 1)); if (can.length) of = can; else rar = 2; }
+  const loot = g.rng.loot; g.rng.loot = r; const it = makeItem(g, il, rar, pick(r, of)); g.rng.loot = loot; it.hid = false;
+  pay(g, gamblePrice(g, kind)); g.bag.push(it); seeItem(g, it); emit(g, { k: 'gamble', it, kind }); return it;
+}
 export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && it.rar < g.sellBelow && !queued(g, it.id)) sellFor(g, it, 'town'); }
 function wear(g, n) { const h = g.hero, was = h.wear; h.wear = Math.min(100, h.wear + n); if (was <= TOWN.tired && h.wear > TOWN.tired) { g.d = null; emit(g, { k: 'worn' }); } }
 function openPortal(g) { const h = g.hero; if (h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
@@ -1564,7 +1584,7 @@ function fall(g, src, marked0) {
   if (g.bag.some(i => i.hid)) tips.push('Reveal the unidentified items in your bag. One may be an upgrade.');
   if (marked > sum * .35) tips.push(g.manual ? 'Much of the damage came from marked ground. Step off it before it fills, or dodge as it lands.' : 'Much of the damage came from marked ground. Take control and step out of it.');
   if (top && top[0] !== 'phys' && top[1] > sum * .3) tips.push(`${Math.round(100 * top[1] / sum)}% of the damage was ${ELEMENTS[top[0]].toLowerCase()}. Your resistance is ${stats(g)['r' + top[0]]}%.`);
-  if (top && top[0] === 'phys' && marked <= sum * .35) tips.push('Most of the damage was physical. More defence or life would help, and so would ' + (h.cls === 'gale' ? 'Cloudcoat.' : 'Dread Shout.'));
+  if (top && top[0] === 'phys' && marked <= sum * .35) tips.push('Most of the damage was physical. More defense or life would help, and so would ' + (h.cls === 'gale' ? 'Cloudcoat.' : 'Dread Shout.'));
   const tough = [...new Set(run.mons.filter(m => m.hp > 0 && m.wake && immune(m, 'phys')).map(m => MONSTERS[m.kind].name))];
   if (tough.length && h.cls === 'reaver' && !h.skills.brand && !h.skills.stomp) tips.unshift(`${tough[0]}s are immune to physical damage. Learn Ember Brand or Thunder Stomp and give it a rule.`);
   if (h.lvl < zoneLevel(run.z, g.peril) + 1) tips.push(`Enemies here are level ${zoneLevel(run.z, g.peril)}. Gain a level or two in an easier zone.`);
@@ -1711,7 +1731,7 @@ function visitStep(g) {
     if (t.k === 'shrine') { const d = SHRINES[t.kind]; if (t.kind === 'bell') { const s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; if (run.ally && !run.ally.dead) run.ally.hp = run.ally.max; } else h.bless = { id: t.kind, t: d.sec * TPS }; emit(g, { k: 'shrine', id: t.kind, x: t.x, y: t.y }); continue; }
     const lvl = zoneLevel(run.z, g.peril), better = (1 + stats(g).find / 100) * CHEST.luck; run.log.chests = (run.log.chests || 0) + 1;
     for (let i = int(r, ...CHEST.items); i > 0; i--) { const x = rnd(r), rar = x < better * DROPS.unique ? 3 : x < better * (DROPS.unique + DROPS.rare) ? 2 : x < .75 ? 1 : 0; drop(g, { x: t.x + rnd(r) - .5, y: t.y + rnd(r) - .5 }, makeItem(g, lvl, rar)); }
-    run.log.gold += coin(g, Math.round(CHEST.gold * (1 + lvl * .5) * (1 + rnd(r)))); if (rnd(r) < SOCKETS.chest) dropStone(g, t, pickStone(rnd(r) < .5 ? 'gem' : 'rune', lvl, rnd(r))); if (rnd(r) < CHEST.flask) run.items.push({ x: t.x, y: t.y + .4, flask: 1, t: 0 }); emit(g, { k: 'chest', x: t.x, y: t.y });
+    run.log.gold += coin(g, Math.round(CHEST.gold * (PRICES.coin[0] + lvl * PRICES.coin[1]) * (1 + rnd(r)))); if (rnd(r) < SOCKETS.chest) dropStone(g, t, pickStone(rnd(r) < .5 ? 'gem' : 'rune', lvl, rnd(r))); if (rnd(r) < CHEST.flask) run.items.push({ x: t.x, y: t.y + .4, flask: 1, t: 0 }); emit(g, { k: 'chest', x: t.x, y: t.y });
   }
 }
 // The nearest unused one, no further than n steps.
@@ -1938,7 +1958,7 @@ function die(g, m) {
   if (rnd(r) < DROPS.flask) { run.items.push({ x: m.x, y: m.y, flask: 1, t: 0 }); emit(g, { k: 'flaskdrop' }); }
   emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id });
   gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100))));
-  if (rnd(r) < DROPS.coin || isBoss) run.log.gold += coin(g, Math.round(int(r, 1, 4) * (1 + m.lvl * .5) * (isBoss ? 25 : 1) * (1 + s.gold / 100)));
+  if (rnd(r) < DROPS.coin || isBoss) run.log.gold += coin(g, Math.round(int(r, 1, 4) * (PRICES.coin[0] + m.lvl * PRICES.coin[1]) * (isBoss ? 25 : 1) * (1 + s.gold / 100)));
   const D = DROPS, better = 1 + (s.find + (lit(g, 'keen') ? LIGHTS.keen : 0) + blessed(g, 'magpie')) / 100, luck = isBoss ? D.boss.luck : m.named ? NAMED_RANK.luck : m.aura ? D.leader.luck : m.mod ? D.champion.luck : 1;
   const n = isBoss ? D.boss.items : m.named ? NAMED_RANK.items : m.aura ? D.leader.items : rnd(r) < (m.mod ? D.champion.chance : D.chance * (1 + D.perPeril * p)) ? 1 : 0;
   for (let i = 0; i < n; i++) {
@@ -2232,7 +2252,7 @@ export function makeWord(g, itemId, wordId) {
 }
 // New sockets, at Odo Pell's. A plain item gets a random number up to its most, magic and better ones get one. The boss's gift lets the player choose, for now.
 export const drillCost = () => STONES.filter(s => s.kind === 'gem' && !s.next).map(s => s.id);
-export const canDrill = (g, it) => !maxHoles(it) ? 'Jewellery and charms cannot have sockets' : it.hid ? 'Reveal it first' : it.holes ? 'Already has sockets' : '';
+export const canDrill = (g, it) => !maxHoles(it) ? 'Jewelry and charms cannot have sockets' : it.hid ? 'Reveal it first' : it.holes ? 'Already has sockets' : '';
 export function drill(g, itemId, free, n) {
   const it = mine(g, itemId); if (!g.town || !it || canDrill(g, it)) return false; const most = it.rar ? 1 : maxHoles(it);
   if (free) { if (!(g.freeHoles > 0) || (n != null && !(Number.isInteger(n) && n >= 1 && n <= most))) return false; g.freeHoles--; }

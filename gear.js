@@ -18,7 +18,7 @@ forHero('reaver');
 export const MEASURES = {
   find: { t: 'Better item chance', icon: 'find', show: v => `+${Math.round(v)}%` }, dps: { t: 'Damage from a skill', icon: 'attack', pick: skills(), n: [5, 2000, 5, 60, ''], show: v => v.toFixed(0) },
   life: { t: 'Life', icon: 'life', n: [50, 3000, 10, 300, ''], show: v => Math.round(v) }, tough: { t: 'Toughness', icon: 'defence', show: v => Math.round(v) }, res: { t: 'Lowest resistance', icon: 'immune', n: [0, 75, 5, 10, '%'], show: v => Math.round(v) + '%' },
-  move: { t: 'Movement speed', icon: 'move', n: [4, 7, .1, 4.4, ' paces'], show: v => v.toFixed(1) }, gold: { t: 'Gold found', icon: 'gold', show: v => `+${Math.round(v)}%` }, learn: { t: 'Experience', icon: 'learn', show: v => `+${Math.round(v)}%` }, def: { t: 'Defence', icon: 'defence', n: [10, 2000, 10, 100, ''], show: v => Math.round(v) },
+  move: { t: 'Movement speed', icon: 'move', n: [4, 7, .1, 4.4, ' paces'], show: v => v.toFixed(1) }, gold: { t: 'Gold found', icon: 'gold', show: v => `+${Math.round(v)}%` }, learn: { t: 'Experience', icon: 'learn', show: v => `+${Math.round(v)}%` }, def: { t: 'Defense', icon: 'defence', n: [10, 2000, 10, 100, ''], show: v => Math.round(v) },
 };
 export const naming = m => m.k === 'dps' ? `${m.el === 'basic' ? 'plain attack' : SKILLS[m.el].name} damage a second` : MEASURES[m.k].t.toLowerCase();
 
@@ -37,7 +37,7 @@ export const COND = {
   loot: {
     rarity: { t: 'Rarity', icon: 'rarity', pick: { 1: 'Magic', 2: 'Rare', 3: 'Unique' }, say: c => c.el === '3' ? 'is unique' : `is ${RARITY[c.el].toLowerCase()} or better`, test: (x, c) => x.it.rar >= +c.el },
     plain: { t: 'Common or magic', icon: 'trait', ...(S.STONES ? { pick: { no: 'Without socketed items', yes: 'Socketed items too' } } : {}), say: c => c.el === 'yes' ? 'is common, magic or socketed' : 'is common or magic', test: (x, c) => x.it.rar < 2 && (c.el === 'yes' || !(x.it.rar === 0 && x.it.holes)) },
-    slot: { t: 'Type of item', icon: 'slot', pick: Object.fromEntries(Object.entries(SLOTS).filter(([k]) => !/\d/.test(k))), say: c => `is ${SLOTS[c.el].toLowerCase().replace(/^(?!gloves|boots|armour)/, m => 'a ' + m).replace('a amulet', 'an amulet')}`, test: (x, c) => x.it.slot === c.el },
+    slot: { t: 'Type of item', icon: 'slot', pick: Object.fromEntries(Object.entries(SLOTS).filter(([k]) => !/\d/.test(k))), say: c => `is ${SLOTS[c.el].toLowerCase().replace(/^(?!gloves|boots|armou?r)/, m => 'a ' + m).replace('a amulet', 'an amulet')}`, test: (x, c) => x.it.slot === c.el },
     grade: { t: 'Score', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `score ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c) },
     low: { t: 'Score under', icon: 'weak', sign: '<', n: [5, 100, 5, 40, '%'], say: c => `score ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c, '<') },
     trait: { t: 'Has a trait', icon: 'trait', pick: TRAITS, n: [1, 100, 1, 10, ''], say: c => `${TRAITS[c.el].replace(/^% /, '')} ${than('loot', c, TRAITS[c.el][0] === '%' ? '%' : '')}`, test: (x, c) => !x.it.hid && meets(x.it.st[c.el] || 0, c) },

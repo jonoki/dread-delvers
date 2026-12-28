@@ -99,7 +99,7 @@ export const CHASE = { far: 16, sight: 11, patience: 3, back: 1.4, heal: .02, so
 // The portal is free but slow. A hit pushes the cast back by push times the share of life it took: 10% of life costs a third
 // of the cast, 30% all of it. The automatic hero gives up after `patience` seconds and tries again later. Prices follow the hero's level.
 // wear: percent added by a hit taken, a hit dealt and a defeat. Past `tired` the gear works `weaker` percent worse until it is repaired.
-export const TOWN = { cast: 4, push: 3.5, patience: 12, retry: 4, trip: 2, walk: 4.6, near: 1.9, stay: 45, flask: l => 5 + 3 * l, repair: l => 1 + l * .6, wear: { taken: .12, dealt: .02, fall: 8 }, tired: 50, weaker: 20 };
+export const TOWN = { cast: 4, push: 3.5, patience: 12, retry: 4, trip: 2, walk: 4.6, near: 1.9, stay: 45, flask: l => 4 + 2 * l, repair: l => .1 + l * .09, wear: { taken: .12, dealt: .02, fall: 8 }, tired: 50, weaker: 20 };
 // The automatic hero's dodge: moments of 20 it is early at first, at most, and how many lessons that takes.
 // A dodge is perfect when the roll starts within `window` seconds before the blow lands. It teaches more than stepping out of the way in time.
 // fall and byHand are lessons: what a defeat and a perfect dodge by hand teach. hit, byRules (a perfect dodge by the automatic hero) and plain are shares of byHand.
@@ -340,12 +340,17 @@ export const ODDS = { usual: 10, slowing: .5, tier: .55, rare: { dodge: 6, cripp
 export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1] };
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
-export const LOST = { most: 30, zones: 3, price: 2.5, mate: 1.5 };
-export const COOP = { v: 10, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
+export const COOP = { v: 11, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
-export const SHOP = { every: 600, goods: 10, markup: 4, above: 2, rar: [28, 50, 21, 1] };
+// Gold. Prices are (base + item level) times the number for common, magic, rare and unique. roll: how much the best and the worst roll move that.
+// coin: gold from enemies and chests, a start and so much for each of their levels. repair: gold for each point of wear, by rarity, on top of TOWN.repair.
+export const PRICES = { base: 5, sell: [.8, 1.6, 4, 13], buy: [6, 18, 80, 400], roll: .3, coin: [2, .2], repair: [.6, 1, 1.8, 2.6] };
+// Gambling for one kind of item: its level against the hero's, the chances in percent and the price by the hero's level. Charms are always magic, so they cost less.
+export const GAMBLE = { below: 5, above: 3, unique: .5, rare: 10, price: l => 20 + 24 * l, weapon: { of: ['weapon'], price: 1.2 }, armour: { of: ['offhand', 'helm', 'body', 'hands', 'belt', 'feet'], price: 1 }, jewelry: { of: ['ring', 'amulet'], price: 1.5 }, charm: { of: ['charm'], price: .6 } };
+export const SHOP = { every: 600, goods: 10, above: 2, rar: [28, 50, 21, 1] };
 // [id, slot, base, item level, stats as [min, max]]
 export const UNIQUES = [
   ['tollbreaker', 'weapon', 4, 8, { dmgp: [60, 90], stompR: [40, 40], might: [5, 10] }],

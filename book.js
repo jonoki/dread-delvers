@@ -6,7 +6,7 @@ import * as S from './sim.js';
 import * as Content from './content.js';
 const { STATS, SLOTS, AFFIXES, UNIQUES, BASES, ZONES, NAMED, MONSTERS, WEAPON_TEXT } = Content;
 const STONES = S.STONES || [], WORDS = S.WORDS || [], GOODS = S.GOODS || [], stoneBy = Object.fromEntries(STONES.map(s => [s.id, s]));
-const TYPES = { weapon: 'Weapons', spell: 'Staffs and wands', offhand: 'Shields', helm: 'Helms', body: 'Armour', hands: 'Gloves', belt: 'Belts', feet: 'Boots', amulet: 'Amulets', ring: 'Rings', charm: 'Charms' };
+const TYPES = { weapon: 'Weapons', spell: 'Staffs and wands', offhand: 'Shields', helm: 'Helms', body: 'Armor', hands: 'Gloves', belt: 'Belts', feet: 'Boots', amulet: 'Amulets', ring: 'Rings', charm: 'Charms' };
 const WAYS = { drop: 'enemies', chest: 'chests', shop: 'the merchant', quest: 'boss rewards', merge: 'combining three of the level below' };
 const and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
 const lines = st => Object.entries(st).filter(([k]) => STATS[k]).map(([k, [lo, hi]]) => STATS[k](lo === hi ? hi : `${lo} to ${hi}`));

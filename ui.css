@@ -610,3 +610,6 @@ button#ails{padding:2px;margin:0 -2px;background:none;border:0;cursor:pointer;mi
 @media(max-width:560px){#sheet[data-page=gamble] .folk{display:none}.whoby .goal1 b{flex:none}.gbpick{gap:8px}.gbpick article{padding:8px 9px 10px;grid-template-columns:46px minmax(0,1fr);gap:6px 9px}.gbpick .niche{width:46px}.gbpick .niche .pic{width:36px;height:36px}.gbpick h4{font-size:18px}.gbodds{grid-template-columns:1fr;gap:0}.gbodds dd+dt{margin-top:5px}}
 /* the drawn triangle of the step buttons (.arrow) must not put its border on the goal arrows */
 svg.arrow{border:0;margin-top:0}
+@media(max-width:560px){.pages:has(>:nth-child(5)){gap:4px}.pages:has(>:nth-child(5)) button{padding-left:4px;padding-right:4px}}
+/* A count never reads as part of the name before it */
+.tabs button small{display:block;margin-top:3px;font:500 13px/1 system-ui,sans-serif;letter-spacing:.02em;opacity:.7}.chips small.n{padding:2px 6px;background:#0006;color:var(--bone);font:700 12px/1.2 system-ui,sans-serif;min-width:20px;text-align:center}.chips [aria-pressed=true] small.n{background:#0002;color:inherit}
