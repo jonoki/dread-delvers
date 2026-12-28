@@ -1,7 +1,7 @@
 // Numbers, names and switches of the two features that grow a home between fights: rebuilding the village, and expeditions of the heroes that wait.
 // One switch for each, off until its release. With both off nothing of them shows, nothing is saved, and the game plays exactly as it did without these files.
 // Expeditions start from the wayhouse, a building of the village, so they need the village as well.
-export const HOME = { village: true, trips: false };
+export const HOME = { village: true, trips: true };
 export const tripsOn = () => HOME.village && HOME.trips;
 
 // Materials are shared by all heroes, like the stash. from: the zones they come from, by theme. A cleared zone brings `clear` of its own, and one more for each peril up to `most` more.
@@ -45,3 +45,8 @@ export const HOME_TEXT = {
   hall: { name: 'Trophy hall', pic: 'ribarch', folk: 'Old Fenwick', job: 'Hangs what you bring', say: 'That one still blinks. Leave it to me.', brings: ['Hang one trophy for its bonus', 'Hang two trophies', 'Hang three trophies'] },
   wayhouse: { name: 'Wayhouse', pic: 'tent', folk: 'Wat Farrow', job: 'Plans the expeditions', say: 'Roads are bad. Pay is good. Who goes?', brings: ['Send one waiting hero on an expedition', 'Two heroes at once, and they can go again by themselves', 'Expeditions for bell bronze, and a quarter more of everything'] },
 };
+// Expeditions. A trip brings (base + each times the hero's level) an hour, of one material. good: the class that is better at it, times `good` below. at: the wayhouse level that opens it.
+// hours: how long a trip can last, and how much of the full rate it brings, so shorter ones are worth looking in for. places: heroes out at once, by level. again: the level from which they go again by themselves, for `day` hours at most. last: what level 3 adds to everything.
+export const TRIPS = { kinds: { wood: { mat: 'timber', base: 10, each: .4, good: 'reaver', at: 1 }, quarry: { mat: 'stone', base: 10, each: .4, good: 'gale', at: 1 }, mine: { mat: 'iron', base: 10, each: .4, good: 'rook', at: 1 }, tower: { mat: 'bronze', base: .25, each: .01, at: 3, hours: [8] } },
+  hours: { 1: 1, 4: .9, 8: .8 }, good: 1.25, places: [0, 1, 2, 2], again: 2, day: 24, last: 1.25 };
+export const TRIP_TEXT = { wood: ['Fell the gallows trees', 'timber'], quarry: ['Break up the old walls', 'stone'], mine: ['Search the flooded shafts', 'iron'], tower: ['Dig for fallen bells', 'bell bronze'] };
