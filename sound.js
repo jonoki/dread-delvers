@@ -2,6 +2,7 @@
 //   play(event)              an event from the game, such as { k: 'hit', crit: true }, or { k: 'tap' } from the page
 //   music(place, heat)       'heath', 'wood', 'crypt', 'tower', 'town' or null. heat from 0 to 1 brings in drums and opens the sound
 //   volume({ music, effects })  each from 0 to 1. 0 turns it off
+import { LOW_MUSIC } from './act2-music.js';
 let ac = null, out = null, tune = null, fx = null, hall = null, hiss = null, timer = 0; const level = { music: .5, effects: .6 }, last = {};
 const hz = n => 440 * 2 ** ((n - 69) / 12), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Builds everything on a context, so a test can render it without speakers.
@@ -51,6 +52,7 @@ function tom(at, f, v) { osc('sine', f * 1.6, at, .3, voice(at, .32, v, .002, bu
 // chords and tune are semitones above `root`. tune: [semitone, sixteenths] over the two bars of its chord, null rests.
 // bass and arp: sixteen steps of a bar. bass: 1 low, 2 an octave up. arp: which note of the chord, counting on into the next octave.
 const PLACES = {
+  ...LOW_MUSIC,
   // D minor, a night drive over burnt fields.
   heath: { bpm: 92, root: 50, bright: 1500, chords: [[0, 3, 7, 14], [-4, 0, 3, 7], [5, 8, 12, 15], [-5, -2, 2, 5]], bass: '1.1.1.121.1.1.12', arp: '0213021302130213', lead: 'glass',
     tune: [[[7, 6], [5, 2], [3, 4], [2, 4], [0, 8], [null, 8]], [[7, 6], [3, 6], [0, 12], [null, 8]], [[5, 6], [8, 6], [10, 4], [12, 8], [null, 8]], [[10, 6], [7, 6], [2, 12], [null, 8]]] },
@@ -103,7 +105,7 @@ export function music(where, h = 0) {
 
 // ---------- effects ----------
 const HITS = { phys: 'low', fire: 'fire', cold: 'ice', storm: 'zap' };
-const SPELLS = { needle: 'ice', hail: 'ice', drench: 'ice', surge: 'zap', seeds: 'zap', burst: 'zap', bolt: 'zap', front: 'zap', kite: 'zap', tail: 'wind', clear: 'wind', coat: 'wind', step: 'wind', roar: 'shout', dread: 'shout', banner: 'shout', brand: 'fire', devil: 'fire', stomp: 'quake', charge: 'zap' };
+const SPELLS = { needle: 'ice', hail: 'ice', drench: 'ice', surge: 'zap', seeds: 'zap', burst: 'zap', bolt: 'zap', front: 'zap', kite: 'zap', tail: 'wind', clear: 'wind', coat: 'wind', step: 'wind', roar: 'shout', dread: 'shout', banner: 'shout', brand: 'fire', devil: 'fire', stomp: 'quake', charge: 'zap', bead: 'bow', fan: 'bow', pin: 'bow', skewer: 'bow', rain: 'bow', wire: 'low', pitch: 'wind', straw: 'wind', deadfall: 'low', swarm: 'caw', wings: 'caw', murder: 'caw' };
 const e = (len, v, a = .003, echo = 0, d = 0) => [ac.currentTime + d, len, voice(ac.currentTime + d, len, v, a, fx, echo)];
 const S = {
   low(v = 1) { let [t, l, g] = e(.13, .32 * v); osc('sine', 150, t, l, g, 55); [t, l, g] = e(.05, .16 * v, .001); noise(t, l, g, 'bandpass', 1500 + Math.random() * 700, 1); },
@@ -111,6 +113,8 @@ const S = {
   ice(v = 1) { for (let i = 0; i < 3; i++) { const [t, l, g] = e(.22, .05 * v, .002, .3, i * .025); osc('sine', 1700 + Math.random() * 1500, t, l, g); } },
   zap(v = 1) { const [t, l, g] = e(.16, .11 * v, .002, .15); noise(t, l, g, 'highpass', 2600, .8, 900); osc('sawtooth', 700 + Math.random() * 500, t, .07, voice(t, .07, .03 * v, .002, fx), 160); },
   wind(v = 1) { const [t, l, g] = e(.4, .16 * v, .12); noise(t, l, g, 'bandpass', 500, 1.2, 1500); },
+  bow(v = 1) { let [t, l, g] = e(.16, .2 * v, .001); osc('triangle', 260, t, l, g, 90); [t, l, g] = e(.05, .1 * v, .001); noise(t, l, g, 'highpass', 2200, .8); },
+  caw(v = 1) { for (const d of [0, .17]) { const [t, l, g] = e(.13, .07 * v, .012, .3, d); osc('sawtooth', 620 - d * 500, t, l, g, 430); noise(t, l, voice(t, l, .05 * v, .01, fx), 'bandpass', 1500, 3, 900); } },
   shout() { const [t, l, g] = e(.55, .13, .05, .4); osc('sawtooth', 135, t, l, g, 90); osc('sawtooth', 202, t, l, g, 128); },
   quake() { let [t, l, g] = e(.6, .5, .004, .2); osc('sine', 95, t, l, g, 28); [t, l, g] = e(.4, .2, .004); noise(t, l, g, 'lowpass', 600, .7, 90); },
 };
@@ -122,7 +126,7 @@ const PLAY = {
   drop: v => [null, () => chime([79], .05, .06, .3), () => chime([74, 81, 86], .08, .06), () => { chime([67, 74, 79, 83, 91], .09, .09, 1.6); bell(hz(55), ac.currentTime, 2.4, .08, fx); }][v.rar]?.(), loot: () => { const [t, l, g] = e(.06, .05, .002); osc('triangle', 900, t, l, g, 1300); },
   gold: () => chime([96, 100], .04, .025, .15), flask: () => { for (let i = 0; i < 4; i++) { const [t, l, g] = e(.09, .1, .01, 0, i * .09); osc('sine', 300 + i * 45, t, l, g, 480 + i * 60); } }, flaskgain: () => chime([84, 91], .07, .035, .3), ring1: () => bell(hz(65), ac.currentTime, 1.4, .06, fx), waypoint: () => { bell(hz(62), ac.currentTime, 3, .12, fx); chime([74, 81], .2, .05, 1.2); }, shut: () => S.low(.6), flaskdrop: () => chime([84], 0, .03, .2),
   level: () => chime([62, 69, 74, 78, 86], .1, .09, 1.4), quest: () => chime([62, 66, 69, 74], .12, .08, 1.4), shrine: () => chime([74, 81, 88], .14, .06, 1.8), chest: () => { S.low(.7); clang(.05); chime([72, 79], .1, .04); },
-  bell: () => { bell(hz(41), ac.currentTime, 4, .28, fx); bell(hz(53), ac.currentTime, 2.4, .08, fx); }, ring: () => bell(hz(41), ac.currentTime, 4, .25, fx), land: () => S.quake(), thud: () => S.low(1.2), blast: () => { S.quake(); S.fire(1.2); }, oil: () => S.fire(1), sky: () => { S.zap(1.6); S.quake(); }, arc: () => S.zap(.6), arrow: () => swing(.06), taunt: () => { clang(.08); S.shout(); },
+  bell: () => { bell(hz(41), ac.currentTime, 4, .28, fx); bell(hz(53), ac.currentTime, 2.4, .08, fx); }, ring: () => bell(hz(41), ac.currentTime, 4, .25, fx), land: () => S.quake(), thud: () => S.low(1.2), blast: () => { S.quake(); S.fire(1.2); }, oil: () => S.fire(1), sky: () => { S.zap(1.6); S.quake(); }, arc: () => S.zap(.6), arrow: () => swing(.06), snap: () => clang(.1), taunt: () => { clang(.08); S.shout(); },
   fall: () => { chime([57, 53, 50, 45], .22, .1, 1.6); }, allyfall: () => chime([60, 56, 53], .16, .06), cleared: () => chime([62, 65, 69, 74], .13, .07, 1.3), victory: () => { chime([50, 57, 62, 66, 69, 74, 81], .16, .1, 2.6); bell(hz(50), ac.currentTime + 1.1, 5, .16, fx); }, named: () => { bell(hz(48), ac.currentTime, 3, .13, fx); bell(hz(49), ac.currentTime + .25, 3, .08, fx); }, open: () => chime([69, 74], .12, .06),
   mend: () => chime([79, 86], .06, .04, .5), rinse: () => { S.wind(.6); chime([86, 91, 98], .07, .025, .7); }, gust: () => S.wind(1), freeze: () => chime([98, 103, 110], .03, .03, .4),
   no: () => { const [t, l, g] = e(.1, .06, .003); osc('square', 150, t, l, g, 110); }, worn: () => clang(.05), pushed: () => S.wind(.3), tap: () => { const [t, l, g] = e(.035, .05, .001); osc('triangle', 620, t, l, g, 480); }, buy: () => chime([96, 100, 103], .05, .03, .2), equip: () => clang(.12), talk: () => { const [t, l, g] = e(.12, .05, .01); osc('triangle', 260, t, l, g, 330); }, travel: () => travel(), town: () => travel(), back: () => travel(),

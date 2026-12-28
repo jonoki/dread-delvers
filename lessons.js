@@ -8,6 +8,11 @@ export const LESSONS = {
   husk: { crowd: 3 }, gnaw: { crowd: 3 }, drowned: { crowd: 3 }, ember: { crowd: 3 },
   thorn: { first: 7 }, cinder: { first: 7 }, witch: { first: 7 }, wisp: { first: 7 },
   brute: { strong: 1 }, toll: { strong: 1, alone: true },
+  ...(MONSTERS.founder ? {
+    silt: { crowd: 3 }, bonehusk: { crowd: 3 }, netter: { crowd: 3 }, marrow: { first: 7 }, emberwisp: { first: 7 }, sexton: { first: 9 }, ladler: { strong: 1 },
+    hullback: { strong: 1, when: m => m.phase >= 10, says: ['a Hullback is stuck after its rush', 'Use your strongest attack that is ready'] },
+    founder: { strong: 1, when: m => m.phase >= 10, says: ['the Bellfounder is vulnerable', 'Use your strongest attack that is ready'] },
+  } : {}),
 };
 const an = n => `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`;
 export function lessonText(kind) {

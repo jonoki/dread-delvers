@@ -1,0 +1,748 @@
+{
+ "silt": {
+  "w": 76,
+  "h": 65,
+  "cell": [
+   76,
+   65
+  ],
+  "s": 3,
+  "file": "silt.webp",
+  "cols": 17,
+  "anchor": [
+   29,
+   54
+  ],
+  "face": "left",
+  "height": 41,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 12,
+    "fps": 18,
+    "loop": true
+   },
+   "attack": {
+    "first": 12,
+    "frames": 10,
+    "land": 5
+   }
+  }
+ },
+ "silt-back": {
+  "w": 61,
+  "h": 73,
+  "cell": [
+   61,
+   73
+  ],
+  "s": 3,
+  "file": "silt-back.webp",
+  "cols": 21,
+  "anchor": [
+   44,
+   62
+  ],
+  "face": "left",
+  "height": 43,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 12,
+    "fps": 18,
+    "loop": true
+   },
+   "attack": {
+    "first": 12,
+    "frames": 10,
+    "land": 5
+   }
+  }
+ },
+ "bonehusk": {
+  "w": 71,
+  "h": 101,
+  "cell": [
+   71,
+   101
+  ],
+  "s": 3,
+  "file": "bonehusk.webp",
+  "cols": 18,
+  "anchor": [
+   33,
+   91
+  ],
+  "face": "left",
+  "height": 72,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 10,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 13,
+    "land": 8
+   }
+  }
+ },
+ "bonehusk-back": {
+  "w": 70,
+  "h": 92,
+  "cell": [
+   70,
+   92
+  ],
+  "s": 3,
+  "file": "bonehusk-back.webp",
+  "cols": 19,
+  "anchor": [
+   41,
+   86
+  ],
+  "face": "left",
+  "height": 73,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 10,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 13,
+    "land": 8
+   }
+  }
+ },
+ "marrow": {
+  "w": 88,
+  "h": 92,
+  "cell": [
+   88,
+   92
+  ],
+  "s": 3,
+  "file": "marrow.webp",
+  "cols": 15,
+  "anchor": [
+   51,
+   84
+  ],
+  "face": "left",
+  "height": 81,
+  "states": {
+   "idle": {
+    "first": 0,
+    "frames": 4,
+    "fps": 5,
+    "loop": true
+   },
+   "attack": {
+    "first": 4,
+    "frames": 12,
+    "land": 7
+   },
+   "walk": {
+    "first": 16,
+    "frames": 12,
+    "fps": 10,
+    "loop": true
+   }
+  },
+  "launch": [
+   -35,
+   -50
+  ]
+ },
+ "marrow-back": {
+  "w": 87,
+  "h": 93,
+  "cell": [
+   87,
+   93
+  ],
+  "s": 3,
+  "file": "marrow-back.webp",
+  "cols": 15,
+  "anchor": [
+   57,
+   85
+  ],
+  "face": "left",
+  "height": 82,
+  "states": {
+   "attack": {
+    "first": 0,
+    "frames": 12,
+    "land": 7
+   },
+   "walk": {
+    "first": 12,
+    "frames": 12,
+    "fps": 10,
+    "loop": true
+   }
+  },
+  "launch": [
+   -38,
+   -66
+  ]
+ },
+ "emberwisp": {
+  "w": 86,
+  "h": 72,
+  "cell": [
+   86,
+   72
+  ],
+  "s": 3,
+  "file": "emberwisp.webp",
+  "cols": 15,
+  "anchor": [
+   49,
+   65
+  ],
+  "face": "left",
+  "height": 55,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 12,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 12,
+    "frames": 8,
+    "land": 4
+   }
+  },
+  "launch": [
+   0,
+   -35
+  ]
+ },
+ "sexton": {
+  "w": 99,
+  "h": 102,
+  "cell": [
+   99,
+   102
+  ],
+  "s": 3,
+  "file": "sexton.webp",
+  "cols": 13,
+  "anchor": [
+   61,
+   96
+  ],
+  "face": "left",
+  "height": 79,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 14,
+    "land": 6
+   }
+  }
+ },
+ "sexton-back": {
+  "w": 64,
+  "h": 104,
+  "cell": [
+   64,
+   104
+  ],
+  "s": 3,
+  "file": "sexton-back.webp",
+  "cols": 20,
+  "anchor": [
+   46,
+   97
+  ],
+  "face": "left",
+  "height": 78,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 14,
+    "land": 6
+   }
+  }
+ },
+ "zealot": {
+  "w": 123,
+  "h": 118,
+  "cell": [
+   123,
+   118
+  ],
+  "s": 3,
+  "file": "zealot.webp",
+  "cols": 10,
+  "anchor": [
+   81,
+   112
+  ],
+  "face": "left",
+  "height": 83,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 12,
+    "land": 5
+   }
+  }
+ },
+ "zealot-back": {
+  "w": 126,
+  "h": 119,
+  "cell": [
+   126,
+   119
+  ],
+  "s": 3,
+  "file": "zealot-back.webp",
+  "cols": 10,
+  "anchor": [
+   83,
+   112
+  ],
+  "face": "left",
+  "height": 84,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 12,
+    "land": 5
+   }
+  }
+ },
+ "ladler": {
+  "w": 148,
+  "h": 137,
+  "cell": [
+   148,
+   137
+  ],
+  "s": 3,
+  "file": "ladler.webp",
+  "cols": 9,
+  "anchor": [
+   69,
+   130
+  ],
+  "face": "left",
+  "height": 96,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 12,
+    "land": 5
+   }
+  }
+ },
+ "ladler-back": {
+  "w": 140,
+  "h": 135,
+  "cell": [
+   140,
+   135
+  ],
+  "s": 3,
+  "file": "ladler-back.webp",
+  "cols": 9,
+  "anchor": [
+   93,
+   128
+  ],
+  "face": "left",
+  "height": 97,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 12,
+    "land": 5
+   }
+  }
+ },
+ "netter": {
+  "w": 89,
+  "h": 100,
+  "cell": [
+   89,
+   100
+  ],
+  "s": 3,
+  "file": "netter.webp",
+  "cols": 14,
+  "anchor": [
+   59,
+   93
+  ],
+  "face": "left",
+  "height": 88,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 14,
+    "land": 6
+   }
+  }
+ },
+ "netter-back": {
+  "w": 85,
+  "h": 99,
+  "cell": [
+   85,
+   99
+  ],
+  "s": 3,
+  "file": "netter-back.webp",
+  "cols": 15,
+  "anchor": [
+   53,
+   93
+  ],
+  "face": "left",
+  "height": 88,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 9,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 14,
+    "land": 6
+   }
+  }
+ },
+ "orrick": {
+  "w": 123,
+  "h": 156,
+  "cell": [
+   123,
+   156
+  ],
+  "s": 3,
+  "file": "orrick.webp",
+  "cols": 10,
+  "anchor": [
+   71,
+   139
+  ],
+  "face": "left",
+  "height": 101,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 8,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 14,
+    "land": 7
+   }
+  }
+ },
+ "orrick-back": {
+  "w": 108,
+  "h": 146,
+  "cell": [
+   108,
+   146
+  ],
+  "s": 3,
+  "file": "orrick-back.webp",
+  "cols": 12,
+  "anchor": [
+   66,
+   139
+  ],
+  "face": "left",
+  "height": 95,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 8,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 14,
+    "land": 7
+   }
+  }
+ },
+ "marrowjack": {
+  "w": 124,
+  "h": 156,
+  "cell": [
+   124,
+   156
+  ],
+  "s": 3,
+  "file": "marrowjack.webp",
+  "cols": 10,
+  "anchor": [
+   74,
+   142
+  ],
+  "face": "left",
+  "height": 101,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 8,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 14,
+    "land": 7
+   }
+  }
+ },
+ "marrowjack-back": {
+  "w": 109,
+  "h": 148,
+  "cell": [
+   109,
+   148
+  ],
+  "s": 3,
+  "file": "marrowjack-back.webp",
+  "cols": 12,
+  "anchor": [
+   64,
+   140
+  ],
+  "face": "left",
+  "height": 101,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 8,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 14,
+    "land": 7
+   }
+  }
+ },
+ "founder": {
+  "w": 288,
+  "h": 210,
+  "cell": [
+   288,
+   210
+  ],
+  "s": 2,
+  "file": "founder.webp",
+  "cols": 6,
+  "anchor": [
+   176,
+   195
+  ],
+  "face": "left",
+  "height": 166,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 12,
+    "fps": 8,
+    "loop": true
+   },
+   "slam": {
+    "first": 12,
+    "frames": 15,
+    "land": 6
+   },
+   "ring": {
+    "first": 27,
+    "frames": 14,
+    "land": 6
+   }
+  }
+ },
+ "founder-cast": {
+  "w": 195,
+  "h": 270,
+  "cell": [
+   195,
+   270
+  ],
+  "s": 2,
+  "file": "founder-cast.webp",
+  "cols": 10,
+  "anchor": [
+   123,
+   263
+  ],
+  "face": "left",
+  "height": 166,
+  "states": {
+   "cast": {
+    "first": 0,
+    "frames": 18,
+    "land": 12
+   },
+   "spent": {
+    "first": 18,
+    "frames": 8,
+    "fps": 6,
+    "loop": true
+   }
+  }
+ },
+ "hullback": {
+  "w": 133,
+  "h": 103,
+  "cell": [
+   133,
+   103
+  ],
+  "s": 3,
+  "file": "hullback.webp",
+  "cols": 10,
+  "anchor": [
+   89,
+   93
+  ],
+  "face": "left",
+  "height": 67,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 11,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 15,
+    "land": 7
+   }
+  }
+ },
+ "hullback-back": {
+  "w": 109,
+  "h": 100,
+  "cell": [
+   109,
+   100
+  ],
+  "s": 3,
+  "file": "hullback-back.webp",
+  "cols": 12,
+  "anchor": [
+   64,
+   94
+  ],
+  "face": "left",
+  "height": 70,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 18,
+    "fps": 11,
+    "loop": true
+   },
+   "attack": {
+    "first": 18,
+    "frames": 15,
+    "land": 7
+   }
+  }
+ },
+ "mould": {
+  "w": 81,
+  "h": 78,
+  "cell": [
+   81,
+   78
+  ],
+  "s": 3,
+  "file": "mould.webp",
+  "cols": 9,
+  "anchor": [
+   40,
+   68
+  ],
+  "face": "left",
+  "height": 64,
+  "states": {
+   "walk": {
+    "first": 0,
+    "frames": 1,
+    "fps": 1,
+    "loop": true
+   },
+   "hatch": {
+    "first": 0,
+    "frames": 8
+   },
+   "broken": {
+    "first": 8,
+    "frames": 1
+   }
+  }
+ }
+}

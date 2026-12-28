@@ -6,7 +6,7 @@ import * as S from './sim.js';
 import * as Content from './content.js';
 const { STATS, SLOTS, AFFIXES, UNIQUES, BASES, ZONES, NAMED, MONSTERS, WEAPON_TEXT } = Content;
 const STONES = S.STONES || [], WORDS = S.WORDS || [], GOODS = S.GOODS || [], stoneBy = Object.fromEntries(STONES.map(s => [s.id, s]));
-const TYPES = { weapon: 'Weapons', spell: 'Staffs and wands', offhand: 'Shields', helm: 'Helms', body: 'Armor', hands: 'Gloves', belt: 'Belts', feet: 'Boots', amulet: 'Amulets', ring: 'Rings', charm: 'Charms' };
+const TYPES = { weapon: 'Weapons', spell: 'Staffs and wands', bow: 'Bows', offhand: 'Shields', helm: 'Helms', body: 'Armor', hands: 'Gloves', belt: 'Belts', feet: 'Boots', amulet: 'Amulets', ring: 'Rings', charm: 'Charms' };
 const WAYS = { drop: 'enemies', chest: 'chests', shop: 'the merchant', quest: 'boss rewards', merge: 'combining three of the level below' };
 const and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
 const lines = st => Object.entries(st).filter(([k]) => STATS[k]).map(([k, [lo, hi]]) => STATS[k](lo === hi ? hi : `${lo} to ${hi}`));
@@ -27,7 +27,7 @@ function source(kind, id) {
 const beast = o => o.kind === 'leader' ? Content.LEADERS.find(l => l.id === o.id)?.name : o.kind === 'named' ? NAMED.find(n => n.id === o.id)?.name : MONSTERS[o.id]?.name;
 function where(kind, id, slot) {
   const s = source(kind, id); if (!s) return ''; const only = (s.only || []).map(beast).filter(Boolean), fit = STOPS.filter(x => x.lvl >= (s.zone ?? s.lvl) && (!s.top || x.lvl <= s.top)), one = fit.filter((x, i) => fit.findIndex(y => y.z === x.z) === i), fans = slot && !only.length ? NAMED.filter(n => n.loves?.includes(slot)) : [];
-  return `<h4>Where to find it</h4>${only.length ? `<p>Only from <strong>${and(only)}</strong>.</p>` : `<p>Any monster of level ${s.lvl}${s.top ? ` to ${s.top}` : ' or higher'}.</p>`}${one.length ? `<ul class="spots">${one.map(x => `<li>${toZone(x.z)}<span>${x.p === 1 && fit.filter(y => y.z === x.z).length > 1 ? 'any peril' : `Peril ${x.p}${s.top ? '' : ' or higher'}`} <span class="soft">level ${x.lvl}</span></span></li>`).join('')}</ul>` : ''}${fans.length ? `<p class="small">${and(fans.map(n => `${n.name} (${ZONES[n.zone].name})`))} drop${fans.length > 1 ? '' : 's'} ${TYPES[slot].toLowerCase()} more often.</p>` : ''}${s.ways?.length ? `<p class="soft small">Comes from ${and(s.ways.map(w => WAYS[w] || w))}.</p>` : ''}`;
+  return `<h4>Where to find it</h4>${only.length ? `<p>Only from <strong>${and(only)}</strong>.</p>` : `<p>Any monster of level ${s.lvl}${s.top ? ` to ${s.top}` : ' or higher'}.</p>`}${one.length ? `<ul class="spots">${one.map(x => `<li>${toZone(x.z)}<span>${x.p === 1 && fit.filter(y => y.z === x.z).length > 1 ? 'any peril' : `Peril ${x.p}${s.top ? '' : ' or higher'}`} <span class="soft">level ${x.lvl}</span></span></li>`).join('')}</ul>` : ''}${fans.length ? `<p class="small">${and(fans.map(n => `${n.name} (${ZONES[n.zone].name})`))} drop${fans.length > 1 ? '' : 's'} ${TYPES[slot].toLowerCase()} more often.</p>` : ''}${kind === 'unique' ? [...Content.LEADERS, ...NAMED].filter(n => n.gives === id).map(n => `<p class="small">${n.name} drops it far more often.</p>`).join('') : ''}${s.ways?.length ? `<p class="soft small">Comes from ${and(s.ways.map(w => WAYS[w] || w))}.</p>` : ''}`;
 }
 
 // Links between the entries: a zone to its monsters, and monsters and items back to their zones.
@@ -60,7 +60,7 @@ const oddsOf = n => NAMED.filter(x => x.zone === n.zone).slice(0, NAMED.filter(x
 const LEVELS = Array.from({ length: 200 }, (_, i) => i + 1);
 // ---------- the entries ----------
 // Each one: id, kind, name, line under the name, types for the filter, search text, picture, and the open page.
-const tagsOf = it => it.slot === 'weapon' && ['staff', 'wand'].includes(BASES.weapon[it.b][5]) ? 'spell' : it.slot.replace(/2$/, '');
+const tagsOf = it => it.slot === 'weapon' && ['staff', 'wand'].includes(BASES.weapon[it.b][5]) ? 'spell' : it.slot === 'weapon' && BASES.weapon[it.b][5] === 'bow' ? 'bow' : it.slot.replace(/2$/, '');
 const affixTitle = a => STATS[a[0]] ? lines({ [a[0]]: [a[4][0][1], a[4].at(-1)[2]] })[0] : '';
 const affixes = AFFIXES.map((a, i) => ({ kind: 'affix', id: i, name: affixTitle(a), types: a[1], under: `${and(a[1].map(t => TYPES[t]))}. ${a[2] === 'p' ? 'Goes before' : 'Goes after'} the name`, words: a[3].join(' '), icon: 'trait', hint: `${and(a[1].map(t => TYPES[t]))}, from monster level ${a[4][0][0]}`,
   body: () => `<h4>Lowest and highest rolls</h4><ol class="tiers"><li class="soft small"><span>Name</span><span>Roll</span><span>Monster level</span></li>${a[4].map(([, lo, hi], t) => { const [from, to] = tierSpan(a[4], t); return `<li><span>${a[3][t]}</span><b>${lo === hi ? hi : `${lo} to ${hi}`}</b><span>${to ? `${from} to ${to}` : `${from}+`}</span></li>`; }).join('')}</ol>${where('affix', i)}` })).filter(x => x.name);

@@ -4,7 +4,7 @@ import { stoneOf } from './sockets.js';
 import { SIZE, gateOpen } from './sim.js';
 import { drawDrop } from './drops.js';
 import { ZONES, PLACES } from './content.js';
-const INK = '#150f18', MATES = ['#ffbe54', '#74d3b8', '#b79cff', '#7fd4ff'], TONE = { heath: ['#7a5a48', '#a5826a'], wood: ['#55644a', '#86906c'], crypt: ['#4a6470', '#7d99a0'], tower: ['#6a5a70', '#97849c'], town: ['#6b6472', '#a0906f'] };
+const INK = '#150f18', MATES = ['#ffbe54', '#74d3b8', '#b79cff', '#7fd4ff'], TONE = { heath: ['#7a5a48', '#a5826a'], wood: ['#55644a', '#86906c'], crypt: ['#4a6470', '#7d99a0'], tower: ['#6a5a70', '#97849c'], town: ['#6b6472', '#a0906f'], harbour: ['#53685f', '#84998b'], bone: ['#7d7358', '#aca07c'], cloister: ['#7a463a', '#a8705a'], foundry: ['#6e4636', '#a56f4c'] };
 let floor = null, was = '';
 // canvas: any size. o.big: the large map, with names and all of the zone. The small one follows the hero.
 export function minimap(canvas, g, o = {}) {

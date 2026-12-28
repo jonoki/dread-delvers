@@ -1,0 +1,525 @@
+{
+ "props": {
+  "shipribs": {
+   "w": 74,
+   "h": 82,
+   "s": 3,
+   "anchor": [
+    37,
+    72
+   ]
+  },
+  "anchor": {
+   "w": 70,
+   "h": 62,
+   "s": 3,
+   "anchor": [
+    35,
+    52
+   ]
+  },
+  "mooring": {
+   "w": 50,
+   "h": 56,
+   "s": 3,
+   "anchor": [
+    25,
+    46
+   ]
+  },
+  "crabpots": {
+   "w": 55,
+   "h": 54,
+   "s": 3,
+   "anchor": [
+    27,
+    44
+   ]
+  },
+  "rowboat": {
+   "w": 69,
+   "h": 62,
+   "s": 3,
+   "anchor": [
+    34,
+    52
+   ]
+  },
+  "buoy": {
+   "w": 61,
+   "h": 52,
+   "s": 3,
+   "anchor": [
+    30,
+    42
+   ]
+  },
+  "piles": {
+   "w": 59,
+   "h": 66,
+   "s": 3,
+   "anchor": [
+    29,
+    56
+   ]
+  },
+  "nets": {
+   "w": 56,
+   "h": 40,
+   "s": 3,
+   "anchor": [
+    28,
+    30
+   ]
+  },
+  "tidepool": {
+   "w": 60,
+   "h": 44,
+   "s": 3,
+   "anchor": [
+    30,
+    22
+   ]
+  },
+  "bonepillar": {
+   "w": 56,
+   "h": 98,
+   "s": 3,
+   "anchor": [
+    28,
+    88
+   ]
+  },
+  "niche": {
+   "w": 78,
+   "h": 72,
+   "s": 3,
+   "anchor": [
+    39,
+    62
+   ]
+  },
+  "bonecart": {
+   "w": 67,
+   "h": 62,
+   "s": 3,
+   "anchor": [
+    33,
+    52
+   ]
+  },
+  "bonecandles": {
+   "w": 32,
+   "h": 72,
+   "s": 3,
+   "anchor": [
+    16,
+    62
+   ]
+  },
+  "skullpile": {
+   "w": 56,
+   "h": 50,
+   "s": 3,
+   "anchor": [
+    28,
+    40
+   ]
+  },
+  "bench": {
+   "w": 61,
+   "h": 58,
+   "s": 3,
+   "anchor": [
+    30,
+    48
+   ]
+  },
+  "ribarch": {
+   "w": 82,
+   "h": 76,
+   "s": 3,
+   "anchor": [
+    41,
+    66
+   ]
+  },
+  "bonestump": {
+   "w": 58,
+   "h": 62,
+   "s": 3,
+   "anchor": [
+    29,
+    52
+   ]
+  },
+  "loosebones": {
+   "w": 46,
+   "h": 28,
+   "s": 3,
+   "anchor": [
+    23,
+    18
+   ]
+  },
+  "mould": {
+   "w": 74,
+   "h": 76,
+   "s": 3,
+   "anchor": [
+    37,
+    66
+   ]
+  },
+  "mouldbroken": {
+   "w": 79,
+   "h": 70,
+   "s": 3,
+   "anchor": [
+    39,
+    60
+   ]
+  },
+  "hoist": {
+   "w": 83,
+   "h": 92,
+   "s": 3,
+   "anchor": [
+    41,
+    82
+   ]
+  },
+  "coal": {
+   "w": 64,
+   "h": 56,
+   "s": 3,
+   "anchor": [
+    32,
+    46
+   ]
+  },
+  "bellows": {
+   "w": 78,
+   "h": 66,
+   "s": 3,
+   "anchor": [
+    39,
+    56
+   ]
+  },
+  "crucible": {
+   "w": 65,
+   "h": 58,
+   "s": 3,
+   "anchor": [
+    32,
+    48
+   ]
+  },
+  "saint": {
+   "w": 46,
+   "h": 92,
+   "s": 3,
+   "anchor": [
+    23,
+    82
+   ]
+  },
+  "brickpillar": {
+   "w": 42,
+   "h": 92,
+   "s": 3,
+   "anchor": [
+    21,
+    82
+   ]
+  },
+  "ingots": {
+   "w": 57,
+   "h": 46,
+   "s": 3,
+   "anchor": [
+    28,
+    36
+   ]
+  },
+  "exit-harbour": {
+   "w": 124,
+   "h": 132,
+   "s": 3,
+   "anchor": [
+    62,
+    90
+   ]
+  },
+  "exit-bone": {
+   "w": 131,
+   "h": 138,
+   "s": 3,
+   "anchor": [
+    65,
+    96
+   ]
+  },
+  "exit-cloister": {
+   "w": 135,
+   "h": 138,
+   "s": 3,
+   "anchor": [
+    67,
+    96
+   ]
+  },
+  "exit-foundry": {
+   "w": 128,
+   "h": 138,
+   "s": 3,
+   "anchor": [
+    64,
+    96
+   ]
+  }
+ },
+ "base": {
+  "shipribs": 0.4,
+  "anchor": 0.4,
+  "mooring": 0.3,
+  "crabpots": 0.4,
+  "rowboat": 0.5,
+  "buoy": 0.4,
+  "piles": 0.4,
+  "nets": 0,
+  "tidepool": 0,
+  "bonepillar": 0.4,
+  "niche": 0.5,
+  "bonecart": 0.45,
+  "bonecandles": 0,
+  "skullpile": 0.4,
+  "bench": 0.45,
+  "ribarch": 0,
+  "bonestump": 0.4,
+  "loosebones": 0,
+  "mould": 0.45,
+  "mouldbroken": 0.4,
+  "hoist": 0.45,
+  "coal": 0.4,
+  "bellows": 0.45,
+  "crucible": 0.35,
+  "saint": 0.35,
+  "brickpillar": 0.4,
+  "ingots": 0.35
+ },
+ "where": {
+  "shipribs": [
+   "harbour"
+  ],
+  "anchor": [
+   "harbour"
+  ],
+  "mooring": [
+   "harbour"
+  ],
+  "crabpots": [
+   "harbour"
+  ],
+  "rowboat": [
+   "harbour"
+  ],
+  "buoy": [
+   "harbour"
+  ],
+  "piles": [
+   "harbour"
+  ],
+  "nets": [
+   "harbour"
+  ],
+  "tidepool": [
+   "harbour"
+  ],
+  "bonepillar": [
+   "bone"
+  ],
+  "niche": [
+   "bone"
+  ],
+  "bonecart": [
+   "bone"
+  ],
+  "bonecandles": [
+   "bone"
+  ],
+  "skullpile": [
+   "bone"
+  ],
+  "bench": [
+   "bone"
+  ],
+  "ribarch": [
+   "bone"
+  ],
+  "bonestump": [
+   "bone"
+  ],
+  "loosebones": [
+   "bone"
+  ],
+  "mould": [
+   "cloister",
+   "foundry"
+  ],
+  "mouldbroken": [
+   "cloister",
+   "foundry"
+  ],
+  "hoist": [
+   "cloister",
+   "foundry"
+  ],
+  "coal": [
+   "cloister",
+   "foundry"
+  ],
+  "bellows": [
+   "cloister"
+  ],
+  "crucible": [
+   "cloister",
+   "foundry"
+  ],
+  "saint": [
+   "cloister"
+  ],
+  "brickpillar": [
+   "cloister"
+  ],
+  "ingots": [
+   "cloister",
+   "foundry"
+  ],
+  "exit-harbour": [],
+  "exit-bone": [],
+  "exit-cloister": [],
+  "exit-foundry": []
+ },
+ "exits": {
+  "harbour": {
+   "prop": "exit-harbour",
+   "anchor": [
+    62,
+    90
+   ]
+  },
+  "bone": {
+   "prop": "exit-bone",
+   "anchor": [
+    65,
+    96
+   ]
+  },
+  "cloister": {
+   "prop": "exit-cloister",
+   "anchor": [
+    67,
+    96
+   ]
+  },
+  "foundry": {
+   "prop": "exit-foundry",
+   "anchor": [
+    64,
+    96
+   ]
+  }
+ },
+ "zones": {
+  "harbour": {
+   "big": [
+    "shipribs",
+    "shipribs",
+    "piles",
+    "anchor",
+    "mooring",
+    "buoy",
+    "rowboat"
+   ],
+   "small": [
+    "nets",
+    "tidepool",
+    "tidepool"
+   ],
+   "camp": [
+    "crabpots"
+   ]
+  },
+  "bone": {
+   "big": [
+    "bonepillar",
+    "bonepillar",
+    "niche",
+    "skullpile",
+    "bonecart",
+    "bonestump"
+   ],
+   "small": [
+    "loosebones",
+    "loosebones",
+    "ribarch"
+   ],
+   "camp": [
+    "bonecandles",
+    "bench"
+   ]
+  },
+  "cloister": {
+   "big": [
+    "brickpillar",
+    "brickpillar",
+    "saint",
+    "hoist",
+    "mould",
+    "coal",
+    "bellows"
+   ],
+   "small": [],
+   "camp": [
+    "crucible",
+    "ingots"
+   ]
+  },
+  "foundry": {
+   "big": [
+    "mould",
+    "mould",
+    "hoist"
+   ],
+   "small": [],
+   "camp": [
+    "crucible",
+    "ingots"
+   ]
+  }
+ },
+ "textures": {
+  "ground": 512,
+  "road": 512,
+  "wall": 256,
+  "top": 256,
+  "s": 2
+ },
+ "floor": {
+  "channel": {
+   "file": "floor/channel-<piece>-<dull|glow>.webp",
+   "size": 64,
+   "cell": 1,
+   "pieces": {
+    "straight": "ns",
+    "corner": "ne",
+    "tee": "nes",
+    "cross": "nesw",
+    "end": "n"
+   },
+   "turn": "quarter turns clockwise"
+  }
+ }
+}

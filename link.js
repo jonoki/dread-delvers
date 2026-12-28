@@ -21,7 +21,7 @@ export function connect(u, tell) {
     const was = new Map(room.people.map(p => [p.who, p])), with1 = new Map((u.g.with || []).map(w => [w.who, w]));
     room.people = [...R.team.values()].sort((a, b) => a.who - b.who).map(m => {
       const old = was.get(m.who), p = old || { who: m.who, rev: 0, hp: 1, max: 1 }, w = with1.get(m.who);
-      if (p.card !== m.g || p.name !== m.name) Object.assign(p, { card: m.g, rev: p.rev + 1, name: m.name, cls: m.g.hero.cls, lvl: m.g.hero.lvl, hero: { ...m.g.hero, wear: 0 }, goal: { how: HOW[m.g.want.how], skill: m.g.want.skill }, route: plan(m.g.plan) });
+      if (p.card !== m.g || p.name !== m.name) Object.assign(p, { card: m.g, rev: p.rev + 1, name: m.name, loot: m.g.loot, cls: m.g.hero.cls, lvl: m.g.hero.lvl, hero: { ...m.g.hero, wear: 0 }, goal: { how: HOW[m.g.want.how], skill: m.g.want.skill }, route: plan(m.g.plan) });
       p.gone = false; if (p.bagOf !== m.bag) { p.bagOf = m.bag; p.bag = m.bag?.map(it => ({ ...it, id: -number(it.mark) })) || null; p.rev++; } p.asked = Object.fromEntries(Object.entries(R.asks.of(m.who)).map(([k, v]) => [-number(k), v])); if (w?.hero) Object.assign(p, { hp: w.hero.hp, max: w.hero.max || 1, town: !!w.town, dead: !!w.dead });
       return p;
     });
@@ -65,7 +65,7 @@ export function connect(u, tell) {
     if (room) return; if (u.practising) return tell.left('Leave the practice hero first. Playing together is for your own hero.');
     const me = ++turn, g = u.g; room = { code: code || '', host: code ? 0 : 'me', state: code ? 'joining' : 'opening', tries: 0, people: [], next: null, trade: null, lost: [], asks: [], chat: [], unread: 0, pace: { want: 1, now: 1, why: '', who: 0 } }; tries = going = 0; wish(); g.homeward = u.mine.back; g.hint = code && u.mine.picks.length ? [...u.mine.picks] : undefined; tell.room(room);
     try {
-      const { openRoom, joinRoom, clock: timer } = await import('./room.js'), o = { name, save: u.save, on: heard, late: () => clock?.late() || 0 }, r = await (code ? joinRoom(g, code, o) : openRoom(g, o));
+      const { openRoom, joinRoom, clock: timer } = await import('./room.js'), o = { name, save: u.save, on: heard, late: () => clock?.late() || 0, accept: (name, it) => !!tell.takes?.(name, it) }, r = await (code ? joinRoom(g, code, o) : openRoom(g, o));
       if (me !== turn) return r.leave(); R = r; room.code = r.code; room.state = 'open';
       clock = timer(() => { if (!R) return; R.step(); if (document.hidden && g.ev.length) { u.chores(g.ev); g.ev = []; } }); clock.rate = room.pace.now; look();
     } catch (e) { if (me !== turn) return; room = null; delete g.hint; tell.left(e.why ? e.message : 'The room could not be opened. Try again in a moment.'); if (!e.why) console.error(e); }
@@ -88,7 +88,7 @@ export function connect(u, tell) {
     unask(who, id) { R?.asks.dismiss(who, u.g.bag.find(i => i.id === id)); if (room) look(); },
     say: wish, back(v) { u.g.homeward = v; }, route(l) { if (room && room.host !== 'me') u.g.hint = [...l]; },
     // Gives an item from the bag or the stash to a teammate. tell.gift says what became of it.
-    give(who, it) { const ok = !!R?.give(who, it); if (ok) look(); return ok; },
+    give(who, it, auto) { const ok = !!R?.give(who, it, auto); if (ok) look(); return ok; },
     trade(who) { if (R && R.trade.open(who)) { trading(); drawn(); } },
     offer(items) { R?.trade.offer(items.map(i => i.id), room.trade?.gold || 0); look(); }, gold(n) { if (R && room.trade && n !== room.trade.gold) { R.trade.offer(room.trade.mine.map(i => i.id), n); look(); } },
     agree(yes) { if (!R || !room.trade) return; if (yes) R.trade.agree(); else R.trade.offer(room.trade.mine.map(i => i.id), room.trade.gold); look(); }, cancel() { R?.trade.close(); if (room) look(); },

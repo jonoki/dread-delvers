@@ -44,14 +44,17 @@ const owned = g => [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(
 // ---------- what teammates wear ----------
 // The gear a player wants is judged by their own choice: damage, survival or balanced, and their main skill.
 export const wish = g => ({ how: own(OPTIMIZE, g.want?.how) ? g.want.how : 'balanced', skill: g.want?.skill === 'basic' || SKILLS[g.want?.skill]?.hero === g.hero.cls ? g.want.skill : 'basic' });
-export function card(g) { const h = g.hero; return { cls: h.cls, lvl: h.lvl, attr: { ...h.attr }, skills: { ...h.skills }, gear: Object.fromEntries(Object.entries(h.gear).filter(([, i]) => i).map(([k, i]) => [k, wrap(g, i)])), want: wish(g), plan: { how: g.hint?.length ? 'route' : g.policy, route: [...(g.hint?.length ? g.hint : g.route)], zone: g.pick ?? g.zone }, lost: (g.lost || []).filter(l => l.open).map(l => wrap(g, l.it)) }; }
+// The loot filter goes along, so teammates know what this player looks for. Only plain values, and never more than a filter can hold.
+const plainRule = r => { const o = {}; for (const [k, v] of Object.entries(r && typeof r === 'object' ? r : {}).slice(0, 12)) if (/^[a-z]{1,8}$/.test(k) && (typeof v === 'boolean' || Number.isFinite(v) || typeof v === 'string' && v.length <= 24)) o[k] = v; return o; };
+export const plainLoot = l => (Array.isArray(l) ? l.slice(0, 20) : []).map(r => ({ ...plainRule(r), ...(Array.isArray(r?.more) ? { more: r.more.slice(0, 8).map(plainRule) } : {}) }));
+export function card(g) { const h = g.hero; return { loot: plainLoot(g.ui?.loot), cls: h.cls, lvl: h.lvl, attr: { ...h.attr }, skills: { ...h.skills }, gear: Object.fromEntries(Object.entries(h.gear).filter(([, i]) => i).map(([k, i]) => [k, wrap(g, i)])), want: wish(g), plan: { how: g.hint?.length ? 'route' : g.policy, route: [...(g.hint?.length ? g.hint : g.route)], zone: g.pick ?? g.zone }, lost: (g.lost || []).filter(l => l.open).map(l => wrap(g, l.it)) }; }
 export function readCard(o) {
   try {
     if (!own(HEROES, o.cls) || !whole(o.lvl, 1, TOP)) return null; const g = S.newGame(1, o.cls), h = g.hero; h.lvl = o.lvl;
     for (const k in h.attr) if (whole(o.attr?.[k], 0, 999)) h.attr[k] = o.attr[k];
     h.skills = {}; for (const k in o.skills) if (own(SKILLS, k) && SKILLS[k].hero === o.cls && whole(o.skills[k], 0, MAX_SKILL)) h.skills[k] = o.skills[k];
     h.gear = {}; let id = 1; for (const k in o.gear) { const it = own(SLOTS, k) && sound(o.gear[k]); if (it && it.slot === k.replace(/\d/, '')) h.gear[k] = { ...it, id: id++ }; }
-    g.want = o.want; g.want = wish(g); g.d = null;
+    g.want = o.want; g.want = wish(g); g.loot = plainLoot(o.loot); g.d = null;
     const p = o.plan || {}, zone = z => whole(z, 0, ZONES.length - 1); g.plan = { how: p.how === 'route' ? 'route' : 'advance', route: Array.isArray(p.route) ? [...new Set(p.route.filter(zone))].slice(0, ZONES.length) : [], zone: zone(p.zone) ? p.zone : 0 };
     g.lost = (Array.isArray(o.lost) ? o.lost.slice(0, LOST.most) : []).map(sound).filter(Boolean).map(it => ({ it: { ...it, id: id++ } })); return g;
   } catch { return null; }
@@ -99,7 +102,7 @@ export function helps(team, it) {
 // ---------- the swap ----------
 // Both sides put what they offer aside and save, then the host decides once and writes it down. So a lost connection
 // leaves the goods set aside until the host's answer is known, and never in both bags or in none.
-export function trader(g, { post, save = () => {}, changed = () => {}, host = () => selfId(g) }) {
+export function trader(g, { post, save = () => {}, changed = () => {}, host = () => selfId(g), accept = () => true }) {
   let t = null; const flat = l => l.map(it => wrap(g, it)), mine = () => t.items.map(id => g.bag.find(x => x.id === id));
   const free = it => it && !it.lock && !Object.values(g.wait).includes(it.id), say = (k, o = {}) => post(t.who, { k, id: t.id, ...o });
   const over = why => { t = null; S.offered.delete(g); changed(why); };
@@ -116,8 +119,8 @@ export function trader(g, { post, save = () => {}, changed = () => {}, host = ()
   // A gift from a teammate is only taken with a free place in the bag. Otherwise the giver has it back at once.
   function receive(from, name, o) {
     const id = String(o.id); if (!/^[\w-]{8,40}$/.test(id) || own(g.held || {}, id)) return; const it = sound(o.item), coming = Object.values(g.held || {}).reduce((n, h) => n + h.get.items.length, 0);
-    const why = !it || it.hid ? 'bad' : marks().has(it.mark) ? 'copy' : g.bag.length + coming >= S.bagSize(g) ? 'full' : ''; if (why) { post(from, { k: 'giftno', id, why }); return post(0, { k: 'drop', id }); }
-    (g.held ||= {})[id] = { host: host(), name, items: [], gold: 0, get: { items: [it], gold: 0 }, gift: 1 }; save(); post(0, { k: 'held', id, with: from, key: KEY });
+    const why = !it || it.hid ? 'bad' : marks().has(it.mark) ? 'copy' : g.bag.length + coming >= S.bagSize(g) ? 'full' : o.auto && !accept(name, it) ? 'unwanted' : ''; if (why) { post(from, { k: 'giftno', id, why }); return post(0, { k: 'drop', id }); }
+    (g.held ||= {})[id] = { host: host(), name, items: [], gold: 0, get: { items: [it], gold: 0 }, gift: 1, ...(o.auto ? { auto: 1 } : {}) }; save(); post(0, { k: 'held', id, with: from, key: KEY });
   }
   return {
     get now() { return t && { who: t.who, name: t.name, items: mine(), gold: t.gold, theirs: t.theirs, ok: t.ok, theirOk: t.theirOk, held: !!t.held, asked: t.asked }; },
@@ -125,11 +128,11 @@ export function trader(g, { post, save = () => {}, changed = () => {}, host = ()
     // Puts up what this player gives. Any change clears both yeses.
     offer(ids, gold = t?.gold || 0) { if (!t || t.held) return false; const list = [...new Set(ids)].map(id => g.bag.find(x => x.id === id)).filter(free).slice(0, COOP.offer); t.items = list.map(x => x.id); S.offered.set(g, t.items); t.gold = Math.max(0, Math.min(Math.floor(gold) || 0, g.gold)); t.rev++; t.ok = t.theirOk = false; say('offer', { rev: t.rev, items: flat(list), gold: t.gold }); changed(); return true; },
     agree() { if (!t || t.ok) return false; if (g.bag.length - t.items.length + t.theirs.items.length > Math.max(S.bagSize(g), g.bag.length)) return 'full'; t.ok = true; say('agree', { rev: t.rev, saw: t.theirRev }); changed(); both(); return true; },
-    // Gives one item from the bag or the stash away, without a trade.
-    give(who, name, it) {
+    // Gives one item from the bag or the stash away, without a trade. `auto`: the game chose it, so the other side only takes it when it is of use there.
+    give(who, name, it, auto) {
       if (!it || it.hid || S.queued(g, it.id) || t?.items.includes(it.id)) return false; const tab = g.stash.findIndex(s => s.items.includes(it)), list = tab < 0 ? g.bag : g.stash[tab].items, i = list.indexOf(it); if (i < 0) return false;
-      const id = crypto.randomUUID(), item = wrap(g, it); list.splice(i, 1); (g.held ||= {})[id] = { host: host(), name, to: who, items: [it], gold: 0, get: { items: [], gold: 0 }, gift: 1, tab }; save();
-      post(0, { k: 'held', id, with: who, key: KEY }); post(who, { k: 'gift', id, item }); return true;
+      const id = crypto.randomUUID(), item = wrap(g, it); list.splice(i, 1); (g.held ||= {})[id] = { host: host(), name, to: who, items: [it], gold: 0, get: { items: [], gold: 0 }, gift: 1, tab, ...(auto ? { auto: 1 } : {}) }; save();
+      post(0, { k: 'held', id, with: who, key: KEY }); post(who, { k: 'gift', id, item, ...(auto ? { auto: 1 } : {}) }); return true;
     },
     close() { if (!t) return; if (t.held) { post(0, { k: 'drop', id: t.id }); return; } say('close', { why: 'left' }); over(); },
     // The other player left. Goods already set aside wait for the host's answer.
@@ -150,8 +153,8 @@ export function trader(g, { post, save = () => {}, changed = () => {}, host = ()
     // The host's word on a trade: done or off.
     settle(id, done) {
       const h = g.held && own(g.held, id) && g.held[id]; if (h) { const got = new Set(owned(g).map(x => x.mark)); delete g.held[id];
-        if (done) { for (const it of h.get.items) if (!got.has(it.mark)) g.bag.push({ ...it, id: g.nextId++, from: h.name }); g.gold += h.get.gold; } else { for (const it of h.items) putBack(h, it); g.gold += h.gold; } save(); }
-      if (h?.gift) { const [got] = h.get.items; return changed(done ? 'done' : 'off', { name: h.name, got: !!got, why: h.why || '', it: got ? g.bag.find(x => x.mark === got.mark) : h.items[0] }); }
+        if (done) { for (const it of h.get.items) if (!got.has(it.mark)) g.bag.push({ ...it, id: g.nextId++, from: h.name, ...(h.auto ? { sent: 1 } : {}) }); g.gold += h.get.gold; } else { for (const it of h.items) putBack(h, it); g.gold += h.gold; } save(); }
+      if (h?.gift) { const [got] = h.get.items; return changed(done ? 'done' : 'off', { name: h.name, got: !!got, auto: !!h.auto, why: h.why || '', it: got ? g.bag.find(x => x.mark === got.mark) : h.items[0] }); }
       if (t?.id === id) over(done ? 'done' : 'off'); else if (h) changed(done ? 'done' : 'off');
     },
     pending: at => Object.entries(g.held || {}).filter(([, h]) => h.host === at).map(([id]) => id),

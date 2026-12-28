@@ -10,7 +10,7 @@ const open = g => Object.keys(SKILLS).filter(k => S.canLearn(g, k));
 function onTheWay(g, id) { for (const n of SKILLS[id].needs) if (!g.hero.skills[n]) return onTheWay(g, n) || n; return null; }
 
 // A balanced hero follows an order that mixes attacks, damage and staying alive. A point waits when the next new skill is close.
-const ORDER = { reaver: BUILDS.arc.sk, gale: BUILDS.storm.sk };
+const ORDER = { reaver: BUILDS.arc.sk, gale: BUILDS.storm.sk, rook: BUILDS.quill?.sk };
 function even(g, can) {
   const have = { ...g.hero.skills }, list = ORDER[g.hero.cls];
   for (let i = 0; i < list.length * 8; i++) { const k = list[i % list.length]; if (have[k]-- > 0) continue; if (can.includes(k)) return k; const gap = SKILLS[k].req - g.hero.lvl; if (!g.hero.skills[k] && gap > 0 && gap < 5) return null; }
@@ -35,10 +35,10 @@ export function spend(g, grow) { const out = []; if (grow.how !== 'me') for (let
 // how: me, damage, survive, even, steps or plan. Values are the hero's own points, without bonuses from gear.
 // steps: [{ k, n }] raises k until it is n, one step after the other, then `rest` (an attribute, 'even' or 'keep').
 // plan: [{ k, n }] adds n points to k, one after the other, counted from a new hero. So a plan also works after a reset.
-const SHARE = { reaver: { might: 2, vigour: 2, agility: 1 }, gale: { focus: 2, vigour: 1 } };
+const SHARE = { reaver: { might: 2, vigour: 2, agility: 1 }, gale: { focus: 2, vigour: 1 }, rook: { agility: 2, vigour: 1 } };
 const shared = g => Object.entries(SHARE[g.hero.cls]).sort((a, b) => g.hero.attr[a[0]] / a[1] - g.hero.attr[b[0]] / b[1])[0][0];
 const most = (g, rate) => { const now = rate(copy(g)), l = Object.keys(g.hero.attr).map(k => [k, rate(copy(g, { attr: { ...g.hero.attr, [k]: g.hero.attr[k] + 5 } })) - now]).sort((a, b) => b[1] - a[1])[0]; return l[1] > 1e-9 ? l[0] : shared(g); };
-export const freshAttrs = (cls, how = 'me') => ({ how, steps: cls === 'gale' ? [{ k: 'focus', n: 40 }, { k: 'vigour', n: 40 }] : [{ k: 'might', n: 40 }, { k: 'vigour', n: 40 }], rest: 'even', plan: [] });
+export const freshAttrs = (cls, how = 'me') => ({ how, steps: cls === 'rook' ? [{ k: 'agility', n: 40 }, { k: 'vigour', n: 40 }] : cls === 'gale' ? [{ k: 'focus', n: 40 }, { k: 'vigour', n: 40 }] : [{ k: 'might', n: 40 }, { k: 'vigour', n: 40 }], rest: 'even', plan: [] });
 export function attrNext(g, a, skill) {
   const own = g.hero.attr;
   if (a.how === 'damage') return most(g, x => S.skillDamage(x, skill)?.dps || 0);

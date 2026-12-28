@@ -1,16 +1,16 @@
 // Items and gear without any screen code: how a score is made, the shared conditions of the filters and gear sets,
 // choosing a set by rule and the optimize buttons.
 import * as S from './sim.js';
-import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS } from './content.js';
+import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS, HEROES, BASES, RANGED } from './content.js';
 
 // ---------- measuring gear ----------
 export const measured = (g, gear) => ({ ...g, d: null, hero: { ...g.hero, gear } });
 export function measure(g, gear, k, el, m = measured(g, gear)) {
-  const s = S.stats(m);
+  const s = S.stats(m); if (RANGED && el && (k === 'dps' || k === 'both') && !S.armed(m, el)) return 0; // a skill that needs another weapon does nothing
   return k === 'dps' ? S.skillDamage(m, el || 'basic')?.dps || 0 : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? S.power(m).tough : k === 'both' ? Math.sqrt((S.skillDamage(m, el)?.dps || 0) * S.power(m).tough) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
 }
 // The skills that do damage, for the hero in play. One shared list, refilled when the hero changes.
-export const MAIN = { reaver: 'arc', gale: 'needle' };
+export const MAIN = { reaver: 'arc', gale: 'needle', rook: 'bead' };
 const HITS = {}, skills = () => HITS;
 export function forHero(cls) { for (const k in HITS) delete HITS[k]; HITS.basic = 'Plain attack'; for (const [k, s] of Object.entries(SKILLS)) if (s.hero === cls && !s.passive && (s.v(1).hit || (s.v(1).dmg && s.aim !== 'self'))) HITS[k] = s.name; }
 forHero('reaver');
@@ -23,7 +23,7 @@ export const MEASURES = {
 export const naming = m => m.k === 'dps' ? `${m.el === 'basic' ? 'plain attack' : SKILLS[m.el].name} damage a second` : MEASURES[m.k].t.toLowerCase();
 
 // ---------- conditions ----------
-export const TRAITS = { find: 'better item chance', life: 'life', dmgp: '% damage', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', move: 'movement speed', spellp: '% spell damage', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
+export const TRAITS = { find: 'better item chance', life: 'life', dmgp: '% damage', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', ...(STATS.pierce ? { pierce: '% chance for arrows to fly on' } : {}), move: 'movement speed', spellp: '% spell damage', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
 // The signs a condition can use. A condition without one means what it meant before signs could be chosen.
 export const SIGNS = { '>': '&gt;', '<': '&lt;', '=': '=', '>=': '≥', '<=': '≤', '!=': '≠' }, SAID = { '>': 'more than', '<': 'less than', '=': 'exactly', '>=': 'at least', '<=': 'at most', '!=': 'anything but' };
 export const signOf = (kind, c) => c.op || COND[kind][c.c].sign || '>=';
@@ -31,10 +31,12 @@ const meets = (v, c, usual = '>=') => { const op = c.op || usual; return op === 
 const than = (kind, c, u = '%', plus = '') => `${SIGNS[signOf(kind, c)]} ${plus && c.n > 0 ? plus : ''}${c.n}${u}`;
 const change = (what, k, icon) => ({ t: what, icon, n: [-50, 200, 5, 10, '%'], say: c => `change in ${what.toLowerCase()} ${than('equip', c, '%', '+')}`, test: (x, c) => meets(x.change(k, c.el), c) });
 // Who rules each zone, by the zone's place in the list.
-const BOSS = Object.fromEntries(ZONES.map((z, i) => [i, z.boss ? MONSTERS.toll.name : LEADERS.find(l => l.id === z.lead)?.name]).filter(([, n]) => n));
+const BOSS = Object.fromEntries(ZONES.map((z, i) => [i, z.boss ? MONSTERS[z.mons[0]].name : LEADERS.find(l => l.id === z.lead)?.name]).filter(([, n]) => n));
 const twin = it => it.rar === 3 || !!it.word;
 export const WHO = { damage: 'Damage', survive: 'Survival', even: 'Balanced', find: 'Magic find', 'm:damage': 'Mercenary: Damage', 'm:survive': 'Mercenary: Survival', 'm:even': 'Mercenary: Balanced' };
 // What the player owns of the same unique or rune word. The page fills this in: { known, all, less }, less being how many copies are weaker.
+// While a teammate's filter is asked, `among` holds what that teammate owns.
+export const among = (l, it) => { const same = l.filter(i => i.rar === 3 && i.u === it.u && i !== it); return { known: true, all: same.length, less: same.filter(i => i.gr < it.gr).length }; };
 export const COPIES = { of: () => ({ known: false, all: 0, less: 0 }) };
 export const COND = {
   loot: {
@@ -83,8 +85,8 @@ export function blocked(g, it, slot = it.slot) {
 // What the filters can ask about an item.
 export function about(g, it, slot = S.bestSlot(g, it)) {
   const gear = { ...g.hero.gear, [slot]: it }; if (S.twoHanded(it)) delete gear.offhand;
-  const after = (k, el) => measure(g, gear, k, el), pct = (k, el) => { const a = measure(g, g.hero.gear, k, el); return a ? 100 * (after(k, el) / a - 1) : 0; };
-  return { it, slot, gear, after, change: pct, better: () => { if (blocked(g, it)) return false; const d = pct('dps', 'basic'), t = pct('tough'); return d + t > .5 && Math.min(d, t) > -8; } };
+  const after = (k, el) => measure(g, gear, k, el), pct = (k, el) => { const a = measure(g, g.hero.gear, k, el); return a ? 100 * (after(k, el) / a - 1) : RANGED && k === 'dps' && after(k, el) > 0 ? 100 : 0; };
+  return { it, slot, gear, after, change: pct, better: () => { if (blocked(g, it) || !S.suits(g, it)) return false; const d = pct('dps', 'basic'), t = pct('tough'); return d + t > .5 && Math.min(d, t) > -8; } };
 }
 
 // Why a skill does more or less with other gear. The hero's numbers are swapped one group at a time, so the parts add up to the whole change.
@@ -94,7 +96,7 @@ const POWERS = ['dmgp', 'spellp', 'pcold', 'pstorm', 'fire', 'cold', 'storm', 'c
 export function why(g, gear, id) {
   const base = measured(g, gear), a = { ...S.stats(measured(g, g.hero.gear)) }, b = { ...S.stats(base) }, at = d => S.skillDamage({ ...base, d: { ...d } }, id);
   const face = d => { const q = { ...base, d: { ...d } }, x = S.skillDamage(q, id), f = SKILLS[id] ? S.skillFacts(q, id) : { cast: Math.max(5, Math.round(20 / d.aps)) / 20, cooldown: 0 }, every = Math.max(f.cast, f.cooldown); return { cast: x.dps * every, every, crit: Math.min(100, d.crit), critd: 100 + d.critd, land: 100 * x.land, dps: x.dps }; };
-  if (!at(a)) return null; const now = face(a), then = face(b), mix = { ...a }, parts = []; let was = now.dps;
+  if (!at(a) || (RANGED && !(S.armed(g, id) && S.armed(base, id)))) return null; const now = face(a), then = face(b), mix = { ...a }, parts = []; let was = now.dps;
   const add = (k, x, y) => { const n = at(mix).dps; if (Math.abs(n - was) > .005) parts.push({ k, a: x, b: y, d: n - was }); was = n; };
   for (const [k, ...l] of CAUSES) { for (const f of l.length ? l : [k]) mix[f] = b[f]; const f = l[0] || k; add(k, k === 'weapon' ? (a.min + a.max) / 2 : a[f], k === 'weapon' ? (b.min + b.max) / 2 : b[f]); }
   Object.assign(mix, b); add('other');

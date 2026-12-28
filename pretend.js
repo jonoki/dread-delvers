@@ -1,15 +1,15 @@
 // A room without a network, to try the screens. Three made-up teammates join, trade and lose loot on a practice hero.
 import * as S from './sim.js';
-import { SKILLS, BASES } from './content.js';
+import { SKILLS, BASES, RANGED } from './content.js';
 import { LETTERS, WHY } from './together.js';
 
-const CREW = [['Mira', 'gale', 13, 'damage', 'needle'], ['Tobin', 'reaver', 11, 'survive', 'basic'], ['Ash', 'gale', 12, 'even', 'bolt']];
+const CREW = [['Mira', 'gale', 13, 'damage', 'needle'], ['Tobin', 'reaver', 11, 'survive', 'basic'], RANGED ? ['Ash', 'rook', 12, 'even', 'rain'] : ['Ash', 'gale', 12, 'even', 'bolt']];
 export function pretend(u, tell) {
   let room = null, timers = [], beat = 0, seq = 1; const later = (ms, f) => timers.push(setTimeout(() => { if (room) f(); }, ms)), pick = l => l[Math.floor(Math.random() * l.length)];
   const make = (rar, slot, il = 12) => { const it = S.makeItem(u.g, il, rar, slot); it.hid = false; return it; };
   function mate(i) {
-    const [name, cls, lvl, how, skill] = CREW[i], h = S.newGame(i + 7, cls).hero; h.lvl = lvl; h.wear = 0; for (const k in h.attr) h.attr[k] += lvl; h.skills = { [skill in SKILLS ? skill : 'arc']: 7, [cls === 'gale' ? 'bolt' : 'heavy']: 3 };
-    h.gear = Object.fromEntries(['weapon', 'helm', 'body', 'hands', 'feet', 'belt', 'amulet', 'ring1'].map((k, j) => [k, make(j % 3 ? 1 : 2, k.replace(/\d/, ''), 8 + j % 4)])); if (cls === 'gale') { const w = Array.from({ length: 40 }, () => make(1, 'weapon', 10)); h.gear.weapon = w.find(x => BASES.weapon[x.b][5] === 'wand') || w[0]; }
+    const [name, cls, lvl, how, skill] = CREW[i], h = S.newGame(i + 7, cls).hero; h.lvl = lvl; h.wear = 0; for (const k in h.attr) h.attr[k] += lvl; h.skills = { [skill in SKILLS ? skill : 'arc']: 7, [{ gale: 'bolt', rook: 'bead' }[cls] || 'heavy']: 3 };
+    h.gear = Object.fromEntries(['weapon', 'helm', 'body', 'hands', 'feet', 'belt', 'amulet', 'ring1'].map((k, j) => [k, make(j % 3 ? 1 : 2, k.replace(/\d/, ''), 8 + j % 4)])); if (cls !== 'reaver') { const w = Array.from({ length: 40 }, () => make(1, 'weapon', 10)); h.gear.weapon = w.find(x => BASES.weapon[x.b][5] === (cls === 'gale' ? 'wand' : 'bow')) || w[0]; }
     const bag = [make(2, 'weapon', 14), make(3, 'ring', 14), make(2, 'body', 12), make(1, 'helm', 9), make(2, 'amulet', 13), make(2, 'feet', 12), make(1, 'charm', 10), make(2, 'hands', 14)]; bag[3].lock = true; bag[6].hid = true;
     return { who: i + 2, rev: 1, bag, asked: {}, name, cls, lvl, hp: 260, max: 280, town: false, dead: false, gone: false, goal: { how, skill }, hero: h, route: [[1, 2], [2], [0, 2]][i] };
   }
@@ -43,7 +43,7 @@ export function pretend(u, tell) {
     open() { u.practice(() => { open(Array.from({ length: 6 }, () => pick([...LETTERS])).join(''), 'me'); later(900, start); [0, 1, 2].forEach(i => later(1800 + i * 1500, () => join(i))); later(9000, () => drop('me', 2)); later(11000, () => drop(3, 3)); }); },
     join(name, code) { if (code === 'XXXXXX') return tell.left(WHY.none); u.practice(() => { open(code, 2); later(1100, () => { start(); join(0); }); later(2600, () => join(1)); }); },
     leave() { stop(); tell.left(); u.leave(); }, say() { tell.changed(); }, route() { tell.changed(); },
-    give(who, it) { const p = room.people.find(x => x.who === who), l = [u.g.bag, ...u.g.stash.map(t => t.items)].find(l => l.includes(it)); if (!p || !l) return false; l.splice(l.indexOf(it), 1); later(700, () => { p.bag = [...p.bag, { ...it, lock: false }]; p.rev++; tell.gift({ name: p.name, done: true, got: false, it }); }); return true; },
+    give(who, it, auto) { const p = room.people.find(x => x.who === who), l = [u.g.bag, ...u.g.stash.map(t => t.items)].find(l => l.includes(it)); if (!p || !l) return false; l.splice(l.indexOf(it), 1); later(700, () => { p.bag = [...p.bag, { ...it, lock: false }]; p.rev++; tell.gift({ name: p.name, done: true, got: false, auto: !!auto, it }); }); return true; },
     trade(who) { room.trade = { who, mine: [], gold: 0, theirs: [], theirGold: 0, meYes: false, theyYes: false, state: 'open', changed: 0, told: true, note: '' }; answer(); tell.changed(); },
     offer(l) { const t = room.trade; t.mine = l; t.note = ''; t.fresh = 0; const both = t.meYes || t.theyYes; t.meYes = t.theyYes = false; if (both) t.note = 'You changed the offer, so both need to agree again'; tell.changed(); answer(); },
     gold(n) { const t = room.trade; if (n === t.gold) return; t.gold = n; t.meYes = t.theyYes = false; tell.changed(); answer(); },

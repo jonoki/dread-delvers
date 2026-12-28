@@ -1,6 +1,8 @@
 // Joins the numbers and the names into the tables that the rest of the game reads.
+import './act2.js';
 import * as N from './numbers.js';
 import * as T from './names.js';
+import { RANGED, BOWS, BOW_NAMES, FIRST_BOW } from './ranged-data.js'; export { RANGED };
 export { AVOID, AUTOGAMBLE, BUYER, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, STAFF, CRIPPLE, STRONG, SOCKETS, PULSE, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
 export { HIRED_FX, GIVES, STAVES as STAFF_NAMES, STATES as STATE_TEXT, STATUS, HABITS, ROLLS, DODGES, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v, k)]));
@@ -16,7 +18,9 @@ export const ZONES = N.ZONES.map((z, i) => ({ ...z, name: T.ZONES[i][0], blurb: 
 // The neighbours of each zone, the way back first: { to, shut }. The village is -1, and `shut` is the zone that has to be visited first.
 { const at = n => ZONES.findIndex(z => z.theme === n); ZONES.forEach((z, i) => { z.links = N.LINKS.filter(l => l.slice(0, 2).includes(z.theme)).map(([a, b, shut]) => ({ to: at(a === z.theme ? b : a), shut: shut ? at(shut) : null })).filter(l => l.to >= 0 || N.LINKS.some(k => k[0] === 'town' && k[1] === z.theme)).sort((a, b) => (a.shut != null) - (b.shut != null) || a.to - b.to); }); }
 export const OPTIMIZE_NAMES = T.OPTIMIZE;
-export const LAST = ZONES.length - 1; // the boss
+export const LAST = ZONES.findIndex(z => z.boss); // Old Toll
+export const END = ZONES.length - 1; // the last zone there is
+export const bossy = m => MONSTERS[m.kind]?.ai === 'boss';
 // One leader per zone, in the order of the zones.
 export const LEADERS = ZONES.filter(z => z.lead).map(z => ({ ...N.LEADERS.find(l => l.id === z.lead), name: T.LEADERS[z.lead] }));
 export const BASES = map(N.BASES, (rows, slot) => { // [name, level, ...]
@@ -27,6 +31,7 @@ export const BASES = map(N.BASES, (rows, slot) => { // [name, level, ...]
   });
   // The swords and their makes. The last number says which picture they have.
   if (slot === 'weapon') for (let k = 0; k <= M.count; k++) N.SWORDS.forEach(([lvl, lo, hi, aps, type], i) => { const l = lvl + M.up * k, x = M.weapon(l) / M.weapon(lvl); all.push([`${k ? T.MAKES[k - 1] + ' ' : ''}${T.SWORDS[i]}`, l, Math.round(lo * x), Math.round(hi * x), aps, type, 0, i % 4 + 1]); });
+  if (RANGED && slot === 'weapon') for (let k = 0; k <= M.count; k++) BOWS.forEach(([lvl, lo, hi, aps, type], i) => { const l = lvl + M.up * k, x = M.weapon(l) / M.weapon(lvl); all.push([`${k ? T.MAKES[k - 1] + ' ' : ''}${BOW_NAMES[i]}`, l, Math.round(lo * x), Math.round(hi * x), aps, type, 0, i % 4 + 1]); });
   return all;
 });
 // What a staff adds by itself: its kind of damage, and the least and most of the bonus at an item level.
@@ -52,7 +57,7 @@ export const renamed = name => { for (const k in T.RENAMED) if (name?.includes(k
 export const openTiers = (tiers, il) => tiers.map((t, i) => i).filter(i => tiers[i][0] <= il).slice(-H.recent);
 // The better makes of a unique: the row of its base, and the range of each stat.
 export const uniqueMake = (u, il) => Math.max(0, Math.min(N.MAKES.count, Math.floor((il + 1 - u[3]) / N.MAKES.up)));
-export const uniqueBase = (u, k) => { const n = N.BASES[u[1]].length; return u[2] + (BASES[u[1]].length > n ? n * k : 0); };
+export const uniqueBase = (u, k) => { if (u[1] === 'weapon' && u[2] >= FIRST_BOW) return u[2] + BOWS.length * k; const n = N.BASES[u[1]].length; return u[2] + (BASES[u[1]].length > n ? n * k : 0); };
 export const uniqueStats = (u, k) => map(u[4], ([lo, hi], s) => { const x = k && N.GROWS.includes(s) ? H[sort(s) === 'step' ? 'some' : sort(s)][k - 1] : 1; return [Math.round(lo * x), Math.round(hi * x)]; });
 export const UNIQUES = N.UNIQUES.map(([id, ...u]) => [T.UNIQUES[id][0], ...u, T.UNIQUES[id][1], id]);
 

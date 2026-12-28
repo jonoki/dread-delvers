@@ -33,6 +33,24 @@ export function together(u) {
   const self = it => gain({ who: 0, rev: JSON.stringify([u.g.hero.cls, u.g.hero.lvl, u.g.hero.skills, u.g.hero.attr, u.mine.goal, Object.values(u.g.hero.gear).map(i => i?.id)]), hero: u.g.hero, goal: u.mine.goal }, it);
   const suits = it => others().map(p => ({ p, n: gain(p, it) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
   const marks = it => { const l = suits(it); return l.length ? `<span class="fits">${l.map(x => badge(x.p.who)).join('')}</span>` : ''; };
+  // What a teammate would do with an item: { n, why }, or null. Their goal comes first, then what their loot filter asks for or always keeps.
+  // "Keep while useful" alone doesn't count, because it says nothing about the item.
+  const asks = new Map();
+  function use1(p, it) {
+    const n = gain(p, it); if (n) return { n, why: `+${n}% ${WAYS[p.goal.how]}` }; const key = `${p.who}|${p.rev}|${it.id}`; if (asks.has(key)) return asks.get(key); if (asks.size > 2000) asks.clear();
+    const was = G.COPIES.of, own = [...Object.values(p.hero.gear || {}), ...(p.bag || [])].filter(Boolean), f = { hero: p.hero, zone: u.g.zone, wait: {}, bag: [], stash: [] }; let out = null;
+    try { G.COPIES.of = x => G.among(own, x); if ((it.rar === 3 || !G.blocked(f, it)) && ['ask', 'always'].includes(G.verdict('loot', p.loot || [], { ...G.about(f, it), helps: () => false })?.a)) out = { n: 0, why: 'their loot filter wants it' }; } catch { out = null; } finally { G.COPIES.of = was; } // a filter from another version
+    asks.set(key, out); return out;
+  }
+  // The teammate who gets an item nobody here needs: the one it helps most. `full`: they have no room right now.
+  const full = new Map(), noRoom = p => (full.get(p.who) || 0) > Date.now() || !!p.bag && p.bag.length >= S.bagSize({ hero: p.hero });
+  function taker(it) {
+    if (!giving()) return null; const l = able1().filter(p => p.bag && !it.no?.includes(p.name) && !p.bag.some(i => i.mark && i.mark === it.mark)).map(p => ({ p, use: use1(p, it) })).filter(x => x.use).sort((a, b) => b.use.n - a.use.n), x = l.find(x => !noRoom(x.p)) || l[0];
+    return x ? { who: x.p.who, name: x.p.name, why: x.use.why, full: noRoom(x.p) } : null;
+  }
+  // Whether this player has a use for what a teammate's game sends by itself. The last word is here, not with the sender.
+  const useful = it => self(it) > 0 ? `+${self(it)}% ${WAYS[u.mine.goal.how]}` : ['ask', 'always'].includes(u.call(it)) ? 'your loot filter wants it' : '';
+  const told = new Map(); // why an item was sent, until it has arrived
   const notice = (...a) => { toast(...a); document.getElementById('toasts').lastChild?.classList.add('vital'); };
   const giving = () => !!link?.give && room?.state === 'open', able1 = () => others().filter(p => !p.gone), mineAt = id => [...u.g.bag, ...u.g.stash.flatMap(t => t.items), ...Object.values(u.g.hero.gear)].find(i => i?.id === id);
   // One teammate: the button names them. More: it opens a list. The badges say whose build the item would improve.
@@ -63,7 +81,7 @@ export function together(u) {
       ${others().map(p => `<li><span class="niche" style="--c:${colour(p.who)}">${icon(u.FACE[p.cls])}</span><div>${badge(p.who)} <strong>${esc(p.name)}</strong>${room.host === p.who ? ' <span class="soft">host</span>' : ''}<br><span class="soft">Level ${p.lvl} ${HERO_TEXT[p.cls].name}${p.gone ? ', <span class="down">reconnecting</span>' : p.dead ? ', <span class="down">fallen</span>' : p.town ? ', in town' : ''}<br>Wants ${goalOf(p)}</span></div><div class="duo"><button class="btn" data-do="mate" data-v="${p.who}">Look</button><button class="btn" data-do="trade" data-v="${p.who}" ${p.gone || room.state !== 'open' ? 'disabled' : ''}>Trade</button></div></li>`).join('')}
       ${free > 0 ? `<li class="free"><span class="niche empty">${icon('hero')}</span><span class="soft">${free} free place${free > 1 ? 's' : ''}. Send the code to a friend.</span></li>` : ''}</ul>
       <section class="opt"><h4>What should teammates look for?</h4><p class="soft small">They see a mark on items that help you with this.</p><div class="chips">${Object.entries(G.FIGHTS).map(([k, [n]]) => chip('wish', k, m.goal.how === k, n)).join('')}</div>${m.goal.how === 'survive' ? '' : `<div class="seek"><label for="goalskill">Skill</label><select id="goalskill">${u.aims()}</select></div>`}</section>
-      ${paceBox()}<h3>Coming back from town</h3>${back()}
+      ${u.shareBox()}${paceBox()}<h3>Coming back from town</h3>${back()}
       <div class="btns"><button class="btn" data-do="roomleave">${room.host === 'me' ? 'Close the room' : 'Leave the room'}</button></div>${link.preview ? `<h3>Preview</h3><p class="soft">Try the moments that only happen with real players.</p><div class="chips">${Object.entries(link.moments).map(([k, n]) => `<button data-do="moment" data-v="${k}">${n}</button>`).join('')}</div>` : ''}`;
   }
   const back = () => { const m = u.mine; return `<div class="chips">${chip('back2', 'mates', m.back === 'mates', 'Beside teammates')}${chip('back2', 'portal', m.back === 'portal', 'Through my portal')}</div><p class="soft small">${m.back === 'mates' ? 'You arrive at a safe spot near the others.' : 'You arrive where you opened your portal, even if the others moved on.'}</p>`; };
@@ -180,7 +198,10 @@ export function together(u) {
   addEventListener('pointerdown', () => { touched = Date.now(); }, true); addEventListener('keydown', () => { touched = Date.now(); }, true);
   Object.assign(tell, {
     // What became of a gift, on both sides. These notices also show over an open menu on a phone.
-    gift({ name: n, done, got, why, it }) {
+    takes: (n, it) => u.takes() && !muted.has(n) && !!useful({ ...it, id: it.mark }),
+    gift({ name: n, done, got, why, it, auto }) {
+      if (it && !got && auto && !done) { if (why === 'full') full.set(byName(n)?.who, Date.now() + 30000); else if (why) it.no = [...new Set([...(it.no || []), n])]; told.delete(it.id); return changed(); } // it stays here, and nobody has to do anything
+      if (it && done) { const use = auto ? got ? useful(it) : told.get(it.id) || '' : got ? 'a gift' : 'you gave it'; told.delete(it.id); u.logShared(it, got, n, use, auto); if (auto) { const p = byName(n), b = p ? badge(p.who) + ' ' : '', what = `<span class="r${it.rar}">${esc(it.name)}</span>`; if (got) { notice(`${b}${esc(n)} sent you ${what}${use ? `: ${use}` : ''}. <u>Look at it</u>`, 'tap', 'toask', it.id); u.bought(); } else toast(`${b}${esc(n)} gets your ${what}${use ? `: ${use}` : ''}. <u>See all</u>`, 'tap', 'toshared'); return changed(); } }
       if (!it) return changed(); const what = `<span class="r${it.word ? 'w' : it.rar}">${esc(it.name)}</span>`, p = byName(n), b = p ? badge(p.who) + ' ' : '';
       if (got) { if (!done) return; u.stay(it); notice(`${b}${esc(n)} gave you ${what}. <u>Look at it</u>`, 'tap', 'toask', it.id); u.bought(); }
       else notice(done ? `${b}${esc(n)} has your ${what}` : why === 'full' ? `${b}${esc(n)} has no room, so ${what} came back to you` : why ? `${what} could not be given, so you still have it` : `The connection broke off, so ${what} came back to you`); changed();
@@ -221,7 +242,9 @@ export function together(u) {
   // Closing the trade window by its cross or the Escape key ends the trade.
   const closed = () => { if (trade) setTimeout(changed); if (trade && room?.trade && room.trade.state === 'open') { link.cancel(); toast('Trade cancelled. You keep everything'); } trade = ''; };
   try { name = localStorage.getItem('hollowmark.name') || ''; } catch { /* fine without */ }
-  return { DO, paceSays, self, page, hud, marks, says, giveBtn, found, routes, onStop, typed: word, askRow, askFlag, askFor, chatPage, chatFoot, openChat, say, person, goalOf, colour, muted: hush, wrote: v => { draft = v; }, get asks() { return asksNow().length; }, gleaner, held, back, count, use, tell, closed, badge, guest, get levels() { return others().map(p => p.lvl).filter(Boolean); },
+  // Sends one item by itself, and remembers why.
+  const send = (it, to) => { told.set(it.id, to.why); const ok = link.give(to.who, it, true); if (!ok) told.delete(it.id); return ok; };
+  return { DO, taker, send, useful, get sharing() { return giving() && able1().length ? [others().map(p => [p.who, p.rev, p.gone, noRoom(p)])] : 0; }, paceSays, self, page, hud, marks, says, giveBtn, found, routes, onStop, typed: word, askRow, askFlag, askFor, chatPage, chatFoot, openChat, say, person, goalOf, colour, muted: hush, wrote: v => { draft = v; }, get asks() { return asksNow().length; }, gleaner, held, back, count, use, tell, closed, badge, guest, get levels() { return others().map(p => p.lvl).filter(Boolean); },
     get room() { return room; }, get key() { return [rev, look, why, lost().length && document.querySelector('.left') ? Math.floor(Date.now() / 1000) : 0].join(); }, get busy() { return !!trade; },
     gold: v => { if (room?.trade) { link.gold(Math.max(0, Math.min(u.g.gold, Math.floor(+v || 0)))); } }, skill: v => { u.mine.goal.own = !!v; u.mine.goal.skill = v || u.primary(); link?.say(u.mine.goal); }, suggest: l => link.route(l) };
 }

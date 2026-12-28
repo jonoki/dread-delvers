@@ -7,7 +7,7 @@ import { TPS, PERIL, RANK, NAMED_RANK, HERO, REFILL, RESPEC, DROPS, CHEST, SHOP,
 // makeItem gets the level of the monster itself. A chest uses the level of its zone, the merchant that of the newest open zone plus SHOP.above.
 const ZONE_LEVELS = ZONES.flatMap(z => Array.from({ length: PERIL.most }, (_, i) => z.lvl + PERIL.step * i));
 const LEVELS = Array.from({ length: Math.max(...ZONE_LEVELS) + Math.max(RANK.champion.lvl, RANK.leader.lvl, NAMED_RANK.lvl) }, (_, i) => i + 1);
-const tagOf = (slot, b) => slot === 'weapon' && ['staff', 'wand'].includes(BASES.weapon[b]?.[5]) ? 'spell' : slot; // the same as itemTag in sim.js
+const tagOf = (slot, b) => slot === 'weapon' && ['staff', 'wand'].includes(BASES.weapon[b]?.[5]) ? 'spell' : slot === 'weapon' && BASES.weapon[b]?.[5] === 'bow' ? 'bow' : slot; // the same as itemTag in sim.js
 // The kinds of item that can drop at a level, by the newest bases that makeItem picks from.
 const tagsAt = il => new Set(Object.keys(BASES).flatMap(slot => BASES[slot].map((b, i) => i).filter(i => BASES[slot][i][1] <= il + 1).sort((x, y) => BASES[slot][x][1] - BASES[slot][y][1]).slice(slot === 'weapon' ? -6 : -3).map(b => tagOf(slot, b))));
 const TAGS = LEVELS.map(tagsAt);

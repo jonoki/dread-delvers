@@ -1,19 +1,21 @@
 // Draws the fight. Reads the game, never changes it.
 import { drawMarks } from './status.js';
 import { STONES } from './sockets.js';
-import { SIZE, bagSize, joins, gateOpen, states } from './sim.js';
+import { FOUNDER } from './act2-fight.js';
+import { SIZE, bagSize, joins, gateOpen, states, pitsOf } from './sim.js';
 import { scenery } from './maps.js';
 import { makeTerrain } from './terrain.js';
 import { figure, FONT, ink, picture, prop, props, sheet, texture } from './sprites.js';
 import { minimap } from './minimap.js';
 export { minimap };
+import * as Next from './ranged-draw.js';
 import { travel } from './travel.js';
 import { PORTALS, PORTAL, makeDoors } from './portals.js';
 import * as Plates from './plates.js';
 const { drawPlate, startPlates } = Plates;
 import { drawDrop } from './drops.js';
 import { threat } from './gear.js';
-import { ZONES, HEROES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, WEAPONS, unnamed, TOWN, TPS } from './content.js';
+import { ZONES, HEROES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, WEAPONS, unnamed, TOWN, TPS, RANGED } from './content.js';
 const TW = 32, TH = 16, SHRINE_ART = { bell: 'shrine-gold', ember: 'shrine-red', salt: 'shrine-blue', magpie: 'shrine-violet', post: 'shrine-green', candle: 'shrine-teal' };
 export const iso = (x, y) => [(x - y) * TW, (x + y) * TH];
 const DARK = '#120d12'; // beyond the walls
@@ -69,7 +71,7 @@ export function makeView(canvas) {
     c.fillStyle = 'rgba(22,16,22,.45)'; x = Math.round(x); y = Math.round(y); for (let j = -Math.round(r * .45); j <= r * .45; j++) { const w = Math.round(Math.sqrt(Math.max(0, 1 - (j / (r * .45 + .5)) ** 2)) * r); c.fillRect(x - w, y + j, w * 2, 1); }
   }
   const MATES = ['#ffbe54', '#74d3b8', '#b79cff', '#7fd4ff'];
-  const DYE = { drowned: ['#3f8fb0', 'color'], ember: ['#ff6a2a', 'color'] }, seenAct = new Map(), flash = new Map();
+  const DYE = { silt: ['#6f8a4a', 'color'], bonehusk: ['#e8dfc4', 'color'], marrow: ['#d8cfb4', 'color'], emberwisp: ['#ff7a2a', 'color'], drowned: ['#3f8fb0', 'color'], ember: ['#ff6a2a', 'color'] }, seenAct = new Map(), flash = new Map();
   // Draws one figure from its sheet. The frame that lands the blow falls on the moment the rules count it.
   function posed(name, m, x, y, act, o = {}) {
     const up = m.fx + m.fy < -.05 && sheet(name + '-back'), n = up ? name + '-back' : name, s = sheet(n); if (!s) return 0;
@@ -145,30 +147,38 @@ export function makeView(canvas) {
   function gust(x, y, q) {
     c.save(); c.globalAlpha *= 1 - q; c.lineCap = 'round'; for (let i = 0; i < 7; i++) { const a = i * .9 + time * 9, r = (1 - q) * (14 + i * 4), h = y - 8 - i * 9; c.strokeStyle = i % 3 ? '#cfe9f2' : '#b9a6ff'; c.lineWidth = i % 3 ? 2 : 3; c.beginPath(); c.ellipse(x, h, r + 4, (r + 4) * .35, 0, a, a + 2.1); c.stroke(); } c.restore();
   }
+  // The named ones without a drawing are larger, tinted versions of their kind.
+  const NAMEDYE = { 'harbourmaster-coyle': ['#3f6f8a', 'color'], 'barnacle-bess': ['#7a9a9a', 'color'], 'abbot-sear': ['#e8a23c', 'color'], 'brother-tinder': ['#8a8f9a', 'color'], 'the-quiet-one': ['#dfe6ee', 'color'] };
+  const sheetOf = m => m.kind === 'founder' && ['cast', 'spent'].includes(m.act?.k) && sheet('founder-cast') ? 'founder-cast' : [(m.lead || m.named || '').split('-')[0], m.kind].find(n => n && sheet(n));
   function actor(m, x, y, hero, g) {
+    if (!hero && MONSTERS[m.kind].buried && !m.wake) { shade(x, y, 11); c.fillStyle = '#5b5446'; c.beginPath(); c.ellipse(x, y - 1, 11, 5 + Math.sin(time * 2 + (m.id || 0)) * .6, 0, 3.14, 6.283); c.fill(); return; }
     const way = hero && !m.dead ? poses.get(m) : null; if (way) { if (way.alpha <= 0) return; m = { ...m, key: m.key || 'hero', act: null, moving: way.walk ? 1 : 0, fx: way.dir, fy: -way.dir }; x += way.dx || 0; y += way.dy || 0; }
     const kind = hero ? 'hero' : MONSTERS[m.kind].art, flip = (m.fx - m.fy) < 0 ? -1 : 1;
-    const held = hero && m.cls === 'reaver' && 'reaver-' + armFor(m), own = hero ? held && sheet(held) && sheet(held + '-back') ? held : m.cls : MONSTERS[m.kind].art === 'archer' ? 'thorn' : MONSTERS[m.kind].art, art = !!sheet(own), rank = !hero && (m.mod || m.aura || m.named) && kind !== 'toll' ? 1.15 : 1;
-    const big = kind === 'brute' ? 1.5 : kind === 'toll' ? 2.5 : 1, id = m.id || 0, tall = art ? sheet(own).height * rank : (kind === 'gnaw' ? 30 : 56) * big;
-    shade(x, y, (kind === 'toll' ? 46 : 14 * big) * rank);
+    const held = hero && m.cls === 'reaver' && 'reaver-' + armFor(m), own = hero ? held && sheet(held) && sheet(held + '-back') ? held : Next.body(m, armFor(m), sheet) : MONSTERS[m.kind].art === 'archer' ? 'thorn' : MONSTERS[m.kind].art, mine = !hero && sheetOf(m), art = !!sheet(mine || own), rank = !hero && NAMEDYE[m.lead || m.named] ? 1.3 : !hero && (m.mod || m.aura || m.named) && !['toll', 'founder'].includes(kind) ? 1.15 : 1;
+    const big = kind === 'brute' ? 1.5 : ['toll', 'founder'].includes(kind) ? 2.5 : 1, id = m.id || 0, tall = art ? sheet(mine || own).height * rank : (kind === 'gnaw' ? 30 : 56) * big;
+    shade(x, y, (['toll', 'founder'].includes(kind) ? 46 : 14 * big) * rank);
     if (m.mod) { c.strokeStyle = TELL[m.mod]; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 18 * big, 9 * big, 0, 0, 7); c.stroke(); }
     if (m.aura) { const [, , col] = AURAS[m.aura], beat = (time * .6) % 1; c.strokeStyle = col; c.lineWidth = 3; for (const q of [beat, (beat + .5) % 1]) { c.globalAlpha = (1 - q) * .7; c.beginPath(); c.ellipse(x, y, 20 + q * 70, 10 + q * 35, 0, 0, 7); c.stroke(); } c.globalAlpha = 1; }
     const walk = m.moving ? (time * (hero ? 2.1 : 1.3 + (MONSTERS[m.kind]?.spd || 2) * .25) + id * .37) % 1 : null, hit = m.act ? Math.min(1, m.act.t / (hero ? m.act.len : m.act.at)) : null;
-    const swing = !m.act ? null : hero ? { state: sheet(own)?.states.cast && !['basic', 'heavy', 'arc', 'spin', 'lunge', 'hurl'].includes(m.act.id) ? 'cast' : 'attack', t: m.act.t, at: m.act.at < 1e8 ? m.act.at : 1e9, len: m.act.len } : { state: { slam: 'slam', ring: 'ring', bells: 'call', charge: 'charge' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
+    const swing = !m.act ? null : hero ? { state: sheet(own)?.states.cast && !['basic', 'heavy', 'arc', 'spin', 'lunge', 'hurl'].includes(m.act.id) ? 'cast' : 'attack', t: m.act.t, at: m.act.at < 1e8 ? m.act.at : 1e9, len: m.act.len } : { state: { slam: 'slam', ring: 'ring', bells: 'call', charge: 'charge', rush: 'charge', cast: 'cast', stuck: 'none' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
+    const pose = !hero && m.act?.k === 'spent' ? { state: 'spent', t: m.act.t, at: 0, len: 12 } : !hero && m.kind === 'mould' && m.hatch != null ? { state: 'hatch', t: FOUNDER.hatch * TPS - m.hatch, at: FOUNDER.hatch * TPS / 2, len: FOUNDER.hatch * TPS } : swing;
     if (art) {
       const o = { scale: rank === 1 ? 1 : rank, pace: hero ? 1.15 : m.slow > 0 ? .6 : m.wake === false ? .5 : 1 };
-      const away = hero && m.roll > 0 && HEROES[m.cls]?.dodge, tumble = away && !away.blink && sheet(m.cls + '-roll');
-      if (away?.blink) { const q = 1 - m.roll / away.ticks; o.alpha = .15 + .85 * q * q; gust(x, y, q); } else if (away && !tumble) o.turn = (away.ticks - m.roll) * .9 * (flip < 0 ? -1 : 1); if (hero && m.dead) { o.turn = 1.45; o.alpha = .8; } if (DYE[m.kind] && !sheet(m.kind)) o.tint = DYE[m.kind];
+      const away = hero && m.roll > 0 && HEROES[m.cls]?.dodge, tumble = away && !away.blink && sheet(Next.rolls(m));
+      if (away?.blink) { const q = 1 - m.roll / away.ticks; o.alpha = .15 + .85 * q * q; gust(x, y, q); } else if (away && !tumble) o.turn = (away.ticks - m.roll) * .9 * (flip < 0 ? -1 : 1); if (hero && m.dead) { o.turn = 1.45; o.alpha = .8; } if (DYE[m.kind] && !sheet(m.kind)) o.tint = DYE[m.kind]; if (NAMEDYE[m.lead || m.named]) o.tint = NAMEDYE[m.lead || m.named];
       if (way) { if (way.alpha != null) o.alpha = way.alpha; if (way.turn) o.turn = way.turn; if (way.frame != null && !way.sheet) { o.state = way.state; o.frame = way.frame; } if (way.sheet && sheet(way.sheet)) { figure(c, x, y, { name: way.sheet, state: way.state, frame: way.frame, flip: way.dir < 0, turn: o.turn, alpha: o.alpha }); return; } }
-      posed(!hero && sheet(m.kind) ? m.kind : tumble ? m.cls + '-roll' : own, m, x, y, tumble ? { state: 'roll', t: away.ticks - m.roll, at: away.ticks / 2, len: away.ticks + 1 } : way ? way.act : swing, o);
+      if (hero && RANGED) { y = Next.dress(m, own, o, y, away, tumble); Next.hold(kit, m, own, armFor(m), x, y, true); }
+      posed(mine ? mine : tumble ? Next.rolls(m) : own, m, x, y, tumble ? { state: 'roll', t: away.ticks - m.roll, at: away.ticks / 2, len: away.ticks + 1 } : way ? way.act : pose, o);
+      if (hero && RANGED) Next.hold(kit, m, own, armFor(m), x, y, false);
     } else {
     c.save(); c.translate(x, y); c.scale(flip, 1);
     if (hero) {
       if (m.roll > 0) { c.translate(0, -16); c.rotate((7 - m.roll) * .9); c.translate(0, 16); }
       if (m.act?.id === 'spin') c.scale(Math.cos(time * 26), 1);
       if (m.dead) { c.rotate(1.45); c.globalAlpha *= .8; }
-      const w = m.gear.weapon, b = m.gear.body, hl = m.gear.helm, wk = w ? { axe: 'axe', maul: 'maul', thrust: 'sword', great: 'sword', staff: 'rod', wand: 'wand' }[BASES.weapon[w.b][5]] : 'axe';
+      const w = m.gear.weapon, b = m.gear.body, hl = m.gear.helm, wk = w ? { axe: 'axe', maul: 'maul', thrust: 'sword', great: 'sword', staff: 'rod', wand: 'wand', bow: 'bow' }[BASES.weapon[w.b][5]] : 'axe';
       if (m.cls === 'gale') person({ s: 1.04, walk, hit, robe: 1, coat: ['#2f6f86', '#3b7d92', '#5b86a8', '#4a5f9c'][b ? b.b : 0], legs: '#27343f', skin: '#d9a582', trim: '#d9f0f2', cape: '#22495e', hair: hl ? null : '#5b3524', hood: hl ? '#22495e' : null, shield: m.gear.offhand ? ['#8a6a48', '#7d8a90', '#a9b4ba', '#6d4a36'][m.gear.offhand.b] : null, wpn: w ? wk : null, edge: w && w.rar > 1 ? RAR[w.rar] : '#a8e4ff' });
+      else if (m.cls === 'rook') person({ ...Next.FIGURE, walk, hit, wpn: wk === 'axe' && !w ? 'bow' : wk });
       else person({ s: 1.08, walk, hit, coat: ['#8c3b33', '#7d8a90', '#a9b4ba', '#b8955a'][b ? b.b : 0], legs: '#3b3440', skin: '#e2b08a', trim: '#e3b04b', cape: '#b5342f', pads: b && b.b ? '#bfc8cc' : '#6d4a36', hair: hl ? null : '#e6d3a0', helm: hl ? ['#a58a62', '#8f9aa0', '#c5ccd1', '#b8955a'][hl.b] : null, shield: m.gear.offhand ? ['#8a6a48', '#7d8a90', '#a9b4ba', '#6d4a36'][m.gear.offhand.b] : null, wpn: w ? wk : null, edge: w && w.rar > 1 ? RAR[w.rar] : null });
     } else if (kind === 'gnaw') {
       const l = walk == null ? 0 : Math.sin(walk * 6.283) * 4; for (const q of [-9, -4, 5, 9]) line('#6b5148', 2.4, q, -7, q + (q % 2 ? l : -l), 0);
@@ -177,7 +187,7 @@ export function makeView(canvas) {
     } else if (kind === 'wisp') {
       const q = Math.sin(time * 3 + id) * 4; c.globalCompositeOperation = 'lighter'; const r = c.createRadialGradient(0, -26 + q, 1, 0, -26 + q, 26); r.addColorStop(0, '#fff'); r.addColorStop(.25, '#c9b2ffcc'); r.addColorStop(1, '#8f6bff00'); c.fillStyle = r; c.beginPath(); c.arc(0, -26 + q, 26, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over';
       blob('#efe6ff', () => { c.moveTo(-6, -32 + q); c.quadraticCurveTo(0, -42 + q, 6, -32 + q); c.lineTo(3, -16 + q); c.lineTo(0, -21 + q); c.lineTo(-4, -14 + q); }); c.fillStyle = OUT; c.fillRect(0, -31 + q, 2, 4); c.fillRect(-4, -31 + q, 2, 4);
-    } else if (kind === 'toll') {
+    } else if (['toll', 'founder'].includes(kind)) {
       const w = walk == null ? 0 : Math.sin(walk * 6.283), up = m.act ? (m.act.k === 'slam' ? (hit < .85 ? -1.9 * hit : 1) : m.act.k === 'ring' ? Math.sin(time * 40) * .1 : 0) : 0;
       line('#4d4a63', 12, -11, -26, -11 + w * 7, -3); line('#4d4a63', 12, 11, -26, 11 - w * 7, -3); c.translate(m.act?.k === 'ring' ? Math.sin(time * 50) * 2 : 0, -Math.abs(w) * 3);
       line('#5c5876', 10, -24, -70, -36, -44);
@@ -201,8 +211,8 @@ export function makeView(canvas) {
     if (m.wet > 0) { c.fillStyle = '#8fd8ff'; for (let i = 0; i < 4; i++) { const q = (time * 1.4 + i * .27) % 1; c.globalAlpha = 1 - q; bit(x - 11 + i * 7, y - 40 * big + q * 34 * big, 1.8, 6); } c.globalAlpha = 1; }
     if (m.bleedT > 0) { c.fillStyle = '#d8323a'; for (let i = 0; i < 5; i++) { const q = (time * 1.1 + i * .37) % 1; bit(near0(x - 10 * big + i * 5 * big), near0(y - 34 * big + q * 32 * big), 3, 6); } }
     if (m.stun > 0) { c.fillStyle = '#ffe27a'; for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; bit(x + Math.cos(a) * 11 - 1.5, y - 56 * big + Math.sin(a) * 4, ink ? 4 : 3); } }
-    if (!hero && m.wake && m.hp < m.max && kind !== 'toll') { const w = Math.round(26 * big), bx = Math.round(x - w / 2), by = Math.round(y - tall - 6); c.fillStyle = '#161016'; c.fillRect(bx - 1, by - 1, w + 2, 5); c.fillStyle = m.mod || m.aura ? '#ffbe54' : '#dc4f48'; c.fillRect(bx, by, Math.round(w * Math.max(0, m.hp / m.max)), 3); }
-    if (!hero && m.wake) level(m, x, y - tall - 9, g); if (!hero) ails(m, x, y - tall - (m.mods?.length && m.wake ? 46 : 25)); if (m.mods?.length && m.kind !== 'toll' && (m.wake || Math.hypot(m.x - g.hero.x, m.y - g.hero.y) < 10)) drawPlate(o2, m, x, y - tall - (m.wake ? 26 : 10), W / Z);
+    if (!hero && m.wake && m.hp < m.max && !['toll', 'founder'].includes(kind)) { const w = Math.round(26 * big), bx = Math.round(x - w / 2), by = Math.round(y - tall - 6); c.fillStyle = '#161016'; c.fillRect(bx - 1, by - 1, w + 2, 5); c.fillStyle = m.mod || m.aura ? '#ffbe54' : '#dc4f48'; c.fillRect(bx, by, Math.round(w * Math.max(0, m.hp / m.max)), 3); }
+    if (!hero && m.wake) level(m, x, y - tall - 9, g); if (!hero) ails(m, x, y - tall - (m.mods?.length && m.wake ? 46 : 25)); if (m.mods?.length && !['toll', 'founder'].includes(m.kind) && (m.wake || Math.hypot(m.x - g.hero.x, m.y - g.hero.y) < 10)) drawPlate(o2, m, x, y - tall - (m.wake ? 26 : 10), W / Z);
   }
 
   // Small icons over somebody's head, and what the ailment looks like on the body: flames, rising bubbles, a rim of frost.
@@ -234,10 +244,10 @@ export function makeView(canvas) {
       if (e.k === 'ouch') flash.set('hero', time + .07);
       if (e.k === 'shrine') { fx.push({ ...p, t: 0, d: .7, k: 'ring', r: 3, col: '#ffe0b0' }); sparks(p, '#ffe0b0', 14); }
       if (e.k === 'chest') sparks(p, '#ffbe54', 14);
-      if (e.k === 'slip') sparks(p, '#8f6bff', 16);
+      if (e.k === 'rise') sparks(p, '#e8dfc4', 14); if (e.k === 'slip') sparks(p, '#8f6bff', 16);
       if (e.k === 'wound') { fx.push({ ...p, t: 0, d: .9, k: 'num', s: 'bleeding', col: '#ff5560', j: 0 }); sparks(p, '#d8323a', 10); }
       if (e.k === 'miss') fx.push({ ...p, t: 0, d: .6, k: 'num', s: 'miss', col: '#c4bccb', j: 0 });
-      if (e.k === 'block') fx.push({ ...p, t: 0, d: .6, k: 'num', s: 'dodged', col: '#a9e3d2', j: 0 });
+      if (e.k === 'block' && Next.onStraw(g, e)) sparks(p, '#d3a94f', 6); else if (e.k === 'block') fx.push({ ...p, t: 0, d: .6, k: 'num', s: 'dodged', col: '#a9e3d2', j: 0 });
       if (e.k === 'ouch' && e.n > 0) { fx.push({ ...p, t: 0, d: .8, k: 'num', s: '-' + e.n, col: EL[e.el] === EL.phys ? '#ff7a68' : EL[e.el], j: 14 }); if (!calm && e.n > 12) shake = Math.min(7, shake + e.n * .12); }
       if (e.k === 'die') { sparks(p, '#b9ad94', 12); fx.push({ ...p, t: 0, d: 5, k: 'stain' }, { ...p, t: 0, d: .5, k: 'fall', kind: e.kind }); flash.delete(e.id); seenAct.delete(e.id); }
       if (e.k === 'land') { fx.push({ ...p, t: 0, d: .35, k: 'ring', r: e.r, col: '#ffe0b0' }); if (!calm) shake = Math.min(7, shake + 3); }
@@ -245,6 +255,7 @@ export function makeView(canvas) {
       if (e.k === 'rinse') { fx.push({ ...p, t: 0, d: .7, k: 'ring', r: e.r, col: '#8fd8ff' }); sparks(p, '#dff6ff', 22); }
       if (e.k === 'gust') { fx.push({ ...p, t: 0, d: .6, k: 'ring', r: e.r, col: '#a9d65c' }); sparks(p, '#d8ff7a', 16); }
       if (e.k === 'dodge' && e.how === 'blink') { fx.push({ x: e.fx, y: e.fy, to: { x: e.x, y: e.y }, t: 0, d: .35, k: 'gust' }); sparks({ x: e.fx, y: e.fy }, '#cfe9f2', 10); }
+      if (e.k === 'dodge' && e.how === 'hop') fx.push(...Next.plumes(e));
       if (e.k === 'evade') fx.push({ ...p, t: 0, d: .7, k: 'num', s: 'dodged', col: '#9fe3d6', j: 0 });
       if (e.k === 'cripple') fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .7, col: '#d9b36a' });
       if (e.k === 'freeze') { fx.push({ ...p, t: 0, d: .4, k: 'ring', r: .9, col: '#dff6ff' }); sparks(p, '#dff6ff', 8); }
@@ -256,9 +267,10 @@ export function makeView(canvas) {
       if (e.k === 'taunt') fx.push({ ...p, t: 0, d: .6, k: 'ring', r: e.r, col: '#d9c9a0' });
       if (e.k === 'oil') { fx.push({ ...p, t: 0, d: .45, k: 'ring', r: e.r, col: '#ff9a3d' }); sparks(p, '#ffc15a', 9); }
       if (e.k === 'arrow') fx.push({ ...p, t: 0, d: .14, k: 'fly', to: e.to });
+      if (e.k === 'snap') { fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .9, col: '#dfe6ec' }); sparks(p, '#dfe6ec', 12); }
       if (e.k === 'thud') sparks(p, '#fff0c4', 8);
       if (e.k === 'level') fx.push({ ...p, t: 0, d: 1.1, k: 'ring', r: 4, col: '#ffd75e' }, { ...p, t: 0, d: 1.6, k: 'num', s: 'Level ' + e.lvl, col: '#ffd75e', big: 1, j: 0 });
-      if (e.k === 'cast') { const r = { roar: 4, dread: 4, stomp: 2.7, surge: 3.6, coat: 1.4, banner: 5 }[e.id]; if (r) fx.push({ ...p, t: -.2, d: .5, k: 'ring', r, col: { roar: '#ffb45a', dread: '#b592ff', stomp: '#fff0c4', surge: '#a8e4ff', coat: '#dff4f7', banner: '#ffb45a' }[e.id] }); if (e.id === 'arc' || e.id === 'heavy' || e.id === 'basic') fx.push({ t: -.12, d: .22, k: 'slash', wide: e.id === 'arc', hero: 1 }); }
+      if (e.k === 'cast') { const r = { roar: 4, dread: 4, stomp: 2.7, surge: 3.6, coat: 1.4, banner: 5 }[e.id]; if (r) fx.push({ ...p, t: -.2, d: .5, k: 'ring', r, col: { roar: '#ffb45a', dread: '#b592ff', stomp: '#fff0c4', surge: '#a8e4ff', coat: '#dff4f7', banner: '#ffb45a' }[e.id] }); if ((e.id === 'arc' || e.id === 'heavy' || e.id === 'basic') && !Next.shoots(g)) fx.push({ t: -.12, d: .22, k: 'slash', wide: e.id === 'arc', hero: 1 }); }
       if (e.k === 'town' || e.k === 'back' || e.k === 'zone') depart();
       if (e.k === 'town' && g.town?.place) emerge('me', { ...g.town.me, cls: g.hero.cls }, g.town.place, armIn(g.hero), true); if (e.k === 'back' && g.run) emerge('me', g.hero, g.run, armIn(g.hero), true);
       if (e.k === 'zone') { fx = []; flash.clear(); seenAct.clear(); }
@@ -267,10 +279,18 @@ export function makeView(canvas) {
   function sparks(p, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; fx.push({ x: p.x, y: p.y, t: 0, d: .45, k: 'dot', col, vx: Math.cos(a) * 60, vy: Math.sin(a) * 30 - 50 }); } }
   const oval = (x, y, r) => { c.beginPath(); c.ellipse(x, y, r * TW * 1.414, r * TH * 1.414, 0, 0, 7); };
 
+  const kit = { c, iso, oval, blob, line, shade, picture, prop }; // for ranged-draw.js
   // A crooked line of light.
   function jag(a, b, seed, w, wild) {
     const n = 8, pts = [a]; for (let i = 1; i < n; i++) { const q = i / n, r = (hash(seed * 31 + i | 0, i * 7) - .5) * 2 * wild; pts.push([a[0] + (b[0] - a[0]) * q + r, a[1] + (b[1] - a[1]) * q + r * .4]); } pts.push(b);
     c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; for (const [col, k] of [['#8a63ff66', w * 2.6], ['#cdb8ff', w], ['#fff', w * .4]]) { c.strokeStyle = col; c.lineWidth = k; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); } c.restore();
+  }
+  // A tide pool is one picture, stretched to the size it has in the rules.
+  function tidePool(p) { const [x, y] = iso(p.x, p.y), i = prop('tidepool'), k = p.r * 1.5; if (i) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(i.img, x - i.width * k / 2, y - i.height * k / 2, i.width * k, i.height * k); c.restore(); } else { c.fillStyle = 'rgba(38,74,86,.62)'; oval(x, y, p.r); c.fill(); } }
+  // A channel is five cells of floor seen from above, laid onto the slanted ground. It glows from the warning until the flare is over.
+  function channel(p, run) {
+    const hot = p.t > 8 * TPS || run.marks.some(m => m.name === 'Bronze channel' && Math.hypot(m.x - p.x, m.y - p.y) < 1), across = p.at[1].x !== p.at[0].x;
+    for (let k = -2; k <= 2; k++) { const i = prop(`channel-${Math.abs(k) === 2 ? 'end' : 'straight'}-${hot ? 'glow' : 'dull'}`); if (!i) continue; const cx = p.x + (across ? k : 0), cy = p.y + (across ? 0 : k), [x, y] = iso(cx, cy), turn = across ? k < 0 ? 1 : 3 : k < 0 ? 2 : 0; c.save(); c.imageSmoothingEnabled = true; c.transform(.5, .25, -.5, .25, x, y); c.rotate(turn * Math.PI / 2); c.drawImage(i.img, -32, -32, 64.5, 64.5); c.restore(); }
   }
   // Spells that lie on the ground: sparks and their joins, hail, and the storm front.
   function ground(run, a) {
@@ -319,7 +339,7 @@ export function makeView(canvas) {
   // The portals of this hero and of teammates: they grow while cast, fall apart when the cast is broken off, and show again when someone comes out.
   const BELL = { beside: true, back(c, x, y, s) { const st = s.phase === 'cast' ? 'open' : 'close', n = sheet('portal')?.states[st].frames || 0, q = s.phase === 'cast' ? s.q : s.phase === 'broken' ? 1 - s.q * (1 - s.b) : s.b; if (!n) return; shade(x, y, 24); figure(c, x, y, { name: 'portal', state: st, frame: Math.min(n - 1, Math.floor(q * n)) }); } };
   const theme = cls => PORTALS[cls] || BELL, armIn = h => h.arm || (h.gear?.weapon ? armFor(h) : 'bare'), open = run => (x, y) => !!(run.grid || run.ground)[(y | 0) * SIZE + (x | 0)];
-  function emerge(who, h, run, arm, mine) { doors.arrive(who, h, run, arm, open(run), theme(h.cls).beside, mine ? calm || !PORTALS[h.cls] ? .55 : h.cls === 'gale' ? PORTAL.trip * .5 : PORTAL.trip * .3 : 0); }
+  function emerge(who, h, run, arm, mine) { doors.arrive(who, h, run, arm, open(run), theme(h.cls).beside, mine ? calm || !PORTALS[h.cls] ? .55 : h.cls === 'gale' || h.cls === 'rook' ? PORTAL.trip * .5 : PORTAL.trip * .3 : 0); }
   function portal(who, h, run, dt, a, list) {
     const set = theme(h.cls), d = doors.step(who, h, run, armIn(h), open(run), set.beside, dt, a); if (!d) return null;
     const at = d.x + d.y; if (!(d.wait > 0)) { list.push([at - .1, 10, d, set.back]); if (set.front) list.push([at + .1, 10, d, set.front]); } return d.wait > 0 ? { alpha: 0, dir: d.dir } : set.pose?.(d) || null;
@@ -333,7 +353,10 @@ export function makeView(canvas) {
     shake *= .86; const ox = shake > .3 ? (Math.random() - .5) * shake : 0, oy = shake > .3 ? (Math.random() - .5) * shake : 0;
     const snap = v => Math.round(v * K) / K, mx = snap(aw / 2 - cam[0] + ox), my = snap(ah * .54 - cam[1] + oy), k2 = over.width / W * Z; c.setTransform(K, 0, 0, K, mx * K, my * K); o2.setTransform(k2, 0, 0, k2, mx * k2, my * k2); view = [mx, my];
     c.imageSmoothingEnabled = !!land.fine; land.ground(c, -mx, -my, aw - mx, ah - my);
+    for (const e of fx) if (e.k === 'plume' && e.t < e.d) Next.plume(c, e, ...iso(e.x, e.y), e.t / e.d); // behind everybody
     for (const e of fx) if (e.k === 'stain') { const [x, y] = iso(e.x, e.y); c.fillStyle = `rgba(60,20,24,${.4 * (1 - e.t / e.d)})`; c.beginPath(); c.ellipse(x, y, 15, 7, 0, 0, 7); c.fill(); }
+    for (const p of g.town ? [] : pitsOf(run)) p.theme === 'tide' ? tidePool(p) : channel(p, run);
+    for (const m of run.mons) if (m.hp > 0 && m.phase >= 10 && (m.kind === 'founder' || MONSTERS[m.kind].skin)) { const [x, y] = iso(...lerp(m, a)); c.fillStyle = `rgba(255,170,70,${.28 + Math.sin(time * 6) * .08})`; oval(x, y, m.r * 2); c.fill(); c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.stroke(); }
     for (const m of run.marks) {
       const [x, y] = iso(m.x, m.y), q = Math.min(1, (m.t + a) / m.wait);
       if (m.kind === 'ring') { if (m.t <= m.wait) { c.strokeStyle = `rgba(205,184,255,${.25 + q * .6})`; c.lineWidth = 3; oval(x, y, 1.6 - q * .9); c.stroke(); } else { const r = m.r + 7 / TPS * a; c.strokeStyle = '#cdb8ff'; c.lineWidth = 7; oval(x, y, r); c.stroke(); c.strokeStyle = '#ffffffcc'; c.lineWidth = 2; c.stroke(); } continue; }
@@ -346,7 +369,7 @@ export function makeView(canvas) {
       if (t) { const [x, y] = iso(...lerp(t, a)); c.strokeStyle = '#ffd75e'; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.lineDashOffset = -time * 20; oval(x, y, t.r + .25); c.stroke(); c.setLineDash([]); }
       if (g.input.go) { const [x, y] = iso(g.input.go.x, g.input.go.y); c.strokeStyle = '#a9e3d2'; c.lineWidth = 2; oval(x, y, .3 + Math.sin(time * 9) * .06); c.stroke(); }
     }
-    ground(run, a);
+    ground(run, a); const laid = Next.fields(g, [hx, hy]); Next.ground(kit, laid, time);
     if (h.chill > 0 || h.burn > 0 || h.venom > 0) { const [x, y] = iso(hx, hy); ailed(h, x, y); }
     if (h.coat > 0) { const [x, y] = iso(hx, hy); c.globalAlpha = .5; c.fillStyle = '#dff4f7'; for (let i = 0; i < 6; i++) { const q = time * 1.6 + i * 1.05; c.beginPath(); c.ellipse(x + Math.cos(q) * 19, y - 8 + Math.sin(q) * 8, 8, 4, 0, 0, 7); c.fill(); } c.globalAlpha = 1; }
     for (let i = 0; i < (h.charges || 0); i++) { const [x, y] = iso(hx, hy), q = time * 2.4 + i * 6.283 / h.charges; c.fillStyle = '#e9dcff'; bit(x + Math.cos(q) * 24 - 1.5, y - 26 + Math.sin(q) * 11, ink ? 4 : 3); }
@@ -362,6 +385,7 @@ export function makeView(canvas) {
     // The other players of the room, with a ring in their own colour.
     for (const w of g.with || []) { const id = 'mate' + w.who; if (w.hero && !w.town && away.get(id)) emerge(id, w.hero, run, armIn(w.hero)); away.set(id, !!w.town); if (w.town || !w.hero) { doors.drop(id); continue; } poses.set(w.hero, portal(id, w.hero, run, dt, a, list)); const p = lerp(w.hero, a); w.hero.key = 'mate' + w.who; list.push([p[0] + p[1], 9, w, p]); if (w.ally && !w.ally.dead) { const q = lerp(w.ally, a); w.ally.key = 'ally' + w.who; w.ally.ally = 1; list.push([q[0] + q[1], 6, w.ally, q]); } for (const s of w.shots || []) { const q = lerp(s, a); list.push([q[0] + q[1], 3, s, q]); } for (const f of w.fields || []) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil') list.push([f.x + f.y, 5, f]); } for (const i of run.items) list.push([i.x + i.y, 4, i]);
     for (const o of run.gates || []) list.push([o.x + o.y + 1.6, 12, o]); if (run.way) list.push([run.way.x + run.way.y, 13, run.way]);
+    for (const f of laid) if (Next.front(f[0]) != null) list.push([Next.front(f[0]), 14, f]);
     poses.set(h, portal('me', h, run, dt, a, list)); for (const o of run.people || []) if (o.art) list.push([o.x + o.y, 11, o]);
     list.sort((p, q) => p[0] - q[0]);
     for (const [, k, o, p] of list) {
@@ -369,7 +393,7 @@ export function makeView(canvas) {
       else if (k === 7) { const [x, y] = iso(o.x + .5, o.y + .5), i = prop(o.k), dx = o.x + .5 - hx, dy = o.y + .5 - hy; if (o.solid && land.ground) shade(x, y - 1, Math.min(26, (i?.width || 40) * .34)); c.globalAlpha = i?.height > 70 && dx + dy > 0 && dx + dy < i.height / 16 && Math.abs(dx - dy) < 2 ? .4 : 1; picture(c, o.k, x, y); c.globalAlpha = 1; }
       else if (k === 8) { const [x, y] = iso(o.x, o.y); shade(x, y - 1, 13); if (o.k === 'chest') picture(c, o.used ? 'chestopen' : 'chest', x, y); else { picture(c, o.used ? 'shrine' : SHRINE_ART[o.kind], x, y); if (!o.used && time % .5 < .25) { c.fillStyle = '#efe6d6'; bit(near0(x + Math.sin(time * 9 + o.x) * 12), near0(y - 20 - (time * 30 + o.y * 7) % 34), ink ? 2 : 1, 2); } } if (!o.used && Math.hypot(o.x - hx, o.y - hy) < 6) text(o.k === 'chest' ? 'Chest' : SHRINE_TEXT[o.kind][0], x, y - (o.k === 'chest' ? 38 : 62), 16, '#ffbe54'); }
       else if (k === 1 || k === 2) { const [x, y] = iso(...p), away = o.fx + o.fy < 0; if (k === 2 && away) slash(o, x, y, a); actor(o, x, y, k === 2, g); if (k === 2 && !away) slash(o, x, y, a); }
-      else if (k === 3) { const [x, y0] = iso(...p), y = y0 - 22, col = EL[o.el]; if (o.own && o.how === 'needle') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); c.lineCap = 'round'; for (const [w, l, cc] of [[5, 15, '#4aa8d855'], [2.4, 12, '#d8f4ff']]) { c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); c.moveTo(-l, 0); c.lineTo(6, 0); c.stroke(); } c.restore(); } else if (o.own && o.el !== 'storm') { c.save(); c.translate(x, y); c.rotate(time * 22); line('#6d4a36', 3, 0, 10, 0, -10); blob('#c5ccd1', () => { c.moveTo(0, -11); c.lineTo(9, -13); c.lineTo(9, -2); c.lineTo(0, -5); }); c.restore(); } else if (o.el === 'phys') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); line('#d9c9a0', 1.8, -11, 0, 8, 0); c.restore(); } else { c.globalCompositeOperation = 'lighter'; const r = c.createRadialGradient(x, y, 0, x, y, 15); r.addColorStop(0, '#fff'); r.addColorStop(.35, col); r.addColorStop(1, col + '00'); c.fillStyle = r; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; } }
+      else if (k === 3) { const [x, y0] = iso(...p), y = y0 - 22, col = EL[o.el]; if (o.arrow) Next.arrow(c, o, x, y); else if (o.own && o.how === 'needle') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); c.lineCap = 'round'; for (const [w, l, cc] of [[5, 15, '#4aa8d855'], [2.4, 12, '#d8f4ff']]) { c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); c.moveTo(-l, 0); c.lineTo(6, 0); c.stroke(); } c.restore(); } else if (o.own && o.el !== 'storm') { c.save(); c.translate(x, y); c.rotate(time * 22); line('#6d4a36', 3, 0, 10, 0, -10); blob('#c5ccd1', () => { c.moveTo(0, -11); c.lineTo(9, -13); c.lineTo(9, -2); c.lineTo(0, -5); }); c.restore(); } else if (o.el === 'phys') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); line('#d9c9a0', 1.8, -11, 0, 8, 0); c.restore(); } else { c.globalCompositeOperation = 'lighter'; const r = c.createRadialGradient(x, y, 0, x, y, 15); r.addColorStop(0, '#fff'); r.addColorStop(.35, col); r.addColorStop(1, col + '00'); c.fillStyle = r; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; } }
       else if (k === 9) { const [x, y] = iso(...p), col = MATES[o.who % MATES.length]; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 20, 10, 0, 0, 7); c.stroke(); const away = o.hero.fx + o.hero.fy < 0; if (away) slash(o.hero, x, y, a); actor(o.hero, x, y, true, g); if (!away) slash(o.hero, x, y, a); const top = Math.round(y - 84), n = Math.round(30 * Math.max(0, Math.min(1, o.hero.hp / o.hero.max))); if (!o.dead) { c.fillStyle = '#161016'; c.fillRect(Math.round(x) - 16, top, 32, 5); c.fillStyle = '#d6524a'; c.fillRect(Math.round(x) - 15, top + 1, n, 3); } text(o.dead ? `${o.name} has fallen` : o.name, x, top - 5, 16, col); }
       else if (k === 10) { const [x, y] = iso(o.x, o.y); c.save(); p(c, x, y, o); c.restore(); }
       else if (k === 12) { // a gateway to another zone, lit once it can be used
@@ -385,6 +409,7 @@ export function makeView(canvas) {
         const [x, y] = iso(o.x, o.y), s = sheet(o.art); if (!s) continue; shade(x, y, o.who === 'portal' ? 24 : 13); if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); }
         figure(c, x, y, { name: o.art, state: 'idle', frame: Math.floor(time * s.states.idle.fps + o.x * 5), flip: o.flip }); text(TOWNSFOLK[o.who], x, y - s.height - 8, 17, '#f0dcae');
       }
+      else if (k === 14) Next.stand(kit, o, time, a);
       else if (k === 6) { const [x, y] = iso(...p); hired(o, x, y, g); }
       else if (k === 5) {
         const [x, y] = iso(o.x, o.y);
@@ -421,7 +446,7 @@ export function makeView(canvas) {
   function world(px, py) { const x = (px - W / 2) / Z + cam[0], y = (py - H * .54) / Z + cam[1]; return { x: (x / TW + y / TH) / 2, y: (y / TH - x / TW) / 2 }; }
   function under(g, px, py) { // the enemy whose body is under the pointer
     if (g.town?.place) { let who = null, near = 1e9; for (const o of g.town.place.people) { const [x, y] = iso(o.x, o.y), sx = (x - cam[0]) * Z + W / 2, sy = (y - cam[1]) * Z + H * .54, dx = Math.abs(px - sx), up = sy - py, big = o.who === 'portal'; if (dx < (big ? 40 : 22) * Z + 6 && up > -14 && up < (big ? 105 : 84) * Z && dx < near) { near = dx; who = o; } } const q = world(px, py), road = g.town.place.people.find(o => o.who === 'road'); return who || (Math.hypot(road.x - q.x, road.y - q.y) < 2.2 ? road : null); }
-    let b = null, bd = 1e9; for (const m of g.run?.mons || []) if (m.hp > 0) { const [x, y] = iso(m.x, m.y), sx = (x - cam[0]) * Z + W / 2, sy = (y - cam[1]) * Z + H * .54, tall = (m.kind === 'toll' ? 105 : m.kind === 'gnaw' ? 20 : 50) * Z, dx = Math.abs(px - sx), up = sy - py; if (dx < (m.kind === 'toll' ? 40 : 20) * Z + 6 && up > -14 && up < tall + 8 && dx < bd) { bd = dx; b = m; } } if (b || !g.run) return b;
+    let b = null, bd = 1e9; for (const m of g.run?.mons || []) if (m.hp > 0) { const [x, y] = iso(m.x, m.y), sx = (x - cam[0]) * Z + W / 2, sy = (y - cam[1]) * Z + H * .54, tall = (['toll', 'founder'].includes(m.kind) ? 105 : m.kind === 'gnaw' ? 20 : 50) * Z, dx = Math.abs(px - sx), up = sy - py; if (dx < (['toll', 'founder'].includes(m.kind) ? 40 : 20) * Z + 6 && up > -14 && up < tall + 8 && dx < bd) { bd = dx; b = m; } } if (b || !g.run) return b;
     const q = world(px, py), way = g.run.way, sees = (o, r, up) => { const [x, y] = at(o.x, o.y); return Math.abs(px - x) < r * Z && y - py > -16 * Z && y - py < up * Z; }; if (way && sees(way, 20, 90)) return { id: 'way', who: 'way', ...way };
     const o = (g.run.gates || []).find(o => sees(o, 48, 95) || Math.hypot(o.x - q.x, o.y - q.y) < 1.2); return o ? { id: 'gate' + o.to, who: 'gate', to: o.to, x: o.x, y: o.y } : null;
   }

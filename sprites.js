@@ -1,6 +1,7 @@
 // Loads the art and draws one figure from it. art/sprites.json says what each pixel sheet holds. The inked set in ink/ lies on top,
 // piece by piece: whatever it lacks still comes from the pixel set. Sizes and anchors are in art units; `s` is how many picture pixels one unit has.
 import { LOOK } from './numbers.js';
+import { SHEETS, LITE } from './ranged-sheets.js'; import { made } from './ranged-art.js'; // pictures for the next update, none while it is off
 const asked = new URLSearchParams(location.search).get('art'), kept = () => { try { return localStorage.getItem('dread.art'); } catch { return null; } };
 if (asked) try { localStorage.setItem('dread.art', asked); } catch { /* fine without */ }
 export const ink = (asked || kept() || LOOK) === 'ink';
@@ -9,6 +10,7 @@ export const FONT = ink ? ['600', 'Grenze, sans-serif'] : ['400', '"Jersey 15", 
 // Another look starts with the next loading of the page.
 export const setLook = v => { try { localStorage.setItem('dread.art', v); } catch { /* fine without */ } };
 const SIDES = ['ground', 'road', 'wall', 'top'];
+import { ACT2 } from './act2.js';
 let list = null; const img = {}, tex = {}, tinted = new Map();
 const load = src => new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
 const pixels = (i, s = 1) => { const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; const q = k.getContext('2d', { willReadFrequently: true }); q.drawImage(i, 0, 0); return { data: q.getImageData(0, 0, i.width, i.height).data, size: i.width, s }; };
@@ -20,7 +22,8 @@ const small = () => Math.min(innerWidth, innerHeight) < 620 || navigator.deviceM
 export async function loadArt(say = () => {}, soon = null) {
   const [base, all0] = await Promise.all([fetch('art/sprites.json').then(r => r.json()), fetch('ink/sprites.json').then(r => r.ok ? r.json() : null).catch(() => null)]), top = ink ? all0 : null; list = index('art/', base);
   list.pics = ink ? top?.pics || {} : Object.fromEntries(Object.entries(all0?.pics || {}).filter(([k]) => /-(gem|rune|socket|thrust|great)/.test(k))); // these exist only inked
-  if (top) { if (small()) for (const n in top.lite) Object.assign(top.sheets[n], top.lite[n]); index('ink/', top); Object.assign(list.sheets, top.sheets); for (const n in top.props) list.props[n] = { ...list.props[n], ...top.props[n] }; for (const n in top.zones) Object.assign(list.zones[n], top.zones[n]); }
+  if (top) { Object.assign(top.sheets, SHEETS); top.lite = { ...top.lite, ...LITE }; if (small()) for (const n in top.lite) Object.assign(top.sheets[n], top.lite[n]); index('ink/', top); Object.assign(list.sheets, top.sheets); for (const n in top.props) list.props[n] = { ...list.props[n], ...top.props[n] }; for (const n in top.zones) Object.assign(list.zones[n], top.zones[n]); }
+  if (ACT2.on) { const [more, places] = await Promise.all(['low/sprites.json', 'low/zones.json'].map(f => fetch(f).then(r => r.json()))); if (small()) for (const n in more.lite) Object.assign(more.sheets[n], more.lite[n]); index('low/', more); Object.assign(list.sheets, more.sheets); Object.assign(list.props, more.props); for (const n in more.zones) list.zones[n] = { ...list.zones[n], ...more.zones[n], props: { ...places.zones[n], base: places.base } }; for (const p of ['straight', 'end']) for (const how of ['dull', 'glow']) list.props[`channel-${p}-${how}`] = { w: 64, h: 64, file: `low/floor/channel-${p}-${how}.webp` }; }
   const now = n => !top || !soon || soon.some(s => n === s || n === s + '-back'), later = Object.keys(list.sheets).filter(n => !now(n)).map(n => list.sheets[n].file);
   let n = 0; const names = [...new Set([...Object.keys(list.sheets).filter(now).map(n => list.sheets[n].file), ...Object.values(list.props).map(e => e.file)])], all = names.length + Object.values(list.zones).length * 4;
   await Promise.all([...names.map(async f => { img[f] = await load(f); say(++n / all); }), ...Object.entries(list.zones).map(async ([z, t]) => { const got = await Promise.all(SIDES.map(k => load(t[k]))); say((n += 4) / all); if (got.every(Boolean)) tex[z] = Object.fromEntries(SIDES.map((k, i) => [k, pixels(got[i], t.s)])); })]);
@@ -28,7 +31,7 @@ export async function loadArt(say = () => {}, soon = null) {
 }
 // Where the picture of an icon is, such as 'icon-axe', 'skill-arc' or 'small-ring'.
 // The new swords have no pixel art of their own, so there they borrow the old one.
-export const picUrl = n => list?.pics?.[n] ? (list.pics[n].startsWith('data:') ? '' : 'ink/') + list.pics[n] : `art/${n.replace(/(thrust|great)(-\d)?$/, 'sword')}.png`;
+export const picUrl = n => list?.pics?.[n] ? (list.pics[n].startsWith('data:') ? '' : 'ink/') + list.pics[n] : made(n) || (/-bow-\d$/.test(n) ? picUrl(n.slice(0, -2)) : `art/${n.replace(/(thrust|great)(-\d)?$/, 'sword')}.png`);
 export const texture = z => tex[z] || Object.values(tex)[0];
 export const props = z => list?.zones[z]?.props || {};
 export const sheet = n => { const s = list?.sheets[n]; return s && img[s.file] ? s : null; };
