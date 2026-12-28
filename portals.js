@@ -3,7 +3,7 @@
 // beside  true when the portal opens next to the hero, false when it opens around them.
 // back(c, x, y, s) and front(c, x, y, s) draw it behind and in front of the hero, with x and y at its foot, in art units.
 // pose(s) says how the hero stands: { dir (1 looks right, -1 left), dx, dy, turn, alpha } plus `act` as the figures use it, or `state` and `frame`, or a `sheet`.
-// wipe(c, w, h, p, old) draws the full-screen change over the new place, p going from 0 to 1. `old` is a picture of the last place.
+// wipe(c, w, h, p, old) draws the full-screen change over the new place, p going from 0 to 1. `old` is a picture of the last place. `trip`: how many seconds it takes, if not PORTAL.trip.
 // What `s` holds: phase ('cast', 'broken' or 'arrive'), q (0 to 1, how far the cast is), b (0 to 1, how far the breaking or arriving is),
 // dir (the side the portal is on), dx and dy (from the hero to the portal), arm (the weapon class, or 'bare'), spin (turns faster as the cast goes on),
 // jolt (1 right after a blow, then falling to 0), time, seed and calm (the player asked for less motion).

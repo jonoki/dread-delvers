@@ -338,13 +338,13 @@ export function makeView(canvas) {
     // Between two zones there can be a moment without a map. The last picture stays until then.
     if (!g.run && floorOf) { if (there) keep(); gone = there ? 0 : gone + dt; there = false; } else there = !!g.run;
     scene(g, a, dt); if (!g.run && floorOf && gone < .5) { c.setTransform(K, 0, 0, K, 0, 0); c.drawImage(old, 0, 0, aw, ah); } if (!trip) return;
-    const wipe = PORTALS[cls]?.wipe, own = wipe && !calm, p = Math.min(1, (trip += Math.min(dt, .05)) / (wipe ? PORTAL.trip : 1.2)); c.setTransform(K, 0, 0, K, 0, 0); if (p < .8) { o2.setTransform(1, 0, 0, 1, 0, 0); o2.clearRect(0, 0, over.width, over.height); }
+    const wipe = PORTALS[cls]?.wipe, own = wipe && !calm, p = Math.min(1, (trip += Math.min(dt, .05)) / (wipe ? PORTALS[cls].trip || PORTAL.trip : 1.2)); c.setTransform(K, 0, 0, K, 0, 0); if (p < .8) { o2.setTransform(1, 0, 0, 1, 0, 0); o2.clearRect(0, 0, over.width, over.height); }
     if (own) wipe(c, aw, ah, p, old); else { if (p < .5) c.drawImage(old, 0, 0, aw, ah); travel(c, aw, ah, p, calm, ink); } if (p >= 1) trip = 0;
   }
   // The portals of this hero and of teammates: they grow while cast, fall apart when the cast is broken off, and show again when someone comes out.
   const BELL = { beside: true, back(c, x, y, s) { const st = s.phase === 'cast' ? 'open' : 'close', n = sheet('portal')?.states[st].frames || 0, q = s.phase === 'cast' ? s.q : s.phase === 'broken' ? 1 - s.q * (1 - s.b) : s.b; if (!n) return; shade(x, y, 24); figure(c, x, y, { name: 'portal', state: st, frame: Math.min(n - 1, Math.floor(q * n)) }); } };
   const theme = cls => PORTALS[cls] || BELL, armIn = h => h.arm || (h.gear?.weapon ? armFor(h) : 'bare'), open = run => (x, y) => !!(run.grid || run.ground)[(y | 0) * SIZE + (x | 0)];
-  function emerge(who, h, run, arm, mine) { doors.arrive(who, h, run, arm, open(run), theme(h.cls).beside, mine ? calm || !PORTALS[h.cls] ? .55 : h.cls === 'gale' || h.cls === 'rook' ? PORTAL.trip * .5 : PORTAL.trip * .3 : 0); }
+  function emerge(who, h, run, arm, mine) { doors.arrive(who, h, run, arm, open(run), theme(h.cls).beside, mine ? calm || !PORTALS[h.cls] ? .55 : h.cls === 'gale' || h.cls === 'rook' ? (PORTALS[h.cls].trip || PORTAL.trip) * .5 : PORTAL.trip * .3 : 0); }
   function portal(who, h, run, dt, a, list) {
     const set = theme(h.cls), d = doors.step(who, h, run, armIn(h), open(run), set.beside, dt, a); if (!d) return null;
     const at = d.x + d.y; if (!(d.wait > 0)) { list.push([at - .1, 10, d, set.back]); if (set.front) list.push([at + .1, 10, d, set.front]); } return d.wait > 0 ? { alpha: 0, dir: d.dir } : set.pose?.(d) || null;
