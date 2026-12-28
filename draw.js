@@ -16,7 +16,7 @@ import * as Plates from './plates.js';
 const { drawPlate, startPlates } = Plates;
 import { drawDrop } from './drops.js';
 import { threat } from './gear.js';
-import { RIFT_TEXT } from './replay.js'; import { chartName } from './charts.js';
+import { RIFT_TEXT } from './replay.js'; import { chartName } from './charts.js'; import { HOME_TEXT } from './home.js';
 import { ZONES, HEROES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, WEAPONS, unnamed, TOWN, TPS, RANGED } from './content.js';
 const TW = 32, TH = 16, SHRINE_ART = { bell: 'shrine-gold', ember: 'shrine-red', salt: 'shrine-blue', magpie: 'shrine-violet', post: 'shrine-green', candle: 'shrine-teal' };
 export const iso = (x, y) => [(x - y) * TW, (x + y) * TH];
@@ -390,7 +390,7 @@ export function makeView(canvas) {
     for (const w of g.with || []) { const id = 'mate' + w.who; if (w.hero && !w.town && away.get(id)) emerge(id, w.hero, run, armIn(w.hero)); away.set(id, !!w.town); if (w.town || !w.hero) { doors.drop(id); continue; } poses.set(w.hero, portal(id, w.hero, run, dt, a, list)); const p = lerp(w.hero, a); w.hero.key = 'mate' + w.who; list.push([p[0] + p[1], 9, w, p]); if (w.ally && !w.ally.dead) { const q = lerp(w.ally, a); w.ally.key = 'ally' + w.who; w.ally.ally = 1; list.push([q[0] + q[1], 6, w.ally, q]); } for (const s of w.shots || []) { const q = lerp(s, a); list.push([q[0] + q[1], 3, s, q]); } for (const f of w.fields || []) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil' || f.k === 'coat') list.push([f.x + f.y, 5, f]); } for (const i of run.items) list.push([i.x + i.y, 4, i]);
     for (const o of run.gates || []) list.push([o.x + o.y + 1.6, 12, o]); if (run.way) list.push([run.way.x + run.way.y, 13, run.way]);
     for (const f of laid) if (Next.front(f[0]) != null) list.push([Next.front(f[0]), 14, f]);
-    poses.set(h, portal('me', h, run, dt, a, list)); for (const o of run.people || []) if (o.art) list.push([o.x + o.y, 11, o]);
+    poses.set(h, portal('me', h, run, dt, a, list)); for (const o of run.people || []) if (o.art || o.site != null) list.push([o.x + o.y, 11, o]);
     list.sort((p, q) => p[0] - q[0]);
     for (const [, k, o, p] of list) {
       if (k === 0) { const [x, y] = iso(o, p), dx = o - hx, dy = p - hy, hide = dx + dy > 0 && dx + dy < 7 && Math.abs(dx - dy) < 2.6; c.globalAlpha = hide ? .4 : 1; c.imageSmoothingEnabled = !!land.fine; land.wall(c, o, p, x, y); c.globalAlpha = 1; }
@@ -410,7 +410,7 @@ export function makeView(canvas) {
         if (s) figure(c, x, y, { name: 'waypoint', state: st, frame: st === 'wake' ? Math.floor(q) : Math.floor(time * (s.states.idle.fps || 8)) }); if (Math.hypot(o.x - hx, o.y - hy) < 3.5) text(PLACES.way, x, y - 96, 17, '#ffd98a');
       }
       else if (k === 11) {
-        const [x, y] = iso(o.x, o.y), s = sheet(o.art); if (!s) continue; shade(x, y, o.who === 'portal' ? 24 : 13); if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); }
+        const [x, y] = iso(o.x, o.y), s = sheet(o.art); if (o.site != null) { if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); } if (Math.hypot(o.x - hx, o.y - hy) < 9) text(o.site ? HOME_TEXT[o.id].name : `${HOME_TEXT[o.id].name}, in ruins`, x, y - 96, 17, o.site ? '#f0dcae' : '#a79fae'); continue; } if (!s) continue; shade(x, y, o.who === 'portal' ? 24 : 13); if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); }
         figure(c, x, y, { name: o.art, state: 'idle', frame: Math.floor(time * s.states.idle.fps + o.x * 5), flip: o.flip }); text(TOWNSFOLK[o.who], x, y - s.height - 8, 17, '#f0dcae');
       }
       else if (k === 14) Next.stand(kit, o, time, a);

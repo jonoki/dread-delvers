@@ -17,6 +17,8 @@ import { count, closeTally, freshTally, used, did } from './tally.js';
 let by = null; // the skill whose hit lands right now, for the counts
 import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, noSet, wordFits, spelled, withStone, withWord, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, withStone, withWord };
 import { fights, ways, skin, soft, HITS, PITS, pits, wading, flares } from './act2-fight.js';
+import * as Village from './village.js';
+export { newVillage, villageOn, villageOpen, villageOf, buildings, levelOf, matOf, haulOf, give, costOf, lacks, canBuild, build, shelves, restockPrice, canOrder, restock, temperable, temperNo, temperCost, moving, temper, anvil, takeTemper, lamps, lampPrice, lampOpen, lightLamp, setLamps, hooks, trophies, hang } from './village.js';
 import * as Rift from './rift.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Nemesis from './nemesis.js'; import { RENOWN, renownStats, climb, atTop } from './renown.js'; import * as Pact from './pact.js'; import * as Chart from './charts.js'; export { inChart, openChart, leaveChart } from './charts.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js'; export { nemesisOpen, nemesisOf, nemesisFrom, titleOf, hunter, callOut } from './nemesis.js';
 import * as Puzzle from './puzzles.js'; // fixed fights that only rules decide. A game of its own has g.puzzle, and no other game is touched by it
@@ -181,6 +183,7 @@ export function derive(g, gear, only = null, plus = null) {
     if (it.slot === 'weapon') { min = b[2]; max = b[3]; aps = b[4]; if (!only) { const w = WEAPONS[b[5]]; for (const x in w) if (x in s) s[x] += w[x]; s.spellp += b[6] || 0; } } else def += b[2];
     if (it.slot === 'offhand') s.block += b[3];
   }
+  if (!only) Village.honours(g, s);
   s.fx = only ? null : carried(gear, both); if (TURNS) s.turn = turnsOf(s.fx); for (const x in plus) s[x] += plus[x];
   const lv = id => h.skills[id] ? h.skills[id] + s.skills : 0, a = {};
   for (const k in h.attr) a[k] = h.attr[k] + s[k];
@@ -546,9 +549,13 @@ export const askingPrice = valueOf;
 // New goods come in on a timer of play, so walking in and out changes nothing.
 export function goods(g) {
   if (g.shop && g.tick < g.shop.until) return g.shop.items;
-  const il = zoneLevel(g.unlocked, g.peril) + SHOP.above, loot = g.rng.loot, items = []; g.rng.loot = g.rng.shop;
-  for (let i = 0; i < SHOP.goods; i++) { const it = makeItem(g, il, weighted(g.rng.shop, [0, 1, 2, 3], k => SHOP.rar[k])); it.hid = false; items.push(it); }
-  g.rng.loot = loot; g.shop = { until: g.tick + SHOP.every * TPS, items }; emit(g, { k: 'goods' }); return items;
+  const items = stock(g, SHOP.rar); g.shop = { until: g.tick + SHOP.every * TPS, items }; emit(g, { k: 'goods' }); return items;
+}
+// Fills the merchant's shelves. of: the kind of item that the first `part` of them are.
+function stock(g, rar, of = null, part = 0) {
+  const il = zoneLevel(g.unlocked, g.peril) + SHOP.above, loot = g.rng.loot, items = [], n = SHOP.goods + Village.shelves(g); g.rng.loot = g.rng.shop;
+  for (let i = 0; i < n; i++) { const k = weighted(g.rng.shop, [0, 1, 2, 3], k => rar[k]), it = of && i < n * part ? itemOf(g, il, k, of) : makeItem(g, il, k); it.hid = false; items.push(it); }
+  g.rng.loot = loot; return items;
 }
 export function buy(g, id) { const i = goods(g).findIndex(x => x.id === id), it = g.shop.items[i]; if (!g.town || !it || g.bag.length >= bagSize(g) || g.gold < askingPrice(it)) return false; pay(g, askingPrice(it)); g.shop.items.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
 // Sends the automatic hero to town as soon as nothing is in the way. It waits there until told to go.
@@ -603,14 +610,16 @@ function leaveForTown(g) {
   // Whoever was chasing goes home, and a boss recovers, so a portal is never a way to win a fight.
   if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) { if (bossy(m)) { m.hp = m.max; m.wake = false; m.act = null; } else if (m.wake) giveUp(g, m); m.x = m.px = m.home.x; m.y = m.py = m.home.y; m.back = null; }
   if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) m.hp = Math.min(m.max, m.hp + m.max * CHASE.rest);
-  changeGear(g); goods(g); if (!g.manual && !g.called) { sellJunk(g); while (buyFlask(g)); while (buyFlask(g, 'spirit')); repair(g); if (g.hero.errand) comeBack(g); else if (g.revival?.on !== false) comeBack(g); }
+  changeGear(g); goods(g); if (!g.manual && !g.called) { sellJunk(g); while (buyFlask(g)); while (buyFlask(g, 'spirit')); repair(g); if (g.hero.errand) comeBack(g); else if (g.revival?.on !== false) comeBack(g); Village.renewLamps(g); }
   g.hero.errand = false; emit(g, { k: 'town', manual: g.manual || g.called }); g.called = false;
 }
 // The village is each player's own. The hero's place in the zone stays as it was.
 function enterTown(g) {
-  const place = Object.assign(village(), { flow: new Int16Array(N), queue: new Int32Array(N), at: -1 }), { x, y } = place.start;
+  const place = Object.assign(Village.settle(g, village(), SIZE), { flow: new Int16Array(N), queue: new Int32Array(N), at: -1 }), { x, y } = place.start;
   g.town = { left: g.manual || g.called ? Infinity : TOWN.trip * TPS, place, me: { x, y, px: x, py: y, fx: 0, fy: -1, moving: 0 }, mine: g.manual, to: null, met: 'portal', plan: ['merchant', 'stash', 'portal'] }; dropInput(g);
 }
+// Something was built while the hero is there: the map is made again, and the hero stays where it is or steps aside.
+function renewTown(g) { const t = g.town; if (!t?.place) return; t.place = Object.assign(Village.settle(g, village(), SIZE), { flow: new Int16Array(N), queue: new Int32Array(N), at: -1 }); t.to = t.goal = null; const at = onFloor(t.place, t.me); if (at) Object.assign(t.me, { x: at.x, y: at.y, px: at.x, py: at.y }); }
 const dropInput = g => Object.assign(g.input, { go: null, target: 0, cast: null, hold: null, dodge: false, portal: false, aid: false });
 // Walking about in town. A person's id as `target` walks over and starts talking. The portal takes the hero back.
 function townStep(g) {
@@ -618,7 +627,7 @@ function townStep(g) {
   if (i.portal) { leaveTown(g); return; } i.cast = null; i.dodge = i.aid = false;
   if (i.vx || i.vy || i.go || i.target) { t.mine = true; t.left = Math.max(t.left, TOWN.stay * TPS); }
   reflow({ run: place, hero: me });
-  const stand = p => { const d = Math.hypot(me.x - p.x, me.y - p.y) || 1; return onFloor(place, { x: p.x + (me.x - p.x) / d, y: p.y + (me.y - p.y) / d }); };
+  const stand = p => { if (p.site != null) return onFloor(place, { x: p.x, y: p.y + 1 }); const d = Math.hypot(me.x - p.x, me.y - p.y) || 1; return onFloor(place, { x: p.x + (me.x - p.x) / d, y: p.y + (me.y - p.y) / d }); };
   if (!t.mine) { // an automatic visit: the merchant, the stash, and back in time
     const p = place.people.find(o => o.who === t.plan[0]); if (!p) return; if (t.wait > 0) { t.wait--; return; } t.to ||= stand(p);
     if (dist(me, t.to) > .15 && follow(place, me, t.to, v, true)) return; t.to = null; face(me, p); t.plan.shift(); t.wait = 1.6 * TPS; return;
@@ -1083,7 +1092,7 @@ const bannered = g => g.run?.fields.find(f => f.k === 'banner' && dist(f, g.hero
 // The Reaver's calling: every enemy in reach, up to five, adds damage and defence.
 export const crowded = g => { const c = kind(g).crowd; return c ? Math.min(c.most, near(g, c.reach).length) : 0; };
 const crowdDmg = g => crowded(g) * (kind(g).crowd?.dmg || 0), crowdDef = g => crowded(g) * (kind(g).crowd?.def || 0);
-function duration(g, id) { const n = RANGED ? Math.max(4, Math.round(pace(g, id) * R.quick(g, id))) : pace(g, id); return blessed(g, 'post') && id !== 'spin' ? Math.max(4, Math.round(n / (1 + SHRINES.post.n / 100))) : n; }
+function duration(g, id) { const n = RANGED ? Math.max(4, Math.round(pace(g, id) * R.quick(g, id))) : pace(g, id); return blessed(g, 'post') && id !== 'spin' ? Math.max(4, Math.round(n / (1 + blessed(g, 'post') / 100))) : n; }
 const spinTime = g => Math.round(2 * TPS * (1 + stats(g).spinLong / 100));
 function pace(g, id) { const own = TURNS && W.pace(g, id); if (own) return own; return id === 'spin' ? spinTime(g) : id === 'lunge' ? 8 : id === 'step' ? 4 : isSpell(id) ? castTime(stats(g)) : SKILLS[id]?.tree === 'Voice' ? 9 : Math.max(5, Math.round(TPS / stats(g).aps)); }
 const isSpell = id => SKILLS[id]?.hero === 'gale' || !!SKILLS[id]?.spell;
@@ -1145,7 +1154,7 @@ function land(g, m, total, crit, el, ally = false, full = immune(m, el) ? total 
   total *= skin(m) * (el === 'storm' && wading(pitsOf(g.run), m) ? PITS.tide.storm : 1);
   const sent = total, how = ally ? 'merc' : by || { fire: 'burning', blight: 'poison', bleed: 'bleeding' }[el] || 'effects'; by = null;
   if (m.dead) return; // an effect of the same blow was quicker
-  if (!ally && blessed(g, 'ember')) total *= 1 + SHRINES.ember.n / 100;
+  if (!ally && blessed(g, 'ember')) total *= 1 + blessed(g, 'ember') / 100;
   if (!ally && stats(g).more) total *= 1 + stats(g).more / 100;
   if (!ally && g.hero.keen > 0) total *= 1 + stats(g).aceDmg / 100;
   if (!ally && stats(g).cull && m.hp < m.max * .35) total *= 1 + stats(g).cull / 100;
@@ -1875,7 +1884,7 @@ function trick(g, m, d) {
   if (m.power === 'flare' && (m.flare = (m.flare || 60) - 1) <= 0) { m.flare = 100; for (let i = 0; i < 10; i++) shoot(g, m, Math.cos(i * .628), Math.sin(i * .628), 5, power1(g, m) * .7, 'fire'); emit(g, { k: 'land', x: m.x, y: m.y, r: 1.5 }); }
 }
 // ---------- chests and shrines ----------
-export const blessed = (g, id) => g.hero.bless?.id === id && g.hero.bless.t > 0 ? SHRINES[id].n : 0;
+export const blessed = (g, id) => (g.hero.bless?.id === id && g.hero.bless.t > 0 ? SHRINES[id].n : 0) + Village.glow(g, id);
 function visitStep(g) {
   const h = g.hero, run = g.run; if (h.bless && --h.bless.t <= 0) h.bless = null;
   for (const t of run.things) if (!t.used && dist(t, h) < CHEST.reach) {
@@ -2123,7 +2132,7 @@ function die(g, m) {
   if (m.lead) leaderFell(g, m);
   const hand = g.manual ? 1 : 0, by = hand ? LORE.byHand : 1, book = page(g, m.kind); book.kills++; book.hand += hand; if (m.met != null) { const t = Math.max(.1, Math.round((g.tick - m.met) / TPS * 10) / 10); if (!book.fastest || t < book.fastest) book.fastest = t; } if (m.lead || m.named) book.leaders++; else if (m.mod && !m.minion) book.champs++;
   if (m.mods?.length && !m.minion) for (const k of m.mods) { const o = g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }; o.kills++; o.hand += hand; studyMod(g, k, by * (m.lead || m.named ? TRAITS.leader : TRAITS.champion)); }
-  Bounty.mark(g, 'kill', m); study(g, m.kind, (isBoss ? LORE.boss : m.lead || m.named ? LORE.leader : m.mod && !m.minion ? LORE.champion : LORE.kill) * by);
+  Bounty.mark(g, 'kill', m); Village.slain(g, m, isBoss); study(g, m.kind, (isBoss ? LORE.boss : m.lead || m.named ? LORE.leader : m.mod && !m.minion ? LORE.champion : LORE.kill) * by);
   if (m.named) { (g.met[m.named] ||= [0, 0])[1]++; shard(g, m, DROPS.shard.leader, 1); }
   if (t.bursts && !m.aura && !g.guest) mark(g, m, { x: m.x, y: m.y, r: t.bursts, wait: 16, dmg: power1(g, m) * 1.3, el: 'fire', name: 'Emberling burst', tell: 'ember-burst' });
   if (m.power === 'split' && !g.guest) for (let i = 0; i < 6; i++) { const o = spawn(g, 'gnaw', m.x + Math.cos(i) * .9, m.y + Math.sin(i) * .9, m.lvl - 2, 61); o.wake = true; run.left++; }
@@ -2185,7 +2194,7 @@ export function step(g) {
   if (g.run !== run) return; // the zone is over, or the hero left it
   if (!g.guest && (here || g.mates?.some(present))) world(g);
   if (here && g.nemesis?.now) Nemesis.stalk(g);
-  if (here) aftermath(g, run);
+  if (here) { aftermath(g, run); Village.burn(g); }
   spans(g); if (g.puzzle) { Puzzle.judge(g); return; }
   // With others along, a cleared zone stays open for a few seconds to pick things up. Then everybody moves on, also from town.
   if (g.mates && g.run === run && run.left <= 0) { if (run.done < (COOP.wait - 1) * TPS || (run.held = (run.held || 0) + 1) > COOP.loot * TPS || !(collecting(g) || g.with?.some(w => w.hero?.loot))) run.done++; if ((run.going = Math.max(0, Math.ceil(COOP.wait - run.done / TPS))) <= 0) { tell(g, { k: 'finish' }); g.town = null; finish(g); } }
@@ -2382,7 +2391,7 @@ function finish(g) {
 function settleZone(g) {
   // Finds nobody bought in time are gone. What the owner has not taken by now is open to teammates.
   g.lost = (g.lost || []).filter(l => !l.seen || l.till > g.runs).map(l => ({ ...l, open: true }));
-  g.runs++; g.losses = 0; const last0 = record(g, false); g.run.over = true; if (g.run.rift) { Rift.floorDone(g, last0); Bounty.mark(g, 'floors'); return; } Bounty.mark(g, 'clear', g.zone); if (g.run.chart) { spoils(g); emit(g, { k: 'cleared', zone: g.zone, chart: 1, r: last0 }); return; } if (Pact.PACT.on) Pact.pactDone(g, here(g)); emit(g, { k: 'cleared', zone: g.zone, r: last0 });
+  g.runs++; g.losses = 0; const last0 = record(g, false); g.run.over = true; if (g.run.rift) { Rift.floorDone(g, last0); Bounty.mark(g, 'floors'); Village.gather(g, true); return; } Bounty.mark(g, 'clear', g.zone); Village.gather(g); if (g.run.chart) { spoils(g); emit(g, { k: 'cleared', zone: g.zone, chart: 1, r: last0 }); return; } if (Pact.PACT.on) Pact.pactDone(g, here(g)); emit(g, { k: 'cleared', zone: g.zone, r: last0 });
   if (g.zone === g.unlocked && g.zone < ZONES.length - 1) { g.unlocked++; emit(g, { k: 'open', zone: g.unlocked }); }
 }
 // What waits at the end of a map. In a group everybody moves on soon, so it goes straight to the bag while there is room.
@@ -2410,7 +2419,7 @@ export function barMarks(g) {
 export function checkRule(g, r) { if (!g.run || g.hero.dead) return null; const list = foes(g), t = list.length ? choose(g, r.t, fits(g, r, list), r.a) : null, close = near(g, 3).filter(m => m.wake && sees(g.run, g.hero, m)).length; return [r, ...(r.more || [])].map(c => !!CONDITIONS[c.c] && !!holds(g, c, r, t, close)); }
 
 // What the replay features borrow from here.
-Rift.plug({ leaveChart: Chart.leaveChart, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Chart.plug({ rnd, int, emit, price, zoneLevel, perilOpen, canReach, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: Rift.leaveRift, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
+Rift.plug({ leaveChart: Chart.leaveChart, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Village.plug({ emit, pay, goods, stock, rolls, int, renewTown, wants: Bounty.wants }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Chart.plug({ rnd, int, emit, price, zoneLevel, perilOpen, canReach, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: Rift.leaveRift, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
 // An item of one kind: a slot, or a class of weapon.
 export function itemOf(g, il, rar, what) {
   if (!WEAPONS[what]) return makeItem(g, il, rar, what); const arm = i => BASES.weapon[i][5] === what, r = g.rng.loot;
