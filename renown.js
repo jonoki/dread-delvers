@@ -9,17 +9,17 @@ export const RENOWN = {
   on: true, cost: rank => 150000 + 5000 * rank,
   board: {
     force: { stat: 'more', each: .1 }, giant: { stat: 'big', each: .25 },
-    endure: { stat: 'life', each: 4 }, hide: { stat: 'def', each: 2 }, steady: { stat: 'elite', each: .25, most: 40 },
+    endure: { stat: 'life', each: 4 }, hide: { stat: 'def', each: 2 }, steady: { stat: 'elite', each: .25, most: 40 }, brace: { stat: 'slamRes', each: .25, most: 40 },
     well: { stat: 'spirit', each: 2 }, stride: { stat: 'move', each: .25, most: 40 },
     eye: { stat: 'find', each: .1 }, purse: { stat: 'gold', each: .1 }, study: { stat: 'learn', each: .1 },
   },
-  mixes: { damage: { force: 3, giant: 1 }, survive: { endure: 3, hide: 2, steady: 1 }, even: { force: 3, endure: 3, giant: 1, hide: 1, steady: 1 }, loot: { eye: 2, purse: 1, study: 1 } },
+  mixes: { damage: { force: 3, giant: 1 }, survive: { endure: 3, hide: 2, steady: 1, brace: 1 }, even: { force: 3, endure: 3, giant: 1, hide: 1, steady: 1, brace: 1 }, loot: { eye: 2, purse: 1, study: 1 } },
 };
 export const RENOWN_TEXT = {
-  groups: { Attack: ['force', 'giant'], Defense: ['endure', 'hide', 'steady'], Body: ['well', 'stride'], Fortune: ['eye', 'purse', 'study'] },
+  groups: { Attack: ['force', 'giant'], Defense: ['endure', 'hide', 'steady', 'brace'], Body: ['well', 'stride'], Fortune: ['eye', 'purse', 'study'] },
   board: {
     force: ['Force', n => `${n}% more damage`], giant: ['Giantfeller', n => `+${n}% damage to champions, leaders and bosses`], endure: ['Endurance', n => `+${n} life`], hide: ['Weathered hide', n => `+${n} defense`],
-    steady: ['Steady nerves', n => `Champions, leaders and bosses strike you for ${n}% less`], well: ['Deep well', n => `+${n} spirit`], stride: ['Long stride', n => `+${n}% movement speed`],
+    steady: ['Steady nerves', n => `Champions, leaders and bosses strike you for ${n}% less`], brace: ['Firm footing', n => `${n}% less damage from charged attacks, the ones marked on the ground first`], well: ['Deep well', n => `+${n} spirit`], stride: ['Long stride', n => `+${n}% movement speed`],
     eye: ['Keen eye', n => `+${n}% magic find`], purse: ['Heavy purse', n => `+${n}% gold`], study: ['Quick study', n => `+${n}% experience`],
   },
   mixes: { me: 'I choose', damage: 'Damage', survive: 'Survival', even: 'Balanced', loot: 'Loot' },

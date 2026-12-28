@@ -2084,7 +2084,7 @@ function hazards(g) {
     else if (s.past || h.dead) ; // it missed a hero on the move and flies on
     else if (dist(s, h) < .5 && h.roll <= 0 && h.moving > 0 && s.el === 'phys' && rnd(g.rng.fight) * 100 < MOVING.avoid) { s.past = 1; count(g, 'cut', 'dodge', s.dmg); emit(g, { k: 'miss', x: h.x, y: h.y }); }
     else if (dist(s, h) < .5 && h.roll <= 0 && slips(g, s.kind, s.lvl)) { s.past = 1; count(g, 'cut', 'dodge', s.dmg); evade(g, s.src); }
-    else if (dist(s, h) < .5 && h.roll <= 0) { judge(g, s.src, true, false); s.near = 0; if (rnd(g.rng.fight) * 100 < stats(g).block && !(s.el === 'phys' && pierces(g, stats(g), 1 - stats(g).block / 100, bare1(s.dmg, stats(g).cut)))) { count(g, 'cut', 'block', s.dmg); spur(g, 'block'); emit(g, { k: 'block', x: h.x, y: h.y }); } else hurt(g, s.dmg, s.el, s.src, false, false, 1 - stats(g).block / 100); s.life = 0; }
+    else if (dist(s, h) < .5 && h.roll <= 0) { judge(g, s.src, true, false); s.near = 0; if (rnd(g.rng.fight) * 100 < stats(g).block && !(s.el === 'phys' && pierces(g, stats(g), 1 - stats(g).block / 100, bare1(s.dmg, stats(g).cut)))) { count(g, 'cut', 'block', s.dmg); spur(g, 'block'); emit(g, { k: 'block', x: h.x, y: h.y }); } else hurt(g, s.dmg * (s.tell && MONSTERS[s.kind]?.strong?.id === s.tell ? 1 - stats(g).slamRes / 100 : 1), s.el, s.src, false, false, 1 - stats(g).block / 100); s.life = 0; }
   }
   for (const s of run.shots) if (!s.own) { if (s.life > 0 && dist(s, h) < 1.1) s.near = 1; else if (s.near) { s.near = 0; count(g, 'cut', 'roll', s.past ? 0 : s.dmg); judge(g, s.src, false, false); } }
   if (run.shots.some(s => s.life <= 0)) run.shots = run.shots.filter(s => s.life > 0);

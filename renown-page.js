@@ -2,7 +2,7 @@
 import { RENOWN, RENOWN_TEXT, renownOf, renownOpen, freeRenown, worthOf, putRenown, resetRenown, setRenown } from './renown.js';
 const many = (n, t) => `${n} ${t}${n === 1 ? '' : 's'}`;
 export const renownSays = e => `<strong>Renown ${e.rank}</strong><br>${e.free ? `${many(e.free, 'point')} to place` : `${e.n > 1 ? `${e.n} points` : 'The point'} went in by ${e.n > 1 ? 'themselves' : 'itself'}`}`;
-const FAR = { force: 'attack', giant: 'boss', endure: 'life', hide: 'defence', steady: 'tough', well: 'spirit', stride: 'move', eye: 'find', purse: 'gold', study: 'learn' };
+const FAR = { force: 'attack', giant: 'boss', endure: 'life', hide: 'defence', steady: 'tough', brace: 'stomp', well: 'spirit', stride: 'move', eye: 'find', purse: 'gold', study: 'learn' };
 // u: g, icon, chip, left() -> the line about the next rank
 export function renownScreen(u) {
   function page() {
