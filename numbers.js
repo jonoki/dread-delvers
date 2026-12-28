@@ -11,7 +11,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // l is a level, p is how many steps Peril is above 1.
 export const F = {
   hit: (rating, l, defence, dl) => clamp(2 * rating / (rating + defence) * l / (l + dl), .1, .95),
-  xpNeed: l => Math.round(150 * Math.pow(l, 1.55) * (1 + SLOWER.most * Math.pow(Math.max(0, l - SLOWER.from) / (HERO.maxLevel - SLOWER.from), SLOWER.curve))),
+  xpNeed: l => Math.round(150 * Math.pow(l, 1.55) * quick(l) * (1 + SLOWER.most * Math.pow(Math.max(0, l - SLOWER.from) / (HERO.maxLevel - SLOWER.from), SLOWER.curve))),
   // How much stronger all enemies of a peril are than their level says.
   perilMight: p => { const n = Math.max(0, p - PERIL.steep.from); return { life: Math.pow(PERIL.steep.life, n), dmg: Math.pow(PERIL.steep.dmg, n) }; },
   // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.full on, since there is no last peril.
@@ -30,13 +30,17 @@ export const F = {
   levelGap: (gap, hero = 1) => gap >= 0 ? 1 + (hero < HERO.maxLevel ? Math.min(.3, gap * .06) : 0) : Math.max(.05, 1 - Math.max(0, -gap - 2) / 6),
   oneKill: .35, // no single kill gives more than this share of a level
 };
-// Perils have no end. At Peril 1 the zones have the levels of their table. Up to Peril `full` each zone climbs in even steps to level `cap`,
-// so the gaps between zones shrink, and at `full` they all stand at `cap`. From there every peril adds one level everywhere.
+// Perils have no end. At Peril 1 the zones have the levels of their table. After that the zones go on from the last boss of the peril below, each
+// `steps` levels above the one before it: the first number is for Peril 2, and past the list it is 1. `full` is the first peril with a zone past `cap`: there all zones stand at `cap`, and
+// from there every peril adds one level everywhere. content.js works `full` out from the number of zones, and holds perilLevel.
 // steep: after Peril `from`, each peril multiplies the life and the damage of all enemies by these, on top of the higher level.
-export const PERIL = { full: 10, cap: 100, steep: { from: 100, life: 1.01, dmg: 1.01 } };
+// wait: a hero that pushes on by itself stays and trains while the next zone is more than this many levels above its own.
+export const PERIL = { full: 10, steps: [2, 1.5], wait: 3, cap: 100, steep: { from: 100, life: 1.01, dmg: 1.01 } };
 // From level `from` on, a level takes longer than the curve in xpNeed says: `most` times as long again at the highest one.
-export const SLOWER = { from: 20, most: 3, curve: 1.3 };
-export const perilLevel = (lvl, p) => p >= PERIL.full ? PERIL.cap + p - PERIL.full : Math.round(lvl + (PERIL.cap - lvl) * (p - 1) / (PERIL.full - 1));
+// Up to level `to` a level needs only this share of the curve, so heroes keep up with the big steps of the first perils. From there it rises to the whole at `until`.
+export const QUICK = { least: .25, to: 20, until: 50 };
+const quick = l => QUICK.least + (1 - QUICK.least) * Math.max(0, Math.min(1, (l - QUICK.to) / (QUICK.until - QUICK.to)));
+export const SLOWER = { from: 20, most: 5, curve: 1.3 };
 // Past `from`, items get better by `each` of their strength at that level for every item level more. They have no end, but monsters grow a little faster.
 // grows: the modifiers that go on growing. What is capped or strong by itself, such as attack speed, critical hits and skill levels, stays.
 export const BEYOND = { from: 100, each: .006, grows: ['dmgp', 'hit', 'defp', 'life', 'spirit', 'might', 'agility', 'vigour', 'focus', 'spellp', 'cut', 'fire', 'cold', 'storm', 'thorns', 'pfire', 'pcold', 'pstorm', 'pblight', 'rall', 'rfire', 'rcold', 'rstorm', 'rblight'] };
@@ -242,6 +246,7 @@ export const LEADERS = [
   { id: 'abbot-sear', kind: 'cinder', with: 'cinder', n: [2, 4], aura: 'burn' },
 ];
 // The demo has three zones and the boss. Zones marked later are finished but left out of it; content.js skips them.
+// lvl: big steps at first, because heroes grow fast early (QUICK). Measure again with tools/climb.mjs after changes to experience or the number of enemies.
 export const ZONES = [
   { lvl: 1, theme: 'heath', mons: ['husk', 'gnaw', 'husk', 'ember'], packs: 14, lead: 'maud-kindle' },
   { lvl: 5, theme: 'wood', mons: ['gnaw', 'thorn', 'husk', 'thorn', 'brute'], packs: 15, lead: 'the-ninth-hanged-man' },
@@ -370,7 +375,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 30, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 31, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

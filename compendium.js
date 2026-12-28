@@ -2,11 +2,11 @@
 // Reads the tables only. It must never import sim.js, because sim.js imports this file.
 import { AFFIXES, UNIQUES, BASES, ZONES, LEADERS, NAMED, openTiers } from './content.js';
 import { relic } from './codex.js';
-import { perilLevel, TPS, PERIL, RANK, NAMED_RANK, HERO, REFILL, RESPEC, DROPS, CHEST, SHOP, TOWN } from './numbers.js';
+import { perilLevel } from './content.js'; import { TPS, PERIL, RANK, NAMED_RANK, HERO, REFILL, RESPEC, DROPS, CHEST, SHOP, TOWN } from './numbers.js';
 
 // ---------- where things come from ----------
 // makeItem gets the level of the monster itself. A chest uses the level of its zone, the merchant that of the newest open zone plus SHOP.above.
-const ZONE_LEVELS = ZONES.flatMap(z => Array.from({ length: PERIL.full }, (_, i) => perilLevel(z.lvl, i + 1)));
+const ZONE_LEVELS = ZONES.flatMap((_, z) => Array.from({ length: PERIL.full }, (_, i) => perilLevel(z, i + 1)));
 const LEVELS = Array.from({ length: Math.max(...ZONE_LEVELS) + Math.max(RANK.champion.lvl, RANK.leader.lvl, NAMED_RANK.lvl) }, (_, i) => i + 1);
 const tagOf = (slot, b) => slot === 'weapon' && ['staff', 'wand'].includes(BASES.weapon[b]?.[5]) ? 'spell' : slot === 'weapon' && BASES.weapon[b]?.[5] === 'bow' ? 'bow' : slot; // the same as itemTag in sim.js
 // The kinds of item that can drop at a level, by the newest bases that makeItem picks from.

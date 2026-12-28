@@ -5,7 +5,7 @@ import * as T from './names.js';
 import { RANGED, BOWS, BOW_NAMES, FIRST_BOW } from './ranged-data.js'; export { RANGED };
 import { TURNS } from './turns-data.js'; export { TURNS };
 export { DEFAULTS } from './numbers.js';
-export { BEYOND, beyond, perilLevel } from './numbers.js';
+export { BEYOND, beyond } from './numbers.js';
 export { AVOID, AUTOGAMBLE, BUYER, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, STAFF, CRIPPLE, STRONG, SOCKETS, PULSE, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, LUCK, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
 export { HIRED_FX, GIVES, STAVES as STAFF_NAMES, STATES as STATE_TEXT, STATUS, HABITS, ROLLS, DODGES, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v, k)]));
@@ -22,6 +22,11 @@ export const ZONES = N.ZONES.map((z, i) => ({ ...z, name: T.ZONES[i][0], blurb: 
 { const at = n => ZONES.findIndex(z => z.theme === n); ZONES.forEach((z, i) => { z.links = N.LINKS.filter(l => l.slice(0, 2).includes(z.theme)).map(([a, b, shut]) => ({ to: at(a === z.theme ? b : a), shut: shut ? at(shut) : null })).filter(l => l.to >= 0 || N.LINKS.some(k => k[0] === 'town' && k[1] === z.theme)).sort((a, b) => (a.shut != null) - (b.shut != null) || a.to - b.to); }); }
 export const OPTIMIZE_NAMES = T.OPTIMIZE;
 export const LAST = ZONES.findIndex(z => z.boss); // Old Toll
+// The level of zone number z at a peril, and the way back: the peril that a level belongs to, in parts too.
+const { PERIL: P } = N, stepAt = p => P.steps[p - 2] ?? 1, lastOf = p => { let l = ZONES.at(-1).lvl; for (let q = 2; q <= p; q++) l += Math.round(stepAt(q) * ZONES.length); return l; };
+P.full = 2; while (lastOf(P.full) <= P.cap) P.full++;
+export const perilLevel = (z, p) => p >= P.full ? P.cap + p - P.full : p <= 1 ? ZONES[z].lvl : lastOf(p - 1) + Math.round(stepAt(p) * (z + 1));
+export const perilOf = lvl => { if (lvl >= P.cap) return Math.max(P.full + lvl - P.cap, 1); let p = 1; while (p + 1 < P.full && perilLevel(0, p + 1) <= lvl) p++; const a = perilLevel(0, p), b = perilLevel(0, p + 1); return p + Math.max(0, Math.min(1, (lvl - a) / (b - a))); };
 export const END = ZONES.length - 1; // the last zone there is
 export const bossy = m => MONSTERS[m.kind]?.ai === 'boss';
 // One leader per zone, in the order of the zones.

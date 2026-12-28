@@ -1,6 +1,6 @@
 // The endless rift. It borrows the maps, monsters and bosses of the zones, so a zone or boss added to the game appears here by itself.
 // sim.js calls these at a few places and hands over the functions it owns through plug(). Nothing here runs while the switch is off.
-import { PERIL, ZONES, MONSTERS, MODS, MOD_IDS, F, HEROES, HERO, BASES, TPS } from './content.js';
+import { perilOf, PERIL, ZONES, MONSTERS, MODS, MOD_IDS, F, HEROES, HERO, BASES, TPS } from './content.js';
 import { REPLAY, RIFT, dice, draw } from './replay.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
@@ -34,7 +34,7 @@ export function riftGates(gates, rift, to) { const on = gates.find(l => l.on) ||
 // How often enemies here drop uniques, against their usual rate.
 export const finds = run => run?.rift ? RIFT.finds : 1;
 // The peril that a place counts as for drops. In the rift it is the one whose first zone has the level of the floor, in parts too.
-export const perilHere = g => { const l = g.run?.rift?.lvl; return !l ? g.peril : l >= PERIL.cap ? PERIL.full + l - PERIL.cap : 1 + (PERIL.full - 1) * (l - ZONES[0].lvl) / (PERIL.cap - ZONES[0].lvl); };
+export const perilHere = g => { const l = g.run?.rift?.lvl; return l ? perilOf(l) : g.peril; };
 export const nextFloorZone = g => floorZone(g.rift.seed, g.rift.depth + 1);
 
 // ---------- going down ----------

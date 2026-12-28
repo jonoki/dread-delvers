@@ -139,7 +139,7 @@ export function unpack(text) {
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
   const n = newGame(1, g.hero.cls);
-  const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); out.perils = Math.max(g.perils || 1, out.peril, out.bossKills ? 2 : 1); /* perils used to be free to choose */ return out; // a save from an older build gets the newer fields
+  const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); out.perils = Math.max(g.perils || 1, out.peril, g.perils == null && out.bossKills ? 2 : 1); /* perils used to be free to choose */ return out; // a save from an older build gets the newer fields
 }
 const emit = (g, e) => { if (g.ev) g.ev.push(e); };
 
@@ -421,7 +421,7 @@ export function optimize(g, how = 'balanced', skill = 'basic') {
       if ((s === 'offhand' && twoHanded(gear.weapon)) || (twoHanded(it) && gear.offhand?.lock)) continue;
       const next = { ...gear, [s]: it }; if (twoHanded(it)) delete next.offhand; const r = rate(next); if (r > at * 1.0001) { gear = next; at = r; moved = true; } } }
     if (!moved) break; } return gear; };
-  const kept = Object.fromEntries(Object.entries(now).filter(([, i]) => i?.lock)), a = climb({ ...now }), b = climb(kept), c = climb({ ...b, ...(twoHanded(b.weapon) ? { weapon: undefined } : {}) });
+  const kept = Object.fromEntries(Object.entries(now).filter(([, i]) => i?.lock)), a = climb({ ...now }), b = climb(kept), c = climb({ ...b, ...(twoHanded(b.weapon) && !b.weapon.lock ? { weapon: undefined } : {}) });
   const e = RANGED && !twoHanded(kept.weapon) && pool.some(i => i.slot === 'weapon' && !twoHanded(i)) ? climb(kept, pool.filter(i => !twoHanded(i))) : a; // the best set without a two-handed weapon, which the others can miss
   const gear = [a, b, c, e].reduce((x, y) => rate(y) > rate(x) * 1.0001 ? y : x), changes = slots.filter(s => (gear[s]?.id || 0) !== (now[s]?.id || 0)).map(slot => ({ slot, from: now[slot] || null, to: gear[slot] || null }));
   return { gear, changes, before: worth(now), after: worth(gear), undo: Object.fromEntries(slots.map(s => [s, now[s]?.id || 0])) };
@@ -661,10 +661,10 @@ function besideMates(g) {
 // The level of ordinary monsters in a zone, and with it of what they drop.
 // The level of ordinary monsters where the hero is now, or will be next.
 export const here = g => (g.run?.rift || g.run?.trial)?.lvl ?? Trial.trialPlan(g)?.lvl ?? Rift.riftPlan(g)?.lvl ?? zoneLevel(g.run?.z ?? g.zone, g.peril) + ((g.run ? g.run.chart : g.chart)?.plus || 0);
-export const zoneLevel = (z, peril = 1) => perilLevel(ZONES[z].lvl, peril), peakPeril = Infinity;
-// What a win over the boss of a zone opens: the highest peril that starts no higher than this boss stood, and always one more than now.
-export const opensNext = (z, peril) => { let to = peril + 1; while (to < PERIL.full && zoneLevel(0, to + 1) <= zoneLevel(z, peril)) to++; return to; };
-// The highest peril this player may choose: beating the boss at the highest one opens the next.
+export const zoneLevel = (z, peril = 1) => perilLevel(z, peril), peakPeril = Infinity;
+// The highest peril that a win over the boss of a zone gives. Only the boss of the last act opens a new one. The others lead on to the next act.
+export const opensNext = (z, peril) => z === ZONES.length - 1 ? peril + 1 : peril;
+// The highest peril this player may choose: beating the last boss at the highest one opens the next.
 export const perilOpen = g => Math.max(1, g.perils || 1);
 export function setPeril(g, n) { if (g.guest || n > perilOpen(g)) return false; if (Trial.inTrial(g)) return Trial.aside(g, () => setPeril(g, n)); if (g.chart) return Chart.aside(g, () => setPeril(g, n)); if (Rift.inRift(g)) return Rift.aside(g, () => setPeril(g, n)); if (n > g.peril && g.policy === 'advance') { g.zone = 0; g.losses = 0; g.retryAt = 0; } /* the higher levels start from the first zone */ g.peril = Math.max(1, n); g.d = null; if (watching(g) && g.route.includes(g.zone) && !isOpen(g, g.zone)) g.zone = nextOnRoute(g); g.run = null; return true; }
 // What the player asks for. `go` is a spot to walk to and `target` an enemy to attack. `cast` uses a skill once ('basic' is the plain attack),
@@ -1775,7 +1775,7 @@ function fallBack(g, had) {
   if (g.losses >= 2) Bounty.giveUp(g);
   if (watching(g) && g.route.includes(g.zone) && !isOpen(g, g.zone)) { g.losses = 0; g.zone = nextOnRoute(g); return; } // this defeat was one too many
   if (g.losses >= 2 && g.policy === 'route' && g.route.length > 1) { g.losses = 0; g.zone = nextOnRoute(g); return; }
-  if (g.losses >= 2 && g.zone > 0 && g.policy === 'advance') { g.retryAt = g.hero.lvl + 1; g.zone--; g.losses = 0; }
+  if (g.losses >= 2 && g.policy === 'advance' && (g.zone > 0 || (g.peril > 1 && !g.guest))) { if (g.zone > 0) g.zone--; else { setPeril(g, g.peril - 1); g.zone = ZONES.length - 2; } g.retryAt = g.hero.lvl + 1; g.losses = 0; } // before the first zone of a peril comes the last ordinary one of the peril below
 }
 
 // ---------- monsters ----------
@@ -2432,8 +2432,9 @@ function nextZone(g) { if (!Chart.home(g)) onward(g); Chart.auto(g); }
 function onward(g) {
   const last = ZONES.length - 1; if (Trial.inTrial(g)) { g.zone = g.trial.back; g.trial = null; return; } if (Rift.inRift(g)) { Rift.goDeeper(g); return; } const job = Bounty.goal(g); if (job != null) { g.zone = job; return; }
   if (g.policy === 'route') { if (g.route.length) g.zone = nextOnRoute(g); return; }
-  if (g.zone === last) { g.route = [last - 1]; g.policy = 'route'; g.zone = last - 1; return; }
-  if (g.retryAt && g.hero.lvl < g.retryAt) return; // training until the next level
+  if (g.retryAt && g.hero.lvl < Math.min(g.retryAt, HERO.maxLevel)) return; // training until the next level, or for one visit at the highest
+  const up = g.zone === last ? zoneLevel(0, g.peril + 1) : zoneLevel(g.zone + 1, g.peril); if (!g.manual && !g.guest && g.hero.lvl < Math.min(up - PERIL.wait, HERO.maxLevel)) { if (g.zone === last) g.zone--; return; } // too far below what comes next
+  if (g.zone === last) { if (!setPeril(g, g.peril + 1)) { g.route = [last - 1]; g.policy = 'route'; g.zone = last - 1; } return; } // the last boss leads on to the next peril
   g.retryAt = 0; g.zone++;
 }
 

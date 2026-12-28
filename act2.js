@@ -4,7 +4,7 @@ import * as N from './numbers.js';
 import * as T from './names.js';
 const asked = () => { try { return globalThis.process?.env?.ACT2 !== '0' && new URLSearchParams(globalThis.location?.search || '').get('act2') !== '0'; } catch { return true; } };
 export const ACT2 = { on: asked() };
-// A boss of this act stands one act higher, so beating it opens the peril after the next one: its monsters are as strong as those of the first act one peril up.
+// Old Toll leads on to this act. The boss of the last act opens the next peril (opensNext in sim.js).
 export const actOf = z => z.act || 1;
 // Two more pieces for open ground. Same letters as in maps.js.
 export const PIECES = {
@@ -12,10 +12,10 @@ export const PIECES = {
   wreck: ['.........', '..####...', '.....##..', '..p...#..', '....c....', '..?...p..', '.........', '.s....?..', '....u....'],
 };
 const ZONES = [
-  [{ lvl: 13, theme: 'harbour', mons: ['hullback', 'netter', 'silt', 'drowned'], packs: 14, lead: 'harbourmaster-coyle', pits: 'tide' }, ['Dead Harbour', 'The bell held the sea back. Now the ships lie where they sank.']],
-  [{ lvl: 16, theme: 'bone', mons: ['sexton', 'bonehusk', 'marrow', 'brute'], packs: 14, lead: 'orrick-the-bonemason' }, ['Ossuary Halls', 'The dead do not stay down here. Silence whoever rings for them.']],
-  [{ lvl: 20, theme: 'cloister', mons: ['cinder', 'ladler', 'emberwisp', 'brute'], packs: 14, lead: 'abbot-sear', pits: 'bronze' }, ['Ember Cloister', 'Zealots throw fire, and Ladlers pour it where you wanted to stand.']],
-  [{ lvl: 23, theme: 'foundry', mons: ['founder'], boss: true, packs: 1 }, ['The Casting Floor', 'Here the bell was poured, and here it can be poured again.']],
+  [{ lvl: 15, theme: 'harbour', mons: ['hullback', 'netter', 'silt', 'drowned'], packs: 14, lead: 'harbourmaster-coyle', pits: 'tide' }, ['Dead Harbour', 'The bell held the sea back. Now the ships lie where they sank.']],
+  [{ lvl: 18, theme: 'bone', mons: ['sexton', 'bonehusk', 'marrow', 'brute'], packs: 14, lead: 'orrick-the-bonemason' }, ['Ossuary Halls', 'The dead do not stay down here. Silence whoever rings for them.']],
+  [{ lvl: 21, theme: 'cloister', mons: ['cinder', 'ladler', 'emberwisp', 'brute'], packs: 14, lead: 'abbot-sear', pits: 'bronze' }, ['Ember Cloister', 'Zealots throw fire, and Ladlers pour it where you wanted to stand.']],
+  [{ lvl: 24, theme: 'foundry', mons: ['founder'], boss: true, packs: 1 }, ['The Casting Floor', 'Here the bell was poured, and here it can be poured again.']],
 ];
 if (ACT2.on) {
   // Ossuary Halls and Ember Cloister were finished for the first act but left out. They move behind the tower, so saved zone numbers stay right.
