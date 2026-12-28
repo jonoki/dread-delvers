@@ -23,13 +23,16 @@ export const PIECES = {
 function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6d2b79f5 >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]], key = (x, y) => y * BOARD + x, inside = (x, y) => x >= 0 && y >= 0 && x < BOARD && y < BOARD;
 
+// The same list in a random order. It always takes the same count of random numbers. Sorting by chance doesn't: browsers compare a
+// different number of times, and players in a room would get different floors from one seed.
+function mixed(list, r) { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
 // Which board squares are used and how they join: a winding way from the entrance to the exit, side rooms, and a few loops.
 function plan(m, r) {
   const int = ([a, b]) => a + Math.floor(r() * (b - a + 1)), want = int(m.path), total = Math.max(want, int(m.rooms));
   const way = [], used = new Set(), corner = [[0, 0], [3, 0], [0, 3], [3, 3]][Math.floor(r() * 4)];
   const walk = (x, y) => {
     way.push([x, y]); used.add(key(x, y)); if (way.length === want) return true;
-    for (const [dx, dy] of [...SIDES].sort(() => r() - .5)) if (inside(x + dx, y + dy) && !used.has(key(x + dx, y + dy)) && walk(x + dx, y + dy)) return true;
+    for (const [dx, dy] of mixed(SIDES, r)) if (inside(x + dx, y + dy) && !used.has(key(x + dx, y + dy)) && walk(x + dx, y + dy)) return true;
     way.pop(); used.delete(key(x, y)); return false;
   };
   walk(...corner);

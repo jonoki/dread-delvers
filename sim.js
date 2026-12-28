@@ -9,6 +9,8 @@ import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles,
 export { SIZE }; import { sources as sourcesOf, GOODS, see, seeItem, seeAll } from './compendium.js'; export { GOODS }; export const sources = (kind, id) => sourcesOf(kind, id, { stones: STONES, words: WORDS });
 
 export const BAG = 50;
+// Places for loot: a worn charm keeps its place in the bag. An older save can hold a few items more than that, which stay until they are used or sold.
+export const bagSize = g => BAG - Object.values(g.hero.gear).filter(i => i?.slot === 'charm').length;
 const N = SIZE * SIZE;
 // The numbers of the class this hero belongs to.
 export const kind = g => HEROES[g.hero.cls];
@@ -281,13 +283,18 @@ function improves(g, it) {
 }
 const found = (g, it) => { const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++; seeItem(g, it); };
 // Picks an item up. False when it has to stay where it is.
+// Sells something without being asked, and says so, for the list of sold items.
+function sellFor(g, it, why) { const was = g.gold; sell(g, it.id); if (!g.bag.includes(it)) emit(g, { k: 'sold', it, gold: g.gold - was, why }); }
 function take(g, it) {
   const wanted = it.rar >= g.filter.min;
-  if (wanted && g.bag.length >= BAG) {
+  if (wanted && g.bag.length >= bagSize(g)) { // what the player marked as spare goes first, the least of it before the rest
+    const spare = g.bag.filter(x => g.spares?.includes(x.id) && !x.lock && !queued(g, x.id)).sort((a, b) => a.rar - b.rar || a.gr - b.gr)[0]; if (spare) sellFor(g, spare, 'full');
+  }
+  if (wanted && g.bag.length >= bagSize(g)) {
     // A full bag gives up its least valuable item for a rarer one, never a unique. With automatic upgrades on, a common or magic item
     // also goes for any new one, unless it beats the gear worn now. A rare item without room stays on the ground, where Maud finds it.
     const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.holes && !x.lock && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
-    if (worst && (worst.rar < it.rar || it.rar === 3 || (g.upgrade && worst.rar < 2))) sell(g, worst.id); else if (it.rar > 1) { emit(g, { k: 'noroom', it }); return false; } else { found(g, it); g.gold += price(it); return true; }
+    if (worst && (worst.rar < it.rar || it.rar === 3 || (g.upgrade && worst.rar < 2))) sellFor(g, worst, 'full'); else if (it.rar > 1) { emit(g, { k: 'noroom', it }); return false; } else { found(g, it); g.gold += price(it); return true; }
   }
   found(g, it);
   if (wanted) { g.bag.push(it); emit(g, { k: 'loot', it }); } else g.gold += price(it);
@@ -311,11 +318,12 @@ export const canChange = g => !GEAR.townOnly || !!g.town || !g.run;
 // Whether what lies in the stash can be put on right now, by the hero or the mercenary.
 export const stashNear = g => canChange(g) && (!!g.town || !g.run || GEAR.stash);
 // What no longer fits in the bag goes to the free places of the stash, starting with the ones that a change of gear just left. False when there are too few.
-function tuck(g, used, left) {
-  const tabs = g.stash.map(t => [t, t.items.filter(i => !used.has(i))]), from = tabs.filter(([t, l]) => l.length < t.items.length), over = stashNear(g) ? left.filter(i => !g.bag.includes(i)).slice(0, Math.max(0, left.length - BAG)) : [];
-  if (left.length - over.length > BAG || over.length > tabs.reduce((n, [, l]) => n + STASH.size - l.length, 0)) return false;
+function tuck(g, used, left, gear = g.hero.gear) {
+  const size = Math.max(g.bag.length, BAG - Object.values(gear).filter(i => i?.slot === 'charm').length);
+  const tabs = g.stash.filter(t => !t.uniq).map(t => [t, t.items.filter(i => !used.has(i))]), from = tabs.filter(([t, l]) => l.length < t.items.length), over = stashNear(g) ? left.filter(i => !g.bag.includes(i)).slice(0, Math.max(0, left.length - size)) : [];
+  if (left.length - over.length > size || over.length > tabs.reduce((n, [, l]) => n + STASH.size - l.length, 0)) return false;
   for (const it of over) [...from, ...tabs].find(([, l]) => l.length < STASH.size)[1].push(it);
-  for (const [t, l] of tabs) t.items = l; for (const it of over) left.splice(left.indexOf(it), 1); return true;
+  for (const [t, l] of tabs) t.items = l; for (const t of g.stash) if (t.uniq) t.items = t.items.filter(i => !used.has(i)); for (const it of over) left.splice(left.indexOf(it), 1); return true;
 }
 // Rules that change gear by themselves ask this first, so two of them can't swap back and forth.
 export const gearReady = g => canChange(g) && !(g.gearAt > g.tick - GEAR.pause * TPS);
@@ -328,7 +336,7 @@ export function equip(g, id, slot) {
   const it = g.bag[i]; if (it.hid || canWear(g, it)) return;
   if (!canChange(g)) { slot = slot || bestSlot(g, it); for (const k in g.wait) if (g.wait[k] === id) delete g.wait[k]; g.wait[slot] = id; if (slot === 'offhand') { if (twoHanded(g.bag.find(x => x.id === g.wait.weapon))) delete g.wait.weapon; } else if (twoHanded(it)) delete g.wait.offhand; return; }
   if (it.slot === 'offhand' && twoHanded(g.hero.gear.weapon)) { emit(g, { k: 'hands' }); return; }
-  const shield = twoHanded(it) && g.hero.gear.offhand; if (shield && g.hero.gear.weapon && g.bag.length >= BAG) { emit(g, { k: 'full' }); return; }
+  const shield = twoHanded(it) && g.hero.gear.offhand; if (shield && g.hero.gear.weapon && g.bag.length >= bagSize(g)) { emit(g, { k: 'full' }); return; }
   if (shield) { delete g.hero.gear.offhand; g.bag.push(shield); }
   slot = slot || bestSlot(g, it);
   const old = g.hero.gear[slot];
@@ -336,7 +344,7 @@ export function equip(g, id, slot) {
   settle(g);
 }
 export function unequip(g, slot) {
-  const it = g.hero.gear[slot]; if (!it || g.bag.length >= BAG) return;
+  const it = g.hero.gear[slot]; if (!it || (it.slot !== 'charm' && g.bag.length >= bagSize(g))) return;
   if (!canChange(g)) { g.wait[slot] = 0; return; }
   delete g.hero.gear[slot]; g.bag.push(it); settle(g);
 }
@@ -367,7 +375,7 @@ export function wearSet(g, ids) {
   for (const s in want) { const it = own.find(x => x.id === want[s]) || (want[s] ? now[s] : null); if (it && !Object.values(gear).includes(it)) gear[s] = it; }
   if (gear.weapon && !worn(g, gear.weapon) && canWear(g, gear.weapon, gear)) { if (now.weapon && worn(g, now.weapon)) gear.weapon = now.weapon; else delete gear.weapon; }
   if (twoHanded(gear.weapon)) delete gear.offhand;
-  const used = new Set(Object.values(gear)), left = own.filter(i => !used.has(i) && !g.stash.some(t => t.items.includes(i))); if (!tuck(g, used, left)) return false;
+  const used = new Set(Object.values(gear)), left = own.filter(i => !used.has(i) && !g.stash.some(t => t.items.includes(i))); if (!tuck(g, used, left, gear)) return false;
   g.hero.gear = gear; g.bag = left; g.wait = {}; settle(g); return true;
 }
 const HOLDS = { weapon: 'weapon', offhand: 'offhand', helm: 'helm', body: 'body', hands: 'hands', belt: 'belt', feet: 'feet', amulet: 'amulet', ring: 'ring', ring2: 'ring', charm: 'charm', charm2: 'charm', charm3: 'charm' };
@@ -443,7 +451,7 @@ function leaveLoot(g) { for (const i of g.run?.items || []) if (i.stone && !i.go
   g.lost = all.slice(0, LOST.most); emit(g, { k: 'left', n: got.length, have: g.lost.length, most: LOST.most, gone: all.length - g.lost.length });
 }
 export const lostPrice = (it, mate) => Math.round(price(it) * LOST.price * (mate ? LOST.mate : 1));
-export function buyLost(g, id) { const i = (g.lost || []).findIndex(l => l.it.id === id), it = g.lost?.[i]?.it; if (!it || !g.town || g.gold < lostPrice(it) || g.bag.length >= BAG) return false; pay(g, lostPrice(it)); g.lost.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
+export function buyLost(g, id) { const i = (g.lost || []).findIndex(l => l.it.id === id), it = g.lost?.[i]?.it; if (!it || !g.town || g.gold < lostPrice(it) || g.bag.length >= bagSize(g)) return false; pay(g, lostPrice(it)); g.lost.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
 // The player looked at her list: from now on each find waits for some more zones.
 export function sawLost(g) { for (const l of g.lost || []) if (!l.seen) { l.seen = 1; l.till = g.runs + LOST.zones; } }
 // Lets teammates have it. Without teammates the find is simply dropped from the list.
@@ -476,9 +484,11 @@ export function moveRule(g, i, by) { const r = g.rules, j = i + by; if (r[i] && 
 export function dropRule(g, i) { g.rules.splice(i, 1); }
 // ---------- stash and merchant ----------
 export const newStash = () => Array.from({ length: STASH.start }, (_, i) => ({ name: `Tab ${i + 1}`, items: [] }));
-export function stow(g, id, tab = 0) { const t = g.stash[tab], i = g.bag.findIndex(x => x.id === id); if (!g.town || !t || i < 0 || t.items.length >= STASH.size) return false; const [it] = g.bag.splice(i, 1); for (const k in g.wait) if (g.wait[k] === id) delete g.wait[k]; t.items.push(it); return true; }
-export function fetch(g, id) { const t = g.stash.find(t => t.items.some(x => x.id === id)); if (!g.town || !t || g.bag.length >= BAG) return false; g.bag.push(t.items.splice(t.items.findIndex(x => x.id === id), 1)[0]); return true; }
-export function addTab(g, name) { if (g.stash.length >= STASH.tabs) return false; g.stash.push({ name: name || `Tab ${g.stash.length + 1}`, items: [] }); return true; }
+// A tab with `uniq` holds only revealed uniques, up to keep.n of each, and has no other limit. It stays the last one and doesn't count as a tab.
+const fitsTab = (t, it) => t.uniq ? it.rar === 3 && !it.word && !it.hid && t.items.filter(x => x.u === it.u).length < clamp(t.keep?.n || 1, 1, STASH.copies) : t.items.length < STASH.size;
+export function stow(g, id, tab = 0) { const t = g.stash[tab], i = g.bag.findIndex(x => x.id === id); if (!stashNear(g) || !t || i < 0 || !fitsTab(t, g.bag[i])) return false; const [it] = g.bag.splice(i, 1); for (const k in g.wait) if (g.wait[k] === id) delete g.wait[k]; t.items.push(it); return true; }
+export function fetch(g, id) { const t = g.stash.find(t => t.items.some(x => x.id === id)); if (!stashNear(g) || !t || g.bag.length >= bagSize(g)) return false; g.bag.push(t.items.splice(t.items.findIndex(x => x.id === id), 1)[0]); return true; }
+export function addTab(g, name) { const n = g.stash.filter(t => !t.uniq).length; if (n >= STASH.tabs) return false; g.stash.splice(n, 0, { name: name || `Tab ${n + 1}`, items: [] }); return true; }
 // The stash travels between heroes, so its items take numbers this hero has not used.
 export function adopt(g, stash) { g.stash = stash; for (const t of stash) for (const it of t.items) bestow(it).id = g.nextId++; seeAll(g); return g; }
 export const askingPrice = it => price(it) * SHOP.markup;
@@ -489,7 +499,7 @@ export function goods(g) {
   for (let i = 0; i < SHOP.goods; i++) { const it = makeItem(g, il, weighted(g.rng.shop, [0, 1, 2, 3], k => SHOP.rar[k])); it.hid = false; items.push(it); }
   g.rng.loot = loot; g.shop = { until: g.tick + SHOP.every * TPS, items }; emit(g, { k: 'goods' }); return items;
 }
-export function buy(g, id) { const i = goods(g).findIndex(x => x.id === id), it = g.shop.items[i]; if (!g.town || !it || g.bag.length >= BAG || g.gold < askingPrice(it)) return false; pay(g, askingPrice(it)); g.shop.items.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
+export function buy(g, id) { const i = goods(g).findIndex(x => x.id === id), it = g.shop.items[i]; if (!g.town || !it || g.bag.length >= bagSize(g) || g.gold < askingPrice(it)) return false; pay(g, askingPrice(it)); g.shop.items.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
 // Sends the automatic hero to town as soon as nothing is in the way. It waits there until told to go.
 export function callTown(g) { if (g.town || !g.run) return; if (g.manual) g.input.portal = true; else g.called = !g.called; }
 
@@ -514,7 +524,7 @@ function refill(g, secs) { const h = g.hero; for (const kind of ['life', 'spirit
 function drink(g, kind) { const h = g.hero; if (h[held(kind)] <= 0 || (kind === 'spirit' ? h.flow > 0 : h.heal > 0)) return false; h[held(kind)]--; g.run.log.flasks++; if (kind === 'spirit') h.flow = 1.5 * TPS; else { h.heal = 1.5 * TPS; cure(h, 'blight'); } spur(g, 'flask'); emit(g, { k: 'flask', kind }); return true; }
 // Repairs as much as the purse allows.
 export function repair(g) { const h = g.hero, p = repairPrice(g), part = p > 0 ? Math.min(1, g.gold / p) : 0; if (!part) return; pay(g, Math.min(g.gold, p)); h.wear = part === 1 ? 0 : h.wear * (1 - part); g.d = null; }
-export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && it.rar < g.sellBelow && !queued(g, it.id)) sell(g, it.id); }
+export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && it.rar < g.sellBelow && !queued(g, it.id)) sellFor(g, it, 'town'); }
 function wear(g, n) { const h = g.hero, was = h.wear; h.wear = Math.min(100, h.wear + n); if (was <= TOWN.tired && h.wear > TOWN.tired) { g.d = null; emit(g, { k: 'worn' }); } }
 function openPortal(g) { const h = g.hero; if (h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
 function leaveForTown(g) {
@@ -602,7 +612,7 @@ export function optimizeMerc(g, how = 'balanced') {
   const kept = Object.fromEntries(Object.entries(now).filter(([, i]) => i?.lock)), a = climb({ ...now }), b = climb(kept), one = climb({ ...b, ...(twoHanded(b.weapon) && !b.weapon.lock ? { weapon: undefined } : {}) }), gear = [a, b, one].reduce((x, y) => rate(y) > rate(x) * 1.0001 ? y : x);
   return { gear, changes: HIRE.slots.filter(s => (gear[s]?.id || 0) !== (now[s]?.id || 0)).map(slot => ({ slot, from: now[slot] || null, to: gear[slot] || null })), before: worth(now), after: worth(gear), undo: Object.fromEntries(HIRE.slots.map(s => [s, now[s]?.id || 0])) };
 }
-export function takeGear(g, slot) { const gear = g.merc && g.mercs[g.merc.id].gear, it = gear?.[slot]; if (!it || g.bag.length >= BAG) return; delete gear[slot]; g.bag.push(it); }
+export function takeGear(g, slot) { const gear = g.merc && g.mercs[g.merc.id].gear, it = gear?.[slot]; if (!it || g.bag.length >= bagSize(g)) return; delete gear[slot]; g.bag.push(it); }
 // Whether the mercenary comes back by itself whenever the hero is in town anyway, and how much gold has to be left after that.
 export function setRevival(g, v) { g.revival = { on: v.on !== false, keep: clamp(Math.round(v.keep) || 0, 0, 1e6) }; }
 const canRevive = g => !!g.merc?.down && g.gold - revivePrice(g) >= (g.revival?.keep || 0);
@@ -1374,7 +1384,7 @@ function flee(g, known) {
 const wantsBack = r => [r, ...(r?.more || [])].some(c => c?.c === 'mdown' && !c.not);
 const useful = (g, r) => wantsBack(r) && !r.more?.some(c => c.j === 'or') ? canRevive(g) : (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (wantsBack(r) && canRevive(g)) || g.bag.some(i => !i.hid && !i.holes && i.rar < g.sellBelow);
 // The closest thing on the ground worth walking to.
-const roomFor = (g, i) => !i.stays || g.bag.length < BAG;
+const roomFor = (g, i) => !i.stays || g.bag.length < bagSize(g);
 function loose(g) { let b = null, bd = g.run.left > 0 ? PICK.seek + 1 : 5000; for (const i of g.run.items) if (i.t > 10 && !i.got && ((i.it && roomFor(g, i)) || (i.stone && wantsStone(g, i)) || (i.flask && (g.hero.flasks < places(g) || g.hero.vials < places(g, 'spirit'))))) { const d = steps(g.run, i); if (d < bd) { bd = d; b = i; } } return b; }
 // Whether an automatic hero still walks to something in a cleared zone.
 export const collecting = g => !g.manual && !g.town && !g.hero.dead && g.run?.left <= 0 && !!(loose(g) || g.run.items.some(i => i.t <= 10 && (i.it || i.stone)));
@@ -2242,6 +2252,6 @@ export function trialGoods(g) {
   shelves.set(g, { key, items }); return items;
 }
 export function buyTrial(g, id) {
-  const it = trialGoods(g).find(x => x.id === id), p = it && askingPrice(it); if (!it || !g.town || g.gold < p || g.bag.length >= BAG) return false;
+  const it = trialGoods(g).find(x => x.id === id), p = it && askingPrice(it); if (!it || !g.town || g.gold < p || g.bag.length >= bagSize(g)) return false;
   pay(g, p); g.bag.push({ ...structuredClone(it), id: g.nextId++ }); return true;
 }

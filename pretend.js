@@ -47,7 +47,7 @@ export function pretend(u, tell) {
     offer(l) { const t = room.trade; t.mine = l; t.note = ''; t.fresh = 0; const both = t.meYes || t.theyYes; t.meYes = t.theyYes = false; if (both) t.note = 'You changed the offer, so both need to agree again'; tell.changed(); answer(); },
     gold(n) { const t = room.trade; if (n === t.gold) return; t.gold = n; t.meYes = t.theyYes = false; tell.changed(); answer(); },
     agree(yes) { room.trade.meYes = yes; room.trade.note = ''; tell.changed(); done(); }, cancel() { room.trade = null; tell.changed(); }, go() { if (room.next) room.next.at = 0; step(); },
-    pass(id) { room.lost = room.lost.filter(o => o.id !== id); tell.changed(); }, regain(id) { const o = room.lost.find(x => x.id === id), g = u.g; if (g.gold < o.price || g.bag.length >= S.BAG) return; g.gold -= o.price; g.bag.push(o.it); room.lost = room.lost.filter(x => x !== o); tell.say(`Bought ${o.it.name}`); tell.changed(); },
+    pass(id) { room.lost = room.lost.filter(o => o.id !== id); tell.changed(); }, regain(id) { const o = room.lost.find(x => x.id === id), g = u.g; if (g.gold < o.price || g.bag.length >= S.bagSize(g)) return; g.gold -= o.price; g.bag.push(o.it); room.lost = room.lost.filter(x => x !== o); tell.say(`Bought ${o.it.name}`); tell.changed(); },
     cleared() { if (room && !room.next) count(); },
     moment(k) {
       const p = room.people[1] || room.people[0]; if (!p) return;

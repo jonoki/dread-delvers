@@ -1,7 +1,7 @@
 // Draws the fight. Reads the game, never changes it.
 import { drawMarks } from './status.js';
 import { STONES } from './sockets.js';
-import { SIZE, BAG, joins, gateOpen, states } from './sim.js';
+import { SIZE, bagSize, joins, gateOpen, states } from './sim.js';
 import { scenery } from './maps.js';
 import { makeTerrain } from './terrain.js';
 import { figure, FONT, ink, picture, prop, props, sheet, texture } from './sprites.js';
@@ -373,7 +373,7 @@ export function makeView(canvas) {
         else { const yy = y - 74 + Math.sin(time * 3 + o.i) * 5; c.strokeStyle = '#dfe9ee88'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x - 10, yy + 34, x - 4, y - 30); c.stroke(); blob('#6b7fd0', () => { c.moveTo(x, yy - 15); c.lineTo(x + 13, yy - 2); c.lineTo(x, yy + 15); c.lineTo(x - 13, yy - 2); }); c.strokeStyle = '#fff3b8'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 2, yy - 8); c.lineTo(x - 3, yy); c.lineTo(x + 3, yy); c.lineTo(x - 2, yy + 8); c.stroke(); }
       }
       else { // something on the ground: its slot's icon, with the glow of its rarity
-        const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = it?.word ? '#ff45c0' : RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8); if (o.stays && it?.rar && g.bag.length >= BAG) text('Bag full', x, y + 16, 15, '#ff9a7a');
+        const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = it?.word ? '#ff45c0' : RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8); if (o.stays && it?.rar && g.bag.length >= bagSize(g)) text('Bag full', x, y + 16, 15, '#ff9a7a');
         if (it?.rar > 1) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
         const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || 'flask', x, yy, st ? 22 : 20, st ? 2 : it?.rar || 0, time, K); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
       }
