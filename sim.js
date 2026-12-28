@@ -16,7 +16,7 @@ import { count, closeTally, freshTally, used, did } from './tally.js';
 let by = null; // the skill whose hit lands right now, for the counts
 import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, noSet, wordFits, spelled, withStone, withWord, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, withStone, withWord };
 import { fights, ways, skin, soft, HITS, PITS, pits, wading, flares } from './act2-fight.js';
-import * as Rift from './rift.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
+import * as Rift from './rift.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Pact from './pact.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js';
 export { SIZE }; import { sources as sourcesOf, GOODS, see, seeItem, seeAll } from './compendium.js'; export { GOODS }; export const sources = (kind, id) => sourcesOf(kind, id, { stones: STONES, words: WORDS });
 
@@ -188,13 +188,13 @@ export function derive(g, gear, only = null, plus = null) {
   s.min = min; s.max = max; s.aps = aps * tempo(s.ias - s.slow);
   s.def = (def + K.defence(a.agility)) * (1 + (s.defp + hide.def) / 100);
   s.rating = K.rating(h.lvl) + up.hit + s.hit; s.block = Math.min(F.blockCap, s.block);
-  s.maxHp = Math.round((K.life(a.vigour, h.lvl) + s.life) * (1 + s.lifep / 100)); s.maxSp = Math.round(K.spirit(a.focus, h.lvl) + s.spirit);
+  s.maxHp = Math.round((K.life(a.vigour, h.lvl) + s.life) * (1 + s.lifep / 100) * (1 - (Pact.bound(g, 'thin')?.life || 0) / 100)); s.maxSp = Math.round(K.spirit(a.focus, h.lvl) + s.spirit);
   s.spRegen = K.spiritRegen(a.focus, s.maxSp) * (1 + s.spregen / 100); s.hpRegen = K.lifeRegen(s.maxHp) + s.regen + s.maxHp * (at.regen + s.renew) / 100;
   s.flask = HERO.flask + wind.flask; s.speed = HERO.speed * (1 + Math.min(F.speedCap, s.move) / 100);
   s.attr = a;
   if (h.wear > TOWN.tired) { s.dmgp -= TOWN.weaker; s.def *= 1 - TOWN.weaker / 100; }
   // tops: the most that counts, raised by a few uniques. low: what the peril takes from the full total, before the cap. x: what is left of the total, r: what counts.
-  s.low = F.perilRes(g.peril || 1); s.tops = { phys: Math.min(F.capMost.phys, F.physCap + s.capphys) }; for (const e of ['fire', 'cold', 'storm', 'blight']) s.tops[e] = Math.min(F.capMost.el, F.resistCap + s.cap + s['cap' + e]);
+  s.low = F.perilRes(g.peril || 1); const raw = Pact.bound(g, 'raw'); if (raw) s.low = { el: s.low.el + raw.el, phys: s.low.phys + raw.phys }; s.tops = { phys: Math.min(F.capMost.phys, F.physCap + s.capphys) }; for (const e of ['fire', 'cold', 'storm', 'blight']) s.tops[e] = Math.min(F.capMost.el, F.resistCap + s.cap + s['cap' + e]);
   for (const e of ['fire', 'cold', 'storm', 'blight']) { s['x' + e] = (K.res?.[e] || 0) + s['r' + e] + s.rall + hide.res - s.low.el; s['r' + e] = clamp(s['x' + e], 0, s.tops[e]); }
   return s;
 }
@@ -566,7 +566,7 @@ function addFlask(g) {
 // How far the next flask of each kind has filled, 0 to 1, and whether there is room for one. A kill moves it on by REFILL.kill seconds.
 export const nextFlask = g => Object.fromEntries(['life', 'spirit'].map(k => [k, { part: g.hero.refill[k], have: g.hero[held(k)], room: places(g, k), full: g.hero[held(k)] >= places(g, k), secs: Math.ceil((1 - g.hero.refill[k]) * REFILL.secs) }]));
 function refill(g, secs) { const h = g.hero; for (const kind of ['life', 'spirit']) { if (h[held(kind)] >= places(g, kind)) { h.refill[kind] = 0; continue; } if ((h.refill[kind] += secs / REFILL.secs) >= 1) { h.refill[kind] = 0; h[held(kind)]++; emit(g, { k: 'flaskgain', kind }); } } }
-function drink(g, kind) { const h = g.hero; if (h[held(kind)] <= 0 || (kind === 'spirit' ? h.flow > 0 : h.heal > 0)) return false; h[held(kind)]--; g.run.log.flasks++; count(g, 'used', kind, 1); if (kind === 'spirit') h.flow = 1.5 * TPS; else { h.heal = 1.5 * TPS; cure(h, 'blight'); } spur(g, 'flask'); emit(g, { k: 'flask', kind }); return true; }
+function drink(g, kind) { const h = g.hero; if (Pact.bound(g, 'dry') || h[held(kind)] <= 0 || (kind === 'spirit' ? h.flow > 0 : h.heal > 0)) return false; h[held(kind)]--; g.run.log.flasks++; count(g, 'used', kind, 1); if (kind === 'spirit') h.flow = 1.5 * TPS; else { h.heal = 1.5 * TPS; cure(h, 'blight'); } spur(g, 'flask'); emit(g, { k: 'flask', kind }); return true; }
 // Repairs as much as the purse allows.
 export function repair(g) { const h = g.hero, p = repairPrice(g), part = p > 0 ? Math.min(1, g.gold / p) : 1; /* bare hands cost nothing */ if (!part) return; pay(g, Math.min(g.gold, p)); h.wear = part === 1 ? 0 : h.wear * (1 - part); g.d = null; }
 
@@ -695,12 +695,12 @@ export function mercStats(g, id = g.merc.id, gear = g.mercs[id]?.gear || {}, plu
   return { fx: carried(gear, twoHanded(gear.weapon)), block: k.shield ? Math.min(F.blockCap, s.block) : 0, move: s.move, more: s.more, less: s.less, blast: s.blast, max, dmg: (k.dmg(l) + arm * .35) * (1 + (s.dmgp + s.might + s.spellp * .5) / 100) * (1 + (k.el ? s['p' + k.el] || 0 : 0) / 100) + s.fire + s.cold + s.storm, crit: s.crit, critd: s.critd, every: k.every / tempo(s.ias - s.slow), cut: clamp(k.sturdy + def * (1 + s.defp / 100) / (6 + l) * 5 - low.phys, 0, F.physCap), res: clamp(k.sturdy + s.rall - low.el, 0, F.resistCap), leech: s.leech, regen: s.regen + max * s.renew / 100 };
 }
 function joinRun(g) {
-  const run = g.run, h = g.hero; if (!g.merc || g.alone) { run.ally = null; return; }
+  const run = g.run, h = g.hero; if (!g.merc || g.alone || Pact.bound(g, 'alone')) { run.ally = null; return; }
   const s = mercStats(g); run.ally = { ally: 1, id: g.merc.id, s, x: h.x, y: h.y, px: h.x, py: h.y, hp: s.max, max: s.max, cd: 0, shout: 0, heal: 0, coat: 0, act: null, fx: 1, fy: 0, r: .4, dead: g.merc.down };
 }
 // The mercenary's light, while it stands and is near enough.
 export const lit = (g, id) => { const a = g.run?.ally; return !!a && !a.dead && g.mercs[a.id].aura === id && dist(a, g.hero) < HIRE.near; };
-export function aid(g) { const a = g.run?.ally, h = g.hero; if (!a || a.dead || a.heal > 0 || a.hp >= a.max || h.flasks <= 0) return false; h.flasks--; g.run.log.flasks++; count(g, 'used', 'merc', 1); a.heal = 1.5 * TPS; spur(g, 'flask', a, a); emit(g, { k: 'flask' }); return true; }
+export function aid(g) { const a = g.run?.ally, h = g.hero; if (Pact.bound(g, 'dry') || !a || a.dead || a.heal > 0 || a.hp >= a.max || h.flasks <= 0) return false; h.flasks--; g.run.log.flasks++; count(g, 'used', 'merc', 1); a.heal = 1.5 * TPS; spur(g, 'flask', a, a); emit(g, { k: 'flask' }); return true; }
 function hurtAlly(g, n, el, m, marked, ail) {
   const a = g.run.ally; if (!a || a.dead) return;
   if (g.ghost) { g.out.push({ k: 'hurtAlly', n, el, marked }); return; }
@@ -784,7 +784,7 @@ function startRun(g) {
   } else {
     made = layout(g.zone, seed); grid = made.grid; rooms = made.rooms;
   }
-  const run = g.run = { z: g.zone, seed, ...(rift ? { rift } : {}), road: made.road || null, gates: rift ? Rift.riftGates(made.gates, rift, Rift.nextFloorZone(g)) : made.gates, way: made.way, things: (made.things || []).slice(rift ? -rift.things : 0).map(t => ({ ...t, kind: t.k === 'shrine' ? pick(r, Object.keys(SHRINES)) : null, used: false })), grid, rooms, mons: [], ...freshRun(g) };
+  const run = g.run = { z: g.zone, seed, ...(rift ? { rift } : {}), ...(!rift && Pact.nextPact(g) ? { pact: Pact.nextPact(g) } : {}), road: made.road || null, gates: rift ? Rift.riftGates(made.gates, rift, Rift.nextFloorZone(g)) : made.gates, way: made.way, things: (made.things || []).slice(rift ? -rift.things : 0).map(t => ({ ...t, kind: t.k === 'shrine' ? pick(r, Object.keys(SHRINES)) : null, used: false })), grid, rooms, mons: [], ...freshRun(g) };
   arrive(g);
   const camps = [];
   if (z.boss) spawn(g, z.mons[0], rooms[1].x + .5, rooms[1].y + .5, lvl, 0);
@@ -825,8 +825,8 @@ const shell = (m, el) => m ? (1 - (m.wet > 0 || m.stun > 0 ? 0 : has(m, 'stone')
 function spawn(g, kind, x, y, lvl, grp, { mod = null, lead = null, named = null, mods = [], minion = false } = {}) {
   const run = g.run, t = MONSTERS[kind], eased = mods.filter(k => traitKnown(g, k, 'ease'));
   if (!open(run, x, y, .3)) { const o = run.rooms.reduce((a, b) => (b.x - x) ** 2 + (b.y - y) ** 2 < (a.x - x) ** 2 + (a.y - y) ** 2 ? b : a); x = o.x + .5; y = o.y + .5; }
-  const rank = named ? NAMED_RANK : lead ? RANK.leader : mod ? RANK.champion : null, hp = F.monLife(lvl) * t.hp * (rank?.life || 1) * (run.rift?.life || 1) * (1 + COOP.life * (g.mates?.length || 0)), top = mod || lead || named;
-  const m = { id: g.nextId++, kind, x, y, px: x, py: y, lvl: lvl + (rank?.lvl || 0), hp, max: hp, dmg: F.monDamage(lvl) * t.dmg * (rank?.dmg || 1) * (run.rift?.dmg || 1) * (1 + COOP.dmg * (g.mates?.length || 0)), spd: t.spd * (1 + MODS.swift.speed * has({ mods, minion, eased }, 'swift')), eased, r: t.r * (top ? 1.2 : 1), grp, mod, mods, minion, rank: named ? 'unique' : lead ? 'leader' : mod ? 'champion' : t.ai === 'boss' ? 'boss' : null, title: [...mods.map(k => MODS[k].name), (lead || named)?.name || t.name].join(' '), aura: (lead || named)?.aura || null, lead: lead?.id, named: named?.id, power: (lead || named)?.power, slips: 0, home: { x, y }, back: null, name: (lead || named)?.name || t.name, wake: false, lost: 0, act: null, cd: 0, stun: 0, slow: 0, weak: 0, fx: 0, fy: 1, phase: 0 };
+  const rank = named ? NAMED_RANK : lead ? RANK.leader : mod ? RANK.champion : null, hp = F.monLife(lvl) * t.hp * (rank?.life || 1) * (1 + (Pact.bound(g, 'iron')?.life || 0) / 100) * (run.rift?.life || 1) * (1 + COOP.life * (g.mates?.length || 0)), top = mod || lead || named;
+  const m = { id: g.nextId++, kind, x, y, px: x, py: y, lvl: lvl + (rank?.lvl || 0), hp, max: hp, dmg: F.monDamage(lvl) * t.dmg * (rank?.dmg || 1) * (1 + (Pact.bound(g, 'cruel')?.dmg || 0) / 100) * (run.rift?.dmg || 1) * (1 + COOP.dmg * (g.mates?.length || 0)), spd: t.spd * (1 + (Pact.bound(g, 'swift')?.speed || 0) / 100) * (1 + MODS.swift.speed * has({ mods, minion, eased }, 'swift')), eased, r: t.r * (top ? 1.2 : 1), grp, mod, mods, minion, rank: named ? 'unique' : lead ? 'leader' : mod ? 'champion' : t.ai === 'boss' ? 'boss' : null, title: [...mods.map(k => MODS[k].name), (lead || named)?.name || t.name].join(' '), aura: (lead || named)?.aura || null, lead: lead?.id, named: named?.id, power: (lead || named)?.power, slips: 0, home: { x, y }, back: null, name: (lead || named)?.name || t.name, wake: false, lost: 0, act: null, cd: 0, stun: 0, slow: 0, weak: 0, fx: 0, fy: 1, phase: 0 };
   run.mons.push(m); return m;
 }
 // ---------- ailments ----------
@@ -1432,13 +1432,13 @@ function meets(g, r, rule, t, close) {
   const h = g.hero, life = h.hp / stats(g).maxHp * 100;
   const past = v => compare(r, v), share = (v, all) => r.u === 'flat' ? v : v / all * 100, near0 = k => { const o = sight(g, 999, k); return !!o && past(steps(g.run, o)); };
   switch (r.c) {
-    case 'flasks': return past(h.flasks);
-    case 'vials': return past(h.vials);
+    case 'flasks': return past(Pact.belt(g, rule, h.flasks));
+    case 'vials': return past(Pact.belt(g, rule, h.vials));
     case 'modded': return !!t.mods?.includes(r.mod);
     case 'wear': return past(h.wear);
     case 'bag': return past(g.bag.length);
     case 'life': return past(share(h.hp, stats(g).maxHp));
-    case 'dry': return h.flasks <= 0 && h.heal <= 0 && past(life);
+    case 'dry': return Pact.belt(g, rule, h.flasks) <= 0 && h.heal <= 0 && past(life);
     case 'crowd': return past(r.r ? closeBy(g, r.r) : close);
     case 'few': return past(r.r ? closeBy(g, r.r) : close);
     case 'mlife': return !!g.run.ally && !g.run.ally.dead && past(g.run.ally.hp / g.run.ally.max * 100);
@@ -1715,13 +1715,14 @@ function afterFall(g) {
   // With the other player still standing, a fallen hero gets up at the entrance. Against the boss it has to wait.
   if (mateStands(g)) { const h = g.hero, s = stats(g), o = g.run.rooms[0]; if (ZONES[g.run.z].boss) { h.dead = TPS; return; } g.losses = 0; h.x = h.px = o.x + .5; h.y = h.py = o.y + .5; h.hp = s.maxHp; h.sp = s.maxSp; h.act = null; joinRun(g); return; }
   if (g.guest) { g.hero.dead = TPS; return; } // the host starts the zone again
-  leaveLoot(g); if (Rift.inRift(g)) { Rift.endDescent(g, 'fall'); return; } g.run = null;
+  leaveLoot(g); if (Rift.inRift(g)) { Rift.endDescent(g, 'fall'); return; } const had = g.run.pact; g.run = null;
   if (g.manual) { g.losses = 0; return; } // the player decides what to do next
-  fallBack(g);
+  fallBack(g, had);
 }
 // Two losses in a row send the hero to the next zone of its route, or back one zone until it has gained a level.
-function fallBack(g) {
+function fallBack(g, had) {
   if (Rift.inRift(g)) { Rift.endDescent(g, 'stuck'); return; }
+  if (Pact.easeOff(g, had)) return;
   if (g.losses >= 2) Bounty.giveUp(g);
   if (watching(g) && g.route.includes(g.zone) && !isOpen(g, g.zone)) { g.losses = 0; g.zone = nextOnRoute(g); return; } // this defeat was one too many
   if (g.losses >= 2 && g.policy === 'route' && g.route.length > 1) { g.losses = 0; g.zone = nextOnRoute(g); return; }
@@ -1867,7 +1868,7 @@ function visitStep(g) {
 export const perilBonus = peril => { const over = Math.max(0, peril - 1), { most, half } = LUCK.higher; return 1 + most * over / (over + half); };
 export const findBonus = (find, kind) => { const { part, half } = LUCK.find[kind], f = Math.max(0, find); return 1 + part * f * half / (f + half) / 100; };
 export const magicFind = g => stats(g).find + (lit(g, 'keen') ? LIGHTS.keen : 0) + blessed(g, 'magpie');
-export const dropLuck = (g, kind, peril = Rift.perilHere(g)) => perilBonus(peril) * findBonus(magicFind(g), kind) * (kind === 'unique' ? Rift.finds(g.run) : 1);
+export const dropLuck = (g, kind, peril = Rift.perilHere(g)) => perilBonus(peril) * findBonus(magicFind(g), kind) * (kind === 'unique' ? Rift.finds(g.run) : 1) * Pact.plenty(g, kind);
 // The rarity of one item from a source in DROPS. x: a roll from 0 to 1.
 export function rarityFrom(g, from, x, peril = Rift.perilHere(g)) {
   const o = DROPS[from], unique = o.unique * dropLuck(g, 'unique', peril), rare = unique + o.rare * dropLuck(g, 'rare', peril); return x < unique ? 3 : x < rare ? 2 : x < 1 - o.plain ? 1 : 0;
@@ -2095,6 +2096,7 @@ function die(g, m) {
   m.dead = 1; m.hp = 0; run.idle = 0; if (!g.guest) run.left--; tell(g, { k: 'die', id: m.id }); g.kills++; run.log.kills++; h.hp = Math.min(s.maxHp, h.hp + ill(h, stats(g).at.ailment) * s.kill);
   if (m.mod) g.champs++; refill(g, REFILL.kill); if (m.mod || m.aura || m.named || isBoss) addFlask(g);
   if (has(m, 'grudge') && !g.guest) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * (m.minion ? .65 : 1), wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * has(m, 'grudge'), el: 'fire', src: MODS.grudge.name });
+  const pyre = Pact.bound(g, 'burst'); if (pyre && !g.guest && !isBoss && !has(m, 'grudge')) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * pyre.r, wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * pyre.dmg, el: 'fire', src: MODS.grudge.name });
   if (m.lead) leaderFell(g, m);
   const hand = g.manual ? 1 : 0, by = hand ? LORE.byHand : 1, book = page(g, m.kind); book.kills++; book.hand += hand; if (m.met != null) { const t = Math.max(.1, Math.round((g.tick - m.met) / TPS * 10) / 10); if (!book.fastest || t < book.fastest) book.fastest = t; } if (m.lead || m.named) book.leaders++; else if (m.mod && !m.minion) book.champs++;
   if (m.mods?.length && !m.minion) for (const k of m.mods) { const o = g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }; o.kills++; o.hand += hand; studyMod(g, k, by * (m.lead || m.named ? TRAITS.leader : TRAITS.champion)); }
@@ -2105,7 +2107,7 @@ function die(g, m) {
   h.sp = Math.min(s.maxSp, h.sp + s.spkill);
   if (rnd(r) < DROPS.flask) { run.items.push({ x: m.x, y: m.y, flask: 1, t: 0 }); emit(g, { k: 'flaskdrop' }); }
   emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id });
-  gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100))));
+  gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100) * Pact.plenty(g, 'xp'))));
   if (rnd(r) < DROPS.coin || isBoss) run.log.gold += coin(g, Math.round(int(r, 1, 4) * (PRICES.coin[0] + m.lvl * PRICES.coin[1]) * (isBoss ? 25 : 1) * (1 + s.gold / 100)));
   const D = DROPS, from = isBoss ? 'boss' : m.named ? 'named' : m.aura ? 'leader' : m.mod ? 'champion' : 'normal', { items } = D[from];
   const n = items >= 1 ? items : rnd(r) < items ? 1 : 0;
@@ -2133,7 +2135,7 @@ function leaderFell(g, m) {
 }
 // Skill points for a deed, once each.
 function quest(g, n, name) { g.hero.skillPts += n; emit(g, { k: 'quest', n, name }); }
-const coin = (g, n) => { g.gold += n; return n; };
+const coin = (g, n) => { n = Math.round(n * Pact.plenty(g, 'gold')); g.gold += n; return n; };
 function dropStone(g, m, id) { g.run.items.push({ x: m.x, y: m.y, stone: id, t: 0 }); emit(g, { k: 'stonedrop', id, x: m.x, y: m.y }); }
 const wantsStone = (g, i) => { const s = stoneOf(i.stone); return s.level >= (g.stoneMin?.[s.kind] ?? 1); };
 function takeStone(g, i) { const id = i.stone; i.got = 1; if (!wantsStone(g, i)) return; g.stones[id] = (g.stones[id] || 0) + 1; see(g, 'stone', id); emit(g, { k: 'stone', id, n: 1 }); }
@@ -2204,7 +2206,7 @@ function turn(g) {
   visitStep(g);
   allyStep(g);
   // A fight that neither side can win ends here, so a hero left alone never stands still for good.
-  if (g.manual) run.idle = 0; else if ((++run.idle > STUCK[ZONES[run.z].boss ? 1 : 0] * TPS || ++run.busy > STUCK[2] * TPS) && !g.mates && !g.guest) { const foe = run.mons.find(m => m.wake && m.hp > 0); record(g, true); emit(g, { k: 'stuck', zone: g.zone, name: foe?.name || (foe && MONSTERS[foe.kind].name) }); leaveLoot(g); g.run = null; g.losses = 2; fallBack(g); return false; }
+  if (g.manual) run.idle = 0; else if ((++run.idle > STUCK[ZONES[run.z].boss ? 1 : 0] * TPS || ++run.busy > STUCK[2] * TPS) && !g.mates && !g.guest) { const foe = run.mons.find(m => m.wake && m.hp > 0); record(g, true); emit(g, { k: 'stuck', zone: g.zone, name: foe?.name || (foe && MONSTERS[foe.kind].name) }); leaveLoot(g); const had = run.pact; g.run = null; g.losses = 2; fallBack(g, had); return false; }
   return true;
 }
 // A fallen hero waits while a teammate fights on: its mercenary guards the spot, and warnings, arrows and spells run their course.
@@ -2302,7 +2304,7 @@ const noRoom = (slot, players) => slot >= COOP.most - players;
 // A stand-in walks the same zone, with its own sense of the way to that guest.
 function lend(g, p) { const r = g.run, n = g.mates.length + 1; p.run = { grid: r.grid, rooms: r.rooms, mons: r.mons, z: r.z, flow: new Int16Array(N), queue: new Int32Array(N), at: -1, ally: null, marks: [], shots: [] }; Object.assign(p.hero, { x: r.rooms[0].x + .5, y: r.rooms[0].y + .5, dead: 0, chill: 0 }); p.town = null; reflow(p); p.out.push({ k: 'zone', ...zoneCard(g), alone: noRoom(g.mates.indexOf(p) + 1, n) }); }
 const STILL = ['id', 'kind', 'lvl', 'max', 'r', 'spd', 'dmg', 'grp', 'mod', 'mods', 'minion', 'rank', 'title', 'aura', 'lead', 'named', 'power', 'name', 'raised'];
-export const zoneCard = g => ({ z: g.run.z, seed: g.run.seed, peril: g.peril, ...(g.run.rift ? { rift: { ...g.run.rift, to: g.run.gates[0]?.to } } : {}), things: g.run.things, mons: g.run.mons.map(m => Object.fromEntries([...STILL.map(k => [k, m[k]]), ['x', m.x], ['y', m.y], ['hp', m.hp]])) });
+export const zoneCard = g => ({ z: g.run.z, seed: g.run.seed, peril: g.peril, ...(g.run.rift ? { rift: { ...g.run.rift, to: g.run.gates[0]?.to } } : {}), ...(g.run.pact ? { pact: g.run.pact } : {}), things: g.run.things, mons: g.run.mons.map(m => Object.fromEntries([...STILL.map(k => [k, m[k]]), ['x', m.x], ['y', m.y], ['hp', m.hp]])) });
 export const newcomer = m => Object.fromEntries([...STILL.map(k => [k, m[k]]), ['x', m.x], ['y', m.y], ['hp', m.hp]]);
 const alive = o => ({ px: o.x, py: o.y, home: { x: o.x, y: o.y }, wake: false, act: null, stun: 0, slow: 0, weak: 0, cd: 0, fx: 0, fy: 1, phase: 0, slips: 0, lost: 0, back: null, ...o });
 // What the host says about where its guest is.
@@ -2318,7 +2320,7 @@ export function ghostHit(g, p, id, d) {
 export function enterZone(g, o) {
   changeGear(g); g.alone = o.alone; const z = ZONES[o.z]; let grid = new Uint8Array(N), rooms = [], made = null;
   made = z.boss ? arena(o.z) : layout(o.z, o.seed); grid = made.grid; rooms = made.rooms;
-  g.zone = o.z; g.peril = o.peril; g.town = null; g.run = { z: o.z, seed: o.seed, ...(o.rift ? { rift: o.rift } : {}), road: made.road || null, gates: o.rift ? Rift.riftGates(made.gates, o.rift, o.rift.to) : made.gates, way: made.way, things: o.things, grid, rooms, mons: o.mons.map(alive), ...freshRun(g) }; arrive(g); emit(g, { k: 'zone' });
+  g.zone = o.z; g.peril = o.peril; g.town = null; g.run = { z: o.z, seed: o.seed, ...(o.rift ? { rift: o.rift } : {}), ...(o.pact ? { pact: o.pact } : {}), road: made.road || null, gates: o.rift ? Rift.riftGates(made.gates, o.rift, o.rift.to) : made.gates, way: made.way, things: o.things, grid, rooms, mons: o.mons.map(alive), ...freshRun(g) }; arrive(g); emit(g, { k: 'zone' });
 }
 export const addMonster = (g, o) => { if (g.run && !g.run.mons.some(m => m.id === o.id)) g.run.mons.push(alive(o)); };
 // Messages from the host that act on the guest's own hero.
@@ -2333,7 +2335,7 @@ export const nextOnRoute = g => { const l = g.route.filter(z => isOpen(g, z)); r
 const learned = log => (log.taught || []).map(t => ({ k: 'dodge', name: t.src, from: Math.round(t.from * 1000) / 10, to: Math.round((t.from + t.gain) * 1000) / 10, by: t.by })).filter(t => t.to > t.from).sort((a, b) => (b.to - b.from) - (a.to - a.from));
 // Keeps the last five visits to each zone, lost ones included.
 function record(g, lost) {
-  const { log, z, start } = g.run, secs = (g.tick - start) / TPS, r = { ...log, z, lost, secs: Math.round(secs), dealt: Math.round(log.dealt), taken: Math.round(log.taken), hand: log.hand > (g.tick - start) / 2, peril: g.peril, n: ++g.watch.n, lvl: [log.lvl0 ?? g.hero.lvl, g.hero.lvl], perfect: log.perfect || 0, learned: learned(log), harm: closeTally(g, secs) }; delete r.taught; delete r.lvl0;
+  const { log, z, start } = g.run, secs = (g.tick - start) / TPS, r = { ...log, z, lost, secs: Math.round(secs), dealt: Math.round(log.dealt), taken: Math.round(log.taken), hand: log.hand > (g.tick - start) / 2, peril: g.peril, n: ++g.watch.n, lvl: [log.lvl0 ?? g.hero.lvl, g.hero.lvl], perfect: log.perfect || 0, learned: learned(log), harm: closeTally(g, secs) }; delete r.taught; delete r.lvl0; if (g.run.pact) r.pact = g.run.pact.ids;
   if (g.run.rift) { r.rift = g.run.rift.d; g.lastRun = r; return r; } // a floor says nothing about the zone it looks like
   const l = [...(g.records[z] || []), r], same = l.filter(o => o.peril === r.peril); // the last five at each peril
   g.records[z] = same.length > WATCH.keep ? l.filter(o => o !== same[0]) : l; g.lastRun = r; for (const e of judgeZone(g, z)) emit(g, e); return r;
@@ -2350,7 +2352,7 @@ function finish(g) {
 function settleZone(g) {
   // Finds nobody bought in time are gone. What the owner has not taken by now is open to teammates.
   g.lost = (g.lost || []).filter(l => !l.seen || l.till > g.runs).map(l => ({ ...l, open: true }));
-  g.runs++; g.losses = 0; const last0 = record(g, false); g.run.over = true; if (g.run.rift) { Rift.floorDone(g, last0); Bounty.mark(g, 'floors'); return; } Bounty.mark(g, 'clear', g.zone); emit(g, { k: 'cleared', zone: g.zone, r: last0 });
+  g.runs++; g.losses = 0; const last0 = record(g, false); g.run.over = true; if (g.run.rift) { Rift.floorDone(g, last0); Bounty.mark(g, 'floors'); return; } Bounty.mark(g, 'clear', g.zone); if (Pact.PACT.on) Pact.pactDone(g, here(g)); emit(g, { k: 'cleared', zone: g.zone, r: last0 });
   if (g.zone === g.unlocked && g.zone < ZONES.length - 1) { g.unlocked++; emit(g, { k: 'open', zone: g.unlocked }); }
 }
 function nextZone(g) {
@@ -2373,7 +2375,7 @@ export function barMarks(g) {
 export function checkRule(g, r) { if (!g.run || g.hero.dead) return null; const list = foes(g), t = list.length ? choose(g, r.t, fits(g, r, list), r.a) : null, close = near(g, 3).filter(m => m.wake && sees(g.run, g.hero, m)).length; return [r, ...(r.more || [])].map(c => !!CONDITIONS[c.c] && !!holds(g, c, r, t, close)); }
 
 // What the replay features borrow from here.
-Rift.plug({ bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Hard.plug({ emit, stats, zoneLevel, canReach });
+Rift.plug({ bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit });
 // An item of one kind: a slot, or a class of weapon.
 export function itemOf(g, il, rar, what) {
   if (!WEAPONS[what]) return makeItem(g, il, rar, what); const arm = i => BASES.weapon[i][5] === what, r = g.rng.loot;
