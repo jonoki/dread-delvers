@@ -1,4 +1,5 @@
 // Draws the map of the current zone, as far as it has been explored. Lies the same way as the game's own picture.
+import { FONT } from './sprites.js';
 import { stoneOf } from './sockets.js';
 import { SIZE, gateOpen } from './sim.js';
 import { drawDrop } from './drops.js';
@@ -22,7 +23,7 @@ export function minimap(canvas, g, o = {}) {
   c.imageSmoothingEnabled = false; c.globalAlpha = .92; c.drawImage(floor, ox, oy, floor.width * k, floor.height * k); c.globalAlpha = 1;
   const u = Math.max(1, Math.round(dpr * (o.big ? 1.6 : 1.1))), spot = p => { const [x, y] = at(p.x, p.y); return [Math.round(x * k + ox), Math.round(y * k + oy)]; }, known = p => place || run.seen[(p.y | 0) * SIZE + (p.x | 0)];
   const dot = (p, col, r = 2) => { const [x, y] = spot(p); c.fillStyle = INK; c.fillRect(x - (r + 1) * u, y - (r + 1) * u, (r * 2 + 2) * u, (r * 2 + 2) * u); c.fillStyle = col; c.fillRect(x - r * u, y - r * u, r * 2 * u, r * 2 * u); return [x, y]; };
-  const word = (s, x, y, col) => { c.font = `400 ${Math.round(15 * dpr)}px "Jersey 15", sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4 * dpr; c.strokeStyle = INK; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
+  const word = (s, x, y, col) => { c.font = `${FONT[0]} ${Math.round(15 * dpr)}px ${FONT[1]}`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4 * dpr; c.strokeStyle = INK; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
   for (const t of run.things || []) if (!t.used && known(t)) dot(t, t.k === 'chest' ? '#e8a13c' : '#c9a7ff', 1.5);
   // o.show: the loot filter. Drops it hides stay off the map.
   for (const t of run.items || []) if (t.t > 6 && (!t.it || !o.show || o.show(t.it))) { const [x, y] = spot(t); drawDrop(c, t.it || (t.stone ? stoneOf(t.stone).pic : 'flask'), x, y, (t.stone ? 14 : 12) * dpr, t.stone ? 2 : t.it?.rar || 0, performance.now() / 1000); }

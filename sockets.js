@@ -3,6 +3,7 @@
 import * as N from './numbers.js';
 import * as T from './names.js';
 import { BASES } from './content.js';
+import { rollFx, checkFx } from './effects.js';
 
 const R = N.SOCKETS;
 // Low to high. next: what three of them become. need: hero level to use it. from: the lowest monster that drops it.
@@ -39,10 +40,10 @@ export const spelled = it => !it.word && it.set?.length === it.holes ? WORDS.fin
 
 // Copies of an item with one more stone or a word in it, for previews. `at` is where between the least and the most the word rolls.
 export const withStone = (it, id) => ({ ...it, set: [...(it.set || []), id] });
-export const withWord = (it, id, at) => { const w = wordById[id]; return { ...it, set: [...w.runes], word: id, wordSt: Object.fromEntries(Object.entries(w.st).map(([k, [lo, hi]]) => [k, Math.round(lo + (hi - lo) * at)])) }; };
+export const withWord = (it, id, at) => { const w = wordById[id]; return { ...it, set: [...w.runes], word: id, wordSt: Object.fromEntries(Object.entries(w.st).map(([k, [lo, hi]]) => [k, Math.round(lo + (hi - lo) * at)])), fx: rollFx(id, (lo, hi) => Math.round(lo + (hi - lo) * at)) }; };
 export function finish(it, w, roll) { // roll(lo, hi) gives a whole number
   let sum = 0, n = 0; it.wordSt = {}; for (const [k, [lo, hi]] of Object.entries(w.st)) { const v = it.wordSt[k] = roll(lo, hi); if (hi > lo) { sum += (v - lo) / (hi - lo); n++; } }
-  it.word = w.id; it.name = w.name; it.gr = Math.round(50 + 50 * sum / (n || 1)); return it;
+  it.word = w.id; it.fx = rollFx(w.id, roll); it.name = w.name; it.gr = Math.round(50 + 50 * sum / (n || 1)); return it;
 }
 
 // ---------- what falls ----------
@@ -55,7 +56,7 @@ export function checkSockets(o, out) {
   const n = o.holes ?? 0; if (!n) return !o.set?.length && !o.word; if (!Number.isInteger(n) || n < 1 || n > maxHoles(out)) return false;
   if (out.rar ? n !== (out.st.holes || 1) : false) return false; const set = o.set ?? []; if (!Array.isArray(set) || set.length > n || !set.every(id => typeof id === 'string' && Object.hasOwn(byId, id))) return false;
   out.holes = n; if (set.length) out.set = [...set]; if (o.word == null) return true;
-  const w = Object.hasOwn(wordById, o.word) && wordById[o.word]; if (!w || !set.length || set.length !== n || !wordFits(out, w) || !o.wordSt || Object.keys(o.wordSt).length !== Object.keys(w.st).length) return false;
+  const w = Object.hasOwn(wordById, o.word) && wordById[o.word]; if (!w || !set.length || set.length !== n || !wordFits(out, w) || !o.wordSt || Object.keys(o.wordSt).length !== Object.keys(w.st).length || !checkFx(o.fx, w.id)) return false;
   for (const [k, [lo, hi]] of Object.entries(w.st)) if (!Number.isInteger(o.wordSt[k]) || o.wordSt[k] < lo || o.wordSt[k] > hi) return false;
-  finish(out, w, () => 0); let sum = 0, m = 0; for (const [k, [lo, hi]] of Object.entries(w.st)) { out.wordSt[k] = o.wordSt[k]; if (hi > lo) { sum += (o.wordSt[k] - lo) / (hi - lo); m++; } } out.gr = Math.round(50 + 50 * sum / (m || 1)); return true;
+  finish(out, w, () => 0); out.fx = { ...o.fx }; let sum = 0, m = 0; for (const [k, [lo, hi]] of Object.entries(w.st)) { out.wordSt[k] = o.wordSt[k]; if (hi > lo) { sum += (o.wordSt[k] - lo) / (hi - lo); m++; } } out.gr = Math.round(50 + 50 * sum / (m || 1)); return true;
 }

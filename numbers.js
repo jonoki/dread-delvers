@@ -35,9 +35,11 @@ export const GEAR = { townOnly: false, stash: true, pause: 4 };
 // How rules measure a way out: somebody is cornered when no floor `out` steps away can be reached past whoever stands within `body` paces.
 export const CORNER = { out: 4, body: .85, foe: 5, every: 5 };
 // A dodge roll lasts this many moments of 20 and covers `v` paces in each. An escape needs `gap` paces of free floor around its end.
-export const ROLL = { ticks: 7, v: .48, gap: .35 };
+export const ROLL = { gap: .35 };
+// What a rule does when its portal or slow cast is broken off: how often it tries `again` at once, how many seconds it then rests ('calm': until nobody is awake nearby), and the life in percent below which it stops trying.
+export const CUT = { again: 0, rest: 5, life: 0 };
 // A drop is picked up this close by. An automatic hero walks up to `seek` steps for one, and gives up on the last ones after `wait` seconds.
-export const PICK = { reach: 1.5, seek: 40, wait: 25 };
+export const PICK = { reach: 1.5, seek: 40, wait: 60 };
 // What champions, pack leaders and uniques can roll. Their followers have the same at `half` strength. from: the lowest zone level it appears at.
 export const MODS = {
   half: .3, swift: { speed: .5, from: 1 }, burning: { hit: .5, from: 1 }, stone: { cut: .4, from: 1 }, leech: { heal: .06, spirit: 4, from: 4 },
@@ -49,13 +51,14 @@ export const MODS = {
 // likes: the weapon types that most weapon drops are picked from. basic: a plain attack thrown over a distance.
 export const HEROES = {
   reaver: {
-    guard: 22, res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'thrust', 'great'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
+    // The class's way to dodge: nothing can hurt the hero for `ticks` moments, in which it gets `far` paces. every: seconds until the next. blink: it is there at once instead of running through.
+    dodge: { id: 'roll', ticks: 7, far: 3.36, every: 2.5 }, guard: 22, res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'thrust', 'great'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
     life: (vigour, l) => 40 + vigour * 3 + l * 5, spirit: (focus, l) => 15 + focus * 1.5 + l,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .7 + focus * .02 + maxSpirit * .007,
     rating: l => 40 + l * 6, defence: agility => agility * .4 + 5, spell: () => 0,
   },
   gale: {
-    res: { storm: 10, cold: 5 }, attr: { might: 8, agility: 14, vigour: 15, focus: 28 }, weapon: 18, likes: ['staff', 'wand'], calm: { reach: 2.5, dmg: 20 }, basic: { range: 6.5, speed: 13, el: 'storm' },
+    dodge: { id: 'blink', ticks: 7, far: 4.2, every: 3, blink: 1 }, res: { storm: 10, cold: 5 }, attr: { might: 8, agility: 14, vigour: 15, focus: 28 }, weapon: 18, likes: ['staff', 'wand'], calm: { reach: 2.5, dmg: 20 }, basic: { range: 6.5, speed: 13, el: 'storm' },
     life: (vigour, l) => 14 + vigour * 2 + l * 4.6, spirit: (focus, l) => 20 + focus * 1.4 + l * 2,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .6 + focus * .015 + maxSpirit * .008,
     rating: l => 50 + l * 9, defence: agility => agility * .4 + 5, spell: a => Math.max(0, a.focus * .7 - 16),
@@ -86,7 +89,7 @@ export const EVADE = { mastery: 100, level: 5, gap: 50, cap: 66 };
 export const STAVES = { fire: 'pfire', cold: 'pcold', storm: 'pstorm', blight: 'pblight' }, STAFF = { lo: l => 4 + .4 * l, hi: l => 8 + .9 * l, top: [24, 40] };
 // The least and most that modifiers can change the speed of attacks, in percent.
 export const PACE = { least: -30, most: 90 };
-export const DROPS = { chance: .11, flask: 1 / 18, fits: .75, perPeril: .15, unique: 1 / 130, rare: 1 / 14, magic: .43, champion: { chance: .6, luck: 3 }, leader: { items: 2, luck: 5 }, boss: { items: 5, luck: 16 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
+export const DROPS = { chance: .11, flask: 1 / 18, fits: .75, perPeril: .15, unique: 1 / 180, rare: 1 / 14, magic: .43, champion: { chance: .6, luck: 3 }, leader: { items: 2, luck: 5 }, boss: { items: 5, luck: 16 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
 // Monsters give up a chase `far` paces from home, or when the hero stays out of sight. They walk back and heal a little on the way.
 // One hit within the last `sore` seconds doesn't heal, and follows `angry` times as far.
 // While the hero is in town, everything left behind gets back the share `rest` of its life.
@@ -337,8 +340,8 @@ export const ODDS = { usual: 10, slowing: .5, tier: .55, rare: { dodge: 6, cripp
 export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1] };
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
-export const LOST = { most: 10, zones: 3, price: 2.5, mate: 1.5 };
-export const COOP = { v: 8, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, guard: 2.5,
+export const LOST = { most: 30, zones: 3, price: 2.5, mate: 1.5 };
+export const COOP = { v: 9, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48 };
@@ -407,6 +410,52 @@ export const WORDS = [
   { id: 'light', runes: ['r9', 'r8', 'r6', 'r7'], on: ['great'], st: { dmgp: [160, 220], ias: [12, 20], cull: [15, 25] } },
   { id: 'crown', runes: ['r10', 'r9', 'r7'], on: ['helm'], st: { skills: [1, 2], rall: [12, 20], crit: [5, 9] } },
 ];
+
+// ---------- special effects ----------
+// What only uniques and rune words can do. Each row belongs to one item (`from`), and `v` is the least and the most of the one number that rolls.
+// on: what sets it off, any of these: crit, kill, ace (a perfect dodge), roll (any dodge roll), leap (Lunging Strike or Slipstream), evade (a blow that misses by dodge chance), block, hurt, low (hurt, and left below `below` percent life),
+//   cast (a skill, not the plain attack), flask, still (standing for `wait` seconds), or putting a status on an enemy: fire, blight, cold, bleed, cripple, wet.
+// chance in percent, every: only each so-many-th time, cool: seconds from one start to the next. sec: how long it lasts, most: how often it adds up when it starts again.
+// What it does with v: give adds it to these stats (`more` is percent more damage of all kinds, `less` percent less taken, `renew` percent of life back a second), scale makes a stat count v in tenths,
+//   shield soaks up v percent of life, heal and spirit give back percent, haste takes v tenths of a second off every wait for a skill,
+//   blast hits everyone within r for v percent of a common enemy's life at the hero's level, with el its element. It can also `put` a status or stun for so many seconds. weak: enemies within r deal v percent less.
+// Anything that happens at once needs a cooldown, so effects that set each other off always come to an end.
+export const EFFECTS = {
+  'second-bell': { from: 'tollbreaker', on: ['crit'], v: [14, 22], cool: 5, blast: { r: 2.2, el: 'storm', stun: .6 } },
+  threshing: { from: 'the-millers-regret', on: ['kill'], v: [3, 5], sec: 6, most: 4, give: ['ias'] },
+  'many-cuts': { from: 'quickthorn', on: ['crit'], v: [20, 30], sec: 2, cool: 5, give: ['ias'] },
+  'ninth-step': { from: 'lantern-of-the-ninth-step', on: ['low'], below: 50, v: [32, 44], sec: 6, cool: 15, give: ['less'] },
+  'short-drop': { from: 'gallowsmans-hood', on: ['kill'], v: [14, 22], sec: 4, cool: 7, give: ['crit'] },
+  marshgift: { from: 'peatwalkers', on: ['hurt'], v: [40, 64], cool: 6, blast: { r: 2.5, el: 'blight', put: 1 } },
+  'own-weight': { from: 'drowned-saints-plate', on: ['still'], wait: 1, v: [16, 24], sec: 1, give: ['less'] },
+  leapfrog: { from: 'leapfrog-straps', on: ['roll', 'leap'], v: [16, 24], sec: 4, cool: 6, give: ['more'] },
+  'one-more-round': { from: 'last-orders', on: ['flask'], v: [18, 28], sec: 8, cool: 10, give: ['ias', 'cast'] },
+  'both-hands': { from: 'ferrymans-due', on: ['cripple'], v: [12, 20], sec: 4, cool: 7, give: ['more'] },
+  'nobody-pushed': { from: 'the-shut-door', on: ['block'], v: [6, 10], sec: 5, cool: 8, shield: 1 },
+  'third-turn': { from: 'widows-whorl', on: ['cast'], every: 3, v: [14, 22], sec: 3, cool: 5, give: ['ias', 'cast'] },
+  tuesday: { from: 'the-long-rain', on: ['wet'], v: [16, 26], cool: 4, blast: { r: 2.4, el: 'cold' } },
+  'slack-line': { from: 'kitestring', on: ['kill'], v: [18, 28], sec: 3, cool: 6, give: ['cast', 'move'] },
+  'falling-glass': { from: 'barometer', on: ['crit'], v: [40, 60], sec: 4, cool: 7, give: ['pstorm'] },
+  'stray-arrow': { from: 'the-near-miss', on: ['evade', 'ace'], v: [20, 30], sec: 5, cool: 6, give: ['ias', 'cast'] },
+  'empty-seat': { from: 'the-empty-setting', on: ['hurt'], v: [16, 24], sec: 4, most: 5, give: ['defp'] },
+  alms: { from: 'beggars-reliquary', on: ['flask'], v: [3, 5], sec: 6, cool: 10, give: ['renew'] },
+  'three-gaps': { from: 'three-toothed-widow', on: ['crit'], v: [14, 22], cool: 5, blast: { r: 1.6, el: 'phys', bleed: 1 } },
+  'through-the-moon': { from: 'the-pierced-moon', on: ['still'], wait: 1, v: [14, 22], sec: 1, give: ['more'] },
+  'grave-share': { from: 'due', on: ['kill'], chance: 30, v: [3, 5], cool: 3, heal: 1, spirit: 1 },
+  'ash-promise': { from: 'vow', on: ['fire'], v: [14, 22], sec: 4, cool: 7, give: ['more'] },
+  'fourth-voice': { from: 'choir', on: ['cast'], every: 4, v: [12, 20], cool: 3, blast: { r: 2, el: 'cold', put: 1 } },
+  'sworn-ground': { from: 'oath', on: ['low'], below: 60, v: [18, 26], sec: 6, cool: 14, shield: 1 },
+  'cold-company': { from: 'wake', on: ['block'], v: [22, 34], cool: 5, blast: { r: 2.6, el: 'cold', put: 1 } },
+  'to-the-marrow': { from: 'deep', on: ['kill'], v: [4, 6], sec: 4, cool: 6, give: ['leech'] },
+  'second-watch': { from: 'watch', on: ['roll', 'evade'], v: [22, 32], sec: 5, cool: 6, give: ['less'] },
+  'wind-turns': { from: 'gale', on: ['crit'], v: [10, 16], cool: 4, haste: 1 },
+  'last-of-the-light': { from: 'light', on: ['low', 'flask'], below: 75, v: [18, 26], sec: 8, cool: 14, give: ['more'] },
+  'dark-noon': { from: 'crown', on: ['crit'], v: [18, 26], sec: 4, cool: 7, weak: { r: 4 } },
+};
+// How often things happen in an ordinary fight, to weigh an effect without playing it out. Seconds between two of them, where the hero's own numbers don't say.
+// swings: enemies hit by one attack. crowd: enemies caught by a blast, near a fighter and where a caster aims. blows: attacks on the hero a second that can be blocked or dodged. still: the share of a fight spent standing.
+// soak: seconds between two soakings, for who has such spells. clutch: how much more protection counts when it comes in need. slow: the part of a slow blast that an enemy lives to feel.
+export const PULSE = { swings: 1.5, crowd: [1.5, 2.5], blows: .5, still: .33, soak: 1.2, blight: 8, clutch: 2.5, slow: .5, each: { kill: 2.5, ace: 90, roll: 30, leap: 9, hurt: 1.2, low: 45, cast: 1, flask: 20 } };
 
 // The rule each skill gets when it is first learned, in the order they should be read.
 export const SUGGESTED = {

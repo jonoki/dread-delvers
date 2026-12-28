@@ -1,6 +1,7 @@
 // The compendium: one reference book for zones, monsters, champion modifiers, item modifiers, uniques, gems, runes, rune words and consumables.
 // An entry opens once the hero has found the thing. "Reveal all entries" only changes what this page draws: g.seen, mastery and rules stay as they are.
 // From the rules, when they are there: g.seen { affix, unique, stone, word, goods }, S.sources(kind, id) { lvl, top, only: [{ kind, id }], ways }, S.GOODS [{ id, name, text, col }].
+import { specialBox } from './status.js';
 import * as S from './sim.js';
 import * as Content from './content.js';
 const { STATS, SLOTS, AFFIXES, UNIQUES, BASES, ZONES, NAMED, MONSTERS, WEAPON_TEXT } = Content;
@@ -65,7 +66,7 @@ const affixes = AFFIXES.map((a, i) => ({ kind: 'affix', id: i, name: affixTitle(
   body: () => `<h4>Lowest and highest rolls</h4><ol class="tiers"><li class="soft small"><span>Name</span><span>Roll</span><span>Monster level</span></li>${a[4].map(([, lo, hi], t) => { const [from, to] = tierSpan(a[4], t); return `<li><span>${a[3][t]}</span><b>${lo === hi ? hi : `${lo} to ${hi}`}</b><span>${to ? `${from} to ${to}` : `${from}+`}</span></li>`; }).join('')}</ol>${where('affix', i)}` })).filter(x => x.name);
 const uniqueType = u => u[1] === 'weapon' ? WEAPON_TEXT[BASES.weapon[u[2]][5]][0] : SLOTS[u[1]];
 const uniques = UNIQUES.map(u => { const tag = tagsOf({ slot: u[1], b: u[2] }); return { kind: 'unique', id: u[6], name: u[0], types: [tag], cls: 'r3', under: uniqueType(u), words: lines(u[4]).join(' '), it: { slot: u[1], b: u[2], rar: 3 }, hint: `${uniqueType(u)}, from monster level ${Math.max(1, u[3] - 1)}`,
-  body: g => { const all = Array.from({ length: Content.uniqueMake(u, 999) + 1 }, (_, k) => k), base = k => BASES[u[1]][Content.uniqueBase(u, k)]; return `<p class="soft"><i>${u[5]}</i></p><h4>Lowest and highest rolls</h4>${all.map(k => { const text = lines(Content.uniqueStats(u, k)), from = LEVELS.find(l => Content.uniqueMake(u, l) >= k && l >= u[3] - 1), same = k && base(k)[0] === base(0)[0] && text.join() === lines(Content.uniqueStats(u, k - 1)).join(); return same ? '' : `<div class="make"><p><strong>${base(k)[0]}</strong> <span class="soft">from monster level ${from}</span></p><ul class="chg gains">${text.map(t => `<li><span>${t}</span></li>`).join('')}</ul></div>`; }).join('')}${where('unique', u[6], u[1])}${g.uniques[u[6]] ? `<p class="soft small">Your best one scored ${g.uniques[u[6]]}.</p>` : ''}`; } }; });
+  body: g => { const all = Array.from({ length: Content.uniqueMake(u, 999) + 1 }, (_, k) => k), base = k => BASES[u[1]][Content.uniqueBase(u, k)]; return `<p class="soft"><i>${u[5]}</i></p><h4>Lowest and highest rolls</h4>${all.map(k => { const text = lines(Content.uniqueStats(u, k)), from = LEVELS.find(l => Content.uniqueMake(u, l) >= k && l >= u[3] - 1), same = k && base(k)[0] === base(0)[0] && text.join() === lines(Content.uniqueStats(u, k - 1)).join(); return same ? '' : `<div class="make"><p><strong>${base(k)[0]}</strong> <span class="soft">from monster level ${from}</span></p><ul class="chg gains">${text.map(t => `<li><span>${t}</span></li>`).join('')}</ul></div>`; }).join('')}${specialBox(u)}${where('unique', u[6], u[1])}${g.uniques[u[6]] ? `<p class="soft small">Your best one scored ${g.uniques[u[6]]}.</p>` : ''}`; } }; });
 
 export const PARTS = { zone: 'Zones', foes: 'Enemies', mods: 'Champion modifiers', affix: 'Item modifiers', unique: 'Uniques', ...(STONES.some(s => s.kind === 'gem') ? { gem: 'Gems' } : {}), ...(STONES.some(s => s.kind === 'rune') ? { rune: 'Runes' } : {}), ...(WORDS.length ? { word: 'Rune words' } : {}), ...(GOODS.length ? { goods: 'Flasks and more' } : {}) };
 // u: g, mine, chip, icon, pic, esc, gems, beasts(part, reveal), owned() -> items
@@ -92,11 +93,16 @@ export function compendium(u) {
     <p class="soft small">${full.filter(has).length} of ${full.length} ${part === 'zone' ? 'visited' : 'found'}${l.length < full.length ? `, ${l.length} shown` : ''}. ${part === 'affix' || part === 'unique' ? 'Champions count as 1 level higher than their zone, leaders and named enemies as 2.' : ''}</p>${l.map(x => card(x, has(x))).join('') || '<p class="soft">Nothing here matches.</p>'}`;
   }
   const page = () => `<div class="chips parts">${Object.entries(PARTS).map(([k, n]) => u.chip('bkpart', k, part === k, n)).join('')}</div><div class="row"><label for="bkall"><strong>Reveal all entries</strong><br><span class="soft">For testing. It only shows them. Your finds, mastery and rules stay the same</span></label><input class="sw" type="checkbox" id="bkall" data-bk="all" ${reveal() ? 'checked' : ''}></div>${all[part] ? list() : u.beasts(part, reveal())}`;
-  return {
-    page, get key() { return [part, open, type, only, reveal(), JSON.stringify(u.g.seen)].join('|'); }, to(p) { part = p; },
-    typed: v => { word = v; }, set: (k, n) => { if (k === 'type') type = n.value; else if (k === 'only') only = n.value; else u.mine.reveal = n.checked; },
-    DO: { bkpart: v => { part = v; open = ''; word = ''; type = ''; only = ''; }, bkopen: v => { open = open === v ? '' : v; },
+  const DO = { bkpart: v => { part = v; open = ''; word = ''; type = ''; only = ''; }, bkopen: v => { open = open === v ? '' : v; },
       // From one entry to another. The search and the filters go, so the entry is always in the list.
-      bkgo: v => { const [to, id, as] = v.split(':'); part = to; open = word = type = only = ''; if (to === 'foes') u.goFoe(id); else { open = `${as || to}:${id}`; u.goTo(`bk-${open.replace(':', '-')}`); } } },
+      bkgo: v => { const [to, id, as] = v.split(':'); part = to; open = word = type = only = ''; if (to === 'foes') u.goFoe(id); else { open = `${as || to}:${id}`; u.goTo(`bk-${open.replace(':', '-')}`); } } };
+  // For Back, and for the search over the whole game.
+  const mark = () => { const was = [part, open, word, type, only]; return () => { [part, open, word, type, only] = was; }; };
+  const look = fits => { const has = found(), KIND = { zone: 'Zone', affix: 'Item modifier', unique: 'Unique', gem: 'Gem', rune: 'Rune', word: 'Rune word', goods: 'Supplies' };
+    return [...Object.entries(all).flatMap(([p, l]) => l.filter(x => (has(x) || reveal()) && fits(x.name)).map(x => ({ name: x.name, where: KIND[p], go: () => { u.open(); DO.bkgo(`${p}:${x.id}:${x.kind}`); } }))),
+      ...Object.entries(MONSTERS).filter(([k, m]) => (u.g.know[k] || reveal()) && fits(m.name)).map(([k, m]) => ({ name: m.name, where: 'Enemy', go: () => { u.open(); DO.bkgo(`foes:${k}`); } }))]; };
+  return {
+    mark, look, page, get key() { return [part, open, type, only, reveal(), JSON.stringify(u.g.seen)].join('|'); }, to(p) { part = p; },
+    typed: v => { word = v; }, set: (k, n) => { if (k === 'type') type = n.value; else if (k === 'only') only = n.value; else u.mine.reveal = n.checked; }, DO,
   };
 }

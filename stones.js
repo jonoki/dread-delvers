@@ -1,5 +1,6 @@
 // Gems and runes: the pouch, sockets on items, putting a stone in with a preview, combining, and the loot settings for them.
 // The rules are in sim.js: STONES, stoneGives, canSet, withStone, setStone, pryPrice, pryStone, MERGE, merge, mergeAll, and g.stones, g.stoneMin, it.holes, it.set.
+import { specialBox } from './status.js';
 import * as S from './sim.js';
 import { picUrl } from './sprites.js';
 import * as G from './gear.js';
@@ -84,7 +85,7 @@ export function stones(u) {
     const miss = lacking(w), fit = room(w), low = u.g.hero.lvl < (w.need || 1), ok = !low && fit.some(x => still(w, x.it));
     return `<article class="word"><div class="head"><h3 class="rw">${u.esc(w.name)}</h3>${S.makeWord ? `<button class="btn ${ok ? 'go' : ''}" data-do="wordfit" data-v="${w.id}" ${ok ? '' : 'disabled'}>${ok ? 'Make it' : low ? `Level ${w.need}` : fit.length ? 'Runes missing' : 'No item for it'}</button>` : ''}</div><p class="soft small">${needsItem(w)}</p>
       <ol class="order">${w.runes.map((id, i) => { const s = byId[id]; return `<li class="${miss[i] ? 'miss' : ''} ${id === hot ? 'hot' : ''}"><span class="niche gemmy" style="--c:${s.col}">${face(s)}</span><small>${u.esc(s.name)}<br><span class="${miss[i] ? 'down' : 'up'}">${miss[i] ? 'Missing' : 'You have it'}</span></small></li>`; }).join('')}</ol>
-      <ul class="chg gains">${ranged(w).map(t => `<li><span>${t}</span></li>`).join('')}</ul><p class="soft small">${fit.length ? `Fits ${listed(fit.slice(0, 3).map(x => `${u.esc(x.it.name)} (${x.at.toLowerCase()})`), 'and')}${fit.length > 3 ? ` and ${fit.length - 3} more` : ''}.` : 'You have no item that can hold it.'}</p></article>`;
+      <ul class="chg gains">${ranged(w).map(t => `<li><span>${t}</span></li>`).join('')}</ul>${specialBox(w)}<p class="soft small">${fit.length ? `Fits ${listed(fit.slice(0, 3).map(x => `${u.esc(x.it.name)} (${x.at.toLowerCase()})`), 'and')}${fit.length > 3 ? ` and ${fit.length - 3} more` : ''}.` : 'You have no item that can hold it.'}</p></article>`;
   }
   function wordsBox(v) {
     const [kind, id] = v.split(','), x = kind === 'item' && find(+id), can = new Set(ready().map(w => w.id)), l = (x ? WORDS.filter(w => holds(x.it, w)) : WORDS).toSorted((a, b) => can.has(b.id) - can.has(a.id));

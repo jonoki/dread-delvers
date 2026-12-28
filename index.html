@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en" data-coop><head><meta charset="utf-8">
 <title>Dread Delvers</title>
-<meta name="description" content="Dread Delvers, a dark fantasy idle action RPG in pixel art. One hero fights through three zones to a boss by rules you write, or you take over and play by hand. Compare items, build if-then combat rules with and/or conditions, filter loot, choose gear sets by rule, trade in town and hire a mercenary. For phone and desktop.">
+<meta name="description" content="Dread Delvers, a dark fantasy idle action RPG. One hero fights through three zones to a boss by rules you write, or you take over and play by hand. Compare items, build if-then combat rules with and/or conditions, filter loot, choose gear sets by rule, trade in town and hire a mercenary. For phone and desktop.">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&family=Jersey+15&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;600;700&family=Grenze:wght@600;700&family=Jersey+15&display=swap">
 <link rel="stylesheet" href="ui.css">
-<link rel="stylesheet" href="pixel.css">
+<link id="look" rel="stylesheet" href="ink.css">
 </head><body>
 <div id="load"><h1></h1><div class="bar life"><i></i></div></div>
 <div id="app">
@@ -18,8 +18,7 @@
       <div class="bar spirit"><i></i><span></span></div>
       <div class="bar xp" title="Experience"><i></i></div>
       <button id="flasks" data-do="flasks" title="Flasks"></button>
-      <div id="ails" class="ails"></div>
-      <div id="bless" hidden><span></span><b></b></div>
+      <button id="ails" class="ails" data-do="effects"></button>
     </div>
     <div id="merc" aria-label="Your mercenary"></div>
     <div id="mates" aria-label="Teammates" hidden></div>

@@ -4,6 +4,8 @@ import { LOOK } from './numbers.js';
 const asked = new URLSearchParams(location.search).get('art'), kept = () => { try { return localStorage.getItem('dread.art'); } catch { return null; } };
 if (asked) try { localStorage.setItem('dread.art', asked); } catch { /* fine without */ }
 export const ink = (asked || kept() || LOOK) === 'ink';
+// The lettering of names and numbers in the fight: weight and family.
+export const FONT = ink ? ['600', 'Grenze, sans-serif'] : ['400', '"Jersey 15", sans-serif'];
 // Another look starts with the next loading of the page.
 export const setLook = v => { try { localStorage.setItem('dread.art', v); } catch { /* fine without */ } };
 const SIDES = ['ground', 'road', 'wall', 'top'];

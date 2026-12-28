@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS } from './content.js';
 
 // ---------- measuring gear ----------
-const measured = (g, gear) => ({ ...g, d: null, hero: { ...g.hero, gear } });
+export const measured = (g, gear) => ({ ...g, d: null, hero: { ...g.hero, gear } });
 export function measure(g, gear, k, el) {
   const m = measured(g, gear), s = S.stats(m);
   return k === 'dps' ? S.skillDamage(m, el || 'basic')?.dps || 0 : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? S.power(m).tough : k === 'both' ? Math.sqrt((S.skillDamage(m, el)?.dps || 0) * S.power(m).tough) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
@@ -35,7 +35,7 @@ const BOSS = Object.fromEntries(ZONES.map((z, i) => [i, z.boss ? MONSTERS.toll.n
 export const COND = {
   loot: {
     rarity: { t: 'Rarity', icon: 'rarity', pick: { 1: 'Magic', 2: 'Rare', 3: 'Unique' }, say: c => c.el === '3' ? 'is unique' : `is ${RARITY[c.el].toLowerCase()} or better`, test: (x, c) => x.it.rar >= +c.el },
-    plain: { t: 'Common or magic', icon: 'trait', say: () => 'is common or magic', test: x => x.it.rar < 2 && !(x.it.rar === 0 && x.it.holes) },
+    plain: { t: 'Common or magic', icon: 'trait', ...(S.STONES ? { pick: { no: 'Without socketed items', yes: 'Socketed items too' } } : {}), say: c => c.el === 'yes' ? 'is common, magic or socketed' : 'is common or magic', test: (x, c) => x.it.rar < 2 && (c.el === 'yes' || !(x.it.rar === 0 && x.it.holes)) },
     slot: { t: 'Type of item', icon: 'slot', pick: Object.fromEntries(Object.entries(SLOTS).filter(([k]) => !/\d/.test(k))), say: c => `is ${SLOTS[c.el].toLowerCase().replace(/^(?!gloves|boots|armour)/, m => 'a ' + m).replace('a amulet', 'an amulet')}`, test: (x, c) => x.it.slot === c.el },
     grade: { t: 'Score', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `score ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c) },
     low: { t: 'Score under', icon: 'weak', sign: '<', n: [5, 100, 5, 40, '%'], say: c => `score ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c, '<') },
@@ -128,23 +128,36 @@ export const THREAT = [
 ];
 export const threat = (level, hero) => THREAT.find(x => level - hero >= x.from);
 
-// The three ways to dress the hero in one tap. Damage and survival never give up more than two fifths of the other.
-export const DRESS = { damage: ['Damage', 'attack'], survive: ['Survival', 'defence'], even: ['Balanced', 'grade'] };
+// The ways to dress the hero in one tap. Damage and survival never give up more than two fifths of the other, and magic find never more than that of either.
+export const DRESS = { damage: ['Damage', 'attack'], survive: ['Survival', 'defence'], even: ['Balanced', 'grade'], find: ['Magic find', 'find'] };
+// Only the hero's own better item chance counts, so mercenaries and what teammates look for have the first three.
+export const FIGHTS = Object.fromEntries(Object.entries(DRESS).filter(([k]) => k !== 'find'));
 export function dress(g, how, el, pool) {
   const now = g.hero.gear, floor = k => ({ k, el, n: measure(g, now, k, el) * .6 });
-  return choose(g, { damage: { best: { k: 'dps', el }, min: [floor('tough')] }, survive: { best: { k: 'tough' }, min: [floor('dps')] }, even: { best: { k: 'both', el }, min: [] } }[how], pool, true);
+  return choose(g, { damage: { best: { k: 'dps', el }, min: [floor('tough')] }, survive: { best: { k: 'tough' }, min: [floor('dps')] }, even: { best: { k: 'both', el }, min: [] }, find: { best: { k: 'find' }, min: [floor('dps'), floor('tough')] } }[how], pool, true);
 }
 
 // The one item from the list that helps most, or null. The goal itself has to grow, and the other side may shrink only if the goal grows more for it.
 // Every step raises the same sum, so many small upgrades can't slowly wear the other side away.
 export function upgradeFor(g, how, el, list) {
-  const now = g.hero.gear, log = (a, b) => Math.log(Math.max(b, .01) / Math.max(a, .01)), was = [measure(g, now, 'dps', el), measure(g, now, 'tough')]; let best = null;
+  const now = g.hero.gear, log = (a, b) => Math.log(Math.max(b, .01) / Math.max(a, .01)), was = [measure(g, now, 'dps', el), measure(g, now, 'tough'), 100 + measure(g, now, 'find')]; let best = null;
   for (const it of list) for (const slot of Object.keys(SLOTS)) {
     if (it.hid || it.lock || slot.replace(/\d/, '') !== it.slot || now[slot]?.lock || (S.twoHanded(it) && now.offhand?.lock) || blocked(g, it, slot)) continue;
-    const x = about(g, it, slot), d = log(was[0], x.after('dps', el)), t = log(was[1], x.after('tough')), aim = { damage: d, survive: t, even: d + t }[how], sum = { damage: d + t / 2, survive: t + d / 2, even: d + t }[how];
-    if (aim > .005 && sum > .005 && (!best || sum > best.sum)) best = { it, slot, sum, d: 100 * (Math.exp(d) - 1), t: 100 * (Math.exp(t) - 1) };
+    const x = about(g, it, slot), d = log(was[0], x.after('dps', el)), t = log(was[1], x.after('tough')), f = log(was[2], 100 + x.after('find')), aim = { damage: d, survive: t, even: d + t, find: f }[how], sum = { damage: d + t / 2, survive: t + d / 2, even: d + t, find: f + (d + t) / 2 }[how];
+    if (aim > .005 && sum > .005 && (!best || sum > best.sum)) best = { it, slot, sum, d: 100 * (Math.exp(d) - 1), t: 100 * (Math.exp(t) - 1), f: 100 * (Math.exp(f) - 1) };
   }
   return best;
+}
+// What the bag holds that no goal would wear: not the hero with any of the given attacks, not a mercenary, not a gear set.
+// Kept as well: locked and unrevealed items, whatever `held` says is spoken for, and gear for later that would beat what is worn.
+export function spare(g, attacks, sets, held) {
+  const keep = new Set(), worn = g.hero.gear, bag = g.bag.filter(i => !i.hid), pool = [...bag, ...Object.values(worn).filter(Boolean)], use = gear => Object.values(gear).forEach(i => i && keep.add(i.id));
+  const skillsNow = [...new Set(attacks)];
+  for (const how in DRESS) for (const el of how === 'survive' ? skillsNow.slice(0, 1) : skillsNow) use(dress(g, how, el, pool).gear);
+  for (const set of sets) if (set.best) use(choose(g, { best: set.best, min: set.min || [] }, pool).gear);
+  for (const id in g.mercs || {}) for (const how of ['damage', 'survival', 'balanced']) use(S.optimizeMerc({ ...g, merc: { ...g.merc, id } }, how).gear);
+  const later = it => skillsNow.some(el => ['dps', 'tough', 'find'].some(k => { const gear = { ...worn, [it.slot]: it }; if (S.twoHanded(it)) delete gear.offhand; return measure(g, gear, k, el) > measure(g, worn, k, el) * 1.02 + .01; }));
+  return bag.filter(i => !i.lock && !keep.has(i.id) && !held(i) && !(S.canWear(g, i, {}) && later(i)));
 }
 // ---------- mercenaries ----------
 // How each compares, from 1 to 5: holds enemies, damage, support. Names, auras and numbers come from the game.

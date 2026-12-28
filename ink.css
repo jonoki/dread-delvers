@@ -1,0 +1,61 @@
+/* The inked look, for the inked art: iron plates, old brass and uneven black ink lines. Only frames, lettering and colors. pixel.css is the other look. */
+:root{--ink:#1c181c;--deep:#100d11;--raise:#2a2428;--line:#4d4347;--bronze:#a98a63;--go:#6fcdb1;--title:"Grenze Gotisch",serif;--label:"Grenze","Atkinson Hyperlegible Next",serif;--black:#09070a;
+  --plaque:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cpath d='M10 3L31 1H65L88 4L94 11L95 31V65L92 87L86 94L65 95H31L9 93L3 85L1 65V31L4 10Z' fill='%2309070a'/%3E%3Cpath d='M14 7L31 6H65L83 7L89 14L90 31V65L89 82L82 89L65 90H31L13 89L7 82L6 65V31L7 14Z' fill='%23a98a63'/%3E%3Cpath d='M16 11L31 10H65L81 11L85 15L86 31V65L85 81L81 85L65 86H31L15 85L11 80L10 65V31L11 15Z' fill='%2309070a'/%3E%3Cpath d='M17 13H79L83 17V79L79 83H17L13 79V17Z' fill='%231c181c' fill-opacity='1'/%3E%3Cpath d='M5 11L11 5L27 7L21 14L14 21L7 27Z' fill='%23a98a63' stroke='%2309070a' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='12.5' cy='12.5' r='2.6' fill='%23efe6d6' stroke='%2309070a' stroke-width='1.6'/%3E%3Cpath d='M91 11L85 5L69 7L75 14L82 21L89 27Z' fill='%23a98a63' stroke='%2309070a' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='83.5' cy='12.5' r='2.6' fill='%23efe6d6' stroke='%2309070a' stroke-width='1.6'/%3E%3Cpath d='M5 85L11 91L27 89L21 82L14 75L7 69Z' fill='%23a98a63' stroke='%2309070a' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='12.5' cy='83.5' r='2.6' fill='%23efe6d6' stroke='%2309070a' stroke-width='1.6'/%3E%3Cpath d='M91 85L85 91L69 89L75 82L82 75L89 69Z' fill='%23a98a63' stroke='%2309070a' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='83.5' cy='83.5' r='2.6' fill='%23efe6d6' stroke='%2309070a' stroke-width='1.6'/%3E%3C/svg%3E");
+  --plate:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cpath d='M10 3L31 1H65L88 4L94 11L95 31V65L92 87L86 94L65 95H31L9 93L3 85L1 65V31L4 10Z' fill='%2309070a'/%3E%3Cpath d='M14 7L31 6H65L83 7L89 14L90 31V65L89 82L82 89L65 90H31L13 89L7 82L6 65V31L7 14Z' fill='%236d5b45'/%3E%3Cpath d='M16 11L31 10H65L81 11L85 15L86 31V65L85 81L81 85L65 86H31L15 85L11 80L10 65V31L11 15Z' fill='%2309070a'/%3E%3Cpath d='M17 13H79L83 17V79L79 83H17L13 79V17Z' fill='%231c181c' fill-opacity='1'/%3E%3C/svg%3E");
+--stroke:url(look/divider.webp);--panel:url(look/panel.webp);--frame:url(look/frame.webp);--b0:url(look/button.webp);--b1:url(look/buttonhot.webp);--b2:url(look/buttongo.webp);--b3:url(look/buttonon.webp);--cut:polygon(16% 0,84% 1%,100% 14%,99% 87%,85% 100%,15% 99%,0 86%,1% 13%)}
+body{font-family:"Atkinson Hyperlegible Next",system-ui,sans-serif}
+h1,h2,h3,h4,.name,#boss b,.word h3,.beast h4,.sub,.who1 strong{font-family:var(--title);font-variant-ligatures:none;letter-spacing:.2px}
+h2,#box h1{font-size:38px;font-weight:600}h3,#box h3{font-size:27px;font-weight:600}.name{font-size:29px;font-weight:600}#place h1{font-size:33px;font-weight:600}h4,.sub,.beast h4{font-size:22px!important;font-weight:600!important}.who1 strong{font-size:24px;font-weight:600}
+.btn,#mode button,.chips button,.tabs button,.pages button,.add,.and,.or,.flow .and,.flow>.or span{font-family:var(--label);font-weight:600;font-size:18.5px;line-height:1.05}
+.say strong,#running strong{font-family:var(--label);font-weight:600;font-size:19.5px}
+.nums b,.rank .lv b,.score>b,.step b,#medal b,.grades b,.grab{font-family:var(--title);font-weight:600}.nums b{font-size:40px;line-height:1}#medal b{font-size:22px}.grab{font-size:27px}.score>b,.step b{font-size:38px;line-height:.85}.grades b{font-size:30px}
+#nav button{font-family:var(--label);font-weight:600;font-size:17px}#nav u{font:700 13px/20px "Atkinson Hyperlegible Next",sans-serif}
+.node{font-family:var(--label);font-weight:600;font-size:17px}.node b{font-size:15px}.skill kbd{font:700 13px "Atkinson Hyperlegible Next",sans-serif;border-radius:0}
+svg.i{overflow:visible}svg.i path{stroke:#09070a;stroke-width:26px;paint-order:stroke;stroke-linejoin:round}.btn svg.i path,.chips svg.i path,#mode [aria-pressed=true] svg.i path{stroke:none}
+#view{image-rendering:auto}
+
+/* plates */
+.btn::before,#mode button[aria-pressed=true]::before{border-width:20px;border-image:var(--b0) 48 fill/20px}.btn:hover:not(:disabled)::before{border-image-source:var(--b1)}.btn.go::before,.btn.go:hover:not(:disabled)::before,#mode button[aria-pressed=true]::before{border-image-source:var(--b2)}
+.plaque::before,#sheet::before,#box::before,#running::before,#mode::before{border-width:16px;border-image-slice:32 fill;border-image-width:16px}#running::before,#mode::before,#toasts .plaque::before{border-image-source:var(--plate)}
+.btn{text-shadow:0 1px 0 #0008}.btn.go{text-shadow:none}
+#sheet,#nav{background:#1c181c var(--panel);border-color:var(--black)}#foot{background:#272226}
+#nav,#sheet{border-width:0;box-shadow:-2px 0 var(--black),-5px 0 #a98a63,-8px 0 var(--black)}#foot{border-width:0;box-shadow:0 -2px var(--black),0 -4px #6d5b45,0 -6px var(--black)}
+#sheet>header{background:var(--stroke) 14px 100%/min(330px,80%) 16px no-repeat;padding-bottom:12px}
+#box h1{background:var(--stroke) -6px 100%/min(330px,86%) 16px no-repeat;padding-bottom:12px}
+@media(min-width:1180px){.wide #sheet:not([data-tab=talents]) #foot{box-shadow:-2px 0 var(--black),-4px 0 #6d5b45,-6px 0 var(--black)}}
+@media(max-width:759px){#nav,#sheet{box-shadow:0 -2px var(--black),0 -5px #a98a63,0 -8px var(--black)}h2{font-size:33px}#place h1{font-size:24px;white-space:nowrap}#nav button{font-size:16px}#sheet>header{padding-top:8px;padding-bottom:9px}}
+
+/* boxes, rows and switches: a black ink line around a flat fill, slightly cut corners */
+.opt,.rule,.beast,.word,.hire,.lvbox .lvstops,.cond,.group,.pick button,.note,.alarm,.goal,.items>*{border-radius:0}
+.opt,.rule,.beast,.word,.pick button,.hire{border:2px solid var(--black);box-shadow:inset 0 0 0 1px #5d5055,inset 0 14px 22px -16px #ffffff14;background:#2a2428;clip-path:polygon(7px 0,calc(100% - 6px) 0,100% 7px,100% calc(100% - 8px),calc(100% - 7px) 100%,8px 100%,0 calc(100% - 6px),0 6px)}
+.rule.drag,.rule.drop,.rule.dropend{clip-path:none}.rule.part{border-style:solid;box-shadow:inset 0 0 0 2px #a88a68}
+.group{border:2px solid var(--black);background:#191519;box-shadow:inset 0 0 0 1px #4d4347}.cond{background:#382f34}
+.row{border-color:#3d3438}
+.chips button,.pages button{border:2px solid var(--black);border-radius:0;background:#2f282c;box-shadow:inset 0 0 0 1px #5d5055;color:#d3c6bf;clip-path:polygon(6px 0,calc(100% - 5px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,5px 100%,0 calc(100% - 5px),0 5px)}
+.chips button[aria-pressed=true]{background:linear-gradient(#f1e8d6,#d9ccb4);color:#1c181c;border-color:var(--black);box-shadow:inset 0 -3px #b19c7c}
+.sw{border:2px solid var(--black);border-radius:0;box-shadow:inset 0 0 0 1px #6d5b45;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}.sw::before{border-radius:0;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px)}
+.seek input,.seek select,.field,.lvbox select,.lvnum input,select{border:2px solid var(--black)!important;box-shadow:inset 0 0 0 1px #5d5055;background-color:#141014!important}
+.tabs button{background:#2a2428}#nav u,.group,.node b,.grades button,.gr0{border-radius:0}
+
+/* the frame of every item and skill */
+.niche{border:0;border-radius:0;clip-path:var(--cut);background:var(--black);box-shadow:none;isolation:isolate}
+.niche::before,.niche::after{content:"";position:absolute;clip-path:var(--cut);z-index:-1}.niche::before{inset:2px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 78%,#fff),var(--c) 30%,color-mix(in srgb,var(--c) 55%,#000))}
+.niche:not(.skill)::after{inset:5px;background:radial-gradient(circle at 50% 38%,#4a4045,#1f1a1e 78%)}
+.skill .pic,.niche.skill{background:var(--black)}
+.niche svg.i{width:62%;margin-top:0}.niche.on,.stop.here .niche{outline:0;--c:var(--go)!important}.niche:focus-visible{outline:0;--c:#fff!important}
+.stop .niche{--c:var(--bronze)}.stop .niche:not(.skill)::after{background:linear-gradient(var(--t1),var(--t2))}
+.niche .better{border-radius:0;right:9%;bottom:8%}.pips{bottom:9%}
+
+/* bars: a black outline, a flat color, one light stroke on top */
+.bar,.bar.life,.bar.spirit{background:var(--black);clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,3px 100%)}
+.bar i{inset:3px;background:linear-gradient(#f3998a 0 3px,var(--life) 3px 64%,#ab323a 64%)}.bar.spirit i{background:linear-gradient(#b3d6ff 0 2px,var(--spirit) 2px 64%,#2f62ae 64%)}.bar.xp{clip-path:none}.bar.xp i{inset:2px;background:#d2b288}
+.bar span{font:700 14.5px/22px "Atkinson Hyperlegible Next",sans-serif;text-shadow:0 0 3px #000,0 1px 2px #000}.bar.spirit span{font-size:13px;line-height:17px}
+#medal{border-radius:0;clip-path:polygon(28% 1%,71% 0,99% 27%,100% 71%,72% 100%,28% 99%,1% 72%,0 29%);background:conic-gradient(var(--bronze) var(--xp,0%),#3d3438 0);isolation:isolate;box-shadow:none}
+#medal::before{content:"";position:absolute;inset:5px;background:radial-gradient(circle at 50% 35%,#4a4045,#1f1a1e 80%);clip-path:inherit;z-index:-1}#medal u{border-radius:0;top:9px;right:9px;width:12px;height:12px}
+#stick i{background:linear-gradient(#d2b288,#7a5f45);box-shadow:inset 0 0 0 3px var(--black)}
+#box::before{border-image:var(--frame) 96/40px;inset:-9px;background:#1c181c var(--panel);background-clip:padding-box;border-width:14px}#box{padding:26px 24px 22px}
+.pages{display:flex;gap:4px;padding:6px 16px 8px;flex:none}.pages button{position:relative;flex:1 0 auto;min-height:42px;padding:0 7px;border:0;border-radius:0;background:none;box-shadow:none;clip-path:none;isolation:isolate;text-align:center;color:#d3c6bf}.pages button::before{content:"";position:absolute;inset:0;z-index:-1;border:18px solid transparent;border-image:var(--b0) 48 fill/18px;opacity:.75}.pages button[aria-pressed=true]{color:#1c181c}.pages button[aria-pressed=true]::before{border-image-source:var(--b3);opacity:1}
+.niche::before{inset:0;clip-path:none;-webkit-mask:url(look/niche.webp) center/100% 100%;mask:url(look/niche.webp) center/100% 100%;background:url(look/niche.webp) center/100% 100%,var(--c);background-blend-mode:multiply}.niche:not(.skill)::after{inset:4%}
+.node{font-family:"Atkinson Hyperlegible Next",sans-serif;font-size:15.5px;line-height:1.15}.node b{font-variant-numeric:lining-nums}.btn,.chips button,h1,h2,h3,.nums b,.grab,#medal b,.badge,.as b{font-variant-numeric:lining-nums}
+.rank,.folk,.hits button{background:#2a2428!important;border-color:#09070a!important;box-shadow:inset 0 0 0 1px #6d5b45}.hits button{border-color:var(--by)!important;box-shadow:none}
+.rule .grab{background:#1d191d}

@@ -57,15 +57,17 @@ export const CONDITIONS = {
 };
 // What can stay on somebody: the name, what it does to the hero, and how to be rid of it.
 export const STATES = {
-  fire: ['Aflame', 'Burns fast and jumps to whoever stands close.', 'Dodge roll or get soaked to put it out.'],
+  fire: ['Aflame', 'Burns fast and jumps to whoever stands close.', 'Dodge or get soaked to put it out.'],
   blight: ['Poisoned', 'Each dose adds damage, and all healing is halved.', 'Drink a life flask to clear it.'],
   cold: ['Chilled', 'Moves and strikes slower. A soaked enemy freezes solid.', 'Fire thaws it.'],
   cripple: ['Crippled', 'Walks at half speed, attacks a third slower and winds up a third longer.'],
   bleed: ['Bleeding', 'Loses life twice a second. Every new wound adds to it.'],
 };
 export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first' };
-export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge roll' };
-// Where a roll set by a rule goes, seen from the attack or the target.
+export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge' };
+// How each class dodges.
+export const DODGES = { roll: ['Roll', 'Rolls out of the way.'], blink: ['Gust Step', 'Vanishes into the wind and lands a little farther away. It takes slightly longer to come back.'] };
+// Where a dodge set by a rule goes, seen from the attack or the target.
 export const ROLLS = { away: 'away from it', through: 'past it', toward: 'up to it' };
 // What a special enemy and its followers can have.
 export const MODS = {
@@ -136,7 +138,7 @@ export const MONSTERS = {
 // Levels of mastery over a kind of enemy or a modifier: a name and what it gives.
 export const LEVELS = {
   life: ['Life', 'Shows how much life they have.'], weak: ['Weakness', 'Shows what they are weak and immune to.'], hit: ['Damage', 'Shows how hard one hit is.'], speed: ['Speed', 'Shows how fast they move.'], skills: ['Attacks', 'Shows how they fight.'],
-  guard: ['Hardened', 'They deal 10% less damage to you.'], edge: ['Slayer', 'You deal 15% more damage to them.'], tells: ['Mastery', 'Their own attacks can set off your rules, such as a dodge roll.'],
+  guard: ['Hardened', 'They deal 10% less damage to you.'], edge: ['Slayer', 'You deal 15% more damage to them.'], tells: ['Mastery', 'Their own attacks can set off your rules, such as a dodge.'],
   what: ['Nature', 'Shows what the modifier does.'], much: ['Strength', 'Shows how strong it is.'], rule: ['Marked', 'Rules can look for enemies that have it.'], ease: ['Shrugged off', 'Its effects are 20% weaker.'],
 };
 // The attacks a rule can name: "The enemy is about to ...".
@@ -280,11 +282,52 @@ export const AURAS = {
 export const GEMS = { tiers: ['Cracked', 'Dull', 'Clear', 'Radiant'], types: { garnet: 'Garnet', rimestone: 'Rimestone', stormglass: 'Stormglass', bloodjasper: 'Bloodjasper', moonpearl: 'Moonpearl', catseye: 'Cat\'s-Eye' } };
 export const RUNES = ['Tallow Rune', 'Wick Rune', 'Briar Rune', 'Brine Rune', 'Cairn Rune', 'Marrow Rune', 'Vigil Rune', 'Hollow Rune', 'Wrath Rune', 'Eclipse Rune'];
 export const WORDS = { due: 'Gravedigger\'s Due', vow: 'Ashen Vow', choir: 'Drowned Choir', oath: 'Old Oath', wake: 'Winter Wake', deep: 'Marrowdeep', watch: 'Nightwatch', gale: 'Weathercock', light: 'Last Light', crown: 'Crown of the Eclipse' };
+// The special effects of uniques and rune words: a name, and what it does. v is the number that rolls, e the row in numbers.js. The cooldown is added behind it.
+export const EFFECTS = {
+  'second-bell': ['Second Bell', (v, e) => `A critical hit rings out: storm damage of ${v}% of a common enemy's life to everyone within ${e.blast.r} paces, and a stun of ${e.blast.stun} seconds`],
+  threshing: ['Threshing', (v, e) => `Each kill gives ${v}% attack speed for ${e.sec} seconds, up to ${e.most} times`],
+  'many-cuts': ['So Many Cuts', (v, e) => `Critical hits increase attack speed by ${v}% for ${e.sec} seconds`],
+  'ninth-step': ['The Ninth Step', (v, e) => `A hit that leaves you below ${e.below}% life lights the lantern: you take ${v}% less damage for ${e.sec} seconds`],
+  'short-drop': ['Short Drop', (v, e) => `A kill gives +${v}% critical chance for ${e.sec} seconds`],
+  marshgift: ['What the Marsh Returns', (v, e) => `Being hit poisons everyone within ${e.blast.r} paces for ${v}% of a common enemy's life`],
+  'own-weight': ['Under His Own Weight', v => `While you stand still you take ${v}% less damage`],
+  leapfrog: ['Over You Go', (v, e) => `A dodge, Lunging Strike or Slipstream makes you deal ${v}% more damage for ${e.sec} seconds`],
+  'one-more-round': ['One More Round', (v, e) => `Drinking a flask gives ${v}% attack and casting speed for ${e.sec} seconds`],
+  'both-hands': ['Paid by Hand', (v, e) => `Crippling an enemy makes you deal ${v}% more damage for ${e.sec} seconds`],
+  'nobody-pushed': ['Nobody Pushed', (v, e) => `A block puts up a shield that soaks up ${v}% of your life for ${e.sec} seconds`],
+  'third-turn': ['The Third Turn', (v, e) => `Every third skill you use gives ${v}% attack and casting speed for ${e.sec} seconds`],
+  tuesday: ['A Tuesday\'s Rain', (v, e) => `Soaking an enemy brings a cloudburst: cold damage of ${v}% of a common enemy's life to everyone within ${e.blast.r} paces of it`],
+  'slack-line': ['Slack in the Line', (v, e) => `A kill gives ${v}% casting and movement speed for ${e.sec} seconds`],
+  'falling-glass': ['Falling Glass', (v, e) => `Critical hits give +${v}% storm damage for ${e.sec} seconds`],
+  'stray-arrow': ['Still Out There', (v, e) => `Dodging a blow or a shot, or a perfect dodge, gives ${v}% attack and casting speed for ${e.sec} seconds`],
+  'empty-seat': ['Nothing Left to Take', (v, e) => `Each hit you take gives ${v}% defence for ${e.sec} seconds, up to ${e.most} times`],
+  alms: ['Alms', (v, e) => `Drinking a flask also gives back ${v}% of your life a second for ${e.sec} seconds`],
+  'three-gaps': ['Three Gaps', (v, e) => `A critical hit opens wounds within ${e.blast.r} paces of the target, which bleed for ${v}% of a common enemy's life`],
+  'through-the-moon': ['Eye of the Moon', v => `While you stand still you deal ${v}% more damage`],
+  'grave-share': ['The Digger\'s Share', (v, e) => `A kill has a ${e.chance}% chance to give back ${v}% of your life and spirit`],
+  'ash-promise': ['Promised to Ash', (v, e) => `Setting an enemy on fire makes you deal ${v}% more damage for ${e.sec} seconds`],
+  'fourth-voice': ['The Fourth Voice', (v, e) => `Every fourth skill you use is joined by a cold wave around its target: ${v}% of a common enemy's life as damage, and a chill`],
+  'sworn-ground': ['Sworn Ground', (v, e) => `A hit that leaves you below ${e.below}% life puts up a shield that soaks up ${v}% of your life for ${e.sec} seconds`],
+  'cold-company': ['Cold Company', (v, e) => `A block sends out a cold wave of ${e.blast.r} paces: ${v}% of a common enemy's life as damage, and a chill`],
+  'to-the-marrow': ['Down to the Marrow', (v, e) => `A kill lets ${v}% more of your damage return as life for ${e.sec} seconds`],
+  'second-watch': ['Second Watch', (v, e) => `Your dodge move, or a blow or shot that misses you, makes you take ${v}% less damage for ${e.sec} seconds`],
+  'wind-turns': ['The Wind Turns', v => `Critical hits bring every skill ${v} seconds closer to ready`],
+  'last-of-the-light': ['Last of the Light', (v, e) => `Drinking a flask, or a hit that leaves you below ${e.below}% life, makes you deal ${v}% more damage for ${e.sec} seconds`],
+  'dark-noon': ['Noon Goes Dark', (v, e) => `Critical hits darken everyone within ${e.weak.r} paces: they deal ${v}% less damage for ${e.sec} seconds`],
+};
+export const COOLDOWN = n => ` (${n} second cooldown)`;
+// Everything else the status bar can show. The numbers come from the hero, see effectText in sim.js.
+export const STATUS = {
+  wet: ['Soaked', v => `Takes ${v.storm}% more storm damage, and can't burn.`], weak: ['Weakened', v => v.dmg ? `Deals ${v.dmg}% less damage.` : 'Deals less damage.'], slow: ['Slowed', () => 'Walks at two thirds of its speed.'], stun: ['Stunned', () => 'Can\'t move or attack.'],
+  taunt: ['Taunted', () => 'Goes for the mercenary.'], mark: ['Marked', v => `Takes ${v.dmg}% more damage from you.`], keen: ['Perfect dodge', v => `You deal ${v.dmg}% more damage.`], safe: ['Safe', () => 'Nothing can hurt you for a moment after you come back.'],
+  roar: ['Rallying Roar', v => `+${v.dmg}% damage and +${v.def}% defence.`], coat: ['Cloudcoat', v => `Soaks up the next ${v.left} damage. Whoever strikes it is soaked and slowed.`], banner: ['Ash Banner', v => `Near the banner you deal ${v.dmg}% more damage and recover ${v.heal}% of your life a second.`],
+  kite: ['Storm Kite', () => 'Strikes the nearest enemy with storm.'], charge: ['Gathering Charge', v => `The next great spell does ${v.each}% more damage for each charge.`],
+};
 export const STATS = {
   holes: v => `${v} socket${v > 1 ? 's' : ''}`,
   kindle: v => `${v}% chance to set enemies on fire`, gash: v => `${v}% chance to make enemies bleed`, chillp: v => `${v}% chance to chill enemies`,
   backfire: v => `A block has a ${v}% chance to set the attacker on fire`, backgash: v => `A block has a ${v}% chance to make the attacker bleed`, backchill: v => `A block has a ${v}% chance to chill the attacker`,
-  lifep: v => `+${v}% maximum life`, rollCd: v => `The dodge roll is ready ${v}% sooner`, cull: v => `+${v}% damage to enemies below 35% life`,
+  lifep: v => `+${v}% maximum life`, rollCd: v => `Your dodge is ready ${v}% sooner`, cull: v => `+${v}% damage to enemies below 35% life`,
   elite: v => `Champions, leaders and bosses strike you for ${v}% less`, cap: v => `+${v}% to the highest possible resistances`,
   dmgp: v => `+${v}% damage`,
   fire: v => `Adds ${v} fire damage`,
@@ -298,7 +341,7 @@ export const STATS = {
   aceDmg: v => `+${v}% damage for a few seconds after a perfect dodge`,
   aceLife: v => `A perfect dodge restores ${v}% of your life`,
   aceSp: v => `A perfect dodge restores ${v} spirit`,
-  aceCd: v => `After a perfect dodge the next roll is ready ${v}% sooner`,
+  aceCd: v => `After a perfect dodge the next dodge is ready ${v}% sooner`,
   hit: v => `+${v} hit rating`,
   skills: v => `+${v} to all skills`,
   defp: v => `+${v}% defence`,
