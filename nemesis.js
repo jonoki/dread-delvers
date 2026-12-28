@@ -9,7 +9,7 @@ const fresh = () => ({ now: null, made: 0, seen: 0, calm: 0, beaten: 0, best: 0,
 export const nemesisOf = g => g.nemesis ||= fresh();
 export const nemesisOpen = g => REPLAY.nemesis && g.hero.lvl >= NEMESIS.from;
 // Only a hero that plays alone in a usual zone. A hardcore hero has nobody left to hunt.
-const alone = g => !g.mates && !g.guest && !g.hard, hunts = g => alone(g) && !g.run.rift && !ZONES[g.run.z].boss;
+const alone = g => !g.mates && !g.guest && !g.hard && !g.puzzle, hunts = g => alone(g) && !g.run.rift && !ZONES[g.run.z].boss;
 export const titleOf = n => `${n.name} ${n.by}`;
 // The lowest zone level it still bothers with, so a hero that steps back is left in peace.
 export const nemesisFrom = n => Math.max(1, n.lvl - NEMESIS.reach);

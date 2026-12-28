@@ -19,6 +19,9 @@ import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles,
 import { fights, ways, skin, soft, HITS, PITS, pits, wading, flares } from './act2-fight.js';
 import * as Rift from './rift.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Nemesis from './nemesis.js'; import { RENOWN, renownStats, climb, atTop } from './renown.js'; import * as Pact from './pact.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js'; export { nemesisOpen, nemesisOf, nemesisFrom, titleOf, hunter, callOut } from './nemesis.js';
+import * as Puzzle from './puzzles.js'; // fixed fights that only rules decide. A game of its own has g.puzzle, and no other game is touched by it
+// How many rules this hero may have. A puzzle can allow fewer.
+export const rulePlaces = g => g.puzzle?.places || ruleSlots(g.hero.lvl);
 export { SIZE }; import { sources as sourcesOf, GOODS, see, seeItem, seeAll } from './compendium.js'; export { GOODS }; export const sources = (kind, id) => sourcesOf(kind, id, { stones: STONES, words: WORDS });
 
 export const BAG = 50;
@@ -506,7 +509,7 @@ export function sawLost(g) { for (const l of g.lost || []) if (!l.seen) { l.seen
 export function passLost(g, id) { const l = g.lost?.find(l => l.it.id === id); if (!l) return; if (g.mates || g.guest) l.open = true; else g.lost = g.lost.filter(x => x !== l); }
 // The route: only these zones, in this order of depth, round and round.
 export function setRoute(g, list) { if (Rift.inRift(g)) return Rift.aside(g, () => setRoute(g, list)); g.stops = null; g.route = [...new Set(list)].filter(z => canReach(g, z)).sort((a, b) => a - b); if (g.guest) { g.policy = g.route.length ? 'route' : 'advance'; return; } if (g.route.length) { g.policy = 'route'; if (!g.route.includes(g.zone)) { g.zone = g.route[0]; g.run = null; g.town = null; } } else g.policy = 'advance'; g.retryAt = 0; g.losses = 0; }
-export function addRule(g, r = { c: 'always', a: 'attack', t: 'near' }) { if (g.rules.length < ruleSlots(g.hero.lvl)) g.rules.push({ ...r }); } // r can be unfinished: { c: '', a: '', t: 'near' }
+export function addRule(g, r = { c: 'always', a: 'attack', t: 'near' }) { if (g.rules.length < rulePlaces(g)) g.rules.push({ ...r }); } // r can be unfinished: { c: '', a: '', t: 'near' }
 // Part 0 is the rule's own condition. Further parts sit in `more`, each joined by j: 'and' or 'or'.
 // How a condition compares: one of the five signs. Rules from before the player could choose have none, or 'over' and 'under', and keep their meaning.
 const SIGN = { life: '<', dry: '<', flasks: '<', vials: '<', mlife: '<', hurt: '<', few: '<', wear: '>', far: '>', bag: '>=', crowd: '>=', group: '>=', spirit: '>=', resist: '>=', blow: '>=', speed: '>=', alone: '<=', quick: '<=', chest: '<=', shrine: '<=', edge: '<=', exit: '<=' };
@@ -549,7 +552,7 @@ export function goods(g) {
 }
 export function buy(g, id) { const i = goods(g).findIndex(x => x.id === id), it = g.shop.items[i]; if (!g.town || !it || g.bag.length >= bagSize(g) || g.gold < askingPrice(it)) return false; pay(g, askingPrice(it)); g.shop.items.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
 // Sends the automatic hero to town as soon as nothing is in the way. It waits there until told to go.
-export function callTown(g) { if (g.town || !g.run) return; if (g.manual) g.input.portal = true; else g.called = !g.called; }
+export function callTown(g) { if (g.puzzle || g.town || !g.run) return; if (g.manual) g.input.portal = true; else g.called = !g.called; }
 
 // ---------- town ----------
 export const flaskPrice = g => TOWN.flask(g.hero.lvl);
@@ -564,13 +567,14 @@ export function setVials(g, n) { if (!canChange(g)) return false; g.vials = clam
 export function buyFlask(g, kind) { const h = g.hero, p = flaskPrice(g), k = held(kind); if (h[k] >= places(g, kind) || g.gold < p) return false; pay(g, p); h[k]++; see(g, 'goods', kind); return true; }
 // One more flask, of the kind that is shorter of its share.
 function addFlask(g) {
+  if (g.puzzle) return false;
   const h = g.hero, lack = kind => places(g, kind) ? 1 - h[held(kind)] / places(g, kind) : 0, kind = lack('spirit') > lack() ? 'spirit' : 'life'; if (!lack(kind)) return false;
   h[held(kind)]++; see(g, 'goods', kind); emit(g, { k: 'flaskgain', kind }); return true;
 }
 // Flasks fill up again very slowly, and faster with every kill.
 // How far the next flask of each kind has filled, 0 to 1, and whether there is room for one. A kill moves it on by REFILL.kill seconds.
 export const nextFlask = g => Object.fromEntries(['life', 'spirit'].map(k => [k, { part: g.hero.refill[k], have: g.hero[held(k)], room: places(g, k), full: g.hero[held(k)] >= places(g, k), secs: Math.ceil((1 - g.hero.refill[k]) * REFILL.secs) }]));
-function refill(g, secs) { const h = g.hero; for (const kind of ['life', 'spirit']) { if (h[held(kind)] >= places(g, kind)) { h.refill[kind] = 0; continue; } if ((h.refill[kind] += secs / REFILL.secs) >= 1) { h.refill[kind] = 0; h[held(kind)]++; emit(g, { k: 'flaskgain', kind }); } } }
+function refill(g, secs) { if (g.puzzle) return; const h = g.hero; for (const kind of ['life', 'spirit']) { if (h[held(kind)] >= places(g, kind)) { h.refill[kind] = 0; continue; } if ((h.refill[kind] += secs / REFILL.secs) >= 1) { h.refill[kind] = 0; h[held(kind)]++; emit(g, { k: 'flaskgain', kind }); } } }
 function drink(g, kind) { const h = g.hero; if (Pact.bound(g, 'dry') || h[held(kind)] <= 0 || (kind === 'spirit' ? h.flow > 0 : h.heal > 0)) return false; h[held(kind)]--; g.run.log.flasks++; count(g, 'used', kind, 1); if (kind === 'spirit') h.flow = 1.5 * TPS; else { h.heal = 1.5 * TPS; cure(h, 'blight'); } spur(g, 'flask'); emit(g, { k: 'flask', kind }); return true; }
 // Repairs as much as the purse allows.
 export function repair(g) { const h = g.hero, p = repairPrice(g), part = p > 0 ? Math.min(1, g.gold / p) : 1; /* bare hands cost nothing */ if (!part) return; pay(g, Math.min(g.gold, p)); h.wear = part === 1 ? 0 : h.wear * (1 - part); g.d = null; }
@@ -593,7 +597,7 @@ export function gamble(g, kind) {
 }
 export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && it.rar < g.sellBelow && !queued(g, it.id)) sellFor(g, it, 'town'); }
 function wear(g, n) { const h = g.hero, was = h.wear; h.wear = Math.min(100, h.wear + n); if (was <= TOWN.tired && h.wear > TOWN.tired) { g.d = null; emit(g, { k: 'worn' }); } }
-function openPortal(g) { const h = g.hero; if (h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
+function openPortal(g) { const h = g.hero; if (g.puzzle || h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
 function leaveForTown(g) {
   const h = g.hero, run = g.run; g.spree = false; h.act = null; run.shots = []; run.marks = []; run.fields = []; enterTown(g);
   // Whoever was chasing goes home, and a boss recovers, so a portal is never a way to win a fight.
@@ -651,7 +655,7 @@ export function setPeril(g, n) { if (g.guest || n > perilOpen(g)) return false; 
 // What the player asks for. `go` is a spot to walk to and `target` an enemy to attack. `cast` uses a skill once ('basic' is the plain attack),
 // `hold` keeps using one while a button is down. `aim` is where the pointer is, and `still` (Shift) keeps the hero in place.
 const freshInput = () => ({ vx: 0, vy: 0, go: null, target: 0, cast: null, aim: null, hold: null, still: false, drink: null, dodge: false, portal: false, aid: false });
-export function setManual(g, on) { g.manual = on; g.input = freshInput(); }
+export function setManual(g, on) { g.manual = on && !g.puzzle; g.input = freshInput(); }
 
 // ---------- the mercenary ----------
 export const revivePrice = g => HIRE.revive(g.hero.lvl), changePrice = g => HIRE.change(g.hero.lvl);
@@ -781,6 +785,7 @@ function beside(run, r, o, stood) {
   return best;
 }
 function startRun(g) {
+  if (g.puzzle) { Puzzle.buildRun(g, freshRun, spawn, arrive); emit(g, { k: 'zone' }); return; }
   changeGear(g); // each zone starts from town
   const rift = Rift.riftPlan(g); if (rift) g.zone = rift.zone; const z = rift ? { ...ZONES[g.zone], mons: rift.mons, packs: rift.packs } : ZONES[g.zone], lvl = rift ? rift.lvl : zoneLevel(g.zone, g.peril), r = g.rng.map, seed = int(r, 1, 1e9); // the seed is kept, so a map can be built again
   let grid = new Uint8Array(N), rooms = [], made = null; // 0 solid, 1 floor
@@ -2073,10 +2078,11 @@ const PERKS = ['teach', 'guard', 'edge', 'tells'];
 const taughtRules = lessons({ knows, ready, reach, begin, near, dist, sees, flies, immune, skillDamage, duration, cooldown, stats });
 export const learnedRules = taughtRules.list, setLearned = taughtRules.set;
 function study(g, kind, n) {
+  if (g.puzzle) return;
   const at = loreSteps(kind), name = MONSTERS[kind].name, got = grow(g, g.know, kind, n, at), facts = got.filter(f => !PERKS.includes(f)); if (facts.length) emit(g, { k: 'lore', kind, name, facts });
   for (const step of got) if (PERKS.includes(step)) emit(g, { k: 'mastery', kind, name, step, level: Object.keys(at).indexOf(step) + 1, text: LEVELS[step][1] });
 }
-function studyMod(g, id, n) { for (const step of grow(g, g.traits, id, n, TRAITS.steps)) emit(g, { k: 'mastery', mod: id, name: MODS[id].name, step, level: Object.keys(TRAITS.steps).indexOf(step) + 1, text: LEVELS[step][1] }); }
+function studyMod(g, id, n) { if (g.puzzle) return; for (const step of grow(g, g.traits, id, n, TRAITS.steps)) emit(g, { k: 'mastery', mod: id, name: MODS[id].name, step, level: Object.keys(TRAITS.steps).indexOf(step) + 1, text: LEVELS[step][1] }); }
 // Where somebody stands on the way to full mastery. `from` and `to` are the points where the present level starts and ends.
 function track(points, at) { const need = Object.values(at), level = need.filter(n => points >= n).length; return { points, level, most: need.length, from: need[level - 1] || 0, to: need[level] ?? null, done: level === need.length, steps: Object.entries(at).map(([id, n]) => ({ at: n, id, name: LEVELS[id][0], text: LEVELS[id][1], has: points >= n })) }; }
 // Every attack a rule can wait for. Those of a kind that isn't mastered yet are locked, and a rule about one never acts.
@@ -2120,7 +2126,7 @@ function die(g, m) {
   if (m.named) { (g.met[m.named] ||= [0, 0])[1]++; shard(g, m, DROPS.shard.leader, 1); }
   if (t.bursts && !m.aura && !g.guest) mark(g, m, { x: m.x, y: m.y, r: t.bursts, wait: 16, dmg: power1(g, m) * 1.3, el: 'fire', name: 'Emberling burst', tell: 'ember-burst' });
   if (m.power === 'split' && !g.guest) for (let i = 0; i < 6; i++) { const o = spawn(g, 'gnaw', m.x + Math.cos(i) * .9, m.y + Math.sin(i) * .9, m.lvl - 2, 61); o.wake = true; run.left++; }
-  h.sp = Math.min(s.maxSp, h.sp + s.spkill);
+  h.sp = Math.min(s.maxSp, h.sp + s.spkill); if (g.puzzle) { emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id }); return; } // no loot and no experience in a puzzle
   if (rnd(r) < DROPS.flask) { run.items.push({ x: m.x, y: m.y, flask: 1, t: 0 }); emit(g, { k: 'flaskdrop' }); }
   emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id });
   gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100) * Pact.plenty(g, 'xp'))));
@@ -2168,7 +2174,7 @@ const R = ranged({ snare: (g, v) => TURNS ? W.snare(g, v) : v, rnd, dist, near, 
 const W = turns({ rnd, dist, near, stats, strike, zap, solid, sees, clear, emit, face, spotFor, move, skillLevel, values: valuesOf, lasts, immune, reach });
 // ---------- one step ----------
 export function step(g) {
-  if (g.hard?.over) return;
+  if (g.hard?.over || Puzzle.still(g)) return;
   g.tick++; for (const p of g.mates || []) p.tick = g.tick;
   if (!g.run) { if (g.guest) return; g.alone = !!g.mates && noRoom(0, g.mates.length + 1); startRun(g); for (const p of g.mates || []) lend(g, p); }
   if (g.auto && g.tick % 20 === 0) autoPoints(g);
@@ -2178,7 +2184,7 @@ export function step(g) {
   if (!g.guest && (here || g.mates?.some(present))) world(g);
   if (here && g.nemesis?.now) Nemesis.stalk(g);
   if (here) aftermath(g, run);
-  spans(g);
+  spans(g); if (g.puzzle) { Puzzle.judge(g); return; }
   // With others along, a cleared zone stays open for a few seconds to pick things up. Then everybody moves on, also from town.
   if (g.mates && g.run === run && run.left <= 0) { if (run.done < (COOP.wait - 1) * TPS || (run.held = (run.held || 0) + 1) > COOP.loot * TPS || !(collecting(g) || g.with?.some(w => w.hero?.loot))) run.done++; if ((run.going = Math.max(0, Math.ceil(COOP.wait - run.done / TPS))) <= 0) { tell(g, { k: 'finish' }); g.town = null; finish(g); } }
 }
@@ -2463,3 +2469,4 @@ export function buyTrial(g, id) {
   const it = trialGoods(g).find(x => x.id === id), p = it && askingPrice(it); if (!it || !g.town || g.gold < p || g.bag.length >= bagSize(g)) return false;
   pay(g, p); g.bag.push({ ...structuredClone(it), id: g.nextId++ }); return true;
 }
+Puzzle.plug({ learnedRules, setLearned, newGame, makeItem, attach, startRun, stats, emit, step });
