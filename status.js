@@ -31,12 +31,12 @@ export const sourceOf = e => !e.from ? '' : e.from.item ? `From ${e.from.item}` 
 export const resting = e => !(e.left > 0) && e.left !== null && e.cool > 0;
 const gone = e => resting(e) ? Math.min(1, e.cool / (e.coolOf || e.cool)) : e.left === null ? 0 : 1 - Math.min(1, e.left / (e.of || e.left)); // the covered part
 const order = l => [...l.filter(e => e.good && !resting(e)), ...l.filter(e => !e.good && !resting(e)), ...l.filter(resting)];
-export const clockOf = (e, icon) => { const [k, col] = lookOf(e), t = resting(e) ? e.cool : e.left; return `<span class="fx ${e.good ? 'good' : 'bad'} ${resting(e) ? 'rest' : ''}" data-id="${e.id}" style="--c:${col};--p:${gone(e).toFixed(3)}"><i>${icon(k)}</i>${e.n > 1 ? `<sup>${e.n}</sup>` : ''}<b>${t === null ? '' : t < 10 ? Math.ceil(t) : Math.round(t)}</b></span>`; };
+export const clockOf = (e, icon) => { const [k, col] = lookOf(e), t = resting(e) ? e.cool : e.left; return `<span class="fx ${e.good ? 'good' : 'bad'} ${resting(e) ? 'rest' : ''}" data-id="${e.id}" style="--c:${col};--gone:${gone(e).toFixed(3)}"><i>${icon(k)}</i>${e.n > 1 ? `<sup>${e.n}</sup>` : ''}<b>${t === null ? '' : t < 10 ? Math.ceil(t) : Math.round(t)}</b></span>`; };
 // Draws the row into `el`. Icons that stay are only turned further, so that the hand moves smoothly.
 export function row(el, g, list, icon, most = 8) {
   const l = order(list), show = l.slice(0, l.length > most ? most - 1 : most), sign = show.map(e => e.id + e.n + e.good + resting(e)).join() + l.length;
   if (el.sign !== sign) { el.sign = sign; el.innerHTML = show.map(e => clockOf(e, icon)).join('') + (l.length > show.length ? `<span class="fx more">+${l.length - show.length}</span>` : ''); show.forEach((e, i) => { const t = textOf(g, e); el.children[i].title = [t.name, resting(e) ? 'recharging' : '', t.text, sourceOf(e)].filter(Boolean).join('. '); }); }
-  else show.forEach((e, i) => { const n = el.children[i], t = resting(e) ? e.cool : e.left, s = t === null ? '' : String(t < 10 ? Math.ceil(t) : Math.round(t)), was = n.style.getPropertyValue('--p'), p = gone(e).toFixed(3); n.classList.toggle('jump', Math.abs(p - was) > .3); n.style.setProperty('--p', p); if (n.lastChild.textContent !== s) n.lastChild.textContent = s; });
+  else show.forEach((e, i) => { const n = el.children[i], t = resting(e) ? e.cool : e.left, s = t === null ? '' : String(t < 10 ? Math.ceil(t) : Math.round(t)), was = n.style.getPropertyValue('--gone'), p = gone(e).toFixed(3); n.classList.toggle('jump', Math.abs(p - was) > .3); n.style.setProperty('--gone', p); if (n.lastChild.textContent !== s) n.lastChild.textContent = s; });
   el.setAttribute('aria-label', l.length ? `Effects: ${l.map(e => textOf(g, e).name).join(', ')}` : '');
 }
 // ---------- over the figures in the fight ----------

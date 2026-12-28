@@ -1,13 +1,13 @@
 // Joins the numbers and the names into the tables that the rest of the game reads.
 import * as N from './numbers.js';
 import * as T from './names.js';
-export { AUTOGAMBLE, BUYER, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, STAFF, CRIPPLE, STRONG, SOCKETS, PULSE, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
+export { AVOID, AUTOGAMBLE, BUYER, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, STAFF, CRIPPLE, STRONG, SOCKETS, PULSE, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
 export { HIRED_FX, GIVES, STAVES as STAFF_NAMES, STATES as STATE_TEXT, STATUS, HABITS, ROLLS, DODGES, TITLE, TOWNSFOLK, PLACES, ELEMENTS, ATTRS, TREES, CONDITIONS, TARGETS, ACTIONS, SLOTS, MERCS as MERC_TEXT, LIGHTS as LIGHT_TEXT, SHRINES as SHRINE_TEXT, POWERS, RARE_A, RARE_B, RARITY, AURAS, STATS, HEROES as HERO_TEXT, WEAPONS as WEAPON_TEXT } from './names.js';
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v, k)]));
 export const SKILLS = map(N.SKILLS, (s, k) => ({ ...s, req: s.at[0], needs: s.needs || [], syn: s.syn || [], name: T.SKILLS[k][0], text: l => T.SKILLS[k][1](s.v(l)), say: T.SKILLS[k][1] }));
 export const MODS = { ...N.MODS }, MOD_IDS = Object.keys(T.MODS); for (const k of MOD_IDS) MODS[k] = { ...N.MODS[k], name: T.MODS[k][0], text: T.MODS[k][1] };
 // The perk texts take their numbers from the settings.
-export const LEVELS = { ...T.LEVELS, guard: [T.LEVELS.guard[0], T.LEVELS.guard[1].replace('10%', `${N.LORE.guard}%`)], edge: [T.LEVELS.edge[0], T.LEVELS.edge[1].replace('15%', `${N.LORE.edge}%`)], ease: [T.LEVELS.ease[0], T.LEVELS.ease[1].replace('20%', `${N.TRAITS.ease}%`)] };
+export const LEVELS = { ...T.LEVELS, guard: [T.LEVELS.guard[0], T.LEVELS.guard[1].replace('10%', `${N.LORE.guard}%`)], edge: [T.LEVELS.edge[0], T.LEVELS.edge[1].replace('25%', `${N.LORE.edge}%`)], ease: [T.LEVELS.ease[0], T.LEVELS.ease[1].replace('20%', `${N.TRAITS.ease}%`)] };
 // The special effects by id: `item` is the name of what brings it, say(v) the text with a number or a range in it.
 export const EFFECTS = map(N.EFFECTS, (e, id) => { const [name, text] = T.EFFECTS[id]; return { ...e, id, name, item: T.UNIQUES[e.from]?.[0] || T.WORDS[e.from], say: v => text(v, e) + (e.cool ? T.COOLDOWN(e.cool) : '') + '.' }; });
 export const TELLS = map(N.TELLS, (t, k) => ({ ...t, text: T.TELLS[k] }));

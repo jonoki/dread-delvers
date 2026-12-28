@@ -1,6 +1,6 @@
 // Trading and sharing between players in a room. No screen code and no network code.
 import * as S from './sim.js';
-import { STAVES, staffEl, staffRange, baseName, openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, OPTIMIZE_NAMES, COOP } from './content.js';
+import { STAVES, staffEl, staffRange, baseName, openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, STASH, OPTIMIZE_NAMES, COOP } from './content.js';
 import { OPTIMIZE } from './numbers.js';
 import { checkSockets } from './sockets.js';
 import { checkFx } from './effects.js';
@@ -110,16 +110,32 @@ export function trader(g, { post, save = () => {}, changed = () => {}, host = ()
     post(0, { k: 'held', id: t.id, with: t.who, key: [t.rev, t.theirRev] });
   }
   const both = () => { if (t && t.ok && t.theirOk && !t.held) hold(); };
+  const KEY = [1, 1], marks = () => new Set([...owned(g), ...Object.values(g.mercs || {}).flatMap(m => Object.values(m.gear || {})), ...Object.values(g.held || {}).flatMap(h => [...h.items, ...h.get.items])].map(x => x?.mark).filter(Boolean));
+  // A gift that did not arrive goes back to where it was taken from.
+  const putBack = (h, it) => { const tab = h.gift && g.stash[h.tab]; (tab && (tab.uniq || tab.items.length < STASH.size) ? tab.items : g.bag).push(it); };
+  // A gift from a teammate is only taken with a free place in the bag. Otherwise the giver has it back at once.
+  function receive(from, name, o) {
+    const id = String(o.id); if (!/^[\w-]{8,40}$/.test(id) || own(g.held || {}, id)) return; const it = sound(o.item), coming = Object.values(g.held || {}).reduce((n, h) => n + h.get.items.length, 0);
+    const why = !it || it.hid ? 'bad' : marks().has(it.mark) ? 'copy' : g.bag.length + coming >= S.bagSize(g) ? 'full' : ''; if (why) { post(from, { k: 'giftno', id, why }); return post(0, { k: 'drop', id }); }
+    (g.held ||= {})[id] = { host: host(), name, items: [], gold: 0, get: { items: [it], gold: 0 }, gift: 1 }; save(); post(0, { k: 'held', id, with: from, key: KEY });
+  }
   return {
     get now() { return t && { who: t.who, name: t.name, items: mine(), gold: t.gold, theirs: t.theirs, ok: t.ok, theirOk: t.theirOk, held: !!t.held, asked: t.asked }; },
     open(who, name) { if (t) return false; t = { who, name, id: crypto.randomUUID(), items: [], gold: 0, theirs: { items: [], gold: 0 }, rev: 0, theirRev: 0 }; say('open'); changed(); return true; },
     // Puts up what this player gives. Any change clears both yeses.
     offer(ids, gold = t?.gold || 0) { if (!t || t.held) return false; const list = [...new Set(ids)].map(id => g.bag.find(x => x.id === id)).filter(free).slice(0, COOP.offer); t.items = list.map(x => x.id); S.offered.set(g, t.items); t.gold = Math.max(0, Math.min(Math.floor(gold) || 0, g.gold)); t.rev++; t.ok = t.theirOk = false; say('offer', { rev: t.rev, items: flat(list), gold: t.gold }); changed(); return true; },
     agree() { if (!t || t.ok) return false; if (g.bag.length - t.items.length + t.theirs.items.length > Math.max(S.bagSize(g), g.bag.length)) return 'full'; t.ok = true; say('agree', { rev: t.rev, saw: t.theirRev }); changed(); both(); return true; },
+    // Gives one item from the bag or the stash away, without a trade.
+    give(who, name, it) {
+      if (!it || it.hid || S.queued(g, it.id) || t?.items.includes(it.id)) return false; const tab = g.stash.findIndex(s => s.items.includes(it)), list = tab < 0 ? g.bag : g.stash[tab].items, i = list.indexOf(it); if (i < 0) return false;
+      const id = crypto.randomUUID(), item = wrap(g, it); list.splice(i, 1); (g.held ||= {})[id] = { host: host(), name, to: who, items: [it], gold: 0, get: { items: [], gold: 0 }, gift: 1, tab }; save();
+      post(0, { k: 'held', id, with: who, key: KEY }); post(who, { k: 'gift', id, item }); return true;
+    },
     close() { if (!t) return; if (t.held) { post(0, { k: 'drop', id: t.id }); return; } say('close', { why: 'left' }); over(); },
     // The other player left. Goods already set aside wait for the host's answer.
     gone(who) { if (t?.who === who && !t.held) over('left'); },
     hear(from, name, o) {
+      if (o.k === 'gift') return receive(from, name, o); if (o.k === 'giftno') { const h = g.held && own(g.held, o.id) && g.held[o.id]; if (h?.gift && h.to === from) h.why = o.why; return; }
       if (o.k === 'open') { if (t) { if (t.who === from && t.id > o.id) return; if (t.who !== from || t.held || t.items.length || t.rev) return post(from, { k: 'close', id: o.id, why: 'busy' }); } t = { who: from, name, id: String(o.id), items: [], gold: 0, theirs: { items: [], gold: 0 }, rev: 0, theirRev: 0, asked: true }; return changed('asked'); }
       if (!t || t.who !== from || t.id !== o.id) return;
       if (o.k === 'close') { if (!t.held) over(o.why === 'busy' ? 'busy' : o.why === 'changed' ? 'changed' : 'left'); else post(0, { k: 'drop', id: t.id }); return; }
@@ -134,7 +150,8 @@ export function trader(g, { post, save = () => {}, changed = () => {}, host = ()
     // The host's word on a trade: done or off.
     settle(id, done) {
       const h = g.held && own(g.held, id) && g.held[id]; if (h) { const got = new Set(owned(g).map(x => x.mark)); delete g.held[id];
-        if (done) { for (const it of h.get.items) if (!got.has(it.mark)) g.bag.push({ ...it, id: g.nextId++, from: h.name }); g.gold += h.get.gold; } else { g.bag.push(...h.items); g.gold += h.gold; } save(); }
+        if (done) { for (const it of h.get.items) if (!got.has(it.mark)) g.bag.push({ ...it, id: g.nextId++, from: h.name }); g.gold += h.get.gold; } else { for (const it of h.items) putBack(h, it); g.gold += h.gold; } save(); }
+      if (h?.gift) { const [got] = h.get.items; return changed(done ? 'done' : 'off', { name: h.name, got: !!got, why: h.why || '', it: got ? g.bag.find(x => x.mark === got.mark) : h.items[0] }); }
       if (t?.id === id) over(done ? 'done' : 'off'); else if (h) changed(done ? 'done' : 'off');
     },
     pending: at => Object.entries(g.held || {}).filter(([, h]) => h.host === at).map(([id]) => id),
@@ -163,6 +180,8 @@ export function judge(g, { tell, save = () => {} }) {
   return {
     held(from, o) { const id = String(o.id); if (own(deals, id)) return tell(from, { k: 'settle', id, done: !!deals[id] }); const p = open.get(id); if (!p) return void open.set(id, { from, with: o.with, key: o.key }); if (p.from === from) return; end(id, p.with === from && o.with === p.from && p.key?.[0] === o.key?.[1] && p.key?.[1] === o.key?.[0], [p.from, from]); },
     drop(from, o) { const id = String(o.id); if (own(deals, id)) return tell(from, { k: 'settle', id, done: !!deals[id] }); const p = open.get(id); end(id, false, p ? [...new Set([p.from, p.with, from])] : [from]); },
+    // The room closes: whatever is still open is called off, and both sides hear it.
+    shut() { for (const [id, p] of [...open]) end(id, false, [p.from, p.with]); },
     left(who) { for (const [id, p] of [...open]) if (p.from === who || p.with === who) end(id, false, [p.from, p.with].filter(w => w !== who)); },
     answer(who, ids) { for (const id of ids) if (typeof id === 'string') { if (!own(deals, id)) end(id, false, [who]); else tell(who, { k: 'settle', id, done: !!deals[id] }); } },
   };

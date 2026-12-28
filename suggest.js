@@ -12,6 +12,7 @@ const WHEN = {
   flee: [is('life', '<', 30), is('flasks', '<', 1), is('crowd', '>=', 6, { r: 4 }), is('mlife', '<', 25)],
   back: [is('crowd', '>=', 2, { r: 2 }), is('far', '<', 3), is('life', '<', 50), { c: 'style', el: 'melee' }],
   roll: [{ c: 'tell' }, { c: 'cornered' }, is('life', '<', 40), is('crowd', '>=', 4, { r: 2 })],
+  avoid: [{ c: 'always' }, is('life', '<', 90), is('life', '<', 50), { c: 'tough' }, is('flasks', '<', 1)],
   gather: [is('crowd', '<', 4, { r: 4 }), is('life', '>', 80), is('flasks', '>=', 1)],
   chase: [is('alone', '<=', 1), { c: 'style', el: 'ranged' }, { c: 'doing', el: 'flee' }, is('hurt', '<', 30)],
   aid: [is('mlife', '<', 40), is('flasks', '>=', 2)],
@@ -27,12 +28,12 @@ const WITH = {
   crowd: [is('life', '<', 50), is('spirit', '>', 40)], style: [is('far', '>', 5), is('alone', '<=', 1)], tough: [is('life', '>', 50), { c: 'fresh' }], wear: [is('alone', '<', 1)], bag: [is('alone', '<', 1)], kind: [is('far', '<', 4), is('life', '<', 50)],
 };
 // Actions that answer a condition. The names of WHEN stand for every skill of that purpose the hero knows.
-const DO = { life: ['flee', 'roll', 'town', 'escape', 'back'], flasks: ['town', 'flee'], vials: ['town'], dry: ['town', 'flee'], mdown: ['town'], mlife: ['aid', 'flee'], wear: ['town'], bag: ['town'], tell: ['roll', 'back', 'escape'], cornered: ['roll', 'escape', 'area'], pinned: ['area', 'strike'], crowd: ['area', 'back', 'boon'], few: ['area', 'gather'], group: ['area'], alone: ['strike', 'chase'], far: ['chase', 'strike', 'back'], style: ['chase', 'strike'], doing: ['chase', 'strike'], hurt: ['strike', 'chase'], quick: ['strike'], tough: ['boon', 'strike', 'roll'], modded: ['boon', 'strike', 'back'], fresh: ['boon'], sick: ['boon', 'flee'], chest: ['visit'], shrine: ['visit'], kind: ['strike', 'area', 'back'], weakto: ['strike', 'area'], immune: ['strike', 'area'], resist: ['strike', 'area'] };
+const DO = { always: ['avoid'], life: ['flee', 'avoid', 'roll', 'town', 'escape', 'back'], flasks: ['town', 'flee', 'avoid'], vials: ['town'], dry: ['town', 'flee'], mdown: ['town'], mlife: ['aid', 'flee'], wear: ['town'], bag: ['town'], tell: ['roll', 'avoid', 'back', 'escape'], cornered: ['roll', 'escape', 'area'], pinned: ['area', 'strike'], crowd: ['area', 'back', 'boon'], few: ['area', 'gather'], group: ['area'], alone: ['strike', 'chase'], far: ['chase', 'strike', 'back'], style: ['chase', 'strike'], doing: ['chase', 'strike'], hurt: ['strike', 'chase'], quick: ['strike'], tough: ['boon', 'strike', 'roll', 'avoid'], modded: ['boon', 'strike', 'back'], fresh: ['boon'], sick: ['boon', 'flee'], chest: ['visit'], shrine: ['visit'], kind: ['strike', 'area', 'back'], weakto: ['strike', 'area'], immune: ['strike', 'area'], resist: ['strike', 'area'] };
 // Whom to aim at.
 const AIM = { area: ['packed', 'near'], strike: ['near', 'soon'], chase: ['shooter', 'soon'], roll: ['near'] }, AIMWITH = { style: ['shooter'], hurt: ['weak'], quick: ['soon', 'weak'], tough: ['leader', 'minion'], modded: ['leader', 'minion'], group: ['packed'], alone: ['near'] };
 // The other pages: by what their rule does.
 const PAGES = {
-  loot: { '': ['rarity', 'up', 'grade', 'slot'], keep: ['up', 'rarity', 'grade', 'sock'], ask: ['up', 'rarity', 'grade'], sell: ['plain', 'low', 'rarity', 'slot'] },
+  loot: { '': ['rarity', 'up', 'beat', 'grade', 'slot'], keep: ['up', 'beat', 'rarity', 'owned', 'grade', 'sock'], ask: ['up', 'beat', 'rarity', 'owned', 'grade'], always: ['beats', 'beat', 'owned', 'rarity', 'up'], sell: ['plain', 'low', 'rarity', 'slot'] },
   equip: { '': ['dps', 'tough', 'life'], keep: ['dps', 'tough', 'life'], ask: ['dps', 'tough', 'speed'], never: ['life', 'tough', 'res'] },
   sets: { '': ['boss', 'element', 'zone'] },
 };

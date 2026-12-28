@@ -32,7 +32,10 @@ const than = (kind, c, u = '%', plus = '') => `${SIGNS[signOf(kind, c)]} ${plus 
 const change = (what, k, icon) => ({ t: what, icon, n: [-50, 200, 5, 10, '%'], say: c => `change in ${what.toLowerCase()} ${than('equip', c, '%', '+')}`, test: (x, c) => meets(x.change(k, c.el), c) });
 // Who rules each zone, by the zone's place in the list.
 const BOSS = Object.fromEntries(ZONES.map((z, i) => [i, z.boss ? MONSTERS.toll.name : LEADERS.find(l => l.id === z.lead)?.name]).filter(([, n]) => n));
+const twin = it => it.rar === 3 || !!it.word;
 export const WHO = { damage: 'Damage', survive: 'Survival', even: 'Balanced', find: 'Magic find', 'm:damage': 'Mercenary: Damage', 'm:survive': 'Mercenary: Survival', 'm:even': 'Mercenary: Balanced' };
+// What the player owns of the same unique or rune word. The page fills this in: { known, all, less }, less being how many copies are weaker.
+export const COPIES = { of: () => ({ known: false, all: 0, less: 0 }) };
 export const COND = {
   loot: {
     rarity: { t: 'Rarity', icon: 'rarity', pick: { 1: 'Magic', 2: 'Rare', 3: 'Unique' }, say: c => c.el === '3' ? 'is unique' : `is ${RARITY[c.el].toLowerCase()} or better`, test: (x, c) => x.it.rar >= +c.el },
@@ -42,6 +45,9 @@ export const COND = {
     low: { t: 'Roll quality under', icon: 'weak', sign: '<', n: [5, 100, 5, 40, '%'], say: c => `roll quality ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c, '<') },
     trait: { t: 'Has a trait', icon: 'trait', pick: TRAITS, n: [1, 100, 1, 10, ''], say: c => `${TRAITS[c.el].replace(/^% /, '')} ${than('loot', c, TRAITS[c.el][0] === '%' ? '%' : '')}`, test: (x, c) => !x.it.hid && meets(x.it.st[c.el] || 0, c) },
     who: { t: 'Would be worn for', icon: 'body', pick: WHO, say: c => `would be worn for ${c.el?.startsWith('m:') ? `${WHO[c.el].split(': ')[1].toLowerCase()} by a mercenary` : WHO[c.el]?.toLowerCase()}`, test: (x, c) => !!x.helps?.(c.el) },
+    owned: { t: 'Uniques I own', icon: 'stash', pick: { no: 'Not owned', yes: 'Owned' }, say: c => c.el === 'yes' ? 'is a unique I own already' : 'is a unique I don\'t own yet', test: (x, c) => { if (!twin(x.it)) return false; const o = COPIES.of(x.it); return c.el === 'yes' ? o.all > 0 : o.known && !o.all; } },
+    beat: { t: 'Better than all I own', icon: 'grade', say: () => 'is a unique better than all I own', test: x => { if (!twin(x.it)) return false; const o = COPIES.of(x.it); return o.less === o.all; } },
+    beats: { t: 'Better than some I own', icon: 'grade', n: [1, 99, 1, 1, ''], say: c => `is a unique better than ${than('loot', c, '')} I own`, test: (x, c) => twin(x.it) && meets(COPIES.of(x.it).less, c) },
     up: { t: 'Better than worn', icon: 'level', say: () => 'is better than what I wear', test: x => x.better() },
     ...(S.staffEl ? { staff: { t: 'Staff for a damage type', icon: 'staff', pick: { fire: 'Fire', cold: 'Cold', storm: 'Storm', blight: 'Blight' }, say: c => `is a staff with built-in ${c.el} damage`, test: (x, c) => S.staffEl(x.it) === c.el } } : {}),
     ...(S.STONES ? { sock: { t: 'Socketed item', icon: 'trait', say: () => 'is a socketed item', test: x => x.it.rar === 0 && x.it.holes > 0 }, holes: { t: 'Number of sockets', icon: 'trait', n: [1, 6, 1, 2, ''], say: c => `sockets ${than('loot', c, '')}`, test: (x, c) => meets(x.it.holes || 0, c) } } : {}),
@@ -61,7 +67,7 @@ export const COND = {
     choose: { t: 'Only when I choose', icon: 'hand', say: () => 'only when I choose it', test: () => false },
   },
 };
-export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'sock', 'slot', 'staff', 'grade', 'low', 'trait', 'holes', 'who', 'up'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'element', 'peril'], 'No condition': ['choose'] } };
+export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'sock', 'slot', 'staff', 'grade', 'low', 'trait', 'holes', 'who', 'up'], 'Uniques and rune words': ['owned', 'beat', 'beats'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'element', 'peril'], 'No condition': ['choose'] } };
 export const DEED = { loot: { keep: 'Keep while useful', ask: 'Keep while useful and tell me', always: 'Always keep the best', sell: 'Sell it' }, equip: { keep: 'Wear it', ask: 'Ask me first', never: 'Leave it' } };
 // "And" ties conditions together first, "or" separates the groups, as in the hero's own rules.
 export function each(kind, r, x) { return [r, ...(r.more || [])].map(c => (!!COND[kind][c.c] && !!COND[kind][c.c].test(x, c) !== !!c.not)); }

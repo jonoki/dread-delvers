@@ -54,6 +54,7 @@ export function connect(u, tell) {
     if (what === 'left') tell.gone({ name: why });
     if (what === 'chat') { look(); const l = why.filter(m => m.pid !== u.g.pid && m.n > (R ? readTo(u.g, R.hostId) : 0)); if (l.length) tell.heard?.(l); return; }
     if (what === 'asked') { look(); return tell.asked?.(why.who, why.it.id); } if (what === 'refused') { look(); return tell.refused?.(why.who, -number(why.mark)); }
+    if (what === 'gift') { look(); return tell.gift?.(why); }
     if (what === 'finds' && why === 'bought') tell.say('Bought. It is in your bag'); if (what === 'finds' && why === 'gone') tell.say('Somebody was faster. You have your gold back'); if (what === 'finds' && why === 'sold') tell.say('A teammate bought something you left behind');
     if (what === 'trade' && why === 'done') { const t = room.trade; room.trade = null; tell.traded([t?.theirs.map(i => i.name).join(', '), t?.theirGold ? `${t.theirGold} gold` : ''].filter(Boolean).join(' and ')); } else if (what === 'trade' && TRADE[why]) { room.trade = null; tell.over(TRADE[why]); }
     if (what === 'lost') return end(why === 'closed' ? 'The host closed the room. Your hero is back in its own game.' : 'The connection to the host was lost. Your hero is back in its own game.');
@@ -86,6 +87,8 @@ export function connect(u, tell) {
     ping(who, id) { const it = room?.people.find(p => p.who === who)?.bag?.find(i => i.id === id), ok = !!it && !!R?.asks.ask(who, it); if (ok) look(); return ok; },
     unask(who, id) { R?.asks.dismiss(who, u.g.bag.find(i => i.id === id)); if (room) look(); },
     say: wish, back(v) { u.g.homeward = v; }, route(l) { if (room && room.host !== 'me') u.g.hint = [...l]; },
+    // Gives an item from the bag or the stash to a teammate. tell.gift says what became of it.
+    give(who, it) { const ok = !!R?.give(who, it); if (ok) look(); return ok; },
     trade(who) { if (R && R.trade.open(who)) { trading(); drawn(); } },
     offer(items) { R?.trade.offer(items.map(i => i.id), room.trade?.gold || 0); look(); }, gold(n) { if (R && room.trade && n !== room.trade.gold) { R.trade.offer(room.trade.mine.map(i => i.id), n); look(); } },
     agree(yes) { if (!R || !room.trade) return; if (yes) R.trade.agree(); else R.trade.offer(room.trade.mine.map(i => i.id), room.trade.gold); look(); }, cancel() { R?.trade.close(); if (room) look(); },

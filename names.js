@@ -64,7 +64,7 @@ export const STATES = {
   bleed: ['Bleeding', 'Loses life twice a second. Every new wound adds to it.'],
 };
 export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first', soon: 'dies soonest', late: 'takes longest to kill' };
-export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge' };
+export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge', avoid: 'Avoid hazards and area attacks' };
 // How each class dodges.
 export const DODGES = { roll: ['Roll', 'Rolls out of the way.'], blink: ['Gust Step', 'Vanishes into the wind and lands a little farther away. It takes slightly longer to come back.'] };
 // Where a dodge set by a rule goes, seen from the attack or the target.
@@ -139,7 +139,7 @@ export const MONSTERS = {
 // Levels of mastery over a kind of enemy or a modifier: a name and what it gives.
 export const LEVELS = {
   life: ['Life', 'Shows how much life they have.'], weak: ['Weakness', 'Shows what they are weak and immune to.'], hit: ['Damage', 'Shows how hard one hit is.'], speed: ['Speed', 'Shows how fast they move.'], skills: ['Attacks', 'Shows how they fight.'],
-  guard: ['Hardened', 'They deal 10% less damage to you.'], edge: ['Slayer', 'You deal 15% more damage to them.'], tells: ['Mastery', 'Their own attacks can set off your rules, such as a dodge.'],
+  guard: ['Hardened', 'They deal 10% less damage to you.'], edge: ['Slayer', 'Every hit deals 25% of its damage again, as the type they are weak to. This gets past immunities.'], teach: ['Learned rule', 'Teaches your hero a rule for fighting them. It takes no rule slot.'], tells: ['Mastery', 'Their own attacks can set off your rules, such as a dodge.'],
   what: ['Nature', 'Shows what the modifier does.'], much: ['Strength', 'Shows how strong it is.'], rule: ['Marked', 'Rules can look for enemies that have it.'], ease: ['Shrugged off', 'Its effects are 20% weaker.'],
 };
 // The attacks a rule can name: "The enemy is about to ...".
@@ -151,7 +151,7 @@ export const TELLS = {
 // What each kind can do, shown once enough of them have fallen.
 export const HABITS = {
   husk: ['Walks up and claws', 'Winds up a heavy smash'], gnaw: ['Runs in and bites', 'Pounces where you stand', 'Comes in large packs'], cinder: ['Throws fire from a distance', 'Calls down fire where you stand', 'Its hits can set you aflame'], thorn: ['Shoots fast arrows from a distance', 'Rains arrows on where you stand'],
-  brute: ['Strikes with its fists', 'Marks the ground, then slams it'], witch: ['Throws hexes from a distance', 'Leaves pools of blight on the ground', 'Its hits can poison you'], wisp: ['Throws sparks from a distance', 'Calls down lightning where you stand', 'Blades and arrows barely touch it'],
+  brute: ['Strikes with its fists', 'Marks the ground, then slams it'], witch: ['Throws hexes from a distance', 'Leaves pools of blight on the ground', 'Its hits can poison you'], wisp: ['Throws sparks from a distance', 'Calls down lightning where you stand', 'Blades and arrows do half damage to it'],
   drowned: ['Walks up and claws', 'Winds up a heavy blow', 'Its hits chill you'], ember: ['Runs in and bites', 'Pounces where you stand', 'Bursts into flames when it dies'], toll: ['Marks the ground, then slams it', 'Charges across the room', 'Sends out ringing waves', 'Calls down bells'],
 };
 export const LEADERS = {

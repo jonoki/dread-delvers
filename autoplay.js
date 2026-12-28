@@ -5,8 +5,8 @@ import { TPS, SKILLS, LAST } from './content.js';
 export const BUILDS = {
   blow: { sk: ['heavy', 'craft', 'roar', 'brand', 'lunge', 'heavy', 'heavy', 'craft', 'heavy'], at: ['might', 'might', 'vigour', 'vigour', 'agility'] },
   arc: { sk: ['arc', 'craft', 'roar', 'brand', 'arc', 'heavy', 'arc', 'stomp', 'arc'], at: ['might', 'might', 'vigour', 'vigour', 'agility'] },
-  shout: { sk: ['arc', 'roar', 'stomp', 'dread', 'roar', 'stomp', 'hide', 'stomp'], at: ['might', 'vigour', 'vigour', 'focus', 'agility'] },
-  spin: { sk: ['arc', 'arc', 'craft', 'roar', 'brand', 'spin', 'spin', 'wind', 'spin'], at: ['might', 'vigour', 'vigour', 'focus', 'agility'] },
+  shout: { sk: ['arc', 'roar', 'brand', 'stomp', 'dread', 'roar', 'stomp', 'hide', 'stomp'], at: ['might', 'vigour', 'vigour', 'focus', 'agility'] },
+  spin: { sk: ['arc', 'arc', 'craft', 'roar', 'brand', 'wound', 'spin', 'spin', 'wind', 'spin'], at: ['might', 'vigour', 'vigour', 'focus', 'agility'] },
   storm: { cls: 'gale', sk: ['needle', 'needle', 'seeds', 'surge', 'needle', 'tail', 'drench', 'coat', 'needle', 'hail', 'surge', 'front', 'front', 'front', 'surge', 'front', 'front', 'drench'], at: ['focus', 'focus', 'vigour'] },
   sparks: { cls: 'gale', sk: ['seeds', 'needle', 'live', 'seeds', 'tail', 'burst', 'seeds', 'coat', 'burst', 'charge', 'seeds', 'bolt', 'bolt', 'bolt', 'burst', 'bolt'], at: ['focus', 'focus', 'vigour'] },
   embers: { cls: 'gale', sk: ['tail', 'devil', 'devil', 'step', 'devil', 'illwind', 'devil', 'coat', 'devil', 'illwind', 'devil', 'clear', 'devil', 'illwind', 'devil'], at: ['focus', 'focus', 'vigour'] },

@@ -35,7 +35,7 @@ export function pretend(u, tell) {
   const count = () => { room.next = { at: Date.now() + 6000, zone: u.g.zone }; // the rules have already picked the next zone
     u.hold(true); tell.changed(); };
   return {
-    preview: true, moments: { town: 'Teammate in town', fell: 'Teammate falls', trade: 'Trade request', lost: 'Lost loot', next: 'Zone cleared', drop: 'Lost connection', ask: 'Teammate asks for an item', chat: 'Teammate writes', away: 'Messages while away', hand: 'Teammate plays by hand', slow: 'Slow connection' }, paces: [1, 2],
+    preview: true, moments: { town: 'Teammate in town', fell: 'Teammate falls', trade: 'Trade request', lost: 'Lost loot', next: 'Zone cleared', drop: 'Lost connection', ask: 'Teammate asks for an item', gift: 'Teammate gives you an item', chat: 'Teammate writes', away: 'Messages while away', hand: 'Teammate plays by hand', slow: 'Slow connection' }, paces: [1, 2],
     pace(n) { Object.assign(room.pace, { want: n, now: room.pace.why ? 1 : n }); tell.changed(); },
     ping(who, id) { const p = room.people.find(x => x.who === who); if (p.asked[id] || Object.values(p.asked).filter(x => x === 'sent').length > 2) return false; p.asked[id] = 'sent'; later(2500, () => { const it = p.bag.find(i => i.id === id); if (it.rar === 3 || room.trade) { p.asked[id] = 'no'; return tell.refused(who, id); } p.bag = p.bag.filter(i => i !== it); p.rev++; this.trade(who); Object.assign(room.trade, { theirs: [it], told: false }); tell.changed(); }); },
     rename() {}, unask(who, id) { room.asks = room.asks.filter(a => a.who !== who || a.id !== id); },
@@ -43,6 +43,7 @@ export function pretend(u, tell) {
     open() { u.practice(() => { open(Array.from({ length: 6 }, () => pick([...LETTERS])).join(''), 'me'); later(900, start); [0, 1, 2].forEach(i => later(1800 + i * 1500, () => join(i))); later(9000, () => drop('me', 2)); later(11000, () => drop(3, 3)); }); },
     join(name, code) { if (code === 'XXXXXX') return tell.left(WHY.none); u.practice(() => { open(code, 2); later(1100, () => { start(); join(0); }); later(2600, () => join(1)); }); },
     leave() { stop(); tell.left(); u.leave(); }, say() { tell.changed(); }, route() { tell.changed(); },
+    give(who, it) { const p = room.people.find(x => x.who === who), l = [u.g.bag, ...u.g.stash.map(t => t.items)].find(l => l.includes(it)); if (!p || !l) return false; l.splice(l.indexOf(it), 1); later(700, () => { p.bag = [...p.bag, { ...it, lock: false }]; p.rev++; tell.gift({ name: p.name, done: true, got: false, it }); }); return true; },
     trade(who) { room.trade = { who, mine: [], gold: 0, theirs: [], theirGold: 0, meYes: false, theyYes: false, state: 'open', changed: 0, told: true, note: '' }; answer(); tell.changed(); },
     offer(l) { const t = room.trade; t.mine = l; t.note = ''; t.fresh = 0; const both = t.meYes || t.theyYes; t.meYes = t.theyYes = false; if (both) t.note = 'You changed the offer, so both need to agree again'; tell.changed(); answer(); },
     gold(n) { const t = room.trade; if (n === t.gold) return; t.gold = n; t.meYes = t.theyYes = false; tell.changed(); answer(); },
@@ -55,6 +56,7 @@ export function pretend(u, tell) {
       if (k === 'town') { p.town = !p.town; p.dead = false; } if (k === 'fell') { p.dead = !p.dead; p.town = false; }
       if (k === 'trade' && !room.trade) { this.trade(p.who); room.trade.told = false; } if (k === 'lost') { drop('me', 1); drop(p.who, 2); } if (k === 'next') count();
       if (k === 'ask') { const p = pick(room.people), it = pick(u.g.bag.filter(i => !i.hid && !i.lock)); if (it) { room.asks.push({ who: p.who, id: it.id }); tell.asked(p.who, it.id); } }
+      if (k === 'gift') { const it = make(2, pick(['helm', 'ring', 'body'])); u.g.bag.push(it); tell.gift({ name: p.name, done: true, got: true, it }); }
       if (k === 'chat') tell.heard([write(pick(room.people), LINES[told++ % LINES.length])]); if (k === 'away') { room.chat = []; const h = 36e5, n = Date.now(); [[0, 9 * h, 0], [1, 8.9 * h, 1], [1, 8.8 * h, 2], [2, 2 * h, 4]].forEach(([p, ago, t]) => write(room.people[p % room.people.length], LINES[t], n - ago)); tell.heard(room.chat); }
       if (k === 'drop') { room.state = 'lost'; room.tries = 1; if (room.trade) room.trade.state = 'lost'; for (const q of room.people) q.gone = true; const ok = () => { room.state = 'open'; if (room.trade) room.trade.state = 'open'; for (const q of room.people) q.gone = false; tell.say('Connected again'); tell.changed(); }; later(2500, () => { room.tries = 2; tell.changed(); }); later(5000, ok); }
       tell.changed();
