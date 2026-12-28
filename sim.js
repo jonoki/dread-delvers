@@ -22,7 +22,7 @@ export { newVillage, villageOn, villageOpen, villageOf, buildings, levelOf, matO
 export { tripsOn, tripPlaces, tripOpen, canRepeat, trips, tripOf, tripHaul, tripAt, sendTrip, setRepeat, recallTrip, landTrips } from './trips.js';
 import * as Rift from './rift.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Nemesis from './nemesis.js'; import { RENOWN, renownStats, climb, atTop } from './renown.js'; import * as Pact from './pact.js'; import * as Odd from './odd.js'; import * as Chart from './charts.js'; export { inChart, openChart, leaveChart } from './charts.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js'; export { nemesisOpen, nemesisOf, nemesisFrom, titleOf, hunter, callOut } from './nemesis.js';
-import * as Family from './family.js'; export { farewell, inherit, fallen as joinFallen, joinFolk, tidyFamily } from './family.js';
+import * as Prog from './progress.js'; import * as Family from './family.js'; export { farewell, inherit, fallen as joinFallen, joinFolk, tidyFamily } from './family.js';
 import * as Puzzle from './puzzles.js'; // fixed fights that only rules decide. A game of its own has g.puzzle, and no other game is touched by it
 // How many rules this hero may have. A puzzle can allow fewer.
 export const rulePlaces = g => g.puzzle?.places || ruleSlots(g.hero.lvl);
@@ -116,7 +116,7 @@ export function classRules(g, hits = []) {
 }
 // Parts that are rebuilt rather than saved.
 export function attach(g) {
-  g.run = null; g.town = null; g.input = freshInput(); g.ev = null; g.d = null; g.stones ||= {}; g.stoneLuck ||= {}; g.stoneMin ||= { gem: 1, rune: 1 }; g.freeHoles ??= 0; g.watch = tidyWatch(g.watch); seeAll(g);
+  g.run = null; g.town = null; g.input = freshInput(); g.ev = null; g.d = null; g.stones ||= {}; g.stoneLuck ||= {}; g.stoneMin ||= { gem: 1, rune: 1 }; g.freeHoles ??= 0; g.watch = tidyWatch(g.watch); seeAll(g); Prog.check(g, true);
   return g;
 }
 export function pack(g) {
@@ -338,7 +338,7 @@ export const valueOf = it => Math.round((PRICES.base + it.il) * PRICES.buy[it.ra
 function improves(g, it) {
   if (it.hid || canWear(g, it) || !suits(g, it)) return false; const gear = planned(g), a = power(g, gear), b = power(g, { ...gear, [bestSlot(g, it)]: it }); return b.dps > a.dps || b.tough > a.tough;
 }
-const found = (g, it) => { const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++; seeItem(g, it); };
+const found = (g, it) => { const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++; seeItem(g, it); Prog.stamp(g, it); };
 // Picks an item up. False when it has to stay where it is.
 // Sells something without being asked, and says so, for the list of sold items.
 function sellFor(g, it, why) { const was = g.gold; sell(g, it.id); if (!g.bag.includes(it)) emit(g, { k: 'sold', it, gold: g.gold - was, why }); }
@@ -364,7 +364,7 @@ export function sell(g, id) {
 }
 export function reveal(g, id) {
   const it = g.bag.find(x => x.id === id); if (!it || !it.hid) return null;
-  it.hid = false;
+  it.hid = false; Prog.note(g, it);
   seeItem(g, it); if (it.rar === 3) g.uniques[it.u] = Math.max(g.uniques[it.u] || 0, it.gr);
   if (it.rar === 2 && it.gr < g.filter.below) { sell(g, id); return { ...it, sold: true }; }
   return it;
@@ -2401,6 +2401,7 @@ const learned = log => (log.taught || []).map(t => ({ k: 'dodge', name: t.src, f
 // Keeps the last five visits to each zone, lost ones included.
 function record(g, lost) {
   const { log, z, start } = g.run, secs = (g.tick - start) / TPS, r = { ...log, z, lost, secs: Math.round(secs), dealt: Math.round(log.dealt), taken: Math.round(log.taken), hand: log.hand > (g.tick - start) / 2, peril: g.peril, n: ++g.watch.n, lvl: [log.lvl0 ?? g.hero.lvl, g.hero.lvl], perfect: log.perfect || 0, learned: learned(log), harm: closeTally(g, secs) }; delete r.taught; delete r.lvl0; if (g.run.pact) Object.assign(r, { pact: g.run.pact.ids, more: g.run.pact.more });
+  if (!g.run.trial) Prog.ran(g, r);
   if (g.run.trial) { r.trial = g.run.trial.id; g.lastRun = r; return r; }
   if (g.run.rift) { r.rift = g.run.rift.d; g.lastRun = r; return r; } // a floor says nothing about the zone it looks like
   if (lost && g.report?.nem && g.report.tick === g.tick) { r.nem = true; g.lastRun = r; return r; }
