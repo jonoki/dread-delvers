@@ -20,7 +20,7 @@ export function pactScreens(u) {
     has: id => id !== 'pacts' || PACT.on, page: id => id === 'pacts' ? page() : null,
     get key() { const g = u.g; return JSON.stringify([g.pact, g.run?.pact, !!g.run?.rift]); },
     // Beside the peril on the main screen.
-    now: g => g.run?.pact && !g.run.rift && !g.run.chart ? `<button class="perilnow pactnow" data-do="page" data-v="pacts" title="${names(g.run.pact.ids)}">Pact +${g.run.pact.more}%</button> ` : '',
+    now: g => g.run?.pact && !g.run.rift && !g.run.chart && !g.run.trial ? `<button class="perilnow pactnow" data-do="page" data-v="pacts" title="${names(g.run.pact.ids)}">Pact +${g.run.pact.more}%</button> ` : '',
     // For the visit in Last visit.
     visit: r => r.pact ? `<p class="soft">${r.pact.length ? `Under ${names(r.pact)}: ` : ''}+${r.more ?? worth(r.pact)}% rare items and gold.</p>` : '',
     happened(e) {
