@@ -1,7 +1,7 @@
 // The second act's own music, in the format of PLACES in sound.js: original synthwave in minor keys.
 export const LOW_MUSIC = {
-  // B minor, a slow swell with a buoy bell. The bass rocks like a moored ship.
-  harbour: { bpm: 86, root: 47, bright: 1050, chords: [[0, 3, 7, 14], [-2, 2, 5, 10], [-4, 0, 3, 10], [-5, -1, 2, 5]], bass: '1..1..1...1.1...', arp: '0.1.2.4.3.2.1.2.', lead: 'glass', toll: true,
+  // B minor, a slow swell. The bass rocks like a moored ship.
+  harbour: { bpm: 86, root: 47, bright: 1050, chords: [[0, 3, 7, 14], [-2, 2, 5, 10], [-4, 0, 3, 10], [-5, -1, 2, 5]], bass: '1..1..1...1.1...', arp: '0.1.2.4.3.2.1.2.', lead: 'glass',
     tune: [[[7, 6], [10, 2], [7, 8], [null, 16]], [[5, 6], [2, 2], [5, 8], [null, 16]], [[3, 6], [7, 2], [10, 12], [null, 12]], [[11, 6], [7, 2], [2, 8], [null, 16]]] },
   // F minor, dry and ticking. A half diminished chord and a diminished one keep it from coming to rest.
   bone: { bpm: 98, root: 53, bright: 850, chords: [[0, 3, 7, 12], [2, 5, 8, 12], [-4, 0, 3, 7], [-1, 2, 5, 8]], bass: '1.....1.1.....2.', arp: '0..2..3..5..3.2.', lead: 'reed',

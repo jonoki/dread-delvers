@@ -45,7 +45,7 @@ const supply = `You carry up to ${HERO.flasks.most} flasks and choose how many a
 export const GOODS = [
   { id: 'life', name: 'Life flask', icon: 'flasks', col: '#dc4f48', text: `Restores ${HERO.flask}% of your life over ${SIP} seconds and clears poison at once. You can also hand one to your mercenary. ${supply}` },
   { id: 'spirit', name: 'Spirit flask', icon: 'vials', col: '#4f97f0', text: `Restores ${HERO.vial}% of your spirit over ${SIP} seconds. ${supply}` },
-  { id: 'shard', name: 'Bell shard', icon: 'bell', col: '#ff8f5a', text: `Pays for one reset of your attribute and talent points. ${RESPEC.free ? 'Resets are free at the moment, so your shards are kept for later. ' : ''}Zone leaders and named enemies drop one ${pct(DROPS.shard.leader)} of the time, the boss ${pct(DROPS.shard.boss)}. Bad luck runs out: the ${DROPS.shard.sure}th leader or named enemy without a shard always drops one, and the boss counts as ${DROPS.shard.bossWorth}.` },
+  { id: 'shard', name: 'Memory shard', icon: 'charm', col: '#ff8f5a', text: `Pays for one reset of your attribute and talent points. ${RESPEC.free ? 'Resets are free at the moment, so your shards are kept for later. ' : ''}Zone leaders and named enemies drop one ${pct(DROPS.shard.leader)} of the time, the boss ${pct(DROPS.shard.boss)}. Bad luck runs out: the ${DROPS.shard.sure}th leader or named enemy without a shard always drops one, and the boss counts as ${DROPS.shard.bossWorth}.` },
 ];
 
 // ---------- what a hero has found ----------

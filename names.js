@@ -72,7 +72,7 @@ export const ROLLS = { away: 'away from it', through: 'past it', toward: 'up to 
 // What a special enemy and its followers can have.
 export const MODS = {
   swift: ['Restless', 'Moves much faster.'], burning: ['Kiln-Hot', 'Its hits burn as well.'], stone: ['Slab-Backed', 'Takes less damage. Soak or stun it to crack the shell.'],
-  leech: ['Thirsting', 'Heals with every hit and drains your spirit.'], bell: ['Bell-Marked', 'Rings a circle under its target. Step out before it lands.'], frost: ['Rimebound', 'Its hits slow you.'],
+  leech: ['Thirsting', 'Heals with every hit and drains your spirit.'], bell: ['Doom-Marked', 'Marks a circle under its target. Step out before it lands.'], frost: ['Rimebound', 'Its hits slow you.'],
   ward: ['Oil-Skinned', 'Fire, cold and storm slide off. Weapons work best.'], grudge: ['Grudging', 'Bursts a moment after it dies. Step away from the body.'],
 };
 export const SLOTS = { weapon: 'Weapon', offhand: 'Shield', helm: 'Helm', body: 'Armor', hands: 'Gloves', belt: 'Belt', feet: 'Boots', amulet: 'Amulet', ring: 'Ring', ring2: 'Second ring', charm: 'Charm', charm2: 'Second charm', charm3: 'Third charm' };
@@ -167,13 +167,13 @@ export const ZONES = [
   ['Flooded Crypt', 'The water carries blight. Do not stand in it.'],
   ['Ossuary Halls', 'Grave Brutes mark the ground before they strike.'],
   ['Ember Cloister', 'Zealots throw fire. Wisps cannot be cut, so bring another kind of damage.'],
-  ['The Bell Tower', 'Old Toll rings for the drowned.'],
+  ['The Bell Tower', 'Old Toll rings to hold back the sea. Every stroke wakes the drowned.'],
 ];
 export const BASES = {
-  weapon: ['Notched Hatchet', 'Ditch Axe', 'Reaping Axe', 'Felling Axe', 'Gravedigger Axe', 'Hooked Axe', 'Pit Cleaver', 'Bell-Cutter Axe', 'Boar Axe', 'Ferry Axe', 'Salt Axe', 'Headsman Axe', 'Watch Axe', 'Quarry Axe', 'Ossuary Axe', 'Anchor Axe', 'Widowmaker Axe', 'Gate Axe', 'Weathervane', 'Tuning Fork', 'Lightning Rod', 'Glass Reed', 'Mast of the Lost Ship', 'Copper Quill', 'Steeple Spike', 'Thunderhead Fork'],
+  weapon: ['Notched Hatchet', 'Ditch Axe', 'Reaping Axe', 'Felling Axe', 'Gravedigger Axe', 'Hooked Axe', 'Pit Cleaver', 'Rope-Cutter Axe', 'Boar Axe', 'Ferry Axe', 'Salt Axe', 'Headsman Axe', 'Watch Axe', 'Quarry Axe', 'Ossuary Axe', 'Anchor Axe', 'Widowmaker Axe', 'Gate Axe', 'Weathervane', 'Tuning Fork', 'Lightning Rod', 'Glass Reed', 'Mast of the Lost Ship', 'Copper Quill', 'Steeple Spike', 'Thunderhead Fork'],
   helm: ['Sackcloth Hood', 'Kettle Cap', 'Barred Helm', 'Warden Visor'],
   offhand: ['Plank Shield', 'Rider Shield', 'Barred Shield', 'Church Door'],
-  body: ['Quilted Coat', 'Ring Hauberk', 'Warden Plate', 'Bell-Bronze Plate'],
+  body: ['Quilted Coat', 'Ring Hauberk', 'Warden Plate', 'Cast-Bronze Plate'],
   hands: ['Rag Wraps', 'Studded Mitts', 'Splint Gauntlets', 'Warden Gauntlets'],
   belt: ['Rope Sash', 'Hide Girdle', 'Plated Belt', 'Chain Girdle'],
   feet: ['Peat Shoes', 'Riding Boots', 'Iron Greaves', 'Warden Greaves'],
@@ -187,7 +187,9 @@ export const GIVES = { cripple: 'Chance to cripple', dodge: 'Dodge chance', defe
 export const STAVES = { fire: 'Ashen', cold: 'Rimed', storm: 'Electrified', blight: 'Blighted' };
 export const SWORDS = ['Drain Spike', 'Duelling Needle', 'Vestry Estoc', 'Gravewire Rapier', 'Fencepost Blade', 'Barge Greatsword', 'Lychgate Greatsword', 'Mourner\'s Greatsword'];
 // What some axes were called when there were blades, mauls and polearms. Saved items still carry the old names.
-export const RENAMED = {'Ditch Spade': 'Ditch Axe', 'Reaping Hook': 'Reaping Axe', 'Gravedigger Maul': 'Gravedigger Axe', 'Hooked Falchion': 'Hooked Axe', 'Bell Hammer': 'Bell-Cutter Axe', 'Boar Spear': 'Boar Axe', 'Ferry Hook': 'Ferry Axe', 'Salt Cutlass': 'Salt Axe', 'Watch Halberd': 'Watch Axe', 'Quarry Maul': 'Quarry Axe', 'Grave Saw': 'Ossuary Axe', 'Anchor Maul': 'Anchor Axe', 'Gate Pike': 'Gate Axe'};
+export const RENAMED = {'Ditch Spade': 'Ditch Axe', 'Reaping Hook': 'Reaping Axe', 'Gravedigger Maul': 'Gravedigger Axe', 'Hooked Falchion': 'Hooked Axe', 'Bell Hammer': 'Rope-Cutter Axe', 'Boar Spear': 'Boar Axe', 'Ferry Hook': 'Ferry Axe', 'Salt Cutlass': 'Salt Axe', 'Watch Halberd': 'Watch Axe', 'Quarry Maul': 'Quarry Axe', 'Grave Saw': 'Ossuary Axe', 'Anchor Maul': 'Anchor Axe', 'Gate Pike': 'Gate Axe',
+  // Bells belong to Old Toll and the Bellfounder only. The plate comes before the prefix, which had the same name.
+  'Bell-Cutter Axe': 'Rope-Cutter Axe', 'Bell-Bronze Plate': 'Cast-Bronze Plate', 'Bell-Bronze': 'Bronze-Bound', 'Tollbreaker': 'Stormsplitter'};
 // The three better makes of every base, and the three higher tiers of every modifier.
 export const MAKES = ['Tempered', 'Dread', 'Sovereign', 'Ageless'];
 export const HIGHER = ['Elder', 'Fabled', 'Undying', 'Abyssal', 'Eternal'];
@@ -222,7 +224,7 @@ export const AFFIXES = [
   ['vigour', ['of the Ploughman', 'of the Oak']],
   ['regen', ['of Mending', 'of Renewal']],
   ['block', ['of the Gate', 'of the Drawbridge']],
-  ['cut', ['Padded', 'Iron-Bound', 'Bell-Bronze']],
+  ['cut', ['Padded', 'Iron-Bound', 'Bronze-Bound']],
   ['thorns', ['of Nettles', 'of Briars', 'of the Gibbet']],
   ['defp', ['Stout', 'Unyielding']],
   ['life', ['of the Ox', 'of the Bear']],
@@ -252,7 +254,7 @@ export const AFFIXES = [
   ['pblight', ['Mouldy', 'Festering', 'Plague-Fed']],
 ];
 export const UNIQUES = {
-  tollbreaker: ['Tollbreaker', 'It cracked the first bell. The second is waiting.'],
+  tollbreaker: ['Stormsplitter', 'Lightning struck it once. It has been striking back since.'],
   'the-millers-regret': ['The Miller\'s Regret', 'He only meant to clear the wheat.'],
   quickthorn: ['Quickthorn', 'Small cuts, and so many of them.'],
   'lantern-of-the-ninth-step': ['Lantern of the Ninth Step', 'Eight steps down, the light still held.'],
@@ -285,7 +287,7 @@ export const RUNES = ['Tallow Rune', 'Wick Rune', 'Briar Rune', 'Brine Rune', 'C
 export const WORDS = { due: 'Gravedigger\'s Due', vow: 'Ashen Vow', choir: 'Drowned Choir', oath: 'Old Oath', wake: 'Winter Wake', deep: 'Marrowdeep', watch: 'Nightwatch', gale: 'Weathercock', light: 'Last Light', crown: 'Crown of the Eclipse' };
 // The special effects of uniques and rune words: a name, and what it does. v is the number that rolls, e the row in numbers.js. The cooldown is added behind it.
 export const EFFECTS = {
-  'second-bell': ['Second Bell', (v, e) => `A critical hit rings out: storm damage of ${v}% of a common enemy's life to everyone within ${e.blast.r} paces, and a stun of ${e.blast.stun} seconds`],
+  'second-bell': ['Second Thunder', (v, e) => `A critical hit lets out a thunderclap: storm damage of ${v}% of a common enemy's life to everyone within ${e.blast.r} paces, and a stun of ${e.blast.stun} seconds`],
   threshing: ['Threshing', (v, e) => `Each kill gives ${v}% attack speed for ${e.sec} seconds, up to ${e.most} times`],
   'many-cuts': ['So Many Cuts', (v, e) => `Critical hits increase attack speed by ${v}% for ${e.sec} seconds`],
   'ninth-step': ['The Ninth Step', (v, e) => `A hit that leaves you below ${e.below}% life lights the lantern: you take ${v}% less damage for ${e.sec} seconds`],
@@ -391,7 +393,7 @@ export const LIGHTS = {
 
 export const OPTIMIZE = { damage: 'Damage', survival: 'Survival', balanced: 'Balanced' };
 export const SHRINES = {
-  bell: ['Weeping Bell', () => 'Life, spirit and your mercenary are whole again', '#8fe0c8'], ember: ['Ember Font', v => `You deal ${v}% more damage`, '#ff9a4d'],
+  bell: ['Weeping Saint', () => 'Life, spirit and your mercenary are whole again', '#8fe0c8'], ember: ['Ember Font', v => `You deal ${v}% more damage`, '#ff9a4d'],
   salt: ['Salt Stone', v => `You take ${v}% less damage`, '#e8eef0'], magpie: ['Magpie Cairn', v => `${v}% more magic find`, '#ffd75e'],
   post: ['Traveller\'s Post', v => `You move and strike ${v}% faster`, '#8fbcff'], candle: ['Scholar\'s Candle', v => `${v}% more experience`, '#cdb8ff'],
 };

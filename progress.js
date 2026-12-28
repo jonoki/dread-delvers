@@ -65,7 +65,7 @@ export const DEEDS = {
     ['kills', 'Gravefiller', 'attack', 'enemies killed', [100, 1000, 10000, 100000], g => g.kills],
     ['champs', 'Champion breaker', 'strong', 'champions killed', [10, 100, 1000], g => g.champs],
     ['leaders', 'Headhunter', 'leader', 'zone leaders and named enemies killed', [5, 50, 500], g => add(vals(g.leaders)) + add(vals(g.met).map(m => m?.[1]))],
-    ['bosses', 'Bellbreaker', 'boss', 'act boss wins', [1, 10, 50, 250], g => g.bossKills],
+    ['bosses', 'Crownbreaker', 'boss', 'act boss wins', [1, 10, 50, 250], g => g.bossKills],
     ['hand', 'By my own hand', 'hand', 'enemies killed while you play', [50, 500, 5000], g => add(vals(g.book).map(b => b?.hand))],
     ['perfect', 'Not today', 'dodge', 'perfect dodges', [10, 100, 1000], g => add(vals(g.book).map(b => b?.perfect))],
     ['streak', 'On a roll', 'level', 'wins in a row', [10, 50, 200], g => g.prog?.bestStreak],

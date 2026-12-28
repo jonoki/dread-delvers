@@ -12,10 +12,10 @@ export const PIECES = {
   wreck: ['.........', '..####...', '.....##..', '..p...#..', '....c....', '..?...p..', '.........', '.s....?..', '....u....'],
 };
 const ZONES = [
-  [{ lvl: 15, theme: 'harbour', mons: ['hullback', 'netter', 'silt', 'drowned'], packs: 14, lead: 'harbourmaster-coyle', pits: 'tide' }, ['Dead Harbour', 'The bell held the sea back. Now the ships lie where they sank.']],
-  [{ lvl: 18, theme: 'bone', mons: ['sexton', 'bonehusk', 'marrow', 'brute'], packs: 14, lead: 'orrick-the-bonemason' }, ['Ossuary Halls', 'The dead do not stay down here. Silence whoever rings for them.']],
+  [{ lvl: 15, theme: 'harbour', mons: ['hullback', 'netter', 'silt', 'drowned'], packs: 14, lead: 'harbourmaster-coyle', pits: 'tide' }, ['Dead Harbour', 'Old Toll held the sea back. He is silent, the tide is out, and the ships lie where they sank.']],
+  [{ lvl: 18, theme: 'bone', mons: ['sexton', 'bonehusk', 'marrow', 'brute'], packs: 14, lead: 'orrick-the-bonemason' }, ['Ossuary Halls', 'The dead do not stay down here. Stop whoever calls them up.']],
   [{ lvl: 21, theme: 'cloister', mons: ['cinder', 'ladler', 'emberwisp', 'brute'], packs: 14, lead: 'abbot-sear', pits: 'bronze' }, ['Ember Cloister', 'Zealots throw fire, and Ladlers pour it where you wanted to stand.']],
-  [{ lvl: 24, theme: 'foundry', mons: ['founder'], boss: true, packs: 1 }, ['The Casting Floor', 'Here the bell was poured, and here it can be poured again.']],
+  [{ lvl: 24, theme: 'foundry', mons: ['founder'], boss: true, packs: 1 }, ['The Casting Floor', 'Old Toll was cast here. The Bellfounder means to cast him again.']],
 ];
 if (ACT2.on) {
   // Ossuary Halls and Ember Cloister were finished for the first act but left out. They move behind the tower, so saved zone numbers stay right.
@@ -42,16 +42,16 @@ if (ACT2.on) {
   Object.assign(T.MONSTERS, { hullback: 'Hullback', netter: 'Netter', silt: 'Silt Gnawer', sexton: 'Bone Sexton', bonehusk: 'Bone Husk', marrow: 'Marrow Archer', ladler: 'Ladler', emberwisp: 'Ember Wisp' });
   Object.assign(N.TELLS, {
     'hullback-pinch': { kind: 'hullback' }, 'hull-rush': { kind: 'hullback', src: 'Hull rush' }, 'netter-hook': { kind: 'netter' }, 'netter-net': { kind: 'netter', src: 'Thrown net' }, 'silt-bite': { kind: 'silt' }, 'silt-pounce': { kind: 'silt', src: 'Silt pounce' },
-    'sexton-bone': { kind: 'sexton' }, 'sexton-bell': { kind: 'sexton', src: 'Hand bell' }, 'bonehusk-claw': { kind: 'bonehusk' }, 'bonehusk-smash': { kind: 'bonehusk', src: 'Bone smash' }, 'marrow-arrow': { kind: 'marrow' }, 'marrow-fan': { kind: 'marrow', src: 'Arrow fan' },
+    'sexton-bone': { kind: 'sexton' }, 'sexton-bell': { kind: 'sexton', src: 'Grave call' }, 'bonehusk-claw': { kind: 'bonehusk' }, 'bonehusk-smash': { kind: 'bonehusk', src: 'Bone smash' }, 'marrow-arrow': { kind: 'marrow' }, 'marrow-fan': { kind: 'marrow', src: 'Arrow fan' },
     'ladler-shove': { kind: 'ladler' }, 'ladler-pour': { kind: 'ladler', src: 'Molten line' }, 'emberwisp-spark': { kind: 'emberwisp' }, 'emberwisp-fall': { kind: 'emberwisp', src: 'Twin flames' },
   });
   Object.assign(T.TELLS, {
-    'hullback-pinch': 'pinch with a claw', 'hull-rush': 'rush in a straight line', 'netter-hook': 'jab with a boat hook', 'netter-net': 'throw a net', 'silt-bite': 'bite', 'silt-pounce': 'pounce', 'sexton-bone': 'hit you with a bone', 'sexton-bell': 'ring for the dead',
+    'hullback-pinch': 'pinch with a claw', 'hull-rush': 'rush in a straight line', 'netter-hook': 'jab with a boat hook', 'netter-net': 'throw a net', 'silt-bite': 'bite', 'silt-pounce': 'pounce', 'sexton-bone': 'hit you with a bone', 'sexton-bell': 'raise the dead',
     'bonehusk-claw': 'claw', 'bonehusk-smash': 'smash down with both fists', 'marrow-arrow': 'hit you with a bone arrow', 'marrow-fan': 'loose three arrows in a fan', 'ladler-shove': 'shove with the ladle', 'ladler-pour': 'pour a line of molten bronze', 'emberwisp-spark': 'hit you with a spark of fire', 'emberwisp-fall': 'call down fire in two places',
   });
   Object.assign(T.HABITS, {
     hullback: ['Its hull halves all damage', 'Rushes in a straight line, then is stuck and open for a few seconds', 'Pinches with its big claw'], netter: ['Jabs from further away than other enemies', 'Throws a net that slows you'], silt: ['Lies buried until you come close', 'Runs in and bites', 'Pounces where you stand'],
-    sexton: ['Throws bones from a distance', 'Rings a bell that raises a fallen enemy, once each'], bonehusk: ['Walks up and claws', 'Stands up once more after it falls', 'Winds up a heavy smash'], marrow: ['Shoots fast arrows from a distance', 'Looses three arrows in a fan'],
+    sexton: ['Throws bones from a distance', 'Raises a fallen enemy, once each'], bonehusk: ['Walks up and claws', 'Stands up once more after it falls', 'Winds up a heavy smash'], marrow: ['Shoots fast arrows from a distance', 'Looses three arrows in a fan'],
     ladler: ['Shoves with its ladle', 'Pours molten bronze that stays on the floor'], emberwisp: ['Throws sparks of fire from a distance', 'Calls down fire on you and behind you', 'Its hits can set you aflame'],
   });
   Object.assign(T.POWERS, { nets: 'throws three nets at once', twice: 'rushes twice in a row', shards: 'sends bone shards flying with every slam', triple: 'calls down fire in three places' });

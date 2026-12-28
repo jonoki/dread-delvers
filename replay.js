@@ -18,7 +18,7 @@ export const RIFT = {
 };
 export const RIFT_TEXT = {
   name: 'The Rift', floor: d => `Rift, floor ${d}`, gate: 'Deeper', glass: 'riftglass',
-  omens: { swift: 'Everything here is fast', burning: 'Everything here burns', stone: 'Everything here has a stone hide', leech: 'Everything here drains life', bell: 'The bells answer everything here', frost: 'Everything here chills', ward: 'Spells do less here', grudge: 'Everything here bursts when it dies' },
+  omens: { swift: 'Everything here is fast', burning: 'Everything here burns', stone: 'Everything here has a stone hide', leech: 'Everything here drains life', bell: 'Circles open under you here', frost: 'Everything here chills', ward: 'Spells do less here', grudge: 'Everything here bursts when it dies' },
 };
 
 // A small generator of its own, so looking ahead never changes the luck of the game itself.

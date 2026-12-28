@@ -9,7 +9,7 @@ export const HAZARDS = {
   pool: { group: 'ground', name: 'Blight pools', from: 'witch', by: ['witch-pool'] },
   'husk-smash': { group: 'strong', from: 'husk' }, 'gnaw-pounce': { group: 'strong', from: 'gnaw' }, 'ember-pounce': { group: 'strong', from: 'ember' }, 'thorn-rain': { group: 'strong', from: 'thorn' }, 'brute-slam': { group: 'strong', name: 'Ground slam', from: 'brute' },
   'drowned-grip': { group: 'strong', from: 'drowned' }, 'wisp-clap': { group: 'strong', from: 'wisp' }, 'cinder-fall': { group: 'strong', from: 'cinder' },
-  'ember-burst': { group: 'burst', from: 'ember' }, grudge: { group: 'burst', name: `${MODS.grudge.name} enemies, when they die`, by: [MODS.grudge.name] }, bell: { group: 'burst', name: `Bells of ${MODS.bell.name} enemies`, by: [MODS.bell.name] },
+  'ember-burst': { group: 'burst', from: 'ember' }, grudge: { group: 'burst', name: `${MODS.grudge.name} enemies, when they die`, by: [MODS.grudge.name] }, bell: { group: 'burst', name: `Circles of ${MODS.bell.name} enemies`, by: [MODS.bell.name] },
   'toll-slam': { group: 'boss', from: 'toll' }, 'toll-ring': { group: 'boss', from: 'toll' }, 'toll-bells': { group: 'boss', from: 'toll' }, 'toll-charge': { group: 'boss', from: 'toll' },
   ...(MONSTERS.founder ? {
     'ladler-pour': { group: 'ground', from: 'ladler' }, channel: { group: 'ground', name: 'Flaring bronze channels', from: 'ladler', by: ['Bronze channel'] },

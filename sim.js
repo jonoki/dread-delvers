@@ -132,10 +132,11 @@ export function unpack(text) {
     const to = [0, 1, 2, 2, 2, 3], at = z => to[z] ?? 0; g.demo = 1; g.zone = at(g.zone); g.unlocked = at(g.unlocked); g.route = [...new Set((g.route || []).map(at))]; g.report = null; g.lastRun = null;
     g.records = Object.fromEntries(Object.entries(g.records || {}).filter(([z]) => z < 3 || z == 5).map(([z, l]) => [at(z), l.map(r => ({ ...r, z: at(z) }))]));
   }
-  const id = Object.fromEntries([...UNIQUES.map(u => [u[0], u[6]]), ...LEADERS.map(l => [l.name, l.id])]), keys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [id[k] || k, v]));
+  const id = Object.fromEntries([...UNIQUES.map(u => [u[0], u[6]]), ...LEADERS.map(l => [l.name, l.id])]), keys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [id[renamed(k)] || k, v]));
   g.uniques = keys(g.uniques); g.leaders = keys(g.leaders);
-  for (const it of [...g.bag, ...Object.values(g.hero.gear)]) if (it.rar === 3 && !it.u) it.u = id[it.name];
-  for (const it of [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items), ...Object.values(g.mercs || {}).flatMap(m => Object.values(m.gear || {})), ...(g.lost || []).map(l => l.it), ...(g.shop?.items || []), ...Object.values(g.held || {}).flatMap(h => [...(h.items || []), ...(h.get?.items || [])])].map(bestow)) if (it?.slot === 'weapon') { if (it.rar < 2) it.name = renamed(it.name); if (armOf(it) === 'staff' && !it.own) typed(it, Object.keys(STAVES)[it.id % 4], .5); }
+  for (const it of [...g.bag, ...Object.values(g.hero.gear)]) if (it.rar === 3 && !it.u) it.u = id[renamed(it.name)];
+  for (const it of [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items), ...Object.values(g.mercs || {}).flatMap(m => Object.values(m.gear || {})), ...(g.lost || []).map(l => l.it), ...(g.shop?.items || []), ...Object.values(g.held || {}).flatMap(h => [...(h.items || []), ...(h.get?.items || [])])].map(bestow)) if (it) { if (it.rar !== 2) it.name = renamed(it.name); if (it.slot === 'weapon' && armOf(it) === 'staff' && !it.own) typed(it, Object.keys(STAVES)[it.id % 4], .5); }
+  for (const it of [...(g.family?.chest?.items || []), ...(g.prog?.finds || []).map(f => f.it)]) if (it && it.rar !== 2) it.name = renamed(it.name);
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
   const n = newGame(1, g.hero.cls);

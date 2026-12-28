@@ -44,8 +44,8 @@ export const TRIALS = {
 };
 export const TRIAL_TEXT = {
   fury: ['Trial of Fury', 'Old Toll never had a visitor who came only to shout with an axe.'], voice: ['Trial of Voice', 'The crypt is full, and it is very quiet. Do something about that.'], grit: ['Trial of Grit', 'She has melted down better men. Stand there anyway.'],
-  spark: ['Trial of Sparks', 'A bell is only a lightning rod that somebody rings.'], rain: ['Trial of Rain', 'The heath has been burning since spring. Nobody asked it to stop.'], wind: ['Trial of Wind', 'A furnace needs air. Give her more than she wanted.'],
-  quill: ['Trial of Quills', 'Everything in this wood runs at you. That is all it does.'], snare: ['Trial of Snares', 'He walks the same round every night. You have all evening to prepare.'], murder: ['Trial of Crows', 'They remember who cast the bell that woke them.'],
+  spark: ['Trial of Sparks', 'He is made of metal, and he is the tallest thing for miles.'], rain: ['Trial of Rain', 'The heath has been burning since spring. Nobody asked it to stop.'], wind: ['Trial of Wind', 'A furnace needs air. Give her more than she wanted.'],
+  quill: ['Trial of Quills', 'Everything in this wood runs at you. That is all it does.'], snare: ['Trial of Snares', 'He walks the same round every night. You have all evening to prepare.'], murder: ['Trial of Crows', 'They remember whose smoke drove them from their nests.'],
 };
 // The skills that work in a trial. Skills that are always on count from every branch.
 export const artsOf = t => Object.keys(SKILLS).filter(k => SKILLS[k].hero === t.cls && SKILLS[k].tree === t.tree && !SKILLS[k].passive);

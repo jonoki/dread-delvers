@@ -55,7 +55,7 @@ export function ways({ mark, spawn, emit, shoot, power, rnd, wound, dist, sees, 
     pour: { start(g, m, p, o, wait) { const d = dist(m, p) || 1, x = (p.x - m.x) / d, y = (p.y - m.y) / d; for (let i = 0; i < o.pools; i++) mark(g, m, { x: m.x + x * (m.r + .8 + i * 1.35), y: m.y + y * (m.r + .8 + i * 1.35), r: o.r, ...own(m, o, wait + i * 3), own: undefined, stay: o.stay, dmg: power(g, m) * o.x, name: 'Molten line' }); return {}; } },
     // Rings for one of the fallen. Each of them stands up once, and brings nothing the second time.
     raise: {
-      start(g, m, p, o, wait) { const l = g.run.mons.filter(q => q.dead && !q.raised && !q.called && !q.rank && !MONSTERS[q.kind].rises && q.kind !== m.kind && dist(q, m) < o.near && sees(g.run, m, q)); if (!l.length) return null; const q = l.reduce((a, b) => dist(b, m) < dist(a, m) ? b : a); q.called = 1; mark(g, m, { x: q.x, y: q.y, r: o.r, ...own(m, o, wait), dmg: 0, calm: 1, name: 'Hand bell' }); emit(g, { k: 'bell' }); return { of: q.id }; },
+      start(g, m, p, o, wait) { const l = g.run.mons.filter(q => q.dead && !q.raised && !q.called && !q.rank && !MONSTERS[q.kind].rises && q.kind !== m.kind && dist(q, m) < o.near && sees(g.run, m, q)); if (!l.length) return null; const q = l.reduce((a, b) => dist(b, m) < dist(a, m) ? b : a); q.called = 1; mark(g, m, { x: q.x, y: q.y, r: o.r, ...own(m, o, wait), dmg: 0, calm: 1, name: 'Grave call' }); emit(g, { k: 'gravecall' }); return { of: q.id }; },
       end(g, m, p, o, a) { const q = g.run.mons.find(q => q.id === a.of); if (q) rise(g, q, o.life, 12); },
     },
   };

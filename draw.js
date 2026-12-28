@@ -414,7 +414,8 @@ export function makeView(canvas) {
       }
       else if (k === 11) {
         const [x, y] = iso(o.x, o.y), s = sheet(o.art); if (o.site != null) { if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); } if (Math.hypot(o.x - hx, o.y - hy) < 9) text(o.name || (o.site ? HOME_TEXT[o.id].name : `${HOME_TEXT[o.id].name}, in ruins`), x, y - (o.up || 96), 17, o.site ? '#f0dcae' : '#a79fae'); continue; } if (!s) continue; shade(x, y, o.who === 'portal' ? 24 : 13); if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); }
-        figure(c, x, y, { name: o.art, state: 'idle', frame: Math.floor(time * s.states.idle.fps + o.x * 5), flip: o.flip }); text(TOWNSFOLK[o.who], x, y - s.height - 8, 17, '#f0dcae');
+        const own = o.who === 'portal' && PORTALS[g.hero.cls]; if (own) { const q = { phase: 'cast', q: .89, b: 0, arm: 'axe', dir: 1, dx: 0, dy: 0, spin: calm ? 0 : time * 2.5, jolt: 0, time: calm ? 0 : time, seed: 7, calm }; own.back(c, x, y, q); own.front(c, x, y, q); }
+        else figure(c, x, y, { name: o.art, state: 'idle', frame: Math.floor(time * s.states.idle.fps + o.x * 5), flip: o.flip }); text(TOWNSFOLK[o.who], x, y - (own ? Math.max(s.height, 128) : s.height) - 8, 17, '#f0dcae');
       }
       else if (k === 14) Next.stand(kit, o, time, a);
       else if (k === 15) { // a rare surprise that stands in the zone

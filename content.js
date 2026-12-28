@@ -66,7 +66,7 @@ export const affixOf = (it, k, tag) => AFFIXES.find(a => a[0] === k && a[1].incl
 // How good a roll is next to the best one, from 0 to 1. With slower attacks, a fifth of it is how little they slow.
 export const worthOf = (a, ti, v, best, slow) => { const n = Math.min(1, v / best); return a[5] ? n * .8 + .2 * a[5][ti][0] / slow : n; };
 // Items from before the weapon classes get today's name.
-export const renamed = name => { for (const k in T.RENAMED) if (name?.includes(k)) return name.replace(k, T.RENAMED[k]); return name; };
+export const renamed = name => { for (const k in T.RENAMED) if (name?.includes(k)) name = name.replace(k, T.RENAMED[k]); return name; };
 // The tiers an item of this level can roll: only the latest few, so better places bring better finds.
 export const openTiers = (tiers, il) => tiers.map((t, i) => i).filter(i => tiers[i][0] <= il).slice(-H.recent);
 // The better makes of a unique: the row of its base, and the range of each stat.

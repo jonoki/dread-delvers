@@ -36,17 +36,17 @@ export const TROPHIES = {
 };
 export const RANKS = [{ wins: 1, times: 1 }, { wins: 25, times: 1.5 }, { wins: 100, times: 2 }];
 
-export const MAT_TEXT = { timber: ['Timber', 'logs'], stone: ['Stone', 'blocks'], iron: ['Iron', 'gear'], bronze: ['Bell bronze', 'ingots'] };
+export const MAT_TEXT = { timber: ['Timber', 'logs'], stone: ['Stone', 'blocks'], iron: ['Iron', 'gear'], bronze: ['Old bronze', 'ingots'] };
 // name, picture, who works there and what they say, and what each level brings.
 export const HOME_TEXT = {
   market: { name: 'Market', pic: 'stall', folk: 'Tilda Crane', job: 'Runs the stalls', say: 'Everything has an owner. Today that could be you.', brings: ['Pay to bring in new goods at once', 'Four more goods on the shelves', 'Order one kind of item'] },
   smithy: { name: 'Smithy', pic: 'crucible', folk: 'Hob Tarrow', job: 'Smith', say: 'Good steel. Badly hit. I can hit it better.', brings: ['Temper magic and rare items: roll their numbers again', 'Temper uniques', 'Hold one number while the others roll'] },
   chapel: { name: 'Chapel', pic: 'saint', folk: 'Mother Aldous', job: 'Keeps the lamps', say: 'It burns as long as you do. Try to make it last.', brings: ['Light a lamp for a blessing of 30 minutes', 'Two more blessings, and all last an hour', 'Two lamps at once'] },
   hall: { name: 'Trophy hall', pic: 'ribarch', folk: 'Old Fenwick', job: 'Hangs what you bring', say: 'That one still blinks. Leave it to me.', brings: ['Hang one trophy for its bonus', 'Hang two trophies', 'Hang three trophies'] },
-  wayhouse: { name: 'Wayhouse', pic: 'tent', folk: 'Wat Farrow', job: 'Plans the expeditions', say: 'Roads are bad. Pay is good. Who goes?', brings: ['Send one waiting hero on an expedition', 'Two heroes at once, and they can go again by themselves', 'Expeditions for bell bronze, and a quarter more of everything'] },
+  wayhouse: { name: 'Wayhouse', pic: 'tent', folk: 'Wat Farrow', job: 'Plans the expeditions', say: 'Roads are bad. Pay is good. Who goes?', brings: ['Send one waiting hero on an expedition', 'Two heroes at once, and they can go again by themselves', 'Expeditions for old bronze, and a quarter more of everything'] },
 };
 // Expeditions. A trip brings (base + each times the hero's level) an hour, of one material. good: the class that is better at it, times `good` below. at: the wayhouse level that opens it.
 // hours: how long a trip can last, and how much of the full rate it brings, so shorter ones are worth looking in for. places: heroes out at once, by level. again: the level from which they go again by themselves, for `day` hours at most. last: what level 3 adds to everything.
 export const TRIPS = { kinds: { wood: { mat: 'timber', base: 10, each: .4, good: 'reaver', at: 1 }, quarry: { mat: 'stone', base: 10, each: .4, good: 'gale', at: 1 }, mine: { mat: 'iron', base: 10, each: .4, good: 'rook', at: 1 }, tower: { mat: 'bronze', base: .25, each: .01, at: 3, hours: [8] } },
   hours: { 1: 1, 4: .9, 8: .8 }, good: 1.25, places: [0, 1, 2, 2], again: 2, day: 24, last: 1.25 };
-export const TRIP_TEXT = { wood: ['Fell the gallows trees', 'timber'], quarry: ['Break up the old walls', 'stone'], mine: ['Search the flooded shafts', 'iron'], tower: ['Dig for fallen bells', 'bell bronze'] };
+export const TRIP_TEXT = { wood: ['Fell the gallows trees', 'timber'], quarry: ['Break up the old walls', 'stone'], mine: ['Search the flooded shafts', 'iron'], tower: ['Dig through the old foundry', 'old bronze'] };
