@@ -3,6 +3,7 @@ import './act2.js';
 import * as N from './numbers.js';
 import * as T from './names.js';
 import { RANGED, BOWS, BOW_NAMES, FIRST_BOW } from './ranged-data.js'; export { RANGED };
+import { TURNS } from './turns-data.js'; export { TURNS };
 export { DEFAULTS } from './numbers.js';
 export { BEYOND, beyond, perilLevel } from './numbers.js';
 export { AVOID, AUTOGAMBLE, BUYER, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, STAFF, CRIPPLE, STRONG, SOCKETS, PULSE, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, LUCK, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';

@@ -18,7 +18,7 @@ export function ranged(use) {
     if (!s.through) s.stop = 1;
   }
   const lay = (g, o) => g.run.fields.push({ t: 0, ...o });
-  const newest = (g, k, most) => { const old = of(g, k); if (old.length > most) { const gone = new Set(old.slice(0, old.length - most)); g.run.fields = g.run.fields.filter(f => !gone.has(f)); } };
+  const newest = (g, k, most) => { const old = of(g, k).filter(f => !f.loose); if (old.length > most) { const gone = new Set(old.slice(0, old.length - most)); g.run.fields = g.run.fields.filter(f => !gone.has(f)); } };
   const ACTS = {
     bead: (g, a, v, t, syn) => aim(g, a, t) && shoot(g, g.hero.fx, g.hero.fy, v.dmg * syn, 'bead', SKILLS.bead),
     pin: (g, a, v, t, syn) => aim(g, a, t) && shoot(g, g.hero.fx, g.hero.fy, v.dmg * syn, 'pin', SKILLS.pin, { sec: v.sec }),
@@ -63,7 +63,7 @@ export function ranged(use) {
     field(g, f, live, beat) {
       const h = g.hero, run = g.run;
       if (f.k === 'arrows' && f.t % 10 === 0) for (const m of near(g, f.r, f)) strike(g, m, f.own * flown(g, f.d), 'rain');
-      else if (f.k === 'wire' && f.t > 6) { const m = live.find(m => m.hp > 0 && dist(m, f) < m.r + .45); if (m) { f.life = 0; emit(g, { k: 'snap', x: f.x, y: f.y }); hold(g, m, f.v.sec + (stats(g).lime?.sec || 0)); zap(g, m, 'wire', f.v); } }
+      else if (f.k === 'wire' && f.t > 6) { const m = live.find(m => m.hp > 0 && dist(m, f) < m.r + .45); if (m) { f.life = 0; emit(g, { k: 'snap', x: f.x, y: f.y }); hold(g, m, f.v.sec + (stats(g).lime?.sec || 0)); zap(g, m, 'wire', use.snare ? use.snare(g, f.v) : f.v); } }
       else if (f.k === 'deadfall' && f.t === Math.round(SKILLS.deadfall.wait * TPS)) { emit(g, { k: 'land', x: f.x, y: f.y, r: f.r }); for (const m of near(g, f.r, f)) { hold(g, m, f.v.stun); zap(g, m, 'deadfall', f.v); } }
       else if (f.k === 'swarm') {
         let m = live.find(m => m.id === f.on && m.hp > 0); if (!m) { m = live.filter(m => m.hp > 0 && m.wake && dist(m, f) < 5).sort((a, b) => dist(a, f) - dist(b, f))[0]; if (!m) { f.life = 0; return; } f.on = m.id; }

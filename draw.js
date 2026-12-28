@@ -9,6 +9,7 @@ import { figure, FONT, ink, picture, prop, props, sheet, texture } from './sprit
 import { minimap } from './minimap.js';
 export { minimap };
 import * as Next from './ranged-draw.js';
+import * as Turns from './turns-draw.js';
 import { travel } from './travel.js';
 import { PORTALS, PORTAL, makeDoors } from './portals.js';
 import * as Plates from './plates.js';
@@ -267,6 +268,7 @@ export function makeView(canvas) {
       if (e.k === 'allyfall') { sparks(p, '#b9ad94', 14); fx.push({ ...p, t: 0, d: 5, k: 'stain' }); }
       if (e.k === 'taunt') fx.push({ ...p, t: 0, d: .6, k: 'ring', r: e.r, col: '#d9c9a0' });
       if (e.k === 'oil') { fx.push({ ...p, t: 0, d: .45, k: 'ring', r: e.r, col: '#ff9a3d' }); sparks(p, '#ffc15a', 9); }
+      if (e.k === 'hailstone') fx.push({ ...p, t: 0, d: .16, k: 'fly', to: e.to, col: '#dff6ff' });
       if (e.k === 'arrow') fx.push({ ...p, t: 0, d: .14, k: 'fly', to: e.to });
       if (e.k === 'snap') { fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .9, col: '#dfe6ec' }); sparks(p, '#dfe6ec', 12); }
       if (e.k === 'thud') sparks(p, '#fff0c4', 8);
@@ -298,7 +300,7 @@ export function makeView(canvas) {
     const beat = calm ? 0 : time * 14 | 0;
     for (const [p, q] of joins(run)) { const A = iso(p.x, p.y), B = iso(q.x, q.y); jag([A[0], A[1] - 5], [B[0], B[1] - 5], p.t0 || 1 + beat + (p.x * 13 | 0), 1.6, 5); }
     for (const f of run.fields) {
-      const [x, y] = iso(f.x, f.y);
+      if (Turns.ground(kit, f, time)) continue; const [x, y] = iso(f.x, f.y);
       if (f.k === 'spark') {
         const q = Math.min(1, f.t / 6), [sx, sy] = iso(...f.from), px = sx + (x - sx) * q, py = sy + (y - sy) * q - Math.sin(q * 3.14) * 30 - 5, r = 11 + Math.sin(time * 18 + f.x * 9) * 2; c.save(); c.globalAlpha = Math.min(1, (f.life - f.t) / 12); c.globalCompositeOperation = 'lighter';
         const G = c.createRadialGradient(px, py, 0, px, py, r); G.addColorStop(0, '#fff'); G.addColorStop(.35, '#cdb8ff'); G.addColorStop(1, '#7a50ff00'); c.fillStyle = G; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); c.restore();
@@ -317,8 +319,8 @@ export function makeView(canvas) {
   // A leaning funnel of ash, narrow at the foot, with embers that climb round it. The near half of each turn has an inked edge. It stands among the bodies, so whoever is in front covers it.
   function whirl(f) {
     const [x, y] = iso(f.x, f.y);
-    const q = Math.min(1, f.t / 6, (f.life - f.t) / 10), spin = calm ? 1 : time * 7, tall = 66 * q, lean = u => Math.sin(spin * .3 + u * 2.4) * 7 * u, wide = u => (5 + 19 * u * u + 5 * u) * q;
-    c.save(); c.globalAlpha = Math.max(0, q); c.fillStyle = '#1a0f0c88'; oval(x, y, f.r * .8); c.fill(); c.strokeStyle = '#ff7a2a66'; c.lineWidth = 1.5; c.stroke();
+    const big = f.r / 1.1, q = Math.min(1, f.t / 6, (f.life - f.t) / 10) * big, spin = calm ? 1 : time * 7, tall = 66 * q, lean = u => Math.sin(spin * .3 + u * 2.4) * 7 * u, wide = u => (5 + 19 * u * u + 5 * u) * q;
+    c.save(); c.globalAlpha = Math.max(0, Math.min(1, q / big)); c.fillStyle = '#1a0f0c88'; oval(x, y, f.r * .8); c.fill(); c.strokeStyle = '#ff7a2a66'; c.lineWidth = 1.5; c.stroke();
     const V = c.createLinearGradient(0, y, 0, y - tall); V.addColorStop(0, '#d9541ecc'); V.addColorStop(.45, '#8a4a30bb'); V.addColorStop(1, '#6b5a5266'); c.fillStyle = V; c.beginPath(); for (let i = 0; i <= 16; i++) { const j = i < 9 ? i : 16 - i, u = Math.min(j, 8) / 8, e = i < 9 ? -1 : 1; c.lineTo(x + lean(u) + e * wide(u), y - 3 - tall * u); } c.fill();
     for (let i = 0; i < 9; i++) { const u = i / 8, w = wide(u), cx = x + lean(u), cy = y - 3 - tall * u, s = spin * (1.5 - u * .6) + i * 1.3; c.lineWidth = 2.6; c.strokeStyle = '#1a0f0ccc'; c.beginPath(); c.ellipse(cx, cy, w, w * .34, 0, .1, 3.04); c.stroke(); c.strokeStyle = i % 2 ? '#ff8a35' : '#ffd08a'; c.lineWidth = 2; c.beginPath(); c.ellipse(cx, cy, w, w * .34, 0, s, s + 2.6); c.stroke(); }
     c.globalCompositeOperation = 'lighter'; const G = c.createRadialGradient(x, y - tall * .35, 0, x, y - tall * .35, 30); G.addColorStop(0, '#ff8a3566'); G.addColorStop(1, '#ff5a1000'); c.fillStyle = G; c.beginPath(); c.arc(x, y - tall * .35, 30, 0, 7); c.fill();
@@ -382,9 +384,9 @@ export function makeView(canvas) {
     for (const d of dressing) if (near(d.x, d.y)) list.push([d.x + d.y + 1 - (d.solid ? 0 : .3), 7, d]);
     for (const t of run.things) if (near(t.x, t.y)) list.push([t.x + t.y, 8, t]);
     for (const m of run.mons) if (m.hp > 0) { const p = lerp(m, a); if (Math.abs(p[0] - hx) < R && Math.abs(p[1] - hy) < R) list.push([p[0] + p[1], 1, m, p]); }
-    if (!g.town) list.push([hx + hy, 2, h, [hx, hy]]); if (!g.town && run.ally && !run.ally.dead) { const p = lerp(run.ally, a); list.push([p[0] + p[1], 6, run.ally, p]); } for (const s of run.shots) { const p = lerp(s, a); list.push([p[0] + p[1], 3, s, p]); } for (const f of run.fields) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil') list.push([f.x + f.y, 5, f]);
+    if (!g.town) list.push([hx + hy, 2, h, [hx, hy]]); if (!g.town && run.ally && !run.ally.dead) { const p = lerp(run.ally, a); list.push([p[0] + p[1], 6, run.ally, p]); } for (const s of run.shots) { const p = lerp(s, a); list.push([p[0] + p[1], 3, s, p]); } for (const f of run.fields) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil' || f.k === 'coat') list.push([f.x + f.y, 5, f]);
     // The other players of the room, with a ring in their own colour.
-    for (const w of g.with || []) { const id = 'mate' + w.who; if (w.hero && !w.town && away.get(id)) emerge(id, w.hero, run, armIn(w.hero)); away.set(id, !!w.town); if (w.town || !w.hero) { doors.drop(id); continue; } poses.set(w.hero, portal(id, w.hero, run, dt, a, list)); const p = lerp(w.hero, a); w.hero.key = 'mate' + w.who; list.push([p[0] + p[1], 9, w, p]); if (w.ally && !w.ally.dead) { const q = lerp(w.ally, a); w.ally.key = 'ally' + w.who; w.ally.ally = 1; list.push([q[0] + q[1], 6, w.ally, q]); } for (const s of w.shots || []) { const q = lerp(s, a); list.push([q[0] + q[1], 3, s, q]); } for (const f of w.fields || []) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil') list.push([f.x + f.y, 5, f]); } for (const i of run.items) list.push([i.x + i.y, 4, i]);
+    for (const w of g.with || []) { const id = 'mate' + w.who; if (w.hero && !w.town && away.get(id)) emerge(id, w.hero, run, armIn(w.hero)); away.set(id, !!w.town); if (w.town || !w.hero) { doors.drop(id); continue; } poses.set(w.hero, portal(id, w.hero, run, dt, a, list)); const p = lerp(w.hero, a); w.hero.key = 'mate' + w.who; list.push([p[0] + p[1], 9, w, p]); if (w.ally && !w.ally.dead) { const q = lerp(w.ally, a); w.ally.key = 'ally' + w.who; w.ally.ally = 1; list.push([q[0] + q[1], 6, w.ally, q]); } for (const s of w.shots || []) { const q = lerp(s, a); list.push([q[0] + q[1], 3, s, q]); } for (const f of w.fields || []) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil' || f.k === 'coat') list.push([f.x + f.y, 5, f]); } for (const i of run.items) list.push([i.x + i.y, 4, i]);
     for (const o of run.gates || []) list.push([o.x + o.y + 1.6, 12, o]); if (run.way) list.push([run.way.x + run.way.y, 13, run.way]);
     for (const f of laid) if (Next.front(f[0]) != null) list.push([Next.front(f[0]), 14, f]);
     poses.set(h, portal('me', h, run, dt, a, list)); for (const o of run.people || []) if (o.art) list.push([o.x + o.y, 11, o]);
@@ -414,7 +416,7 @@ export function makeView(canvas) {
       else if (k === 6) { const [x, y] = iso(...p); hired(o, x, y, g); }
       else if (k === 5) {
         const [x, y] = iso(o.x, o.y);
-        if (o.k === 'devil') whirl(o); else if (o.k === 'banner') { line('#6b4a34', 3, x, y, x, y - 58); const w = Math.sin(time * 3) * 3; blob('#b5342f', () => { c.moveTo(x, y - 57); c.quadraticCurveTo(x + 14, y - 60 + w, x + 26, y - 54 + w); c.lineTo(x + 20, y - 44 + w); c.lineTo(x + 26, y - 34 + w); c.quadraticCurveTo(x + 12, y - 38 + w, x, y - 34); }); }
+        if (o.k === 'devil') whirl(o); else if (o.k === 'coat') Turns.coat(kit, o, time); else if (o.k === 'banner') { line('#6b4a34', 3, x, y, x, y - 58); const w = Math.sin(time * 3) * 3; blob('#b5342f', () => { c.moveTo(x, y - 57); c.quadraticCurveTo(x + 14, y - 60 + w, x + 26, y - 54 + w); c.lineTo(x + 20, y - 44 + w); c.lineTo(x + 26, y - 34 + w); c.quadraticCurveTo(x + 12, y - 38 + w, x, y - 34); }); }
         else { const yy = y - 74 + Math.sin(time * 3 + o.i) * 5; c.strokeStyle = '#dfe9ee88'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x - 10, yy + 34, x - 4, y - 30); c.stroke(); blob('#6b7fd0', () => { c.moveTo(x, yy - 15); c.lineTo(x + 13, yy - 2); c.lineTo(x, yy + 15); c.lineTo(x - 13, yy - 2); }); c.strokeStyle = '#fff3b8'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 2, yy - 8); c.lineTo(x - 3, yy); c.lineTo(x + 3, yy); c.lineTo(x - 2, yy + 8); c.stroke(); }
       }
       else { // something on the ground: its slot's icon, with the glow of its rarity
@@ -432,7 +434,7 @@ export function makeView(canvas) {
       else if (e.k === 'gust') { const [bx, by] = iso(e.to.x, e.to.y); c.save(); c.globalAlpha = 1 - q; c.lineCap = 'round'; for (let i = 0; i < 4; i++) { const w = Math.sin(q * 6 + i * 2) * 7, h = 12 + i * 11; c.strokeStyle = i === 1 ? '#b9a6ff' : '#cfe9f2'; c.lineWidth = (i === 1 ? 4 : 2.5) * (1 - q); c.beginPath(); c.moveTo(x + (bx - x) * q, y + (by - y) * q - h); c.quadraticCurveTo((x + bx) / 2, (y + by) / 2 - h + w - 8, bx, by - h); c.stroke(); } c.restore(); }
       else if (e.k === 'ring') { c.globalAlpha = 1 - q; c.strokeStyle = e.col; c.lineWidth = 6 * (1 - q) + 1; oval(x, y, e.r * (.25 + q * .75)); c.stroke(); c.globalAlpha = 1; }
       else if (e.k === 'sky') { c.globalAlpha = 1 - q; jag([x + 24, y - 420], [x, y], e.seed, 7, 26); c.globalAlpha = 1; }
-      else if (e.k === 'fly') { const [tx, ty] = iso(...e.to), an = Math.atan2(ty - y, tx - x); c.save(); c.translate(x + (tx - x) * q, y + (ty - y) * q - 24); c.rotate(an); line('#e6d9b0', 1.8, -10, 0, 8, 0); c.restore(); }
+      else if (e.k === 'fly') { const [tx, ty] = iso(...e.to), an = Math.atan2(ty - y, tx - x); c.save(); c.translate(x + (tx - x) * q, y + (ty - y) * q - 24); c.rotate(an); if (e.col) { c.fillStyle = e.col; c.beginPath(); c.arc(0, 0, 4, 0, 7); c.fill(); } else line('#e6d9b0', 1.8, -10, 0, 8, 0); c.restore(); }
       else if (e.k === 'zig') { const [tx, ty] = iso(...e.to); c.globalAlpha = 1 - q; jag([x, y - 74], [tx, ty - 22], e.seed, 3, 9); c.globalAlpha = 1; }
       else if (e.k === 'slash') { const an = Math.atan2((h.fx + h.fy) * TH, (h.fx - h.fy) * TW), sp = e.wide ? 1.35 : .7; c.globalAlpha = 1 - q; c.strokeStyle = '#fff3d6'; c.lineWidth = e.wide ? 8 : 5; c.save(); c.translate(x, y - 18); c.scale(1, .62); c.beginPath(); c.arc(0, 0, e.wide ? 62 : 44, an - sp + q * .4, an + sp * (q * 1.6 - .4)); c.stroke(); c.restore(); c.globalAlpha = 1; }
     }
