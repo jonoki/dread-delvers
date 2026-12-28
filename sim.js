@@ -1446,7 +1446,7 @@ export function cornered(g, m) {
 export const finished = r => !!r.a && [r, ...(r.more || [])].every(c => !!CONDITIONS[c.c]);
 // "And" ties conditions together first, "or" then separates the groups: a and b or c means (a and b) or c.
 function applies(g, r, t, close) {
-  if (!finished(r) || (r.cut && resting(g, r))) return false;
+  if (!finished(r) || r.later > g.hero.lvl || (r.cut && resting(g, r))) return false;
   let all = holds(g, r, r, t, close);
   for (const m of r.more || []) if (m.j === 'or') { if (all) return true; all = holds(g, m, r, t, close); } else all = all && holds(g, m, r, t, close);
   return all;

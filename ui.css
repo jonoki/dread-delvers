@@ -673,3 +673,8 @@ svg.arrow{border:0;margin-top:0}
 .pzknows{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 8px}.pzknows span{display:inline-flex;gap:6px;align-items:center;font-size:15px}.pzknows svg.i{width:18px;height:18px;color:var(--bronze)}
 @media(max-width:759px){.puzzling #boss{top:calc(var(--low,150px) + 50px)!important}}
 .pages:has(>:nth-child(7)){flex-wrap:wrap} /* more pages than one row holds: all of them stay in sight */
+/* sharing a build */
+.shhead{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center}.shhead p{margin:0;line-height:1.3}.shhead .niche{width:52px;height:52px}
+.shpart{padding:8px 0;border-bottom:1px solid #433541}.shpart details{margin:0}.shpart summary{min-height:44px;display:flex;align-items:center;padding:0;text-decoration:underline;font-weight:500}.shpart .row{border:0}
+.shrules{margin:0 0 8px;padding:0 0 0 26px;display:grid;gap:8px}.shrules strong{display:block}.shrules .as{display:inline-flex;margin-right:6px}.waits1{display:block;color:var(--r2)!important;font-size:15px}
+.shgear li>span:last-child{flex:2;text-align:right}.shtry{position:sticky;top:0;z-index:2;border:3px solid var(--go);background:var(--raise);padding:10px 14px;margin:0 0 14px}.shtry p{margin:0 0 8px}label[for=shname],label[for=shcode],label[for=shin]{display:block;margin:12px 0 4px}#shcode,#shin{width:100%;overflow-wrap:anywhere}#shwhy:empty,#shsaid:empty{margin:0}

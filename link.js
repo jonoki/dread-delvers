@@ -62,7 +62,7 @@ export function connect(u, tell) {
   }
   function end(why) { clock?.stop(); clock = null; R = null; room = null; sign = ''; delete u.g.hint; u.save(); tell.left(why); }
   async function begin(name, code) {
-    if (room) return; if (u.practising) return tell.left('Leave the practice hero first. Playing together is for your own hero.');
+    if (room) return; if (u.practising) return tell.left('Go back to your own hero first. Playing together is for your own hero.');
     const me = ++turn, g = u.g; room = { code: code || '', host: code ? 0 : 'me', state: code ? 'joining' : 'opening', tries: 0, people: [], next: null, trade: null, lost: [], asks: [], chat: [], unread: 0, pace: { want: 1, now: 1, why: '', who: 0 } }; tries = going = 0; wish(); g.homeward = u.mine.back; g.hint = code && u.mine.picks.length ? [...u.mine.picks] : undefined; tell.room(room);
     try {
       const { openRoom, joinRoom, clock: timer } = await import('./room.js'), o = { name, save: u.save, on: heard, late: () => clock?.late() || 0, accept: (name, it) => !!tell.takes?.(name, it) }, r = await (code ? joinRoom(g, code, o) : openRoom(g, o));
