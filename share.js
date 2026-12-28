@@ -38,7 +38,7 @@ function joined(r, one) {
   const first = one(r), more = []; if (!first) return null; if (r.more !== undefined && (!Array.isArray(r.more) || r.more.length >= MAX_JOINED)) return null;
   for (const m of r.more || []) { const c = one(m); if (!c) return null; more.push({ j: m.j === 'or' ? 'or' : 'and', ...c }); } return more.length ? { ...first, more } : first;
 }
-function fightRule(r, cls) {
+export function fightRule(r, cls) {
   const out = obj(r) && joined(r, when); if (!out) return null; const skill = own(SKILLS, r.a) && SKILLS[r.a].hero === cls && !SKILLS[r.a].passive; if (!skill && !own(ACTIONS, r.a)) return null;
   out.a = r.a; out.t = own(TARGETS, r.t) ? r.t : 'near'; if ([0, 1, 2].includes(r.as)) out.as = r.as;
   for (const [k, hi] of [['min', 12], ['max', 12], ['step', 12]]) if (r[k] !== undefined) { const n = num(r[k], 0, hi, 0); if (n > 0) out[k] = n; }
@@ -47,7 +47,7 @@ function fightRule(r, cls) {
   if (obj(r.cut)) out.cut = { again: whole(r.cut.again, 0, 9, 0), rest: r.cut.rest === 'calm' ? 'calm' : whole(r.cut.rest, 0, 120, 5), life: whole(r.cut.life, 0, 90, 0) };
   return out;
 }
-function itemRule(kind, r, cls) { const out = obj(r) && own(G.DEED[kind], r.a) && joined(r, c => whenItem(kind, c, cls)); return out ? { ...out, a: r.a } : null; }
+export function itemRule(kind, r, cls) { const out = obj(r) && own(G.DEED[kind], r.a) && joined(r, c => whenItem(kind, c, cls)); return out ? { ...out, a: r.a } : null; }
 const skillsOf = (o, cls) => obj(o) ? Object.fromEntries(Object.keys(SKILLS).filter(k => SKILLS[k].hero === cls && own(o, k)).map(k => [k, whole(o[k], 0, MAX_SKILL, 0)]).filter(([, n]) => n > 0)) : {};
 const attrsOf = (o, lvl) => { let left = attrPoints(lvl) + 100; return Object.fromEntries(Object.keys(ATTRS).map(k => { const n = Math.min(left, whole(obj(o) && own(o, k) ? o[k] : 0, 0, 999, 0)); left -= n; return [k, n]; }).filter(([, n]) => n > 0)); };
 const hit = (k, cls) => k === 'attack' || (own(SKILLS, k) && SKILLS[k].hero === cls && !SKILLS[k].passive) ? k : null;

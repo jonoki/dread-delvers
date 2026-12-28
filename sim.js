@@ -11,7 +11,7 @@ import { TURNS } from './turns-data.js'; import { turns, turnsOf, formSays, wort
 import { bestow, rollFx, carried, special, mean, effectSays } from './effects.js'; export { special };
 import { hiredMean, hiredSpecial, hiredWorth } from './mercfx.js'; export { hiredSpecial };
 import { village, standing, SIZE, layout } from './maps.js';
-import { lessons } from './lessons.js';
+import { lessons } from './lessons.js'; import { noteFall } from './falls.js';
 import { avoiding } from './avoid.js';
 import { count, closeTally, freshTally, used, did } from './tally.js';
 let by = null; // the skill whose hit lands right now, for the counts
@@ -1750,6 +1750,7 @@ function fall(g, src, marked0) {
   if (h.lvl < here(g) + 1) tips.push(`Enemies here are level ${here(g)}. Gain a level or two in an easier zone.`);
   g.report = { zone: run.z, ...(run.chart ? { chart: 1 } : {}), ...(run.rift ? { rift: run.rift.d } : {}), ...(run.trial ? { trial: run.trial.id } : {}), src, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => [k, Math.round(100 * n / sum)]), tips: tips.slice(0, 3), boss: boss ? Math.max(1, Math.round(100 * boss.hp / boss.max)) : 0, tick: g.tick, manual: g.manual, rule: ran };
   const nem = Nemesis.robbed(g, src, by); if (nem) { g.report.src = nem; g.report.nem = true; } // the nemesis is no fault of the zone, so this defeat doesn't count against it
+  noteFall(g, { el, sum, marked, at: here(g), sp: stats(g).maxSp });
   if (marked0 && !g.manual) { const was = dodgeChance(g, src); learnFrom(g, src, DODGE.fall); g.report.lesson = [src, was, dodgeChance(g, src)]; }
   if (KIND[src]) { page(g, KIND[src]).deaths++; for (const k of run.mons.filter(m => m.name === src && m.hp > 0 && m.mods?.length).sort((a, b) => dist(a, h) - dist(b, h))[0]?.mods || []) (g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }).falls++; } if (boss) study(g, boss.kind, LORE.fall);
   wear(g, TOWN.wear.fall); record(g, true);
