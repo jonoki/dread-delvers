@@ -2099,6 +2099,7 @@ function plant(on) { if (stay === on) return; stay = on; $('stay').classList.tog
 const release = () => { firing = null; held = false; };
 function letGoAll() { if (!firing && !held && !stay && !down.size) return; release(); plant(false); if (down.size) { down.clear(); steer(); } }
 document.addEventListener('pointerdown', e => { const n = e.target.closest('.skill'); if (!n || !g.manual) return; e.preventDefault(); const k = n.dataset.cast; if (touch) { mouse = null; if (!stay) g.input.aim = null; } use(k); if (k !== 'dodge' && k !== 'portal' && !DRINK[k]) { n.setPointerCapture(e.pointerId); firing = k; for (const x of ['pointerup', 'pointercancel']) n.addEventListener(x, () => { if (firing === k) firing = null; }, { once: true }); } });
+for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, e => e.preventDefault(), { passive: false }); // iPhone and iPad: two fingers never zoom the page
 document.addEventListener('contextmenu', e => { if (e.target.closest('.skill,#stick,.grab') || (g?.manual && e.target.id === 'view')) e.preventDefault(); });
 $('view').addEventListener('pointerdown', e => {
   if (!g.manual && !g.town) look(view.under(g, ...spot(e)), 5000); if ((!g.manual && !g.town) || e.button === 1) return; e.preventDefault();

@@ -10,7 +10,7 @@
   --btnhot:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M8 1H40A7 7 0 0 0 47 8V40A7 7 0 0 0 40 47H8A7 7 0 0 0 1 40V8A7 7 0 0 0 8 1Z' fill='%23483a49' stroke='%23c9a678' stroke-width='1.5'/%3E%3C/svg%3E");
   --btngo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M8 1H40A7 7 0 0 0 47 8V40A7 7 0 0 0 40 47H8A7 7 0 0 0 1 40V8A7 7 0 0 0 8 1Z' fill='%2374d3b8' stroke='%23c6f3e6' stroke-width='1.5'/%3E%3C/svg%3E")}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;touch-action:pan-x pan-y} /* scrolling stays, page zoom by double tap or two fingers does not */
 body{margin:0;background:var(--deep);color:var(--bone);font:16px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:var(--title);font-weight:500;line-height:1.05;margin:0}
 h2{font-size:32px}h3{font-size:23px;margin:24px 0 8px}p{margin:0}
@@ -19,7 +19,7 @@ h2{font-size:32px}h3{font-size:23px;margin:24px 0 8px}p{margin:0}
 svg.i{width:1.5em;height:1.5em;fill:currentColor;flex:none;display:block}
 :focus-visible{outline:3px solid var(--r2);outline-offset:2px}
 button,select,input{font:inherit;color:inherit}
-button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit;touch-action:pan-x pan-y}
 button:disabled{cursor:default;opacity:.45}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:4px 16px;font-weight:700;border:12px solid transparent;border-width:0;background:none;position:relative;isolation:isolate}
 .btn::before{content:"";position:absolute;inset:0;z-index:-1;border:12px solid transparent;border-image:var(--btn) 12 fill/12px}
@@ -45,6 +45,7 @@ button.niche:hover:not(:disabled){filter:brightness(1.18)}
 
 /* the fight */
 #field{position:fixed;inset:0 var(--rail) 0 0}
+#field,#vitals,#place,#boss,#foe,#next,#onward,#deck,#map,#stick,#stay,#thumb{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none} /* a held finger must not bring up the magnifier */
 #view{width:100%;height:100%;display:block;touch-action:none}.manual #view{cursor:crosshair}
 .open #field{right:calc(var(--rail) + var(--sheet))}
 #vitals{position:fixed;left:16px;top:14px;display:flex;gap:10px;align-items:center;width:min(330px,56vw)}
