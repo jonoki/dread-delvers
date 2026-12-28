@@ -12,6 +12,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const F = {
   hit: (rating, l, defence, dl) => clamp(2 * rating / (rating + defence) * l / (l + dl), .1, .95),
   xpNeed: l => Math.round(150 * l ** 1.55),
+  // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.full on, since there is no last peril.
+  capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.full) - 1, more = Math.max(0, p - PERIL.full); return { el: 5 * n + .5 * more, phys: 2.5 * n + .25 * more }; },
   resistCap: 75, physCap: 50, blockCap: 50, // physCap: the most of an average blow that defense, block and armour can keep out together
   speedCap: 75, weak: 1.5, immuneLeft: .05, half: .5,
   monLife: l => 9 + l * 5.2 + l * l * .62,
@@ -360,7 +362,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 17, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 18, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
@@ -380,18 +382,18 @@ export const UNIQUES = [
   ['tollbreaker', 'weapon', 4, 8, { dmgp: [60, 90], stompR: [40, 40], might: [5, 10] }],
   ['the-millers-regret', 'weapon', 3, 5, { dmgp: [45, 70], arcFull: [1, 1], hit: [30, 50] }],
   ['quickthorn', 'weapon', 2, 4, { dmgp: [30, 50], ias: [20, 30], leech: [3, 5] }],
-  ['lantern-of-the-ninth-step', 'amulet', 0, 7, { rall: [10, 18], fire: [4, 8], find: [15, 30] }],
-  ['gallowsmans-hood', 'helm', 1, 5, { crit: [6, 10], life: [15, 30], rcold: [15, 25] }],
-  ['peatwalkers', 'feet', 1, 4, { move: [20, 30], rblight: [25, 40], life: [10, 20] }],
-  ['drowned-saints-plate', 'body', 2, 11, { defp: [60, 90], slamRes: [35, 50], vigour: [8, 14] }],
+  ['lantern-of-the-ninth-step', 'amulet', 0, 7, { rall: [10, 18], fire: [4, 8], find: [15, 30], capfire: [3, 5] }],
+  ['gallowsmans-hood', 'helm', 1, 5, { crit: [6, 10], life: [15, 30], rcold: [15, 25], capcold: [3, 5] }],
+  ['peatwalkers', 'feet', 1, 4, { move: [20, 30], rblight: [25, 40], life: [10, 20], capblight: [3, 5] }],
+  ['drowned-saints-plate', 'body', 2, 11, { defp: [60, 90], slamRes: [35, 50], vigour: [8, 14], capphys: [3, 5] }],
   ['leapfrog-straps', 'belt', 1, 5, { lungeCd: [40, 60], agility: [6, 10], life: [12, 24] }],
   ['last-orders', 'hands', 1, 6, { ias: [12, 18], dmgp: [15, 25], kill: [2, 4] }],
   ['ferrymans-due', 'weapon', 9, 9, { dmgp: [50, 75], stunp: [8, 14], spkill: [2, 3] }],
-  ['the-shut-door', 'offhand', 1, 7, { block: [10, 16], cut: [4, 7], thorns: [12, 20] }],
+  ['the-shut-door', 'offhand', 1, 7, { block: [10, 16], cut: [4, 7], thorns: [12, 20], capphys: [3, 5] }],
   ['widows-whorl', 'ring', 0, 8, { spinLong: [40, 60], leech: [3, 5], might: [5, 9] }],
   ['the-long-rain', 'weapon', 20, 6, { spellp: [35, 55], pcold: [10, 18], hailLong: [40, 60] }],
   ['kitestring', 'weapon', 21, 8, { cast: [12, 18], pstorm: [12, 20], kites: [1, 1] }],
-  ['barometer', 'amulet', 0, 9, { focus: [6, 10], frontCd: [20, 35], rstorm: [15, 25] }],
+  ['barometer', 'amulet', 0, 9, { focus: [6, 10], frontCd: [20, 35], rstorm: [15, 25], capstorm: [3, 5] }],
   ['the-near-miss', 'feet', 1, 6, { aceDmg: [30, 45], aceCd: [20, 30], move: [10, 16] }],
   ['the-empty-setting', 'body', 1, 5, { holes: [2, 3], defp: [40, 60], life: [10, 20] }],
   ['beggars-reliquary', 'helm', 2, 11, { holes: [1, 2], find: [12, 22], rall: [8, 14] }],

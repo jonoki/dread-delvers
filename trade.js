@@ -24,7 +24,7 @@ export function sound(o) {
     if (!MARK.test(o.mark)) return null; out.mark = o.mark;
     if (o.slot === 'weapon' && base[5] === 'staff') { const el = staffEl(o), [lo, hi] = staffRange(o.il); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null) return null;
     if (o.rar === 3) {
-      const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make, o.il); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length !== Object.keys(u[4]).length) return null;
+      const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make, o.il); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length < Object.keys(u[4]).filter(k => !/^cap./.test(k)).length) return null; /* items found before uniques could raise a cap lack that line */
       let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
       if (!checkFx(o.fx, u[6]) || !checkSockets(o, out)) return null; if (o.fx) out.fx = { ...o.fx };
       return { ...out, name: u[0], lore: u[5], u: u[6], gr: Math.round(50 + 50 * sum / (n || 1)) };
