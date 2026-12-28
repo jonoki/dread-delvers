@@ -341,18 +341,25 @@ function improves(g, it) {
 }
 const found = (g, it) => { const l = g.run.log; l.items++; l.worth += price(it); if (it.rar === 2) l.rare++; if (it.rar === 3) l.unique++; seeItem(g, it); Prog.stamp(g, it); };
 // Picks an item up. False when it has to stay where it is.
+// Great finds are kept from everything that sells, gives away or drops items by itself. How great a find is comes from outside: f(it) gives 0, or 1 to 3 for the
+// top 5%, 1% and 0.1%. Items with `asc` (raised by the player) always count. over(g, it) says whether the hero keeps enough greater ones, which only the screens know. g.guard: from, the least that counts (0: off), and most, how many are kept.
+export const GUARD = { from: 1, most: 25, sizes: [10, 25, 50, 100] };
+let prize = null, over = null; export function plugPrize(f, o = null) { prize = f; over = o; }
+export const guardOf = g => { const { from, most } = g.guard || {}; return { from: [0, 1, 2, 3].includes(from) ? from : GUARD.from, most: GUARD.sizes.includes(most) ? most : GUARD.most }; };
+export function prized(it) { try { return it && prize?.(it) || 0; } catch { return 0; } }
+export function guarded(g, it) { if (it?.asc) return true; const { from } = guardOf(g); if (!from || prized(it) < from) return false; try { return !over?.(g, it); } catch { return true; } }
 // Sells something without being asked, and says so, for the list of sold items.
 function sellFor(g, it, why) { const was = g.gold; sell(g, it.id); if (!g.bag.includes(it)) emit(g, { k: 'sold', it, gold: g.gold - was, why }); }
 function take(g, it) {
-  const wanted = it.rar >= g.filter.min;
+  const great = guarded(g, it), wanted = great || it.rar >= g.filter.min;
   if (wanted && g.bag.length >= bagSize(g)) { // what the player marked as spare goes first, the least of it before the rest
-    const spare = g.bag.filter(x => g.spares?.includes(x.id) && !x.lock && !x.cor && !queued(g, x.id)).sort((a, b) => a.rar - b.rar || a.gr - b.gr)[0]; if (spare) sellFor(g, spare, 'full');
+    const spare = g.bag.filter(x => g.spares?.includes(x.id) && !x.lock && !x.cor && !queued(g, x.id) && !guarded(g, x)).sort((a, b) => a.rar - b.rar || a.gr - b.gr)[0]; if (spare) sellFor(g, spare, 'full');
   }
   if (wanted && g.bag.length >= bagSize(g)) {
     // A full bag gives up its least valuable item for a rarer one, never a unique. With automatic upgrades on, a common or magic item
     // also goes for any new one, unless it beats the gear worn now. A rare item without room stays on the ground, where Maud finds it.
-    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.holes && !x.lock && !x.cor && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
-    if (worst && (worst.rar < it.rar || it.rar === 3 || (g.upgrade && worst.rar < 2))) sellFor(g, worst, 'full'); else if (it.rar > 1) { emit(g, { k: 'noroom', it }); return false; } else { found(g, it); g.gold += price(it); return true; }
+    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.holes && !x.lock && !x.cor && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) && !guarded(g, x) ? x : w, null);
+    if (worst && (great || worst.rar < it.rar || it.rar === 3 || (g.upgrade && worst.rar < 2))) sellFor(g, worst, 'full'); else if (great || it.rar > 1) { emit(g, { k: 'noroom', it }); return false; } else { found(g, it); g.gold += price(it); return true; }
   }
   found(g, it);
   if (wanted) { g.bag.push(it); emit(g, { k: 'loot', it }); } else g.gold += price(it);
@@ -367,7 +374,7 @@ export function reveal(g, id) {
   const it = g.bag.find(x => x.id === id); if (!it || !it.hid) return null;
   it.hid = false; Prog.note(g, it);
   seeItem(g, it); if (it.rar === 3) g.uniques[it.u] = Math.max(g.uniques[it.u] || 0, it.gr);
-  if (it.rar === 2 && it.gr < g.filter.below) { sell(g, id); return { ...it, sold: true }; }
+  if (it.rar === 2 && it.gr < g.filter.below && !guarded(g, it)) { sell(g, id); return { ...it, sold: true }; }
   return it;
 }
 // Gear changes anywhere, or only in town when GEAR.townOnly is on. Then a choice made out in a zone is kept, and carried out on the next visit or before the next zone.
@@ -456,9 +463,13 @@ export function canLearn(g, id) { const h = g.hero; return SKILLS[id].hero === h
 export function learn(g, id) {
   if (!canLearn(g, id)) return;
   const h = g.hero, first = !h.skills[id]; h.skills[id] = (h.skills[id] || 0) + 1; h.skillPts--; g.d = null;
-  if (!first || !SUGGESTED[id] || g.rules.some(r => r.a === id) || g.rules.length >= Math.min(DEFAULTS, ruleSlots(h.lvl))) return;
+  if (first) suggest(g, id);
+}
+// Adds the usual rule for a skill, if there is a place for it. True when it did.
+export function suggest(g, id) {
+  const h = g.hero; if (!SUGGESTED[id] || g.rules.some(r => r.a === id) || g.rules.length >= Math.min(DEFAULTS, ruleSlots(h.lvl))) return false;
   const order = Object.keys(SUGGESTED), at = g.rules.findIndex(r => (r.c === 'always' && r.a !== 'avoid') || order.indexOf(r.a) > order.indexOf(id));
-  g.rules.splice(at < 0 ? g.rules.length : at, 0, { ...SUGGESTED[id] });
+  g.rules.splice(at < 0 ? g.rules.length : at, 0, { ...SUGGESTED[id] }); return true;
 }
 // Spends skill points for the player when g.auto names a skill, or 'balanced'. Off when it is null.
 // One skill: first what leads to it, then the skill itself, then the skills that strengthen it. Points wait for a skill that opens soon.
@@ -506,10 +517,12 @@ export const gateOpen = (g, l) => l.deep ? !!g.run?.over : l.to < 0 || (l.to <= 
 // Items still on the ground when a zone ends. The scavenger in town picks them up and sells them back, the best ones first.
 // They stay with her until the hero has been in town, and for some zones after that.
 function leaveLoot(g) { for (const i of g.run?.items || []) if (i.stone && !i.got) takeStone(g, i); else if (i.chart && !i.got) { i.got = 1; Chart.takeChart(g, i.chart); } /* a stone or a map is never left behind */ const got = (g.run?.items || []).filter(i => i.it && !i.got && i.it.rar); if (!got.length) return; for (const i of got) i.got = 1;
-  // With more than she can hold, upgrades for the hero stay first, then the rarest, then the highest level.
-  const all = [...(g.lost || []), ...got.map(i => ({ it: i.it, till: g.runs + LOST.zones }))].map(l => [improves(g, l.it) ? 1 : 0, l]).sort(([a, x], [b, y]) => b - a || y.it.rar - x.it.rar || y.it.il - x.it.il).map(([, l]) => l);
+  // With more than she can hold, great finds stay first, then upgrades for the hero, then the rarest, then the highest level.
+  const all = [...(g.lost || []), ...got.map(i => ({ it: i.it, till: g.runs + LOST.zones }))].map(l => [(guarded(g, l.it) ? 2 : 0) + (improves(g, l.it) ? 1 : 0), l]).sort(([a, x], [b, y]) => b - a || y.it.rar - x.it.rar || y.it.il - x.it.il).map(([, l]) => l);
   g.lost = all.slice(0, LOST.most); emit(g, { k: 'left', n: got.length, have: g.lost.length, most: LOST.most, gone: all.length - g.lost.length });
 }
+// A cleared zone has passed: what the hero saw in her list goes in time, and teammates may buy. A great find waits for as long as she has room, and is the hero's alone until it was seen.
+function keepLost(g) { g.lost = (g.lost || []).map(l => [l, guarded(g, l.it)]).filter(([l, great]) => great || !l.seen || l.till > g.runs).map(([l, great]) => ({ ...l, open: l.open || !great || !!l.seen })); }
 export const lostPrice = (it, mate) => Math.round(valueOf(it) * LOST.price * (mate ? LOST.mate : 1));
 export function buyLost(g, id) { const i = (g.lost || []).findIndex(l => l.it.id === id), it = g.lost?.[i]?.it; if (!it || !g.town || g.gold < lostPrice(it) || g.bag.length >= bagSize(g)) return false; pay(g, lostPrice(it)); g.lost.splice(i, 1); g.bag.push(it); seeItem(g, it); return true; }
 // The player looked at her list: from now on each find waits for some more zones.
@@ -517,7 +530,7 @@ export function sawLost(g) { for (const l of g.lost || []) if (!l.seen) { l.seen
 // Lets teammates have it. Without teammates the find is simply dropped from the list.
 export function passLost(g, id) { const l = g.lost?.find(l => l.it.id === id); if (!l) return; if (g.mates || g.guest) l.open = true; else g.lost = g.lost.filter(x => x !== l); }
 // The route: only these zones, in this order of depth, round and round.
-export function setRoute(g, list) { if (Trial.inTrial(g)) return Trial.aside(g, () => setRoute(g, list)); if (g.chart && !g.guest) return Chart.aside(g, () => setRoute(g, list)); if (Rift.inRift(g)) return Rift.aside(g, () => setRoute(g, list)); g.stops = null; g.route = [...new Set(list)].filter(z => canReach(g, z)).sort((a, b) => a - b); if (g.guest) { g.policy = g.route.length ? 'route' : 'advance'; return; } if (g.route.length) { g.policy = 'route'; if (!g.route.includes(g.zone)) { g.zone = g.route[0]; g.run = null; g.town = null; } } else g.policy = 'advance'; g.retryAt = 0; g.losses = 0; }
+export function setRoute(g, list) { if (Trial.inTrial(g)) return Trial.aside(g, () => setRoute(g, list)); if (g.chart && !g.guest) return Chart.aside(g, () => setRoute(g, list)); if (Rift.inRift(g)) return Rift.aside(g, () => setRoute(g, list)); g.stops = null; g.route = [...new Set(list)].filter(z => canReach(g, z)).sort((a, b) => a - b); if (g.guest) { g.policy = g.route.length ? 'route' : 'advance'; return; } if (g.route.length) { g.policy = 'route'; if (!g.route.includes(g.zone)) { if (g.run) leaveLoot(g); g.zone = g.route[0]; g.run = null; g.town = null; } } else g.policy = 'advance'; g.retryAt = 0; g.losses = 0; }
 export function addRule(g, r = { c: 'always', a: 'attack', t: 'near' }) { if (g.rules.length < rulePlaces(g)) g.rules.push({ ...r }); } // r can be unfinished: { c: '', a: '', t: 'near' }
 // Part 0 is the rule's own condition. Further parts sit in `more`, each joined by j: 'and' or 'or'.
 // How a condition compares: one of the five signs. Rules from before the player could choose have none, or 'over' and 'under', and keep their meaning.
@@ -609,7 +622,7 @@ export function gamble(g, kind) {
   const loot = g.rng.loot; g.rng.loot = r; const it = makeItem(g, il, rar, pick(r, of)); g.rng.loot = loot; it.hid = false;
   pay(g, gamblePrice(g, kind)); g.bag.push(it); seeItem(g, it); emit(g, { k: 'gamble', it, kind }); return it;
 }
-export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && !it.cor && it.rar < g.sellBelow && !queued(g, it.id)) sellFor(g, it, 'town'); }
+export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && !it.cor && it.rar < g.sellBelow && !queued(g, it.id) && !guarded(g, it)) sellFor(g, it, 'town'); }
 function wear(g, n) { const h = g.hero, was = h.wear; h.wear = Math.min(100, h.wear + n); if (was <= TOWN.tired && h.wear > TOWN.tired) { g.d = null; emit(g, { k: 'worn' }); } }
 function openPortal(g) { const h = g.hero; if (g.puzzle || h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
 function leaveForTown(g) {
@@ -2337,7 +2350,7 @@ function pursue(g) {
   return walkTo(g, exit, .3);
 }
 // Leaves a zone that isn't cleared. It counts as a visit, opens nothing new and is no defeat.
-function passZone(g) { g.lost = (g.lost || []).filter(l => !l.seen || l.till > g.runs).map(l => ({ ...l, open: true })); g.runs++; g.losses = 0; g.run.log.passed = true; const r = record(g, false); emit(g, { k: 'cleared', zone: g.zone, r }); leaveLoot(g); g.run = null; nextZone(g); }
+function passZone(g) { keepLost(g); g.runs++; g.losses = 0; g.run.log.passed = true; const r = record(g, false); emit(g, { k: 'cleared', zone: g.zone, r }); leaveLoot(g); g.run = null; nextZone(g); }
 
 // Attacks in flight, spells on the ground, loot, and the end of the zone.
 function aftermath(g, run) {
@@ -2422,7 +2435,7 @@ function finish(g) {
 // A cleared zone is written down and opens the way on. By hand the hero may stay and pick a gate; an automatic one walks to its next zone.
 function settleZone(g) {
   // Finds nobody bought in time are gone. What the owner has not taken by now is open to teammates.
-  g.lost = (g.lost || []).filter(l => !l.seen || l.till > g.runs).map(l => ({ ...l, open: true }));
+  keepLost(g);
   g.runs++; g.losses = 0; const last0 = record(g, false); g.run.over = true; if (g.run.trial) { Trial.trialDone(g, last0); return; } if (g.run.rift) { Rift.floorDone(g, last0); Bounty.mark(g, 'floors'); Village.gather(g, true); return; } Bounty.mark(g, 'clear', g.zone); Village.gather(g); if (g.run.chart) { spoils(g); emit(g, { k: 'cleared', zone: g.zone, chart: 1, r: last0 }); return; } if (Pact.PACT.on) Pact.pactDone(g, here(g)); emit(g, { k: 'cleared', zone: g.zone, r: last0 });
   if (g.zone === g.unlocked && g.zone < ZONES.length - 1) { g.unlocked++; emit(g, { k: 'open', zone: g.unlocked }); }
 }

@@ -709,6 +709,14 @@ svg.arrow{border:0;margin-top:0}
 .pgscore{text-align:right;color:var(--soft);font-size:14px}.pgscore b{display:block;color:var(--bone);font:500 28px/1 var(--title)}.pgscore em{display:block;font-style:normal;font-weight:700;color:var(--go)}
 .deed{grid-template-columns:46px minmax(0,1fr) auto;gap:12px}.deed .niche{width:46px}.deed:not(.has) strong{color:var(--soft)}.deed.full .pgbar{display:none}.pips2{display:flex;gap:4px}.pips2 i{width:9px;height:9px;transform:rotate(45deg);border:1.5px solid var(--bronze)}.pips2 i.on{background:var(--r2);border-color:var(--r2)}
 .pgodd{grid-template-columns:minmax(0,1fr) auto}.pgbig{text-align:right}.pgbig b{display:block;font:500 26px/1.05 var(--title);color:var(--go)}.pgbig small{color:var(--soft);font-size:14px}.pgsum{margin:14px 0 10px;padding:10px 12px;background:var(--raise);border-left:4px solid var(--go)}.pglock{margin-top:12px}
+/* great finds: ivory stars down the left edge and a slow sparkle */
+.glint{position:absolute;inset:0;z-index:1;pointer-events:none}.glint path,.glkey path{fill:#fff8e2;stroke:#150f18;stroke-width:1.6;paint-order:stroke;stroke-linejoin:round}
+.glint .glstars{position:absolute;left:7%;top:9%;width:19%;height:auto;aspect-ratio:12/calc(12*var(--n));max-width:15px;margin:0;overflow:visible}
+.glint .glbit{position:absolute;left:var(--x);top:var(--y);width:20%;max-width:14px;height:auto;aspect-ratio:1;margin:0;opacity:0;animation:glbit 4s ease-in-out var(--d) infinite;overflow:visible}.glbit path{stroke:none}
+.gl2 .glbit{animation-duration:3s}.gl3 .glbit{animation-duration:2.2s}@keyframes glbit{0%,55%{opacity:0;transform:scale(.2) rotate(0)}75%{opacity:.95;transform:scale(1) rotate(30deg)}100%{opacity:0;transform:scale(.2) rotate(60deg)}}
+.slots .glbit,.wornlist .glbit,#sheet[data-page=stash] .glbit{animation-duration:8s}.slots .glbit:nth-of-type(n+3),#sheet[data-page=stash] .glbit:nth-of-type(n+3){display:none}.niche:has(.glint) .fits{left:auto;right:0}
+.glkey{display:inline-flex;flex:none;gap:1px;vertical-align:-1px}.glkey svg.glone{width:13px;height:13px;overflow:visible;flex:none}.apbox{margin:8px 0;padding:8px 11px;background:#0003;border-left:3px solid #fff8e2;line-height:1.3;text-align:left}.apbox p{margin:2px 0}.apname{display:flex;flex-wrap:wrap;align-items:center;gap:0 7px;color:#fff8e2}
+.apbox ul{list-style:none;margin:5px 0 0;padding:0}.apbox li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:1px 0}.apbox li b{color:#fff8e2;white-space:nowrap}
 
 /* Ask an AI */
 .aisteps{list-style:none;counter-reset:ai;margin:14px 0 0;padding:0;display:grid;gap:18px}.aisteps li{counter-increment:ai;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}.aisteps li:before{content:counter(ai);font:400 30px/1 var(--title);color:var(--r2);text-align:center}.aisteps div{display:grid;gap:4px;justify-items:start}.aisteps .btn{margin-top:6px}

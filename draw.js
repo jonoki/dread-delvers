@@ -7,6 +7,7 @@ import { scenery } from './maps.js';
 import { makeTerrain } from './terrain.js';
 import { figure, FONT, ink, picture, prop, props, sheet, texture } from './sprites.js';
 import { minimap } from './minimap.js';
+import { motes } from './glint.js';
 export { minimap };
 import * as Next from './ranged-draw.js';
 import * as Turns from './turns-draw.js';
@@ -129,26 +130,44 @@ export function makeView(canvas) {
   const TELL = { swift: '#7fd4ff', burning: '#ff8a3c', stone: '#c9c1ae', leech: '#ff5a72', bell: '#cdb8ff', frost: '#dff4f7', ward: '#a9d65c', grudge: '#ff6a4d' };
   // The class of the weapon a hero holds. A teammate only says which one it is.
   const armFor = m => m.arm || (m.gear?.weapon ? BASES.weapon[m.gear.weapon.b][5] : 'axe');
-  // The path of a sword, over the ground the rules count as hit: a greatsword sweeps low from the hero's left to the right, a thrusting sword shoots straight out.
+  // The path of a blade, timed by the blow. Swords and wide cuts run over the ground the rules count as hit, turning the way the drawn blade turns, which flips with the picture and between front and back.
+  // A thrusting sword shoots straight out. An axe or maul comes down from over the shoulder, where its drawings jump from raised to landed.
   function slash(m, x, y, a) {
-    const w = WEAPONS[armFor(m)], id = m.act?.id; if (m.cls !== 'reaver' || !(w.wide || w.line) || !['basic', 'heavy', 'arc', 'rust', 'brand'].includes(id)) return;
-    const q = (m.act.t + a - m.act.at + 2.5) / (w.line ? 5 : 6); if (q <= 0 || q >= 1) return;
-    const far = (id === 'arc' ? 2.2 : id === 'basic' ? 1.7 : 1.9) + w.reach, to = Math.atan2(m.fy, m.fx), half = id === 'arc' ? Math.acos(w.cone) : w.line ? 0 : id === 'basic' ? Math.acos(w.wide) : .9, col = { rust: '169,214,92', brand: '255,154,61' }[id] || '255,243,224';
+    const w = WEAPONS[armFor(m)], id = m.act?.id; if (m.cls !== 'reaver' || w.shot || !(w.wide || w.line ? ['basic', 'heavy', 'arc', 'rust', 'brand'] : ['basic', 'heavy', 'arc']).includes(id)) return;
+    const q = (m.act.t + a - m.act.at + (w.line ? 2.5 : w.wide ? 1.5 : 1)) / (w.line ? 5 : 6), left = m.fx - m.fy < 0, up = m.fx + m.fy < -.05, side = left === up ? -1 : 1; if (q <= 0 || q >= 1) return;
+    if (!w.line && !w.wide && id !== 'arc') return chop(x, y, q, left ? -1 : 1, up, id === 'heavy');
+    const far = (id === 'arc' ? 2.2 : id === 'basic' ? 1.7 : 1.9) + (w.reach || 0), to = Math.atan2(m.fy, m.fx), half = id === 'arc' ? Math.acos(w.cone ?? .1) : w.line ? 0 : id === 'basic' ? Math.acos(w.wide) : .9, col = { rust: '169,214,92', brand: '255,154,61' }[id] || '255,243,224';
     const at = (g, r) => { const [i, j] = iso(Math.cos(g) * r, Math.sin(g) * r); return [x + i, y + j - (w.line ? 27 : 13)]; };
     c.save(); c.lineCap = 'round';
     if (w.line) for (const g of half ? [to, to - half * .8, to + half * .8] : [to]) { // the point goes out fast and the streak follows it
       const tip = Math.min(1, q * 2.2) * far, tail = Math.max(.7, (q * 1.9 - .7) * far); if (tip <= tail) continue; const p = at(g, tail), e = at(g, tip), n = [p[1] - e[1], e[0] - p[0]], l = Math.hypot(...n) || 1, b = [(p[0] + e[0] * 2) / 3, (p[1] + e[1] * 2) / 3];
       c.fillStyle = `rgba(${col},${.85 * (1 - q)})`; c.beginPath(); c.moveTo(...p); c.lineTo(b[0] + n[0] / l * 3.5, b[1] + n[1] / l * 3.5); c.lineTo(...e); c.lineTo(b[0] - n[0] / l * 3.5, b[1] - n[1] / l * 3.5); c.fill();
     } else {
-      const lead = to - half + Math.min(1, q * 1.5) * half * 2, from = Math.max(to - half, lead - half * 1.3 * (1 - q * .6)), N = 14;
+      const run = Math.min(1, q * 1.5) * half * 2, lead = to + side * (run - half), from = to + side * (Math.max(0, run - half * 1.3 * (1 - q * .6)) - half), N = 14;
       for (let i = 0; i < N; i++) { const g0 = from + (lead - from) * i / N, g1 = from + (lead - from) * (i + 1) / N, t0 = i / N, t1 = (i + 1) / N; c.fillStyle = `rgba(${col},${.85 * t1 * (1 - q * .7)})`; c.beginPath(); c.moveTo(...at(g0, far)); c.lineTo(...at(g1, far)); c.lineTo(...at(g1, far * (1 - .28 * t1))); c.lineTo(...at(g0, far * (1 - .28 * t0))); c.fill(); }
     }
+    c.restore();
+  }
+  // The crescent an axe leaves: `way` is 1 for a figure that looks right. Seen from behind the blade stops at the hip instead of the ground.
+  function chop(x, y, q, way, behind, big) {
+    const end = behind ? .35 : .95, all = end + 2, run = Math.min(1, q * 5.5) * all, from = Math.max(0, run - all * .8 * (1 - q * .7)), R = (big ? 56 : 50) - (behind ? 6 : 0), N = 14, at = (g, r) => [Math.cos(g - 2) * r, Math.sin(g - 2) * r];
+    c.save(); c.translate(x + way * 4, y - 36); c.scale(way, 1);
+    for (let i = 0; i < N; i++) { const g0 = from + (run - from) * i / N, g1 = from + (run - from) * (i + 1) / N, t0 = i / N, t1 = (i + 1) / N; c.fillStyle = `rgba(255,243,224,${.8 * t1 * (1 - q)})`; c.beginPath(); c.moveTo(...at(g0, R)); c.lineTo(...at(g1, R)); c.lineTo(...at(g1, R * (1 - .3 * t1))); c.lineTo(...at(g0, R * (1 - .3 * t0))); c.fill(); }
     c.restore();
   }
   // Wind and lightning that gather into a figure: q runs from 0, all wind, to 1, all there.
   function gust(x, y, q) {
     c.save(); c.globalAlpha *= 1 - q; c.lineCap = 'round'; for (let i = 0; i < 7; i++) { const a = i * .9 + time * 9, r = (1 - q) * (14 + i * 4), h = y - 8 - i * 9; c.strokeStyle = i % 3 ? '#cfe9f2' : '#b9a6ff'; c.lineWidth = i % 3 ? 2 : 3; c.beginPath(); c.ellipse(x, h, r + 4, (r + 4) * .35, 0, a, a + 2.1); c.stroke(); } c.restore();
   }
+  const aim = (from, q) => from + (26 - from) * Math.min(1, q); // height of an arrow on its way
+  // A hero's arrow shows from the bow hand on, points where it flies on screen, and sinks over four paces. A teammate's says nothing about where it began.
+  function loosed(o, p, x, y, h) {
+    if (o.x0 == null) return Next.arrow(c, o, x, y - 40);
+    const far = Math.hypot(p[0] - o.x0, p[1] - o.y0), v = Math.hypot(o.vx, o.vy) || 1, down = (o.vx + o.vy) / v, from = h.cls === 'rook' ? 52 + 14 * Math.max(0, Math.min(1, down)) : 32; if (far < .6) return;
+    const sx = (o.vx - o.vy) / v * TW, sy = down * TH; c.save(); c.translate(x, y - aim(from, far / 4)); c.rotate(far < 4 ? Math.atan2(sy + (from - 26) / 4, sx) - Math.atan2(sy, sx) : 0); Next.arrow(c, o, 0, 0); c.restore();
+  }
+  // The short tail of a staff's bolt, which tells it from the round shots of enemies.
+  function bolt(o, x, y, col) { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); const G = c.createLinearGradient(-34, 0, 4, 0); G.addColorStop(0, col + '00'); G.addColorStop(1, col); c.fillStyle = G; c.beginPath(); c.moveTo(-34, 0); c.quadraticCurveTo(-8, -7, 4, -5); c.lineTo(4, 5); c.quadraticCurveTo(-8, 7, -34, 0); c.fill(); c.restore(); }
   // The named ones without a drawing are larger, tinted versions of their kind.
   const NAMEDYE = { 'harbourmaster-coyle': ['#3f6f8a', 'color'], 'barnacle-bess': ['#7a9a9a', 'color'], 'abbot-sear': ['#e8a23c', 'color'], 'brother-tinder': ['#8a8f9a', 'color'], 'the-quiet-one': ['#dfe6ee', 'color'] };
   const sheetOf = m => m.kind === 'founder' && ['cast', 'spent'].includes(m.act?.k) && sheet('founder-cast') ? 'founder-cast' : [(m.lead || m.named || '').split('-')[0], m.kind].find(n => n && sheet(n));
@@ -275,7 +294,7 @@ export function makeView(canvas) {
       if (e.k === 'snap') { fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .9, col: '#dfe6ec' }); sparks(p, '#dfe6ec', 12); }
       if (e.k === 'thud') sparks(p, '#fff0c4', 8);
       if (e.k === 'level') fx.push({ ...p, t: 0, d: 1.1, k: 'ring', r: 4, col: '#ffd75e' }, { ...p, t: 0, d: 1.6, k: 'num', s: 'Level ' + e.lvl, col: '#ffd75e', big: 1, j: 0 });
-      if (e.k === 'cast') { const r = { roar: 4, dread: 4, stomp: 2.7, surge: 3.6, coat: 1.4, banner: 5 }[e.id]; if (r) fx.push({ ...p, t: -.2, d: .5, k: 'ring', r, col: { roar: '#ffb45a', dread: '#b592ff', stomp: '#fff0c4', surge: '#a8e4ff', coat: '#dff4f7', banner: '#ffb45a' }[e.id] }); if ((e.id === 'arc' || e.id === 'heavy' || e.id === 'basic') && !Next.shoots(g)) fx.push({ t: -.12, d: .22, k: 'slash', wide: e.id === 'arc', hero: 1 }); }
+      if (e.k === 'cast') { const r = { roar: 4, dread: 4, stomp: 2.7, surge: 3.6, coat: 1.4, banner: 5 }[e.id]; if (r) fx.push({ ...p, t: -.2, d: .5, k: 'ring', r, col: { roar: '#ffb45a', dread: '#b592ff', stomp: '#fff0c4', surge: '#a8e4ff', coat: '#dff4f7', banner: '#ffb45a' }[e.id] }); }
       if (e.k === 'town' || e.k === 'back' || e.k === 'zone') depart();
       if (e.k === 'town' && g.town?.place) emerge('me', { ...g.town.me, cls: g.hero.cls }, g.town.place, armIn(g.hero), true); if (e.k === 'back' && g.run) emerge('me', g.hero, g.run, armIn(g.hero), true);
       if (e.k === 'zone') { fx = []; flash.clear(); seenAct.clear(); }
@@ -400,7 +419,7 @@ export function makeView(canvas) {
       else if (k === 8) { const [x, y] = iso(o.x, o.y); shade(x, y - 1, 13); if (o.k === 'chest') picture(c, o.used ? 'chestopen' : 'chest', x, y); else { picture(c, o.used ? 'shrine' : SHRINE_ART[o.kind], x, y); if (!o.used && time % .5 < .25) { c.fillStyle = '#efe6d6'; bit(near0(x + Math.sin(time * 9 + o.x) * 12), near0(y - 20 - (time * 30 + o.y * 7) % 34), ink ? 2 : 1, 2); } } if (!o.used && Math.hypot(o.x - hx, o.y - hy) < 6) text(o.k === 'chest' ? 'Chest' : SHRINE_TEXT[o.kind][0], x, y - (o.k === 'chest' ? 38 : 62), 16, '#ffbe54'); }
       else if (k === 1 && o.odd === 'rival' && o.cls) { const [x, y] = iso(...p), f = { ...o, gear: { weapon: { b: o.look || 0 } }, key: 'rival', odd: null, mods: null, roll: 0, dead: 0, act: o.act && { id: 'basic', t: o.act.t, at: o.act.at, len: o.act.at + 8 } }; c.strokeStyle = '#ff5a72'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); actor(f, x, y, true, g); if (o.wake) { const w = 34, bx = Math.round(x - w / 2), by = Math.round(y - 70); c.fillStyle = '#161016'; c.fillRect(bx - 1, by - 1, w + 2, 6); c.fillStyle = '#ff5a72'; c.fillRect(bx, by, Math.round(w * Math.max(0, o.hp / o.max)), 4); level(o, x, y - 73, g); ails(o, x, y - 89); } drawPlate(o2, o, x, y - (o.wake ? 90 : 74), W / Z); }
       else if (k === 1 || k === 2) { const [x, y] = iso(...p), away = o.fx + o.fy < 0; if (k === 2 && away) slash(o, x, y, a); actor(o, x, y, k === 2, g); if (k === 2 && !away) slash(o, x, y, a); }
-      else if (k === 3) { const [x, y0] = iso(...p), y = y0 - 22, col = EL[o.el]; if (o.arrow) Next.arrow(c, o, x, y); else if (o.own && o.how === 'needle') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); c.lineCap = 'round'; for (const [w, l, cc] of [[5, 15, '#4aa8d855'], [2.4, 12, '#d8f4ff']]) { c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); c.moveTo(-l, 0); c.lineTo(6, 0); c.stroke(); } c.restore(); } else if (o.own && o.el !== 'storm') { c.save(); c.translate(x, y); c.rotate(time * 22); line('#6d4a36', 3, 0, 10, 0, -10); blob('#c5ccd1', () => { c.moveTo(0, -11); c.lineTo(9, -13); c.lineTo(9, -2); c.lineTo(0, -5); }); c.restore(); } else if (o.el === 'phys') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); line('#d9c9a0', 1.8, -11, 0, 8, 0); c.restore(); } else { c.globalCompositeOperation = 'lighter'; const r = c.createRadialGradient(x, y, 0, x, y, 15); r.addColorStop(0, '#fff'); r.addColorStop(.35, col); r.addColorStop(1, col + '00'); c.fillStyle = r; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; } }
+      else if (k === 3) { const [x, y0] = iso(...p), y = y0 - 22, col = EL[o.el]; if (o.arrow) loosed(o, p, x, y0, h); else if (o.own && o.how === 'needle') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); c.lineCap = 'round'; for (const [w, l, cc] of [[5, 15, '#4aa8d855'], [2.4, 12, '#d8f4ff']]) { c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); c.moveTo(-l, 0); c.lineTo(6, 0); c.stroke(); } c.restore(); } else if (o.own && o.el === 'phys' && o.how !== 'basic') { c.save(); c.translate(x, y); c.rotate(time * 22); line('#6d4a36', 3, 0, 10, 0, -10); blob('#c5ccd1', () => { c.moveTo(0, -11); c.lineTo(9, -13); c.lineTo(9, -2); c.lineTo(0, -5); }); c.restore(); } else if (o.el === 'phys' && !o.own) { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); line('#d9c9a0', 1.8, -11, 0, 8, 0); c.restore(); } else { c.globalCompositeOperation = 'lighter'; if (o.own && o.how === 'basic') bolt(o, x, y, col); const r = c.createRadialGradient(x, y, 0, x, y, 15); r.addColorStop(0, '#fff'); r.addColorStop(.35, col); r.addColorStop(1, col + '00'); c.fillStyle = r; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; } }
       else if (k === 9) { const [x, y] = iso(...p), col = MATES[o.who % MATES.length]; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 20, 10, 0, 0, 7); c.stroke(); const away = o.hero.fx + o.hero.fy < 0; if (away) slash(o.hero, x, y, a); actor(o.hero, x, y, true, g); if (!away) slash(o.hero, x, y, a); const top = Math.round(y - 84), n = Math.round(30 * Math.max(0, Math.min(1, o.hero.hp / o.hero.max))); if (!o.dead) { c.fillStyle = '#161016'; c.fillRect(Math.round(x) - 16, top, 32, 5); c.fillStyle = '#d6524a'; c.fillRect(Math.round(x) - 15, top + 1, n, 3); } text(o.dead ? `${o.name} has fallen` : o.name, x, top - 5, 16, col); }
       else if (k === 10) { const [x, y] = iso(o.x, o.y); c.save(); p(c, x, y, o); c.restore(); }
       else if (k === 12) { // a gateway to another zone, lit once it can be used
@@ -432,7 +451,7 @@ export function makeView(canvas) {
       else { // something on the ground: its slot's icon, with the glow of its rarity
         const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = it?.word ? '#ff45c0' : RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8); if (o.stays && it?.rar && g.bag.length >= bagSize(g)) text('Bag full', x, y + 16, 15, '#ff9a7a');
         if (it?.rar > 1) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
-        const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || (o.chart ? 'map' : 'flask'), x, yy, st || o.chart ? 22 : 20, st ? 2 : o.chart ? o.chart.rar : it?.rar || 0, time, K); if (o.chart) tag(chartName(o.chart), x, yy - 14, 16, RAR[o.chart.rar]); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
+        const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || (o.chart ? 'map' : 'flask'), x, yy, st || o.chart ? 22 : 20, st ? 2 : o.chart ? o.chart.rar : it?.rar || 0, time, K); if (it) motes(c, it, x, yy, time); if (o.chart) tag(chartName(o.chart), x, yy - 14, 16, RAR[o.chart.rar]); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
       }
     }
     for (const e of fx) {
@@ -444,9 +463,8 @@ export function makeView(canvas) {
       else if (e.k === 'gust') { const [bx, by] = iso(e.to.x, e.to.y); c.save(); c.globalAlpha = 1 - q; c.lineCap = 'round'; for (let i = 0; i < 4; i++) { const w = Math.sin(q * 6 + i * 2) * 7, h = 12 + i * 11; c.strokeStyle = i === 1 ? '#b9a6ff' : '#cfe9f2'; c.lineWidth = (i === 1 ? 4 : 2.5) * (1 - q); c.beginPath(); c.moveTo(x + (bx - x) * q, y + (by - y) * q - h); c.quadraticCurveTo((x + bx) / 2, (y + by) / 2 - h + w - 8, bx, by - h); c.stroke(); } c.restore(); }
       else if (e.k === 'ring') { c.globalAlpha = 1 - q; c.strokeStyle = e.col; c.lineWidth = 6 * (1 - q) + 1; oval(x, y, e.r * (.25 + (e.in ? 1 - q : q) * .75)); c.stroke(); c.globalAlpha = 1; }
       else if (e.k === 'sky') { c.globalAlpha = 1 - q; jag([x + 24, y - 420], [x, y], e.seed, 7, 26); c.globalAlpha = 1; }
-      else if (e.k === 'fly') { const [tx, ty] = iso(...e.to), an = Math.atan2(ty - y, tx - x); c.save(); c.translate(x + (tx - x) * q, y + (ty - y) * q - 24); c.rotate(an); if (e.col) { c.fillStyle = e.col; c.beginPath(); c.arc(0, 0, 4, 0, 7); c.fill(); } else line('#e6d9b0', 1.8, -10, 0, 8, 0); c.restore(); }
+      else if (e.k === 'fly') { const [tx, ty] = iso(...e.to), an = Math.atan2(ty - y, tx - x); c.save(); c.translate(x + (tx - x) * q, y + (ty - y) * q - (e.col ? 24 : aim(52, q))); c.rotate(an); if (e.col) { c.fillStyle = e.col; c.beginPath(); c.arc(0, 0, 4, 0, 7); c.fill(); } else line('#e6d9b0', 1.8, -10, 0, 8, 0); c.restore(); }
       else if (e.k === 'zig') { const [tx, ty] = iso(...e.to); c.globalAlpha = 1 - q; jag([x, y - 74], [tx, ty - 22], e.seed, 3, 9); c.globalAlpha = 1; }
-      else if (e.k === 'slash') { const an = Math.atan2((h.fx + h.fy) * TH, (h.fx - h.fy) * TW), sp = e.wide ? 1.35 : .7; c.globalAlpha = 1 - q; c.strokeStyle = '#fff3d6'; c.lineWidth = e.wide ? 8 : 5; c.save(); c.translate(x, y - 18); c.scale(1, .62); c.beginPath(); c.arc(0, 0, e.wide ? 62 : 44, an - sp + q * .4, an + sp * (q * 1.6 - .4)); c.stroke(); c.restore(); c.globalAlpha = 1; }
     }
     fx = fx.filter(e => e.t < e.d);
     c.setTransform(canvas.d, 0, 0, canvas.d, 0, 0);
