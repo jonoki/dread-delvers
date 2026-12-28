@@ -335,7 +335,8 @@ function tuck(g, used, left, gear = g.hero.gear) {
 export const gearReady = g => canChange(g) && !(g.gearAt > g.tick - GEAR.pause * TPS);
 // What the hero will wear once the waiting changes are made.
 export function planned(g) { const gear = { ...g.hero.gear }; for (const k in g.wait) { const it = g.bag.find(x => x.id === g.wait[k]); if (it) gear[k] = it; else delete gear[k]; if (twoHanded(it)) delete gear.offhand; } return gear; }
-export const queued = (g, id) => Object.values(g.wait).includes(id);
+// Set aside for the hero to put on, or offered in an open trade: nothing may sell, store or wear these by itself.
+export const offered = new WeakMap(), queued = (g, id) => Object.values(g.wait).includes(id) || !!offered.get(g)?.includes(id);
 function changeGear(g) { const w = g.wait; g.wait = {}; for (const slot in w) if (w[slot]) equip(g, w[slot], slot); else unequip(g, slot); }
 export function equip(g, id, slot) {
   const i = g.bag.findIndex(x => x.id === id); if (i < 0) { const it = stashNear(g) && g.stash.flatMap(t => t.items).find(x => x.id === id); if (it && !it.hid && !canWear(g, it)) wearSet(g, { [slot || bestSlot(g, it)]: id }); return; }

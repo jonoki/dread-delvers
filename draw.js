@@ -8,6 +8,7 @@ import { figure, FONT, ink, picture, prop, props, sheet, texture } from './sprit
 import { minimap } from './minimap.js';
 export { minimap };
 import { travel } from './travel.js';
+import { PORTALS, PORTAL, makeDoors } from './portals.js';
 import * as Plates from './plates.js';
 const { drawPlate, startPlates } = Plates;
 import { drawDrop } from './drops.js';
@@ -145,6 +146,7 @@ export function makeView(canvas) {
     c.save(); c.globalAlpha *= 1 - q; c.lineCap = 'round'; for (let i = 0; i < 7; i++) { const a = i * .9 + time * 9, r = (1 - q) * (14 + i * 4), h = y - 8 - i * 9; c.strokeStyle = i % 3 ? '#cfe9f2' : '#b9a6ff'; c.lineWidth = i % 3 ? 2 : 3; c.beginPath(); c.ellipse(x, h, r + 4, (r + 4) * .35, 0, a, a + 2.1); c.stroke(); } c.restore();
   }
   function actor(m, x, y, hero, g) {
+    const way = hero && !m.dead ? poses.get(m) : null; if (way) { if (way.alpha <= 0) return; m = { ...m, key: m.key || 'hero', act: null, moving: way.walk ? 1 : 0, fx: way.dir, fy: -way.dir }; x += way.dx || 0; y += way.dy || 0; }
     const kind = hero ? 'hero' : MONSTERS[m.kind].art, flip = (m.fx - m.fy) < 0 ? -1 : 1;
     const held = hero && m.cls === 'reaver' && 'reaver-' + armFor(m), own = hero ? held && sheet(held) && sheet(held + '-back') ? held : m.cls : MONSTERS[m.kind].art === 'archer' ? 'thorn' : MONSTERS[m.kind].art, art = !!sheet(own), rank = !hero && (m.mod || m.aura || m.named) && kind !== 'toll' ? 1.15 : 1;
     const big = kind === 'brute' ? 1.5 : kind === 'toll' ? 2.5 : 1, id = m.id || 0, tall = art ? sheet(own).height * rank : (kind === 'gnaw' ? 30 : 56) * big;
@@ -157,7 +159,8 @@ export function makeView(canvas) {
       const o = { scale: rank === 1 ? 1 : rank, pace: hero ? 1.15 : m.slow > 0 ? .6 : m.wake === false ? .5 : 1 };
       const away = hero && m.roll > 0 && HEROES[m.cls]?.dodge, tumble = away && !away.blink && sheet(m.cls + '-roll');
       if (away?.blink) { const q = 1 - m.roll / away.ticks; o.alpha = .15 + .85 * q * q; gust(x, y, q); } else if (away && !tumble) o.turn = (away.ticks - m.roll) * .9 * (flip < 0 ? -1 : 1); if (hero && m.dead) { o.turn = 1.45; o.alpha = .8; } if (DYE[m.kind] && !sheet(m.kind)) o.tint = DYE[m.kind];
-      posed(!hero && sheet(m.kind) ? m.kind : tumble ? m.cls + '-roll' : own, m, x, y, tumble ? { state: 'roll', t: away.ticks - m.roll, at: away.ticks / 2, len: away.ticks + 1 } : swing, o);
+      if (way) { if (way.alpha != null) o.alpha = way.alpha; if (way.turn) o.turn = way.turn; if (way.frame != null && !way.sheet) { o.state = way.state; o.frame = way.frame; } if (way.sheet && sheet(way.sheet)) { figure(c, x, y, { name: way.sheet, state: way.state, frame: way.frame, flip: way.dir < 0, turn: o.turn, alpha: o.alpha }); return; } }
+      posed(!hero && sheet(m.kind) ? m.kind : tumble ? m.cls + '-roll' : own, m, x, y, tumble ? { state: 'roll', t: away.ticks - m.roll, at: away.ticks / 2, len: away.ticks + 1 } : way ? way.act : swing, o);
     } else {
     c.save(); c.translate(x, y); c.scale(flip, 1);
     if (hero) {
@@ -257,7 +260,7 @@ export function makeView(canvas) {
       if (e.k === 'level') fx.push({ ...p, t: 0, d: 1.1, k: 'ring', r: 4, col: '#ffd75e' }, { ...p, t: 0, d: 1.6, k: 'num', s: 'Level ' + e.lvl, col: '#ffd75e', big: 1, j: 0 });
       if (e.k === 'cast') { const r = { roar: 4, dread: 4, stomp: 2.7, surge: 3.6, coat: 1.4, banner: 5 }[e.id]; if (r) fx.push({ ...p, t: -.2, d: .5, k: 'ring', r, col: { roar: '#ffb45a', dread: '#b592ff', stomp: '#fff0c4', surge: '#a8e4ff', coat: '#dff4f7', banner: '#ffb45a' }[e.id] }); if (e.id === 'arc' || e.id === 'heavy' || e.id === 'basic') fx.push({ t: -.12, d: .22, k: 'slash', wide: e.id === 'arc', hero: 1 }); }
       if (e.k === 'town' || e.k === 'back' || e.k === 'zone') depart();
-      if (e.k === 'back' && !e.beside && g.run) { door = { run: g.run, x: g.hero.x + .9, y: g.hero.y - .9, q: 1.7, closing: true }; if (!g.run.grid[(door.y | 0) * SIZE + (door.x | 0)]) door = null; }
+      if (e.k === 'town' && g.town?.place) emerge('me', { ...g.town.me, cls: g.hero.cls }, g.town.place, armIn(g.hero), true); if (e.k === 'back' && g.run) emerge('me', g.hero, g.run, armIn(g.hero), true);
       if (e.k === 'zone') { fx = []; flash.clear(); seenAct.clear(); }
     }
   }
@@ -301,20 +304,25 @@ export function makeView(canvas) {
     for (let i = 0; i < 12; i++) { const u = ((calm ? 0 : time * .8) + i * .29) % 1, an = spin + i * 2.1; c.fillStyle = i % 3 ? '#ffa24a' : '#ffe3a0'; bit(x + lean(u) + Math.cos(an) * (wide(u) + 3), y - 3 - tall * u + Math.sin(an) * wide(u) * .34, 2.5, 2.5); }
     c.restore();
   }
-  // The trip between places: the last picture stays until the light covers it, then the new place shows.
-  const TRIP = 1.2, old = document.createElement('canvas'); let trip = 0, door = null;
-  function depart() { if (!floorOf || trip) return; old.width = canvas.width; old.height = canvas.height; old.getContext('2d').drawImage(canvas, 0, 0); trip = .001; }
-  function frame(g, a, dt) { ease(dt);
-    if (g.town?.place) g = { ...g, run: g.town.place, hero: Object.assign(g.town.me, { cls: g.hero.cls, gear: g.hero.gear, hp: 1e9, lvl: g.hero.lvl }), town: null, with: null, manual: true, inTown: true };
-    scene(g, a, dt); if (!trip) return;
-    const p = Math.min(1, (trip += dt) / TRIP); c.setTransform(K, 0, 0, K, 0, 0); if (p < .5) c.drawImage(old, 0, 0, aw, ah); if (p > .2 && p < .8) { o2.setTransform(1, 0, 0, 1, 0, 0); o2.clearRect(0, 0, over.width, over.height); } travel(c, aw, ah, p, calm, ink); if (p >= 1) trip = 0;
+  // The trip between places: the class's own wipe takes the last picture away and shows the new place under it.
+  const old = document.createElement('canvas'), doors = makeDoors(calm), away = new Map(), poses = new WeakMap(); let trip = 0, there = false, gone = 0;
+  function keep() { old.width = canvas.width; old.height = canvas.height; old.getContext('2d').drawImage(canvas, 0, 0); }
+  function depart() { if (!floorOf || trip) return; if (there || gone > .5) keep(); trip = .001; }
+  function frame(g, a, dt) { ease(dt); const cls = g.hero.cls;
+    if (g.town?.place) g = { ...g, run: g.town.place, hero: Object.assign(g.town.me, { cls, gear: g.hero.gear, hp: 1e9, lvl: g.hero.lvl }), town: null, with: null, manual: true, inTown: true };
+    // Between two zones there can be a moment without a map. The last picture stays until then.
+    if (!g.run && floorOf) { if (there) keep(); gone = there ? 0 : gone + dt; there = false; } else there = !!g.run;
+    scene(g, a, dt); if (!g.run && floorOf && gone < .5) { c.setTransform(K, 0, 0, K, 0, 0); c.drawImage(old, 0, 0, aw, ah); } if (!trip) return;
+    const wipe = PORTALS[cls]?.wipe, own = wipe && !calm, p = Math.min(1, (trip += Math.min(dt, .05)) / (wipe ? PORTAL.trip : 1.2)); c.setTransform(K, 0, 0, K, 0, 0); if (p < .8) { o2.setTransform(1, 0, 0, 1, 0, 0); o2.clearRect(0, 0, over.width, over.height); }
+    if (own) wipe(c, aw, ah, p, old); else { if (p < .5) c.drawImage(old, 0, 0, aw, ah); travel(c, aw, ah, p, calm, ink); } if (p >= 1) trip = 0;
   }
-  // The portal rises beside the hero while it is cast, and sinks back when the cast is broken off.
-  function portal(g, hx, hy, dt, list) {
-    const run = g.run, act = g.hero.act?.id === 'portal' ? g.hero.act : null; if (door && door.run !== run) door = null;
-    if (act && !door?.live) { const free = ([i, j]) => run.grid[(hy + j | 0) * SIZE + (hx + i | 0)], [i, j] = [[.9, -.9], [-.9, .9], [-1.1, -.2], [-.2, -1.1]].find(free) || [0, 0]; door = { run, x: hx + i, y: hy + j, q: door?.q || 0, live: true }; }
-    if (!door) return; if (act) door.q = act.t / act.len; else { door.live = false; door.q -= dt * (door.closing ? 1.1 : 2.5); if (door.q <= 0) { door = null; return; } }
-    list.push([door.x + door.y - .1, 10, door]);
+  // The portals of this hero and of teammates: they grow while cast, fall apart when the cast is broken off, and show again when someone comes out.
+  const BELL = { beside: true, back(c, x, y, s) { const st = s.phase === 'cast' ? 'open' : 'close', n = sheet('portal')?.states[st].frames || 0, q = s.phase === 'cast' ? s.q : s.phase === 'broken' ? 1 - s.q * (1 - s.b) : s.b; if (!n) return; shade(x, y, 24); figure(c, x, y, { name: 'portal', state: st, frame: Math.min(n - 1, Math.floor(q * n)) }); } };
+  const theme = cls => PORTALS[cls] || BELL, armIn = h => h.arm || (h.gear?.weapon ? armFor(h) : 'bare'), open = run => (x, y) => !!(run.grid || run.ground)[(y | 0) * SIZE + (x | 0)];
+  function emerge(who, h, run, arm, mine) { doors.arrive(who, h, run, arm, open(run), theme(h.cls).beside, mine ? calm || !PORTALS[h.cls] ? .55 : h.cls === 'gale' ? PORTAL.trip * .5 : PORTAL.trip * .3 : 0); }
+  function portal(who, h, run, dt, a, list) {
+    const set = theme(h.cls), d = doors.step(who, h, run, armIn(h), open(run), set.beside, dt, a); if (!d) return null;
+    const at = d.x + d.y; if (!(d.wait > 0)) { list.push([at - .1, 10, d, set.back]); if (set.front) list.push([at + .1, 10, d, set.front]); } return d.wait > 0 ? { alpha: 0, dir: d.dir } : set.pose?.(d) || null;
   }
   function scene(g, a, dt) {
     time += dt; const run = g.run, h = g.hero;
@@ -352,9 +360,9 @@ export function makeView(canvas) {
     for (const m of run.mons) if (m.hp > 0) { const p = lerp(m, a); if (Math.abs(p[0] - hx) < R && Math.abs(p[1] - hy) < R) list.push([p[0] + p[1], 1, m, p]); }
     if (!g.town) list.push([hx + hy, 2, h, [hx, hy]]); if (!g.town && run.ally && !run.ally.dead) { const p = lerp(run.ally, a); list.push([p[0] + p[1], 6, run.ally, p]); } for (const s of run.shots) { const p = lerp(s, a); list.push([p[0] + p[1], 3, s, p]); } for (const f of run.fields) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil') list.push([f.x + f.y, 5, f]);
     // The other players of the room, with a ring in their own colour.
-    for (const w of g.with || []) { if (w.town || !w.hero) continue; const p = lerp(w.hero, a); w.hero.key = 'mate' + w.who; list.push([p[0] + p[1], 9, w, p]); if (w.ally && !w.ally.dead) { const q = lerp(w.ally, a); w.ally.key = 'ally' + w.who; w.ally.ally = 1; list.push([q[0] + q[1], 6, w.ally, q]); } for (const s of w.shots || []) { const q = lerp(s, a); list.push([q[0] + q[1], 3, s, q]); } for (const f of w.fields || []) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil') list.push([f.x + f.y, 5, f]); } for (const i of run.items) list.push([i.x + i.y, 4, i]);
+    for (const w of g.with || []) { const id = 'mate' + w.who; if (w.hero && !w.town && away.get(id)) emerge(id, w.hero, run, armIn(w.hero)); away.set(id, !!w.town); if (w.town || !w.hero) { doors.drop(id); continue; } poses.set(w.hero, portal(id, w.hero, run, dt, a, list)); const p = lerp(w.hero, a); w.hero.key = 'mate' + w.who; list.push([p[0] + p[1], 9, w, p]); if (w.ally && !w.ally.dead) { const q = lerp(w.ally, a); w.ally.key = 'ally' + w.who; w.ally.ally = 1; list.push([q[0] + q[1], 6, w.ally, q]); } for (const s of w.shots || []) { const q = lerp(s, a); list.push([q[0] + q[1], 3, s, q]); } for (const f of w.fields || []) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil') list.push([f.x + f.y, 5, f]); } for (const i of run.items) list.push([i.x + i.y, 4, i]);
     for (const o of run.gates || []) list.push([o.x + o.y + 1.6, 12, o]); if (run.way) list.push([run.way.x + run.way.y, 13, run.way]);
-    portal(g, hx, hy, dt, list); for (const o of run.people || []) if (o.art) list.push([o.x + o.y, 11, o]);
+    poses.set(h, portal('me', h, run, dt, a, list)); for (const o of run.people || []) if (o.art) list.push([o.x + o.y, 11, o]);
     list.sort((p, q) => p[0] - q[0]);
     for (const [, k, o, p] of list) {
       if (k === 0) { const [x, y] = iso(o, p), dx = o - hx, dy = p - hy, hide = dx + dy > 0 && dx + dy < 7 && Math.abs(dx - dy) < 2.6; c.globalAlpha = hide ? .4 : 1; c.imageSmoothingEnabled = !!land.fine; land.wall(c, o, p, x, y); c.globalAlpha = 1; }
@@ -363,7 +371,7 @@ export function makeView(canvas) {
       else if (k === 1 || k === 2) { const [x, y] = iso(...p), away = o.fx + o.fy < 0; if (k === 2 && away) slash(o, x, y, a); actor(o, x, y, k === 2, g); if (k === 2 && !away) slash(o, x, y, a); }
       else if (k === 3) { const [x, y0] = iso(...p), y = y0 - 22, col = EL[o.el]; if (o.own && o.how === 'needle') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); c.lineCap = 'round'; for (const [w, l, cc] of [[5, 15, '#4aa8d855'], [2.4, 12, '#d8f4ff']]) { c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); c.moveTo(-l, 0); c.lineTo(6, 0); c.stroke(); } c.restore(); } else if (o.own && o.el !== 'storm') { c.save(); c.translate(x, y); c.rotate(time * 22); line('#6d4a36', 3, 0, 10, 0, -10); blob('#c5ccd1', () => { c.moveTo(0, -11); c.lineTo(9, -13); c.lineTo(9, -2); c.lineTo(0, -5); }); c.restore(); } else if (o.el === 'phys') { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); line('#d9c9a0', 1.8, -11, 0, 8, 0); c.restore(); } else { c.globalCompositeOperation = 'lighter'; const r = c.createRadialGradient(x, y, 0, x, y, 15); r.addColorStop(0, '#fff'); r.addColorStop(.35, col); r.addColorStop(1, col + '00'); c.fillStyle = r; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; } }
       else if (k === 9) { const [x, y] = iso(...p), col = MATES[o.who % MATES.length]; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 20, 10, 0, 0, 7); c.stroke(); const away = o.hero.fx + o.hero.fy < 0; if (away) slash(o.hero, x, y, a); actor(o.hero, x, y, true, g); if (!away) slash(o.hero, x, y, a); const top = Math.round(y - 84), n = Math.round(30 * Math.max(0, Math.min(1, o.hero.hp / o.hero.max))); if (!o.dead) { c.fillStyle = '#161016'; c.fillRect(Math.round(x) - 16, top, 32, 5); c.fillStyle = '#d6524a'; c.fillRect(Math.round(x) - 15, top + 1, n, 3); } text(o.dead ? `${o.name} has fallen` : o.name, x, top - 5, 16, col); }
-      else if (k === 10) { const [x, y] = iso(o.x, o.y), st = o.closing ? 'close' : 'open', n = sheet('portal')?.states[st].frames || 1; shade(x, y, 24); figure(c, x, y, { name: 'portal', state: st, frame: Math.min(n - 1, Math.floor((o.closing ? 1 - Math.min(1, o.q) : o.q) * n)) }); }
+      else if (k === 10) { const [x, y] = iso(o.x, o.y); c.save(); p(c, x, y, o); c.restore(); }
       else if (k === 12) { // a gateway to another zone, lit once it can be used
         const [x, y] = iso(o.x, o.y), open = run.town || gateOpen(g, o), name = o.to < 0 ? PLACES.town : PLACES.gate(ZONES[o.to].name), art = 'exit-' + (run.town ? 'town' : ZONES[run.z].theme), far = Math.hypot(o.x - hx, o.y - hy);
         if (open) { c.save(); c.globalCompositeOperation = 'lighter'; const G = c.createRadialGradient(x, y, 0, x, y, 60); G.addColorStop(0, `rgba(255,190,84,${.3 + Math.sin(time * 2) * .08})`); G.addColorStop(1, 'rgba(255,190,84,0)'); c.fillStyle = G; c.scale(1, .5); c.beginPath(); c.arc(x, y * 2, 60, 0, 7); c.fill(); c.restore(); }

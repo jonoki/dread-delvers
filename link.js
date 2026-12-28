@@ -28,11 +28,13 @@ export function connect(u, tell) {
     for (const p of room.people) if (!was.has(p.who)) tell.joined(p);
   }
   function trading() {
-    const n = R.trade.now, old = room.trade; if (!n) { room.trade = null; return; }
+    let n = R.trade.now; const old = room.trade; if (!n) { room.trade = null; return; }
+    // Something offered is gone from the bag: the offer goes on without it, so nobody waits for a trade that can't happen.
+    const gone = !n.held && n.items.some(i => !i); if (gone) { R.trade.offer(n.items.filter(Boolean).map(i => i.id), n.gold); n = R.trade.now; }
     const same = old && old.who === n.who, theirs = n.theirs.items.map(it => (it.id ??= -number(it.mark), it)), t = same ? old : { who: n.who, told: !n.asked, note: '', changed: 0, fresh: 0, theirs: [], mine: [] };
     if (same && (t.source !== n.theirs)) { const had = new Set(t.theirs.map(i => i.id)); t.fresh = theirs.find(i => !had.has(i.id))?.id || 0; if (t.source) { t.changed = Date.now(); t.note = t.meYes ? 'The other offer changed, so both need to agree again' : ''; } }
     if (!n.held) t.mine = n.items.filter(Boolean);
-    Object.assign(t, { source: n.theirs, gold: n.gold, theirs, theirGold: n.theirs.gold, meYes: n.ok, theyYes: n.theirOk, state: room.state === 'lost' ? 'lost' : n.held ? 'finishing' : 'open' }); room.trade = t;
+    Object.assign(t, { source: n.theirs, gold: n.gold, theirs, theirGold: n.theirs.gold, meYes: n.ok, theyYes: n.theirOk, state: room.state === 'lost' ? 'lost' : n.held ? 'finishing' : 'open' }); if (gone) t.note = 'Something you offered is no longer in your bag'; room.trade = t;
   }
   function lost() {
     const l = ownLost(u.g); for (const m of R.team.values()) for (const { it } of m.g.lost) l.push({ id: number(`${m.who}:${it.mark}`), it, owner: m.who, price: S.lostPrice(it, true), open: true });

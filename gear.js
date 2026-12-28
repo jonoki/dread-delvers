@@ -38,8 +38,8 @@ export const COND = {
     rarity: { t: 'Rarity', icon: 'rarity', pick: { 1: 'Magic', 2: 'Rare', 3: 'Unique' }, say: c => c.el === '3' ? 'is unique' : `is ${RARITY[c.el].toLowerCase()} or better`, test: (x, c) => x.it.rar >= +c.el },
     plain: { t: 'Common or magic', icon: 'trait', ...(S.STONES ? { pick: { no: 'Without socketed items', yes: 'Socketed items too' } } : {}), say: c => c.el === 'yes' ? 'is common, magic or socketed' : 'is common or magic', test: (x, c) => x.it.rar < 2 && (c.el === 'yes' || !(x.it.rar === 0 && x.it.holes)) },
     slot: { t: 'Type of item', icon: 'slot', pick: Object.fromEntries(Object.entries(SLOTS).filter(([k]) => !/\d/.test(k))), say: c => `is ${SLOTS[c.el].toLowerCase().replace(/^(?!gloves|boots|armou?r)/, m => 'a ' + m).replace('a amulet', 'an amulet')}`, test: (x, c) => x.it.slot === c.el },
-    grade: { t: 'Score', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `score ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c) },
-    low: { t: 'Score under', icon: 'weak', sign: '<', n: [5, 100, 5, 40, '%'], say: c => `score ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c, '<') },
+    grade: { t: 'Roll quality', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `roll quality ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c) },
+    low: { t: 'Roll quality under', icon: 'weak', sign: '<', n: [5, 100, 5, 40, '%'], say: c => `roll quality ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c, '<') },
     trait: { t: 'Has a trait', icon: 'trait', pick: TRAITS, n: [1, 100, 1, 10, ''], say: c => `${TRAITS[c.el].replace(/^% /, '')} ${than('loot', c, TRAITS[c.el][0] === '%' ? '%' : '')}`, test: (x, c) => !x.it.hid && meets(x.it.st[c.el] || 0, c) },
     who: { t: 'Would be worn for', icon: 'body', pick: WHO, say: c => `would be worn for ${c.el?.startsWith('m:') ? `${WHO[c.el].split(': ')[1].toLowerCase()} by a mercenary` : WHO[c.el]?.toLowerCase()}`, test: (x, c) => !!x.helps?.(c.el) },
     up: { t: 'Better than worn', icon: 'level', say: () => 'is better than what I wear', test: x => x.better() },
@@ -51,7 +51,7 @@ export const COND = {
     dps: { ...change('Skill damage', 'dps', 'attack'), pick: skills(), say: c => `change in ${c.el === 'basic' ? 'plain attack' : SKILLS[c.el].name} damage ${than('equip', c, '%', '+')}` },
     life: change('Life', 'life', 'life'), tough: change('Toughness', 'tough', 'defence'), speed: change('Movement speed', 'move', 'move'),
     res: { t: 'Lowest resistance', icon: 'immune', n: [0, 75, 5, 20, '%'], say: c => `lowest resistance after ${than('equip', c)}`, test: (x, c) => meets(x.after('res'), c) },
-    grade: { t: 'Score', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `score ${than('equip', c)}`, test: (x, c) => meets(x.it.gr, c) },
+    grade: { t: 'Roll quality', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `roll quality ${than('equip', c)}`, test: (x, c) => meets(x.it.gr, c) },
   },
   sets: {
     boss: { t: 'Zone boss is', icon: 'boss', pick: BOSS, say: c => `the zone boss is ${BOSS[c.el] || 'gone'}`, test: (x, c) => x.zone === +c.el },
@@ -62,7 +62,7 @@ export const COND = {
   },
 };
 export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'sock', 'slot', 'staff', 'grade', 'low', 'trait', 'holes', 'who', 'up'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'element', 'peril'], 'No condition': ['choose'] } };
-export const DEED = { loot: { keep: 'Keep it', ask: 'Keep it and tell me', sell: 'Sell it' }, equip: { keep: 'Wear it', ask: 'Ask me first', never: 'Leave it' } };
+export const DEED = { loot: { keep: 'Keep while useful', ask: 'Keep while useful and tell me', always: 'Always keep the best', sell: 'Sell it' }, equip: { keep: 'Wear it', ask: 'Ask me first', never: 'Leave it' } };
 // "And" ties conditions together first, "or" separates the groups, as in the hero's own rules.
 export function each(kind, r, x) { return [r, ...(r.more || [])].map(c => (!!COND[kind][c.c] && !!COND[kind][c.c].test(x, c) !== !!c.not)); }
 // A rule that still misses a condition or a decision never counts.

@@ -101,8 +101,8 @@ export function helps(team, it) {
 // leaves the goods set aside until the host's answer is known, and never in both bags or in none.
 export function trader(g, { post, save = () => {}, changed = () => {}, host = () => selfId(g) }) {
   let t = null; const flat = l => l.map(it => wrap(g, it)), mine = () => t.items.map(id => g.bag.find(x => x.id === id));
-  const free = it => it && !it.lock && !S.queued(g, it.id), say = (k, o = {}) => post(t.who, { k, id: t.id, ...o });
-  const over = why => { t = null; changed(why); };
+  const free = it => it && !it.lock && !Object.values(g.wait).includes(it.id), say = (k, o = {}) => post(t.who, { k, id: t.id, ...o });
+  const over = why => { t = null; S.offered.delete(g); changed(why); };
   function hold() {
     const list = mine(); if (!list.every(free) || g.gold < t.gold || g.bag.length - list.length + t.theirs.items.length > Math.max(S.bagSize(g), g.bag.length)) { say('close', { why: 'changed' }); return over('changed'); }
     const got = owned(g).map(x => x.mark).filter(Boolean); if (t.theirs.items.some(x => got.includes(x.mark))) { say('close', { why: 'changed' }); return over('copy'); }
@@ -114,7 +114,7 @@ export function trader(g, { post, save = () => {}, changed = () => {}, host = ()
     get now() { return t && { who: t.who, name: t.name, items: mine(), gold: t.gold, theirs: t.theirs, ok: t.ok, theirOk: t.theirOk, held: !!t.held, asked: t.asked }; },
     open(who, name) { if (t) return false; t = { who, name, id: crypto.randomUUID(), items: [], gold: 0, theirs: { items: [], gold: 0 }, rev: 0, theirRev: 0 }; say('open'); changed(); return true; },
     // Puts up what this player gives. Any change clears both yeses.
-    offer(ids, gold = t?.gold || 0) { if (!t || t.held) return false; const list = [...new Set(ids)].map(id => g.bag.find(x => x.id === id)).filter(free).slice(0, COOP.offer); t.items = list.map(x => x.id); t.gold = Math.max(0, Math.min(Math.floor(gold) || 0, g.gold)); t.rev++; t.ok = t.theirOk = false; say('offer', { rev: t.rev, items: flat(list), gold: t.gold }); changed(); return true; },
+    offer(ids, gold = t?.gold || 0) { if (!t || t.held) return false; const list = [...new Set(ids)].map(id => g.bag.find(x => x.id === id)).filter(free).slice(0, COOP.offer); t.items = list.map(x => x.id); S.offered.set(g, t.items); t.gold = Math.max(0, Math.min(Math.floor(gold) || 0, g.gold)); t.rev++; t.ok = t.theirOk = false; say('offer', { rev: t.rev, items: flat(list), gold: t.gold }); changed(); return true; },
     agree() { if (!t || t.ok) return false; if (g.bag.length - t.items.length + t.theirs.items.length > Math.max(S.bagSize(g), g.bag.length)) return 'full'; t.ok = true; say('agree', { rev: t.rev, saw: t.theirRev }); changed(); both(); return true; },
     close() { if (!t) return; if (t.held) { post(0, { k: 'drop', id: t.id }); return; } say('close', { why: 'left' }); over(); },
     // The other player left. Goods already set aside wait for the host's answer.
