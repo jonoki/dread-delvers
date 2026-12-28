@@ -26,6 +26,8 @@ import * as Family from './family.js'; export { farewell, inherit, fallen as joi
 import * as Puzzle from './puzzles.js'; // fixed fights that only rules decide. A game of its own has g.puzzle, and no other game is touched by it
 // How many rules this hero may have. A puzzle can allow fewer.
 export const rulePlaces = g => g.puzzle?.places || ruleSlots(g.hero.lvl);
+// The daily dungeon is a puzzle whose g.puzzle.day is its date. daily.js hands over its part when it is loaded, because it needs this file first.
+let Daily = null; export const plugDaily = o => { Daily = o; }, daily = g => g.puzzle?.day != null, enterDaily = g => startRun(g);
 export { SIZE }; import { sources as sourcesOf, GOODS, see, seeItem, seeAll } from './compendium.js'; export { GOODS }; export const sources = (kind, id) => sourcesOf(kind, id, { stones: STONES, words: WORDS });
 
 export const BAG = 50;
@@ -301,7 +303,7 @@ function makePlain(g, il, rar, slot, base) {
   const count = { p: 0, s: 0 }, cap = rar === 1 ? 1 : 3; let sum = 0;
   while (used.length < want) {
     const can = AFFIXES.filter(a => (a[0] !== 'holes' || rar === 2) && a[1].includes(tag) && !(a[0] in st) && !(a[5] && 'slow' in st) && count[a[2]] < cap && a[4][0][0] <= il); if (!can.length) break;
-    const a = weighted(r, can, a => (ODDS.rare[a[0]] || ODDS.usual) * (a[5] ? ODDS.slowing : 1)), open = openTiers(a[4], il), ti = weighted(r, open, i => ODDS.tier ** (i - open[0])), v = int(r, ...spanAt(a[0], a[4][ti], il));
+    const a = weighted(r, can, a => (ODDS.rare[a[0]] || ODDS.usual) * (a[5] ? ODDS.slowing : 1)), open = openTiers(a[4], il), ti = weighted(r, open, i => Math.pow(ODDS.tier, i - open[0])), v = int(r, ...spanAt(a[0], a[4][ti], il));
     st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); if (a[5]) { st.slow = int(r, ...a[5][ti]); tier.slow = a[0]; } sum += worthOf(a, ti, v, spanAt(a[0], a[4][open.at(-1)], il)[1], st.slow);
   }
   const bn = BASES[slot][b][0]; let name = bn;
@@ -410,7 +412,7 @@ export function lock(g, id) { const it = [...g.bag, ...Object.values(g.hero.gear
 // Changes nothing. Returns the gear and what it does, for a preview that wearSet can then put on.
 export function optimize(g, how = 'balanced', skill = 'basic') {
   const [d, t] = OPTIMIZE[how], now = planned(g), slots = Object.keys(HOLDS), seen = new Set();
-  const worth = gear => judged(g, gear, skill), rate = gear => { const w = worth(gear); return Math.max(w.dps, .01) ** d * w.tough ** t; };
+  const worth = gear => judged(g, gear, skill), rate = gear => { const w = worth(gear); return Math.pow(Math.max(w.dps, .01), d) * Math.pow(w.tough, t); };
   const pool = [...Object.values(now), ...g.bag, ...(stashNear(g) ? g.stash.flatMap(t => t.items) : [])].filter(i => i && !i.hid && (suits(g, i) || Object.values(now).includes(i)) && (!canWear(g, i, {}) || (needsLevel(i) <= g.hero.lvl && Object.values(now).includes(i))) && !seen.has(i.id) && seen.add(i.id));
   // Climbs one change at a time, once from what is worn and once from nothing, since a two-handed weapon and a shield exclude each other.
   const climb = (gear, from = pool) => { let at = rate(gear); for (let pass = 0; pass < 6; pass++) { let moved = false;
@@ -668,7 +670,7 @@ export function setPeril(g, n) { if (g.guest || n > perilOpen(g)) return false; 
 // What the player asks for. `go` is a spot to walk to and `target` an enemy to attack. `cast` uses a skill once ('basic' is the plain attack),
 // `hold` keeps using one while a button is down. `aim` is where the pointer is, and `still` (Shift) keeps the hero in place.
 const freshInput = () => ({ vx: 0, vy: 0, go: null, target: 0, cast: null, aim: null, hold: null, still: false, drink: null, dodge: false, portal: false, aid: false });
-export function setManual(g, on) { g.manual = on && !g.puzzle; g.input = freshInput(); }
+export function setManual(g, on) { g.manual = on && (!g.puzzle || !!g.puzzle.hand); g.input = freshInput(); }
 
 // ---------- the mercenary ----------
 export const revivePrice = g => HIRE.revive(g.hero.lvl), changePrice = g => HIRE.change(g.hero.lvl);
@@ -798,16 +800,16 @@ function beside(run, r, o, stood) {
   return best;
 }
 function startRun(g) {
-  if (g.puzzle) { Puzzle.buildRun(g, freshRun, spawn, arrive); emit(g, { k: 'zone' }); return; }
+  if (g.puzzle && !daily(g)) { Puzzle.buildRun(g, freshRun, spawn, arrive); emit(g, { k: 'zone' }); return; }
   changeGear(g); // each zone starts from town
-  const trial = Trial.trialPlan(g), chart = trial ? null : Chart.plan(g), rift = trial || chart ? null : Rift.riftPlan(g), pact = trial ? { ids: trial.pacts, more: 0 } : chart ? Chart.bind(g, chart) : rift ? null : Pact.nextPact(g), own = trial || rift; if (own) g.zone = own.zone; const z = own ? { ...ZONES[g.zone], mons: own.mons, packs: own.packs } : ZONES[g.zone], lvl = own ? own.lvl : zoneLevel(g.zone, g.peril) + (chart?.plus || 0), r = g.rng.map, seed = int(r, 1, 1e9); // the seed is kept, so a map can be built again
+  const trial = Trial.trialPlan(g), chart = trial ? null : Chart.plan(g), rift = trial || chart ? null : daily(g) ? Daily.floorPlan(g) : Rift.riftPlan(g), pact = trial ? { ids: trial.pacts, more: 0 } : chart ? Chart.bind(g, chart) : rift ? null : Pact.nextPact(g), own = trial || rift; if (own) g.zone = own.zone; const z = own ? { ...ZONES[g.zone], mons: own.mons, packs: own.packs } : ZONES[g.zone], lvl = own ? own.lvl : zoneLevel(g.zone, g.peril) + (chart?.plus || 0), r = g.rng.map, seed = int(r, 1, 1e9); // the seed is kept, so a map can be built again
   let grid = new Uint8Array(N), rooms = [], made = null; // 0 solid, 1 floor
   if (z.boss) {
     made = arena(g.zone); grid = made.grid; rooms = made.rooms;
   } else {
     made = layout(g.zone, seed); grid = made.grid; rooms = made.rooms;
   }
-  const run = g.run = { z: g.zone, seed, ...(rift ? { rift } : {}), ...(trial ? { trial } : {}), ...(chart ? { chart } : {}), ...(pact ? { pact } : {}), road: made.road || null, gates: trial ? [] : chart ? Chart.wayBack(made.gates, chart.to) : rift ? Rift.riftGates(made.gates, rift, Rift.nextFloorZone(g)) : made.gates, way: made.way, things: (chart ? Chart.hoard(chart, made) : made.things || []).slice(rift ? -rift.things : trial ? 1e9 : 0).map(t => ({ ...t, kind: t.k === 'shrine' ? pick(r, Object.keys(SHRINES)) : null, used: false })), grid, rooms, mons: [], ...freshRun(g) };
+  const run = g.run = { z: g.zone, seed, ...(rift ? { rift } : {}), ...(trial ? { trial } : {}), ...(chart ? { chart } : {}), ...(pact ? { pact } : {}), road: made.road || null, gates: trial || daily(g) ? [] : chart ? Chart.wayBack(made.gates, chart.to) : rift ? Rift.riftGates(made.gates, rift, Rift.nextFloorZone(g)) : made.gates, way: made.way, things: (chart ? Chart.hoard(chart, made) : made.things || []).slice(rift ? -rift.things : trial ? 1e9 : 0).map(t => ({ ...t, kind: t.k === 'shrine' ? pick(r, Object.keys(SHRINES)) : null, used: false })), grid, rooms, mons: [], ...freshRun(g) };
   arrive(g);
   const camps = [];
   if (z.boss) spawn(g, z.mons[0], rooms[1].x + .5, rooms[1].y + .5, lvl, 0);
@@ -2218,7 +2220,7 @@ export function step(g) {
   if (here && run.odd) Odd.step(g);
   if (here && g.nemesis?.now) Nemesis.stalk(g);
   if (here) { aftermath(g, run); Village.burn(g); }
-  spans(g); if (g.puzzle) { Puzzle.judge(g); return; }
+  spans(g); if (g.puzzle) { (daily(g) ? Daily : Puzzle).judge(g); return; }
   // With others along, a cleared zone stays open for a few seconds to pick things up. Then everybody moves on, also from town.
   if (g.mates && g.run === run && run.left <= 0) { if (run.done < (COOP.wait - 1) * TPS || (run.held = (run.held || 0) + 1) > COOP.loot * TPS || !(collecting(g) || g.with?.some(w => w.hero?.loot))) run.done++; if ((run.going = Math.max(0, Math.ceil(COOP.wait - run.done / TPS))) <= 0) { tell(g, { k: 'finish' }); g.town = null; finish(g); } }
 }
@@ -2266,7 +2268,7 @@ function turn(g) {
   visitStep(g);
   allyStep(g);
   // A fight that neither side can win ends here, so a hero left alone never stands still for good.
-  if (g.manual) run.idle = 0; else if ((++run.idle > STUCK[ZONES[run.z].boss ? 1 : 0] * TPS || ++run.busy > STUCK[2] * TPS) && !g.mates && !g.guest && !Nemesis.bored(g)) { const foe = run.mons.find(m => m.wake && m.hp > 0); record(g, true); emit(g, { k: 'stuck', zone: g.zone, name: foe?.name || (foe && MONSTERS[foe.kind].name) }); leaveLoot(g); const had = run.pact; g.run = null; g.losses = 2; fallBack(g, had); return false; }
+  if (g.manual) run.idle = 0; else if ((++run.idle > STUCK[ZONES[run.z].boss ? 1 : 0] * TPS || ++run.busy > STUCK[2] * TPS) && !daily(g) && !g.mates && !g.guest && !Nemesis.bored(g)) { const foe = run.mons.find(m => m.wake && m.hp > 0); record(g, true); emit(g, { k: 'stuck', zone: g.zone, name: foe?.name || (foe && MONSTERS[foe.kind].name) }); leaveLoot(g); const had = run.pact; g.run = null; g.losses = 2; fallBack(g, had); return false; }
   return true;
 }
 // A fallen hero waits while a teammate fights on: its mercenary guards the spot, and warnings, arrows and spells run their course.
@@ -2342,6 +2344,7 @@ function aftermath(g, run) {
   // Things on the ground are picked up by walking close, once they have landed. A flask nobody has room for stays.
   for (const i of run.items) if (++i.t > 10 && dist(i, h) < PICK.reach) { if (i.chart) { i.got = 1; Chart.takeChart(g, i.chart); } else if (i.stone) { if (wantsStone(g, i)) takeStone(g, i); } else if (!i.flask) { if (roomFor(g, i)) { if (take(g, i.it)) i.got = 1; else i.stays = 1; } } else if (addFlask(g)) i.got = 1; }
   if (run.items.some(i => i.got)) run.items = run.items.filter(i => !i.got);
+  if (daily(g)) return; // its floors end in daily.js
   if (!g.guest && !g.mates && run.left <= 0 && ++run.done > 20 && (!collecting(g) || run.done > PICK.wait * TPS)) {
     if (!run.over) settleZone(g); if (g.manual) return;
     if (run.out === undefined) { const n = { ...g }; nextZone(n); run.out = run.gates.find(o => o.to === n.zone && gateOpen(g, o)) || null; run.done = 21; }

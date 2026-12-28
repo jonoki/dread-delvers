@@ -95,7 +95,7 @@ function attempt(m, r, zone) {
   const at = p => steps[(p.y | 0) * SIZE + (p.x | 0)], good = spots.filter(p => at(p) >= 0); if (rooms.some(o => at(o) < 0)) return null;
   // Chests and shrines: some of the possible places, side rooms more often, never close together.
   const things = []; for (const [k, name, range] of [['c', 'chest', m.chests], ['s', 'shrine', m.shrines]]) {
-    const want = range[0] + Math.floor(r() * (range[1] - range[0] + 1)); let list = good.filter(p => p.k === k && p.room).map(p => ({ p, w: r() ** (1 / (p.side ? 3 : 1)) })).sort((a, b) => b.w - a.w), n = 0; if (list.length < range[1]) return null;
+    const want = range[0] + Math.floor(r() * (range[1] - range[0] + 1)); let list = good.filter(p => p.k === k && p.room).map(p => ({ p, w: Math.pow(r(), 1 / (p.side ? 3 : 1)) })).sort((a, b) => b.w - a.w), n = 0; if (list.length < range[1]) return null;
     for (const { p } of list) { if (n >= want) break; if (things.some(t => Math.hypot(t.x - p.x, t.y - p.y) < 7)) continue; things.push({ k: name, x: p.x, y: p.y, side: p.side }); n++; } if (n < range[0]) return null;
   }
   // The road follows the shortest way out.

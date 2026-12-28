@@ -11,9 +11,9 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // l is a level, p is how many steps Peril is above 1.
 export const F = {
   hit: (rating, l, defence, dl) => clamp(2 * rating / (rating + defence) * l / (l + dl), .1, .95),
-  xpNeed: l => Math.round(150 * l ** 1.55 * (1 + SLOWER.most * (Math.max(0, l - SLOWER.from) / (HERO.maxLevel - SLOWER.from)) ** SLOWER.curve)),
+  xpNeed: l => Math.round(150 * Math.pow(l, 1.55) * (1 + SLOWER.most * Math.pow(Math.max(0, l - SLOWER.from) / (HERO.maxLevel - SLOWER.from), SLOWER.curve))),
   // How much stronger all enemies of a peril are than their level says. Items grow with the level, and better in more than one way at once, so without this every peril would be as easy as the last.
-  perilMight: p => { const n = Math.max(0, Math.min(p, PERIL.full) - PERIL.even), more = Math.max(0, p - PERIL.full); return { life: (1 + PERIL.mid.life * n) * PERIL.deep.life ** more, dmg: (1 + PERIL.mid.dmg * n) * PERIL.deep.dmg ** more }; },
+  perilMight: p => { const n = Math.max(0, Math.min(p, PERIL.full) - PERIL.even), more = Math.max(0, p - PERIL.full); return { life: (1 + PERIL.mid.life * n) * Math.pow(PERIL.deep.life, more), dmg: (1 + PERIL.mid.dmg * n) * Math.pow(PERIL.deep.dmg, more) }; },
   // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.full on, since there is no last peril.
   capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.full) - 1, more = Math.max(0, p - PERIL.full); return { el: 5 * n + .5 * more, phys: 2.5 * n + .25 * more }; },
   resistCap: 75, physCap: 50, blockCap: 50, // physCap: the most of an average blow that defense, block and armour can keep out together

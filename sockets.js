@@ -48,7 +48,7 @@ export function finish(it, w, roll) { // roll(lo, hi) gives a whole number
 
 // ---------- what falls ----------
 // The rarer kinds only fall from stronger monsters. Gems lean to the best tier a monster can have, runes get rarer one by one.
-export const stoneOdds = lvl => ({ gem: STONES.filter(s => s.kind === 'gem' && s.from <= lvl).map(s => [s.id, 1 + (s.level > 1 ? R.lean * (s.level - 1) : 0)]), rune: STONES.filter(s => s.kind === 'rune' && s.from <= lvl).map(s => [s.id, R.rarer ** (s.level - 1)]) });
+export const stoneOdds = lvl => ({ gem: STONES.filter(s => s.kind === 'gem' && s.from <= lvl).map(s => [s.id, 1 + (s.level > 1 ? R.lean * (s.level - 1) : 0)]), rune: STONES.filter(s => s.kind === 'rune' && s.from <= lvl).map(s => [s.id, Math.pow(R.rarer, s.level - 1)]) });
 export function pickStone(kind, lvl, x) { const l = stoneOdds(lvl)[kind]; x *= l.reduce((n, [, w]) => n + w, 0); return (l.find(([, w]) => (x -= w) < 0) || l.at(-1))[0]; }
 
 // Checks sockets that came from another player. Writes the good parts on `out`, or gives false.
