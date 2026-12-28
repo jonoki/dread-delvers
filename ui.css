@@ -495,6 +495,7 @@ button.who1{width:100%;background:none;border:0;padding:0;color:inherit;font:inh
 @media(max-width:759px){#place{position:fixed}#app:not(.open) #pace{position:absolute;right:6px;top:138px;margin:0;white-space:nowrap}#app.manual.touch:not(.open) #pace{top:156px}}
 
 /* Choosing a peril: a row for each, with the monster level in every zone */
+.chart1{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid #433541}.chart1 .niche{width:52px;--c:var(--t2);background:linear-gradient(var(--t1),var(--t2)) padding-box,linear-gradient(var(--bone),var(--bronze)) border-box}.chart1>.work{grid-column:1/-1;margin:4px 0}.chart1 ul{list-style:none;margin:0;padding:0;font-size:14.5px;line-height:1.35}.chart1 li.bad{color:#f0a08c}.chart1 li.good{color:var(--go)}
 .pick.pacts b{color:var(--go)}#flasks.corked{opacity:.4}.pactnow{color:#ffb08a}.pactsum{grid-template-columns:1fr 1fr;margin:8px 0}
 .perils{display:grid;gap:6px;margin:8px 0}.perils>*{display:grid;grid-template-columns:minmax(74px,1.1fr) repeat(var(--n),1fr);align-items:center;gap:4px;text-align:center}.perils>p{padding:0 10px;margin:0;line-height:1.15;align-items:end}.perils>p>:first-child,.perils button>b{text-align:left}
 .perils button{min-height:46px;padding:0 10px;border:3px solid var(--edge,#584a5e);background:none;color:var(--bone);font:inherit;cursor:pointer}.perils button[aria-pressed=true]{background:#3a2c40;border-color:var(--bone)}.perils button:disabled{cursor:default}
@@ -654,3 +655,4 @@ svg.arrow{border:0;margin-top:0}
 .pzbar strong{font-size:19px}.pzbar .head{margin-bottom:4px}.ptime{font:600 34px/1.1 var(--title)}
 .pzknows{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 8px}.pzknows span{display:inline-flex;gap:6px;align-items:center;font-size:15px}.pzknows svg.i{width:18px;height:18px;color:var(--bronze)}
 @media(max-width:759px){.puzzling #boss{top:calc(var(--low,150px) + 50px)!important}}
+.pages:has(>:nth-child(7)){flex-wrap:wrap} /* more pages than one row holds: all of them stay in sight */

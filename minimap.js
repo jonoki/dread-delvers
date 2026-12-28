@@ -26,7 +26,7 @@ export function minimap(canvas, g, o = {}) {
   const word = (s, x, y, col) => { c.font = `${FONT[0]} ${Math.round(15 * dpr)}px ${FONT[1]}`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4 * dpr; c.strokeStyle = INK; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
   for (const t of run.things || []) if (!t.used && known(t)) dot(t, t.k === 'chest' ? '#e8a13c' : '#c9a7ff', 1.5);
   // o.show: the loot filter. Drops it hides stay off the map.
-  for (const t of run.items || []) if (t.t > 6 && (!t.it || !o.show || o.show(t.it))) { const [x, y] = spot(t); drawDrop(c, t.it || (t.stone ? stoneOf(t.stone).pic : 'flask'), x, y, (t.stone ? 14 : 12) * dpr, t.stone ? 2 : t.it?.rar || 0, performance.now() / 1000); }
+  for (const t of run.items || []) if (t.t > 6 && (!t.it || !o.show || o.show(t.it))) { const [x, y] = spot(t); drawDrop(c, t.it || (t.stone ? stoneOf(t.stone).pic : t.chart ? 'map' : 'flask'), x, y, (t.stone || t.chart ? 14 : 12) * dpr, t.stone ? 2 : t.chart ? t.chart.rar : t.it?.rar || 0, performance.now() / 1000); }
   for (const m of run.mons || []) if (m.hp > 0 && m.wake && known(m)) dot(m, m.nem ? '#ff3a5c' : m.named ? '#ff7a5c' : m.aura ? '#ffd75e' : m.mod ? '#86c6ff' : '#dc4f48', m.nem ? 3 : m.named || m.aura || m.mod ? 2 : 1);
   if (run.way && known(run.way)) { const [x, y] = spot(run.way); c.fillStyle = INK; for (const [w, h, col] of [[4, 6, INK], [3, 5, '#ffbe54'], [1.5, 2.5, INK]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y - h * u); c.lineTo(x + w * u, y); c.lineTo(x, y + h * u); c.lineTo(x - w * u, y); c.fill(); } if (o.big) word(PLACES.way, x, y - 9 * u, '#ffd98a'); }
   // Gates are arches: lit when they can be used, grey when shut.

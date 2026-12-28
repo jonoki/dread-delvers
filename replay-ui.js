@@ -5,7 +5,7 @@ import { REPLAY, RIFT, RIFT_TEXT, BOUNTY, HARD, NEMESIS } from './replay.js'; im
 const first = t => t.charAt(0).toUpperCase() + t.slice(1), many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 const kindName = k => WEAPON_TEXT[k]?.[0] || SLOTS[k];
 // The name of the place a visit or a defeat belongs to: a floor of the rift, or a zone.
-export const placeOf = r => r?.rift ? RIFT_TEXT.floor(r.rift.d || r.rift) : ZONES[r?.z ?? r?.zone]?.name || '';
+export const placeOf = r => r?.rift ? RIFT_TEXT.floor(r.rift.d || r.rift) : (ZONES[r?.z ?? r?.zone]?.name || '') + (r?.chart ? ' map' : '');
 
 export function replayScreens(u) {
   const { icon, chip, tag, clock, toast, ask, nicheOf, esc } = u, art = k => `<span class="niche">${icon(k)}</span>`; let shaped = null;

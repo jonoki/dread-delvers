@@ -41,7 +41,7 @@ export const nextFloorZone = g => floorZone(g.rift.seed, g.rift.depth + 1);
 export const startFloor = g => { const r = riftOf(g), last = r.runs.at(-1); return r.start === 'auto' ? Math.max(1, last ? last.to - RIFT.back : 1) : Math.max(1, Math.min(r.start, r.deep + 1)); };
 export function setRift(g, o) { const r = riftOf(g); if ('start' in o) r.start = o.start === 'auto' ? 'auto' : Math.max(1, Math.min(Math.round(+o.start) || 1, r.deep + 1)); if ('again' in o) r.again = !!o.again; return r; }
 export function enterRift(g) {
-  if (!riftOpen(g) || g.guest || inRift(g)) return false; const r = riftOf(g); if (g.run) K.leaveLoot(g);
+  if (!riftOpen(g) || g.guest || inRift(g)) return false; K.leaveChart(g); const r = riftOf(g); if (g.run) K.leaveLoot(g);
   Object.assign(r, { on: true, seed: K.int(g.rng.map, 1, 1e9), depth: startFloor(g), back: { zone: g.zone }, now: { from: startFloor(g), floors: 0, glass: 0, tick: g.tick, kills: g.kills, deep: r.deep } });
   g.losses = 0; g.run = null; g.town = null; g.zone = floorZone(r.seed, r.depth); K.emit(g, { k: 'rift', d: r.depth }); return true;
 }
@@ -55,7 +55,7 @@ export function endDescent(g, why) {
   if (why !== 'left' && r.again && !g.manual) enterRift(g); return run;
 }
 // The player goes somewhere else.
-export const leaveRift = g => { if (!inRift(g)) return false; if (g.run) K.leaveLoot(g); g.town = null; return !!endDescent(g, 'left'); };
+export const leaveRift = g => { K.leaveChart(g); if (!inRift(g)) return false; if (g.run) K.leaveLoot(g); g.town = null; return !!endDescent(g, 'left'); };
 // Changes to the route while the hero is below only count for later.
 export function aside(g, change) {
   const { run, town, zone, losses } = g; g.rift.on = false; g.zone = g.rift.back?.zone ?? 0; const out = change();

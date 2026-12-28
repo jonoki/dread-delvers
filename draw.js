@@ -16,7 +16,7 @@ import * as Plates from './plates.js';
 const { drawPlate, startPlates } = Plates;
 import { drawDrop } from './drops.js';
 import { threat } from './gear.js';
-import { RIFT_TEXT } from './replay.js';
+import { RIFT_TEXT } from './replay.js'; import { chartName } from './charts.js';
 import { ZONES, HEROES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, WEAPONS, unnamed, TOWN, TPS, RANGED } from './content.js';
 const TW = 32, TH = 16, SHRINE_ART = { bell: 'shrine-gold', ember: 'shrine-red', salt: 'shrine-blue', magpie: 'shrine-violet', post: 'shrine-green', candle: 'shrine-teal' };
 export const iso = (x, y) => [(x - y) * TW, (x + y) * TH];
@@ -401,7 +401,7 @@ export function makeView(canvas) {
       else if (k === 9) { const [x, y] = iso(...p), col = MATES[o.who % MATES.length]; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 20, 10, 0, 0, 7); c.stroke(); const away = o.hero.fx + o.hero.fy < 0; if (away) slash(o.hero, x, y, a); actor(o.hero, x, y, true, g); if (!away) slash(o.hero, x, y, a); const top = Math.round(y - 84), n = Math.round(30 * Math.max(0, Math.min(1, o.hero.hp / o.hero.max))); if (!o.dead) { c.fillStyle = '#161016'; c.fillRect(Math.round(x) - 16, top, 32, 5); c.fillStyle = '#d6524a'; c.fillRect(Math.round(x) - 15, top + 1, n, 3); } text(o.dead ? `${o.name} has fallen` : o.name, x, top - 5, 16, col); }
       else if (k === 10) { const [x, y] = iso(o.x, o.y); c.save(); p(c, x, y, o); c.restore(); }
       else if (k === 12) { // a gateway to another zone, lit once it can be used
-        const [x, y] = iso(o.x, o.y), open = run.town || gateOpen(g, o), name = o.deep ? RIFT_TEXT.gate : o.to < 0 ? PLACES.town : PLACES.gate(ZONES[o.to].name), art = 'exit-' + (run.town ? 'town' : ZONES[run.z].theme), far = Math.hypot(o.x - hx, o.y - hy);
+        const [x, y] = iso(o.x, o.y), open = run.town || gateOpen(g, o), name = o.deep && !o.chart ? RIFT_TEXT.gate : o.to < 0 ? PLACES.town : PLACES.gate(ZONES[o.to].name), art = 'exit-' + (run.town ? 'town' : ZONES[run.z].theme), far = Math.hypot(o.x - hx, o.y - hy);
         if (open) { c.save(); c.globalCompositeOperation = 'lighter'; const G = c.createRadialGradient(x, y, 0, x, y, 60); G.addColorStop(0, `rgba(255,190,84,${.3 + Math.sin(time * 2) * .08})`); G.addColorStop(1, 'rgba(255,190,84,0)'); c.fillStyle = G; c.scale(1, .5); c.beginPath(); c.arc(x, y * 2, 60, 0, 7); c.fill(); c.restore(); }
         picture(c, art, x, y, null, '', o.side === 'w'); if (far < 13) text(name, x, y - 108, 18, open ? '#ffd98a' : '#a79fae');
       }
@@ -423,7 +423,7 @@ export function makeView(canvas) {
       else { // something on the ground: its slot's icon, with the glow of its rarity
         const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = it?.word ? '#ff45c0' : RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8); if (o.stays && it?.rar && g.bag.length >= bagSize(g)) text('Bag full', x, y + 16, 15, '#ff9a7a');
         if (it?.rar > 1) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
-        const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || 'flask', x, yy, st ? 22 : 20, st ? 2 : it?.rar || 0, time, K); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
+        const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || (o.chart ? 'map' : 'flask'), x, yy, st || o.chart ? 22 : 20, st ? 2 : o.chart ? o.chart.rar : it?.rar || 0, time, K); if (o.chart) tag(chartName(o.chart), x, yy - 14, 16, RAR[o.chart.rar]); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
       }
     }
     for (const e of fx) {

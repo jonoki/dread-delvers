@@ -7,7 +7,7 @@
 import { ICONS } from './icons.js';
 import { BASES } from './content.js';
 import { picUrl } from './sprites.js';
-export const SLOT_ICON = { weapon: 'at-weapon', offhand: 'at-offhand', helm: 'at-helm', body: 'at-body', hands: 'at-hands', belt: 'at-belt', feet: 'at-feet', amulet: 'at-amulet', ring: 'at-ring', ring2: 'at-ring', charm: 'at-charm', charm2: 'at-charm', charm3: 'at-charm', flask: 'at-flask', spirit: 'at-vial' };
+export const SLOT_ICON = { weapon: 'at-weapon', offhand: 'at-offhand', helm: 'at-helm', body: 'at-body', hands: 'at-hands', belt: 'at-belt', feet: 'at-feet', amulet: 'at-amulet', ring: 'at-ring', ring2: 'at-ring', charm: 'at-charm', charm2: 'at-charm', charm3: 'at-charm', flask: 'at-flask', spirit: 'at-vial', map: 'world' };
 export const GLOW = [['#d8d3c5', 0], ['#86b6ff', .45], ['#ffd75e', .75], ['#ff8f5a', 1], ['#ff45c0', 1]]; // the last is a finished rune word
 export const SMALL = { weapon: 'sword', offhand: 'shield', helm: 'helm', body: 'coat', hands: 'gloves', belt: 'belt', feet: 'boots', amulet: 'amulet', ring: 'ring', ring2: 'ring', charm: 'charm', charm2: 'charm', charm3: 'charm', axe: 'axe', thrust: 'thrust', great: 'great', staff: 'staff', wand: 'wand', bow: 'bow', flask: 'flask', spirit: 'spiritflask', gold: 'gold' };
 const kept = new Map(), pics = {};
