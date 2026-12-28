@@ -176,7 +176,7 @@ export function derive(g, gear, only = null, plus = null) {
   const h = g.hero, K = kind(g), s = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, crit: HERO.crit, critd: HERO.critDmg, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, hit: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0 };
   let min = 1, max = 3, aps = 1.2, def = 0;
   Object.assign(s, { holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0, capfire: 0, capcold: 0, capstorm: 0, capblight: 0, capphys: 0 });
-  s.pfire = s.pblight = s.dodge = s.cripple = 0; s.more = s.less = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
+  s.pfire = s.pblight = s.dodge = s.cripple = 0; s.nerve = s.foot = 0; s.more = s.less = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
   if (RENOWN.on && h.attr !== K.attr) { const { def: hard = 0, ...r } = renownStats(g.renown); def += hard; for (const x in r) s[x] += r[x]; }
   if (Family.FAMILY.on && g.family && h.attr !== K.attr) { const r = Family.kinStats(g); for (const x in r) s[x] += r[x]; }
   const both = twoHanded(gear.weapon);
@@ -255,10 +255,10 @@ export function power(g, gear = g.hero.gear) {
   const hit = hitChance(s.rating, g.hero.lvl, monDef(ml), ml);
   const el = thrown(g, gear) && plainEl(g, gear), dps = ((s.min + s.max) / 2 * (1 + s.dmgp / 100) * (1 + (el && s['p' + el] || 0) / 100) * (s.arm.shot ? flown(g) : 1) + (s.fire + s.cold + s.storm) * (s.arm.added || 1)) * (1 + s.crit * s.critd / 1e4) * s.aps * hit;
   const land = hitChance(monRating(ml), ml, s.def, g.hero.lvl) * (1 - s.block / 100);
-  const away = 1 - Math.min(EVADE.cap, s.dodge) / 100, taken = (1 - s.guard / 100) * (1 - s.less / 100) * (.55 * away * letsIn(s, land, bare1(F.monDamage(ml) * mightOf(g).dmg, s.cut)) + .45 * (.5 + away / 2) * (1 - (s.rfire + s.rstorm + s.rblight) / 300));
+  const away = 1 - Math.min(EVADE.cap, s.dodge) / 100, taken = (1 - s.guard / 100) * keeps(s, 'less') * (.55 * away * letsIn(s, land, bare1(F.monDamage(ml) * mightOf(g).dmg, s.cut)) + .45 * (.5 + away / 2) * (1 - (s.rfire + s.rstorm + s.rblight) / 300));
   // A caster's own spells, judged by a plain spell of the hero's level.
   const spell = kind(g).calm ? (5 + 2.2 * g.hero.lvl) * (1 + (s.spellp + (s.pstorm + s.pcold + s.pblight * .5) / 2) / 100) * (1 + s.skills * .09) * (1 + s.scrit * s.scritd / 1e4) * castRate(s) * (1 + s.spregen / 400) : 0;
-  const more = extras(s), tough = s.maxHp / taken / (1 - s.elite / 300) * (1 + s.rollCd / 400) * (1 + s.hpRegen * 8 / s.maxHp) * (1 + s.at.ailment / 600) * (1 + (spell ? 0 : s.cripple) * .007);
+  const more = extras(s), tough = s.maxHp / taken / (1 - Math.min(F.cutMost.elite, s.elite) / 300) / (1 - s.nerve / 300) * (1 + s.rollCd / 400) * (1 + s.hpRegen * 8 / s.maxHp) * (1 + s.at.ailment / 600) * (1 + (spell ? 0 : s.cripple) * .007);
   if (spell) return { dps: (spell + dps * .1) * more + s.blast, tough };
   return { dps: dps * more + s.blast, tough: tough + s.leech * dps * .15 };
 }
@@ -1702,20 +1702,22 @@ function manualHero(g) {
   const t = run.mons.find(m => m.id === i.target && m.hp > 0);
   if (t) { if (!sees(run, h, t)) walkTo(g, t, .1); else if (dist(h, t) < armsReach(g, t)) basic(g, t); else walkTo(g, t, armsReach(g, t) - .2); }
 }
-// `ail`: the damage of an ailment itself, which can't cause another one.
-function hurt(g, n, el, src, marked, ail, land = 1) {
+// What is left of a hit after one of the sums that have a limit.
+const keeps = (s, k) => 1 - Math.min(F.cutMost[k], s[k]) / 100;
+// `ail`: the damage of an ailment itself, which can't cause another one. `marked`: 1 for what comes out of the ground, 2 for the direct hit of a charged attack. `cut`: what the caller already took off, as the share that is left.
+function hurt(g, n, el, src, marked, ail, land = 1, cut = 1) {
   if (g.hero.safe > 0) return;
   if (g.ghost) { g.out.push({ k: 'hurt', n, el, src, marked }); return; }
   const h = g.hero, s = stats(g);
   if (h.dead) return; if (h.roll > 0 && !ail) { count(g, 'cut', 'roll', n); return; }
-  let was = n; const off = why => { count(g, 'cut', why, was - n); was = n; }; // what each step below keeps off
+  const least = n * F.leastHit; n *= cut; let was = n; const off = why => { if (was > n) count(g, 'cut', why, was - n); was = n; }; // what each step below keeps off
   if (!ail) n = el === 'phys' ? n * armoured(s, land, n) : n * (1 - s['r' + el] / 100); off(el === 'phys' ? 'armor' : 'res');
-  if (marked) n *= 1 - s.slamRes / 100;
+  if (marked) n *= keeps(s, 'slamRes'); if (marked === 2) n *= 1 - s.foot / 100;
   n *= guard(g, src) * (1 - s.guard / 100);
   if (h.hp < s.maxHp * s.stand.below / 100) n *= 1 - s.stand.less / 100;
   n *= 1 - blessed(g, 'salt') / 100;
   if (lit(g, 'shelter')) n *= 1 - LIGHTS.shelter / 100;
-  n *= 1 - s.less / 100;
+  n = Math.max(least, n * keeps(s, 'less'));
   off('less');
   if (h.coat > 0) { const c = Math.min(h.coat, n); h.coat -= c; n -= c; }
   if (s.fx) n = shielded(h, n);
@@ -1824,9 +1826,9 @@ function monHit(g, m, mult = 1) {
   const prick = s.thorns + (lit(g, 'nettles') ? F.monLife(m.lvl) * LIGHTS.nettles / 100 : 0);
   if (prick) { const n = Math.min(m.hp, prick); m.hp -= n; g.run.log.dealt += n; did(g, 'thorns', m.kind, n); if (m.hp <= 0) { die(g, m); return; } }
   if (!past && rnd(g.rng.fight) * 100 < s.block && !gets()) { count(g, 'cut', 'block', m.dmg * mult); rebuke(g, m); spur(g, 'block', m); emit(g, { k: 'block', x: h.x, y: h.y }); return; }
-  if (s.elite && grand(m)) mult *= 1 - s.elite / 100;
+  const cut = grand(m) ? keeps(s, 'elite') * (1 - s.nerve / 100) : 1;
   if (h.coat > 0) { soak(g, m, 5); m.slow = Math.max(m.slow, 2 * TPS); }
-  hurt(g, power1(g, m) * mult, MONSTERS[m.kind].el, m.name, false, false, land);
+  hurt(g, power1(g, m) * mult, MONSTERS[m.kind].el, m.name, false, false, land, cut);
   if (MONSTERS[m.kind].chill) { put(g, h, 'cold', 0, s.rcold); h.chill = Math.max(h.chill, MONSTERS[m.kind].chill * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); }
   if (has(m, 'burning')) hurt(g, power1(g, m) * MODS.burning.hit * has(m, 'burning'), 'fire', m.name);
   if (has(m, 'frost')) { h.burn = 0; h.chill = Math.max(h.chill, MODS.frost.chill * has(m, 'frost') * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); }
@@ -1841,7 +1843,7 @@ function chase(g, m, stop) {
   const l = Math.sqrt(dx * dx + dy * dy) || 1, v = m.spd * (under(g, m, 'haste') ? 1.35 : 1) / TPS * legs(m) * (wading(pitsOf(run), m) ? PITS.tide.walk : 1);
   m.fx = dx / l; m.fy = dy / l; m.moving = 3; move(run, m, dx / l * v, dy / l * v, .28);
 }
-// A blow marked on the ground threatens both players, so each gets a copy.
+// A blow marked on the ground threatens both players, so each gets a copy. loose: no enemy is striking, such as a burst at death, so it is no charged attack.
 function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, ...o }; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else if (!p.town) p.run.marks.push({ ...k }); }
 // Everyone playing in this zone, seen from either player's side.
 const party = g => { const o = g.host || g; return o.mates ? [o, ...o.mates] : [o]; };
@@ -1937,7 +1939,7 @@ function boss(g, m, d) {
       if (!g.manual && !a.hit) { notice(g, 'Charge', a); const side = (hero.x - m.x) * -a.y + (hero.y - m.y) * a.x, q = side < 0 ? -1 : 1; if (a.late <= 0 && dist(m, hero) < 3) autoRoll(g, -a.y * q, a.x * q); }
       const al = run.ally; if (al && !al.dead && !a.hitA && dist(m, al) < 1.35) { a.hitA = 1; hurtAlly(g, power1(g, m) * 1.1, 'phys', m, 1); }
       if (dist(m, hero) < 2.6) { a.near = 1; if (dist(m, hero) < 1.8 && late(g)) a.tight = true; }
-      if (!a.hit && dist(m, hero) < 1.35) { if (hero.roll <= 0) a.struck = 1; a.hit = 1; hurt(g, power1(g, m) * 1.1, 'phys', 'Charge', 1); }
+      if (!a.hit && dist(m, hero) < 1.35) { if (hero.roll <= 0) a.struck = 1; a.hit = 1; hurt(g, power1(g, m) * 1.1, 'phys', 'Charge', 2); }
     }
     if (a.t >= a.at) { if (a.near) judge(g, 'Charge', a.struck, true, !!a.tight, a.ace && a.tight); m.act = null; } return;
   }
@@ -2056,11 +2058,11 @@ function hazards(g) {
       if (k.t <= k.wait) continue;
       const was = k.r; k.r += 7 / TPS; const d = dist(k, h);
       if (al && !k.hitA && dist(k, al) < k.r + .25 && dist(k, al) >= was - .25) { k.hitA = 1; hurtAlly(g, k.dmg, k.el, null, 1); }
-      if (d >= was - .25 && d < k.r + .25 && !k.hit) { judge(g, src, h.roll <= 0, true, undefined, k.ace); if (h.roll <= 0) hurt(g, k.dmg, k.el, src, 1); k.hit = 1; }
+      if (d >= was - .25 && d < k.r + .25 && !k.hit) { judge(g, src, h.roll <= 0, true, undefined, k.ace); if (h.roll <= 0) hurt(g, k.dmg, k.el, src, 2); k.hit = 1; }
       if (k.r > k.max) k.gone = 1; continue;
     }
     if (k.t < k.wait && dist(k, h) < k.r + .2) k.near = 1;
-    if (k.t === k.wait) { emit(g, { k: 'land', x: k.x, y: k.y, r: k.r }); if (k.near && dist(k, h) >= k.r + .2) count(g, 'cut', 'roll', k.dmg); if (k.near || dist(k, h) < k.r + .2) judge(g, src, dist(k, h) < k.r + .2 && h.roll <= 0, !k.stay, undefined, k.ace); if (!k.stay && dist(k, h) < k.r + .2) hurt(g, k.dmg, k.el, src, 1); }
+    if (k.t === k.wait) { emit(g, { k: 'land', x: k.x, y: k.y, r: k.r }); if (k.near && dist(k, h) >= k.r + .2) count(g, 'cut', 'roll', k.dmg); if (k.near || dist(k, h) < k.r + .2) judge(g, src, dist(k, h) < k.r + .2 && h.roll <= 0, !k.stay, undefined, k.ace); if (!k.stay && dist(k, h) < k.r + .2) hurt(g, k.dmg, k.el, src, k.loose ? 1 : 2); }
     if (al && dist(k, al) < k.r + .2 && (k.stay ? k.t > k.wait && k.t % 10 === 0 : k.t === k.wait)) hurtAlly(g, k.dmg, k.el, null, 1);
     if (k.stay && k.t > k.wait && k.t % 10 === 0 && dist(k, h) < k.r) hurt(g, k.dmg, k.el, src, 1);
     if (k.t >= k.wait + (k.stay || 0)) k.gone = 1;
@@ -2084,7 +2086,7 @@ function hazards(g) {
     else if (s.past || h.dead) ; // it missed a hero on the move and flies on
     else if (dist(s, h) < .5 && h.roll <= 0 && h.moving > 0 && s.el === 'phys' && rnd(g.rng.fight) * 100 < MOVING.avoid) { s.past = 1; count(g, 'cut', 'dodge', s.dmg); emit(g, { k: 'miss', x: h.x, y: h.y }); }
     else if (dist(s, h) < .5 && h.roll <= 0 && slips(g, s.kind, s.lvl)) { s.past = 1; count(g, 'cut', 'dodge', s.dmg); evade(g, s.src); }
-    else if (dist(s, h) < .5 && h.roll <= 0) { judge(g, s.src, true, false); s.near = 0; if (rnd(g.rng.fight) * 100 < stats(g).block && !(s.el === 'phys' && pierces(g, stats(g), 1 - stats(g).block / 100, bare1(s.dmg, stats(g).cut)))) { count(g, 'cut', 'block', s.dmg); spur(g, 'block'); emit(g, { k: 'block', x: h.x, y: h.y }); } else hurt(g, s.dmg * (s.tell && MONSTERS[s.kind]?.strong?.id === s.tell ? 1 - stats(g).slamRes / 100 : 1), s.el, s.src, false, false, 1 - stats(g).block / 100); s.life = 0; }
+    else if (dist(s, h) < .5 && h.roll <= 0) { judge(g, s.src, true, false); s.near = 0; if (rnd(g.rng.fight) * 100 < stats(g).block && !(s.el === 'phys' && pierces(g, stats(g), 1 - stats(g).block / 100, bare1(s.dmg, stats(g).cut)))) { count(g, 'cut', 'block', s.dmg); spur(g, 'block'); emit(g, { k: 'block', x: h.x, y: h.y }); } else hurt(g, s.dmg, s.el, s.src, false, false, 1 - stats(g).block / 100, s.tell && MONSTERS[s.kind]?.strong?.id === s.tell ? keeps(stats(g), 'slamRes') * (1 - stats(g).foot / 100) : 1); s.life = 0; }
   }
   for (const s of run.shots) if (!s.own) { if (s.life > 0 && dist(s, h) < 1.1) s.near = 1; else if (s.near) { s.near = 0; count(g, 'cut', 'roll', s.past ? 0 : s.dmg); judge(g, s.src, false, false); } }
   if (run.shots.some(s => s.life <= 0)) run.shots = run.shots.filter(s => s.life > 0);
@@ -2144,14 +2146,14 @@ function die(g, m) {
   if (t.rises && !g.guest && !m.mod && !m.lead && !m.named) WAYS.rise(g, m, t.rises, 26);
   m.dead = 1; m.hp = 0; run.idle = 0; if (!g.guest) run.left--; tell(g, { k: 'die', id: m.id }); g.kills++; run.log.kills++; h.hp = Math.min(s.maxHp, h.hp + ill(h, stats(g).at.ailment) * s.kill);
   if (m.mod && !run.trial) g.champs++; refill(g, REFILL.kill); if (m.mod || m.aura || m.named || isBoss) addFlask(g);
-  if (has(m, 'grudge') && !g.guest) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * (m.minion ? .65 : 1), wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * has(m, 'grudge'), el: 'fire', src: MODS.grudge.name });
-  const pyre = Pact.bound(g, 'burst'); if (pyre && !g.guest && !isBoss && !has(m, 'grudge')) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * pyre.r, wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * pyre.dmg, el: 'fire', src: MODS.grudge.name });
+  if (has(m, 'grudge') && !g.guest) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * (m.minion ? .65 : 1), wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * has(m, 'grudge'), el: 'fire', src: MODS.grudge.name, loose: 1 });
+  const pyre = Pact.bound(g, 'burst'); if (pyre && !g.guest && !isBoss && !has(m, 'grudge')) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * pyre.r, wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * pyre.dmg, el: 'fire', src: MODS.grudge.name, loose: 1 });
   if (m.lead && !run.trial) leaderFell(g, m);
   const hand = g.manual ? 1 : 0, by = hand ? LORE.byHand : 1, book = page(g, m.kind); book.kills++; book.hand += hand; if (m.met != null) { const t = Math.max(.1, Math.round((g.tick - m.met) / TPS * 10) / 10); if (!book.fastest || t < book.fastest) book.fastest = t; } if (m.lead || m.named) book.leaders++; else if (m.mod && !m.minion) book.champs++;
   if (m.mods?.length && !m.minion) for (const k of m.mods) { const o = g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }; o.kills++; o.hand += hand; studyMod(g, k, by * (m.lead || m.named ? TRAITS.leader : TRAITS.champion)); }
   if (!run.trial) { Bounty.mark(g, 'kill', m); Village.slain(g, m, isBoss); } study(g, m.kind, (isBoss ? LORE.boss : m.lead || m.named ? LORE.leader : m.mod && !m.minion ? LORE.champion : LORE.kill) * by);
   if (m.named) { (g.met[m.named] ||= [0, 0])[1]++; shard(g, m, DROPS.shard.leader, 1); }
-  if (t.bursts && !m.aura && !g.guest) mark(g, m, { x: m.x, y: m.y, r: t.bursts, wait: 16, dmg: power1(g, m) * 1.3, el: 'fire', name: 'Emberling burst', tell: 'ember-burst' });
+  if (t.bursts && !m.aura && !g.guest) mark(g, m, { x: m.x, y: m.y, r: t.bursts, wait: 16, dmg: power1(g, m) * 1.3, el: 'fire', name: 'Emberling burst', tell: 'ember-burst', loose: 1 });
   if (m.power === 'split' && !g.guest) for (let i = 0; i < 6; i++) { const o = spawn(g, 'gnaw', m.x + Math.cos(i) * .9, m.y + Math.sin(i) * .9, m.lvl - 2, 61); o.wake = true; run.left++; }
   h.sp = Math.min(s.maxSp, h.sp + s.spkill); if (g.puzzle) { emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id }); return; } // no loot and no experience in a puzzle
   if (run.trial) { emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id }); if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; run.left--; } run.marks = []; } return; } // a trial pays with what it unlocks

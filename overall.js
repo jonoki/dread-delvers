@@ -62,7 +62,7 @@ export function overall(u) {
       case 'fire': case 'cold': case 'storm': return { text: `Counts for weapon hits, not for spells.${kind === 1 ? '' : ` With your ${low(WEAPON_TEXT[S.armOf(gear.weapon)][0])}, each hit adds ${r1(100 * kind)}% of it.`}` };
       case 'defp': return { text: `Raises the defense you have from items and Agility. In all you have ${Math.round(s.def)} defense.` }; case 'cut': return { text: 'At least 40% of a hit always gets through.' };
       case 'find': { const more = k => r1(100 * (S.findBonus(s.find, k) - 1)); return { text: `In all you have ${r1(s.find)}%. Rare items drop ${more('rare')}% more often and unique items ${more('unique')}% more often. It never adds more items, and each further point does a little less.` }; }
-      case 'skills': return { text: 'Counts for every skill you have learned.' }; default: return {};
+      case 'less': case 'elite': case 'slamRes': return { warn: over(v, F.cutMost[k], 'This'), text: `At most ${F.cutMost[k]}% counts. Whatever protects you, at least ${100 * F.leastHit}% of a hit gets through.` }; case 'skills': return { text: 'Counts for every skill you have learned.' }; default: return {};
     }
   }
   // For a mercenary the difference is measured: the same gear, with something that takes this total away again.

@@ -3,13 +3,14 @@
 // sim.js imports this file, so it never imports sim.js.
 import { HERO } from './content.js';
 
+// nerve and foot are stats of their own: they multiply with what gear gives against the same attacks, so together they never reach 100%.
 // on: the switch. Off, experience at the highest level is only stored, as before, and becomes ranks once this is on.
 // cost: the experience for the next rank. board: stat, what each point gives, and `most` for the ones that end. mixes: what automatic spending aims for, as shares.
 export const RENOWN = {
   on: true, cost: rank => 150000 + 5000 * rank,
   board: {
     force: { stat: 'more', each: .1 }, giant: { stat: 'big', each: .25 },
-    endure: { stat: 'life', each: 4 }, hide: { stat: 'def', each: 2 }, steady: { stat: 'elite', each: .25, most: 40 }, brace: { stat: 'slamRes', each: .25, most: 40 },
+    endure: { stat: 'life', each: 4 }, hide: { stat: 'def', each: 2 }, steady: { stat: 'nerve', each: .25, most: 200 }, brace: { stat: 'foot', each: .25, most: 200 },
     well: { stat: 'spirit', each: 2 }, stride: { stat: 'move', each: .25, most: 40 },
     eye: { stat: 'find', each: .1 }, purse: { stat: 'gold', each: .1 }, study: { stat: 'learn', each: .1 },
   },
@@ -19,7 +20,7 @@ export const RENOWN_TEXT = {
   groups: { Attack: ['force', 'giant'], Defense: ['endure', 'hide', 'steady', 'brace'], Body: ['well', 'stride'], Fortune: ['eye', 'purse', 'study'] },
   board: {
     force: ['Force', n => `${n}% more damage`], giant: ['Giantfeller', n => `+${n}% damage to champions, leaders and bosses`], endure: ['Endurance', n => `+${n} life`], hide: ['Weathered hide', n => `+${n} defense`],
-    steady: ['Steady nerves', n => `Champions, leaders and bosses strike you for ${n}% less`], brace: ['Firm footing', n => `${n}% less damage from charged attacks, the ones marked on the ground first`], well: ['Deep well', n => `+${n} spirit`], stride: ['Long stride', n => `+${n}% movement speed`],
+    steady: ['Steady nerves', n => `Champions, leaders and bosses strike you for ${n}% less`], brace: ['Firm footing', n => `${n}% less damage from direct hits of charged attacks`], well: ['Deep well', n => `+${n} spirit`], stride: ['Long stride', n => `+${n}% movement speed`],
     eye: ['Keen eye', n => `+${n}% magic find`], purse: ['Heavy purse', n => `+${n}% gold`], study: ['Quick study', n => `+${n}% experience`],
   },
   mixes: { me: 'I choose', damage: 'Damage', survive: 'Survival', even: 'Balanced', loot: 'Loot' },

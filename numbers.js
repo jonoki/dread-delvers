@@ -16,6 +16,8 @@ export const F = {
   perilMight: p => { const n = Math.max(0, p - PERIL.steep.from); return { life: Math.pow(PERIL.steep.life, n), dmg: Math.pow(PERIL.steep.dmg, n) }; },
   // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.full on, since there is no last peril.
   capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.full) - 1, more = Math.max(0, p - PERIL.full); return { el: 5 * n + .5 * more, phys: 2.5 * n + .25 * more }; },
+  // cutMost: the most that counts of what gear, stones, corruption, the codex, family and effects add up to, in percent. leastHit: the share of a hit that gets through whatever protects the hero. Only shields that soak damage can take that too.
+  cutMost: { less: 60, elite: 50, slamRes: 50 }, leastHit: .1,
   resistCap: 75, physCap: 50, blockCap: 50, // physCap: the most of an average blow that defense, block and armour can keep out together
   speedCap: 75, weak: 1.5, immuneLeft: .05, half: .5,
   monLife: l => 9 + l * 5.2 + l * l * .62,
@@ -368,7 +370,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 29, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 30, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

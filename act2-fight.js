@@ -67,7 +67,7 @@ export function ways({ mark, spawn, emit, shoot, power, rnd, wound, dist, sees, 
     if (!g.manual && !a.hit) { notice(g, src, a); const q = (h.x - m.x) * -a.y + (h.y - m.y) * a.x < 0 ? -1 : 1; if (a.late <= 0 && dist(m, h) < 2.6) autoRoll(g, -a.y * q, a.x * q); }
     if (al && !al.dead && !a.hitA && dist(m, al) < m.r + .5) { a.hitA = 1; hurtAlly(g, power(g, m) * o.x, 'phys', m, 1); }
     if (dist(m, h) < 2) a.near = 1;
-    if (!a.hit && dist(m, h) < m.r + .5) { a.hit = 1; if (h.roll <= 0) a.struck = 1; hurt(g, power(g, m) * o.x, 'phys', src, 1); }
+    if (!a.hit && dist(m, h) < m.r + .5) { a.hit = 1; if (h.roll <= 0) a.struck = 1; hurt(g, power(g, m) * o.x, 'phys', src, 2); }
     if (a.t < a.at) return;
     if (a.near) judge(g, src, !!a.struck, true, undefined, a.ace);
     const p = m.on && al ? al : h;
@@ -107,7 +107,7 @@ export function flares(g, l, { mark, harm, crowd, foes, dmg }) {
   const P = PITS.bronze, wait = Math.round(P.wait * TPS);
   for (const p of l) {
     if (p.theme !== 'bronze' || (p.t = (p.t || 0) + 1) < P.every * TPS) continue;
-    if (p.t === P.every * TPS) { if (!crowd.some(h => Math.hypot(h.x - p.x, h.y - p.y) < P.near)) { p.t = 0; continue; } for (const q of p.at) mark(g, { name: 'Bronze channel' }, { x: q.x, y: q.y, r: p.r, wait, dmg: dmg * P.dmg, el: 'fire', name: 'Bronze channel' }); }
+    if (p.t === P.every * TPS) { if (!crowd.some(h => Math.hypot(h.x - p.x, h.y - p.y) < P.near)) { p.t = 0; continue; } for (const q of p.at) mark(g, { name: 'Bronze channel' }, { x: q.x, y: q.y, r: p.r, wait, dmg: dmg * P.dmg, el: 'fire', name: 'Bronze channel', loose: 1 }); }
     if (p.t >= P.every * TPS + wait) { p.t = 0; for (const m of foes) if (m.hp > 0 && p.at.some(q => Math.hypot(m.x - q.x, m.y - q.y) < p.r + m.r * .5)) harm(m, P.burn); }
   }
 }
