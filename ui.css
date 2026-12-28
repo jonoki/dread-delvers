@@ -642,3 +642,4 @@ svg.arrow{border:0;margin-top:0}
 .held1{margin:6px 0}.held1 li{grid-template-columns:44px 1fr}.held1 .niche{width:44px}.filebtn{position:relative;overflow:hidden;display:inline-grid;place-items:center;cursor:pointer}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.filebtn:focus-within{outline:3px solid var(--go);outline-offset:2px}
 .paste1{margin:10px 0}.paste1 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline}.btn.danger1{color:#ff9d8f}
 .cxpips{display:flex!important;gap:5px;margin-top:6px}.cxpips i{width:20px;height:7px;background:#150f18;border:1px solid #78614f}.cxpips i.on{background:var(--r3);border-color:var(--r3)}.relic>p{margin:8px 0 0}.relic>p+p{margin-top:2px}
+.renown1 strong svg.i{display:inline-block;width:20px;height:20px;margin-right:8px;vertical-align:-4px;color:var(--bronze)}

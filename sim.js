@@ -17,7 +17,7 @@ import { count, closeTally, freshTally, used, did } from './tally.js';
 let by = null; // the skill whose hit lands right now, for the counts
 import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, noSet, wordFits, spelled, withStone, withWord, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, withStone, withWord };
 import { fights, ways, skin, soft, HITS, PITS, pits, wading, flares } from './act2-fight.js';
-import * as Rift from './rift.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Pact from './pact.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
+import * as Rift from './rift.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import { RENOWN, renownStats, climb, atTop } from './renown.js'; import * as Pact from './pact.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js';
 export { SIZE }; import { sources as sourcesOf, GOODS, see, seeItem, seeAll } from './compendium.js'; export { GOODS }; export const sources = (kind, id) => sourcesOf(kind, id, { stones: STONES, words: WORDS });
 
@@ -168,6 +168,7 @@ export function derive(g, gear, only = null, plus = null) {
   let min = 1, max = 3, aps = 1.2, def = 0;
   Object.assign(s, { holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0, capfire: 0, capcold: 0, capstorm: 0, capblight: 0, capphys: 0 });
   s.pfire = s.pblight = s.dodge = s.cripple = 0; s.more = s.less = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
+  if (RENOWN.on && h.attr !== K.attr) { const r = renownStats(g.renown); for (const x in r) s[x] += r[x]; }
   const both = twoHanded(gear.weapon);
   if (CODEX.on && h.attr !== K.attr) { const c = codexStats(g.codex); for (const x in c) s[x] += c[x]; }
   for (const k in gear) {
@@ -254,6 +255,8 @@ const castRate = s => TPS / castTime(s), castTime = s => Math.max(4, Math.round(
 const monDef = F.monDefence, monRating = F.monRating, hitChance = F.hit;
 function fill(g) { g.d = null; const s = stats(g); g.hero.hp = s.maxHp; g.hero.sp = s.maxSp; }
 export const xpNeed = F.xpNeed;
+// The experience that fills the bar: to the next level, or to the next rank of Renown.
+export const xpNext = g => RENOWN.on && atTop(g) ? RENOWN.cost(g.renown?.rank || 0) : xpNeed(g.hero.lvl);
 
 // ---------- items ----------
 // Which modifiers an item can roll: staves and wands have their own list.
@@ -2155,6 +2158,7 @@ function drop(g, m, it) { g.run.items.push({ x: m.x, y: m.y, it, t: 0 }); emit(g
 function gain(g, n) {
   const h = g.hero; h.xp += Hard.bonus(g, n);
   while (h.xp >= xpNeed(h.lvl) && h.lvl < HERO.maxLevel) { h.xp -= xpNeed(h.lvl); h.lvl++; h.attrPts += HERO.perLevel.attr; h.skillPts += HERO.perLevel.skill; g.d = null; const s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; emit(g, { k: 'level', lvl: h.lvl }); }
+  climb(g);
 }
 
 // The next update's rules get what they need from here.
