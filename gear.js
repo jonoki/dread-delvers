@@ -165,7 +165,7 @@ export const FIGHTS = Object.fromEntries(Object.entries(DRESS).filter(([k]) => k
 // The other side may fall to 60% of the most the hero's own gear could give, never step by step below that however often this runs.
 let most = { key: '' };
 function mostOf(g, k, el, pool) {
-  const h = g.hero, key = JSON.stringify([h.cls, h.lvl, h.attr, h.skills, pool.map(i => i.id * (i.lock ? -1 : 1)).sort((a, b) => a - b)]); if (most.key !== key) most = { key };
+  const h = g.hero, key = JSON.stringify([h.cls, h.lvl, h.attr, h.skills, pool.map(i => (i.id + (i.cor ? .5 : 0)) * (i.lock ? -1 : 1)).sort((a, b) => a - b)]); if (most.key !== key) most = { key };
   return most[k + el] ??= measure(g, choose(g, { best: { k, el }, min: [] }, pool, true).gear, k, el);
 }
 export function dress(g, how, el, pool) {

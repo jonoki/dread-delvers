@@ -411,7 +411,7 @@ export function makeView(canvas) {
         if (s) figure(c, x, y, { name: 'waypoint', state: st, frame: st === 'wake' ? Math.floor(q) : Math.floor(time * (s.states.idle.fps || 8)) }); if (Math.hypot(o.x - hx, o.y - hy) < 3.5) text(PLACES.way, x, y - 96, 17, '#ffd98a');
       }
       else if (k === 11) {
-        const [x, y] = iso(o.x, o.y), s = sheet(o.art); if (o.site != null) { if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); } if (Math.hypot(o.x - hx, o.y - hy) < 9) text(o.site ? HOME_TEXT[o.id].name : `${HOME_TEXT[o.id].name}, in ruins`, x, y - 96, 17, o.site ? '#f0dcae' : '#a79fae'); continue; } if (!s) continue; shade(x, y, o.who === 'portal' ? 24 : 13); if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); }
+        const [x, y] = iso(o.x, o.y), s = sheet(o.art); if (o.site != null) { if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); } if (Math.hypot(o.x - hx, o.y - hy) < 9) text(o.name || (o.site ? HOME_TEXT[o.id].name : `${HOME_TEXT[o.id].name}, in ruins`), x, y - (o.up || 96), 17, o.site ? '#f0dcae' : '#a79fae'); continue; } if (!s) continue; shade(x, y, o.who === 'portal' ? 24 : 13); if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); }
         figure(c, x, y, { name: o.art, state: 'idle', frame: Math.floor(time * s.states.idle.fps + o.x * 5), flip: o.flip }); text(TOWNSFOLK[o.who], x, y - s.height - 8, 17, '#f0dcae');
       }
       else if (k === 14) Next.stand(kit, o, time, a);

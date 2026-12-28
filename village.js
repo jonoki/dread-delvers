@@ -61,7 +61,7 @@ export const temperable = g => [...Object.values(g.hero.gear).filter(Boolean), .
 export const moving = it => K.rolls(it).lines.filter(l => l.hi > l.lo && l.k !== 'holes');
 // Why an item can't be tempered, or ''.
 export function temperNo(g, it) {
-  if (it.hid) return 'Reveal it first'; if (!it.rar) return 'Common items have nothing to temper'; if (it.word) return 'Rune words keep their numbers'; if (it.rar === 3 && levelOf(g, 'smithy') < TEMPER.unique) return `Uniques need a level ${TEMPER.unique} smithy`; return moving(it).length ? '' : 'Its numbers can\'t change';
+  if (it.hid) return 'Reveal it first'; if (it.cor) return 'Corrupted items are sealed'; if (!it.rar) return 'Common items have nothing to temper'; if (it.word) return 'Rune words keep their numbers'; if (it.rar === 3 && levelOf(g, 'smithy') < TEMPER.unique) return `Uniques need a level ${TEMPER.unique} smithy`; return moving(it).length ? '' : 'Its numbers can\'t change';
 }
 export function temperCost(it, held) { const m = held ? TEMPER.hold : 1; return { gold: Math.round((5 + it.il) * TEMPER.price[it.rar] * (1 + TEMPER.again * (it.heat || 0)) * m), iron: TEMPER.iron[it.rar] }; }
 // Rolls the numbers again. The item stays as it is until the player takes the new ones, so nothing is ever lost but the price.

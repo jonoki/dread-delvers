@@ -45,7 +45,7 @@ export function visiting(g, send) {
   const own = { zone: g.zone, route: [...g.route], policy: g.policy, peril: g.peril }; g.guest = true; g.run = null; g.town = null; g.with = []; let zone = -1, n = 0, hits = new Map(), used = new Set();
   const flush = () => { if (hits.size || used.size) send({ k: 'hits', zone, hits: [...hits], used: [...used] }); hits = new Map(); used = new Set(); };
   // News waits for the next step, so what it does to a monster (thorns, a cold cloud) is noticed and passed on too.
-  let inbox = []; const drain = () => { for (const e of inbox.splice(0)) S.hear(g, e); };
+  let over = false, inbox = []; const drain = () => { for (const e of inbox.splice(0)) S.hear(g, e); };
   return {
     step() {
       const run = g.run, was = run?.mons.map(m => [m, m.hp, FLAGS.map(k => m[k] || 0), m.push]), opened = run?.things.map(t => t.used);
@@ -58,6 +58,7 @@ export function visiting(g, send) {
       if (++n % EVERY === 0 && g.run === run) { flush(); send({ k: 'state', zone, ...me(g) }); }
     },
     hear(o) {
+      if (over) return; // still on its way when this player left
       if (o.k === 'news') { for (const e of o.e) { if (e.k === 'zone') { zone = e.zone; hits.clear(); used.clear(); } else if (o.zone !== zone) continue; if (e.k === 'zone' || e.k === 'finish') { drain(); S.hear(g, e); } else inbox.push(e); } return; }
       if (o.k === 'left') { g.with = (g.with || []).filter(w => w.who !== o.who); return; }
       if (o.k !== 'state') return; for (const p of o.all) follow(g, p.who, p); if (o.zone !== zone || !g.run) return; const run = g.run; run.left = o.left; run.going = o.going; run.to = o.to; for (const i of o.used) if (run.things[i]) run.things[i].used = true;
@@ -67,6 +68,6 @@ export function visiting(g, send) {
         m.tx = x; m.ty = y; m.hp = Math.max(.1, hp - mine); m.max = a[15]; AILS.forEach((k, i) => { m[k] = a[16] ? a[16][i] : 0; }); CALLS.forEach((k, i) => { if (a[17]?.[i] > (m[k] || 0)) m[k] = a[17][i]; }); m.wake = !!wake; m.fx = fx; m.fy = fy; m.moving = moving ? 3 : 0; if (moving === 2) m.off = g.tick; /* backing off, which rules can ask about */ m.act = act ? { k: act[0], t: act[1], at: act[2], seen: m.act?.k === act[0] && m.act.t <= act[1] + 2 ? m.act.seen : undefined } : null; /* seen: whether this hero noticed the blow */ m.phase = phase; Object.assign(m, { slow, stun, weak, weakBy, wet }); }
     },
     // Back to this hero's own game, where it was before.
-    stop() { delete g.guest; delete g.with; delete g.alone; delete g.pick; g.run = null; g.town = null; g.zone = Math.min(own.zone, g.unlocked); g.route = own.route; g.policy = own.policy; g.peril = own.peril; },
+    stop() { over = true; delete g.guest; delete g.with; delete g.alone; delete g.pick; g.run = null; g.town = null; g.zone = Math.min(own.zone, g.unlocked); g.route = own.route; g.policy = own.policy; g.peril = own.peril; },
   };
 }

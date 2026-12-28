@@ -5,6 +5,7 @@ import { STAVES, staffEl, staffRange, baseName, openTiers, uniqueMake, uniqueBas
 import { OPTIMIZE } from './numbers.js';
 import { checkSockets } from './sockets.js';
 import { checkFx } from './effects.js';
+import { checkCor } from './corrupt.js';
 
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const TOP = 1e6, GOLD = 1e9, ASK = { open: 3, gap: 3 }, MARK = { test: m => typeof m === 'string' && /^[\w-]{8,40}:\d{1,12}$/.test(m) };
@@ -15,9 +16,10 @@ export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007
 
 // ---------- items from another player ----------
 // What is sent of an item. The mark stays with it for good, so the same item can never be in one save twice.
-export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, rar, il, name, st, ti, u, hid, mark, holes, set, word, wordSt, fx, own: extra } = it; return { ...(fx ? { fx: { ...fx } } : {}), ...(extra ? { own: { ...extra } } : {}), ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
+export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, rar, il, name, st, ti, u, hid, mark, holes, set, word, wordSt, fx, cor, own: extra } = it; return { ...(cor ? { cor: structuredClone(cor) } : {}), ...(fx ? { fx: { ...fx } } : {}), ...(extra ? { own: { ...extra } } : {}), ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
 // Builds the item again from what arrived, and only if this game could have made it. Anything else gives null.
-export function sound(o) {
+export function sound(o) { const it = made(o); try { return it && checkCor(o, it) ? it : null; } catch { return null; } }
+function made(o) {
   try {
     if (!o || typeof o !== 'object' || !own(BASES, o.slot) || !whole(o.b, 0, BASES[o.slot].length - 1) || !whole(o.rar, 0, 3) || !whole(o.il, 1, TOP) || !o.st || typeof o.st !== 'object') return null;
     const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1 };

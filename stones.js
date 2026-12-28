@@ -21,7 +21,7 @@ const effect = (id, k) => { const t = S.stoneText?.(id, k); return [...lines(S.s
 const ranged = w => [...lines(Object.fromEntries(Object.entries(w.st).map(([k, [lo, hi]]) => [k, lo === hi ? hi : `${lo} to ${hi}`]))), ...(w.text ? [w.text] : [])];
 // A rune word needs a socketed item (common, with sockets) with exactly as many sockets as it has runes, and nothing else in them.
 const suits = (it, w) => w.on.includes(it.slot) || (it.slot === 'weapon' && w.on.includes(BASES.weapon[it.b][5])) || w.on.includes(groupOf(it)), begun = (it, w) => (it.set || []).every((id, i) => id === w.runes[i]);
-const holds = (it, w) => !it.hid && it.rar === 0 && !it.word && it.holes === w.runes.length && suits(it, w) && begun(it, w);
+const holds = (it, w) => !it.hid && !it.cor && it.rar === 0 && !it.word && it.holes === w.runes.length && suits(it, w) && begun(it, w);
 const needsItem = w => `Socketed ${listed(w.on.map(k => NICHES[k] || (SLOTS[k] || WEAPON_TEXT[k][0]).toLowerCase()), 'or')} with ${w.runes.length} sockets`;
 
 // The painted picture, or a drawn one: a cut gem that grows with its level, and a stone tablet with its own sign.

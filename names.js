@@ -335,7 +335,7 @@ export const STATS = {
   backfire: v => `A block has a ${v}% chance to set the attacker on fire`, backgash: v => `A block has a ${v}% chance to make the attacker bleed`, backchill: v => `A block has a ${v}% chance to chill the attacker`,
   lifep: v => `+${v}% maximum life`, rollCd: v => `Your dodge is ready ${v}% sooner`, cull: v => `+${v}% damage to enemies below 35% life`,
   elite: v => `Champions, leaders and bosses strike you for ${v}% less`, cap: v => `+${v}% to the highest possible resistances`, capfire: v => `+${v}% to the highest possible fire resistance`, capcold: v => `+${v}% to the highest possible cold resistance`, capstorm: v => `+${v}% to the highest possible storm resistance`, capblight: v => `+${v}% to the highest possible blight resistance`, capphys: v => `+${v}% to the most physical damage you can keep out`,
-  dmgp: v => `+${v}% damage`,
+  dmgp: v => `+${v}% damage`, more: v => `${v}% more damage`, less: v => `You take ${v}% less damage`,
   fire: v => `Adds ${v} fire damage`,
   cold: v => `Adds ${v} cold damage`,
   storm: v => `Adds ${v} storm damage`,

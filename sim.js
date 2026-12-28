@@ -17,7 +17,7 @@ import { count, closeTally, freshTally, used, did } from './tally.js';
 let by = null; // the skill whose hit lands right now, for the counts
 import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, noSet, wordFits, spelled, withStone, withWord, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, withStone, withWord };
 import { fights, ways, skin, soft, HITS, PITS, pits, wading, flares } from './act2-fight.js';
-import * as Village from './village.js'; import * as Trial from './trials.js'; export { trialsOpen, trialOf, inTrial, trialWhy, enterTrial, leaveTrial, trialArts, setForm, trialPlan } from './trials.js';
+import * as Village from './village.js'; import * as Corrupt from './corrupt.js'; import * as Trial from './trials.js'; export { trialsOpen, trialOf, inTrial, trialWhy, enterTrial, leaveTrial, trialArts, setForm, trialPlan } from './trials.js';
 export { newVillage, villageOn, villageOpen, villageOf, buildings, levelOf, matOf, haulOf, give, costOf, lacks, canBuild, build, shelves, restockPrice, canOrder, restock, temperable, temperNo, temperCost, moving, temper, anvil, takeTemper, lamps, lampPrice, lampOpen, lightLamp, setLamps, hooks, trophies, hang } from './village.js';
 export { tripsOn, tripPlaces, tripOpen, canRepeat, trips, tripOf, tripHaul, tripAt, sendTrip, setRepeat, recallTrip, landTrips } from './trips.js';
 import * as Rift from './rift.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Nemesis from './nemesis.js'; import { RENOWN, renownStats, climb, atTop } from './renown.js'; import * as Pact from './pact.js'; import * as Chart from './charts.js'; export { inChart, openChart, leaveChart } from './charts.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
@@ -341,12 +341,12 @@ function sellFor(g, it, why) { const was = g.gold; sell(g, it.id); if (!g.bag.in
 function take(g, it) {
   const wanted = it.rar >= g.filter.min;
   if (wanted && g.bag.length >= bagSize(g)) { // what the player marked as spare goes first, the least of it before the rest
-    const spare = g.bag.filter(x => g.spares?.includes(x.id) && !x.lock && !queued(g, x.id)).sort((a, b) => a.rar - b.rar || a.gr - b.gr)[0]; if (spare) sellFor(g, spare, 'full');
+    const spare = g.bag.filter(x => g.spares?.includes(x.id) && !x.lock && !x.cor && !queued(g, x.id)).sort((a, b) => a.rar - b.rar || a.gr - b.gr)[0]; if (spare) sellFor(g, spare, 'full');
   }
   if (wanted && g.bag.length >= bagSize(g)) {
     // A full bag gives up its least valuable item for a rarer one, never a unique. With automatic upgrades on, a common or magic item
     // also goes for any new one, unless it beats the gear worn now. A rare item without room stays on the ground, where Maud finds it.
-    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.holes && !x.lock && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
+    const worst = g.bag.reduce((w, x) => x.rar < 3 && !x.holes && !x.lock && !x.cor && !queued(g, x.id) && !(g.upgrade && improves(g, x)) && (!w || x.rar * 200 + x.gr < w.rar * 200 + w.gr) ? x : w, null);
     if (worst && (worst.rar < it.rar || it.rar === 3 || (g.upgrade && worst.rar < 2))) sellFor(g, worst, 'full'); else if (it.rar > 1) { emit(g, { k: 'noroom', it }); return false; } else { found(g, it); g.gold += price(it); return true; }
   }
   found(g, it);
@@ -603,7 +603,7 @@ export function gamble(g, kind) {
   const loot = g.rng.loot; g.rng.loot = r; const it = makeItem(g, il, rar, pick(r, of)); g.rng.loot = loot; it.hid = false;
   pay(g, gamblePrice(g, kind)); g.bag.push(it); seeItem(g, it); emit(g, { k: 'gamble', it, kind }); return it;
 }
-export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && it.rar < g.sellBelow && !queued(g, it.id)) sellFor(g, it, 'town'); }
+export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && !it.cor && it.rar < g.sellBelow && !queued(g, it.id)) sellFor(g, it, 'town'); }
 function wear(g, n) { const h = g.hero, was = h.wear; h.wear = Math.min(100, h.wear + n); if (was <= TOWN.tired && h.wear > TOWN.tired) { g.d = null; emit(g, { k: 'worn' }); } }
 function openPortal(g) { const h = g.hero; if (g.puzzle || h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
 function leaveForTown(g) {
@@ -616,11 +616,11 @@ function leaveForTown(g) {
 }
 // The village is each player's own. The hero's place in the zone stays as it was.
 function enterTown(g) {
-  const place = Object.assign(Village.settle(g, village(), SIZE), { flow: new Int16Array(N), queue: new Int32Array(N), at: -1 }), { x, y } = place.start;
+  const place = Object.assign(Corrupt.placeAltar(g, Village.settle(g, village(), SIZE), SIZE), { flow: new Int16Array(N), queue: new Int32Array(N), at: -1 }), { x, y } = place.start;
   g.town = { left: g.manual || g.called ? Infinity : TOWN.trip * TPS, place, me: { x, y, px: x, py: y, fx: 0, fy: -1, moving: 0 }, mine: g.manual, to: null, met: 'portal', plan: ['merchant', 'stash', 'portal'] }; dropInput(g);
 }
 // Something was built while the hero is there: the map is made again, and the hero stays where it is or steps aside.
-function renewTown(g) { const t = g.town; if (!t?.place) return; t.place = Object.assign(Village.settle(g, village(), SIZE), { flow: new Int16Array(N), queue: new Int32Array(N), at: -1 }); t.to = t.goal = null; const at = onFloor(t.place, t.me); if (at) Object.assign(t.me, { x: at.x, y: at.y, px: at.x, py: at.y }); }
+function renewTown(g) { const t = g.town; if (!t?.place) return; t.place = Object.assign(Corrupt.placeAltar(g, Village.settle(g, village(), SIZE), SIZE), { flow: new Int16Array(N), queue: new Int32Array(N), at: -1 }); t.to = t.goal = null; const at = onFloor(t.place, t.me); if (at) Object.assign(t.me, { x: at.x, y: at.y, px: at.x, py: at.y }); }
 const dropInput = g => Object.assign(g.input, { go: null, target: 0, cast: null, hold: null, dodge: false, portal: false, aid: false });
 // Walking about in town. A person's id as `target` walks over and starts talking. The portal takes the hero back.
 function townStep(g) {
@@ -2428,7 +2428,7 @@ export function checkRule(g, r) { if (!g.run || g.hero.dead) return null; const 
 
 // What the replay features borrow from here.
 // A rift, a map and a trial each end the other two.
-Rift.plug({ leaveChart: g => { Trial.leaveTrial(g); Chart.leaveChart(g); }, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Village.plug({ emit, pay, goods, stock, rolls, int, renewTown, wants: Bounty.wants }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Trial.plug({ emit, leaveLoot, leaveRift: g => { Chart.leaveChart(g); return Rift.leaveRift(g); }, valuesOf, usual: (g, id) => stats(g).turn?.[id] && TURN_RULES[id] || SUGGESTED[id] }); Chart.plug({ rnd, int, emit, price, zoneLevel, perilOpen, canReach, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: g => { Trial.leaveTrial(g); return Rift.leaveRift(g); }, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
+Rift.plug({ leaveChart: g => { Trial.leaveTrial(g); Chart.leaveChart(g); }, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Corrupt.plug({ rnd, int, emit, itemOf, canWear, bagSize, seeItem, riftOf: Rift.riftOf, riftOpen: Rift.riftOpen, fresh: g => fresh(g), giveBack: (g, set) => { for (const id of set) give(g, id, 1); } }); Village.plug({ emit, pay, goods, stock, rolls, int, renewTown, wants: Bounty.wants }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Trial.plug({ emit, leaveLoot, leaveRift: g => { Chart.leaveChart(g); return Rift.leaveRift(g); }, valuesOf, usual: (g, id) => stats(g).turn?.[id] && TURN_RULES[id] || SUGGESTED[id] }); Chart.plug({ rnd, int, emit, price, zoneLevel, perilOpen, canReach, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: g => { Trial.leaveTrial(g); return Rift.leaveRift(g); }, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
 // An item of one kind: a slot, or a class of weapon.
 export function itemOf(g, il, rar, what) {
   if (!WEAPONS[what]) return makeItem(g, il, rar, what); const arm = i => BASES.weapon[i][5] === what, r = g.rng.loot;
@@ -2443,14 +2443,14 @@ const mine = (g, id) => possessions(g).find(x => x.id === id);
 const fresh = g => { g.d = null; const s = stats(g), h = g.hero; h.hp = Math.min(h.hp, s.maxHp); h.sp = Math.min(h.sp, s.maxSp); };
 const give = (g, id, n) => { g.stones[id] = (g.stones[id] || 0) + n; if (!g.stones[id]) delete g.stones[id]; if (n > 0) see(g, 'stone', id); };
 export const MERGE = SOCKETS.merge;
-export const canSet = (g, it, id) => it.word || noSet(it) ? 'No free socket' : g.hero.lvl < stoneOf(id).need ? `Needs hero level ${stoneOf(id).need}` : '';
+export const canSet = (g, it, id) => it.cor ? 'Corrupted items are sealed' : it.word || noSet(it) ? 'No free socket' : g.hero.lvl < stoneOf(id).need ? `Needs hero level ${stoneOf(id).need}` : '';
 const complete = (g, it, w) => { finishWord(it, w, (lo, hi) => int(g.rng.shop, lo, hi)); seeItem(g, it); };
 export function setStone(g, itemId, id) {
   const it = mine(g, itemId); if (!it || it.hid || !g.stones[id] || !stoneOf(id) || canSet(g, it, id)) return false;
   give(g, id, -1); (it.set ||= []).push(id); const w = spelled(it); if (w) complete(g, it, w); fresh(g); return true;
 }
 // Gold for taking one stone out again. A rune word can't be taken apart, null.
-export const pryPrice = (g, it) => it.word || spelled(it) ? null : SOCKETS.pry(g.hero.lvl);
+export const pryPrice = (g, it) => it.cor || it.word || spelled(it) ? null : SOCKETS.pry(g.hero.lvl);
 export function pryStone(g, itemId, i) {
   const it = mine(g, itemId), p = it && pryPrice(g, it); if (p == null || !it.set?.[i] || g.gold < p) return false;
   pay(g, p); give(g, it.set.splice(i, 1)[0], 1); fresh(g); return true;
@@ -2472,7 +2472,7 @@ export function makeWord(g, itemId, wordId) {
 }
 // New sockets, at Odo Pell's. A plain item gets a random number up to its most, magic and better ones get one. The boss's gift lets the player choose, for now.
 export const drillCost = () => STONES.filter(s => s.kind === 'gem' && !s.next).map(s => s.id);
-export const canDrill = (g, it) => !maxHoles(it) ? 'Jewelry and charms cannot have sockets' : it.hid ? 'Reveal it first' : it.holes ? 'Already has sockets' : '';
+export const canDrill = (g, it) => !maxHoles(it) ? 'Jewelry and charms cannot have sockets' : it.hid ? 'Reveal it first' : it.cor ? 'Corrupted items are sealed' : it.holes ? 'Already has sockets' : '';
 export function drill(g, itemId, free, n) {
   const it = mine(g, itemId); if (!g.town || !it || canDrill(g, it)) return false; const most = it.rar ? 1 : maxHoles(it);
   if (free) { if (!(g.freeHoles > 0) || (n != null && !(Number.isInteger(n) && n >= 1 && n <= most))) return false; g.freeHoles--; }

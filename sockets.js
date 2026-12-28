@@ -26,15 +26,15 @@ export const stoneText = () => ''; // every effect has its own line in STATS
 
 // All an item gives: its own modifiers, what sits in its sockets, and its rune word.
 export function given(it) {
-  if (!it.set?.length && !it.wordSt && !it.own) return it.st; const st = { ...it.st }, add = o => { for (const k in o) st[k] = (st[k] || 0) + o[k]; };
-  if (it.own) add(it.own); for (const id of it.set || []) add(stoneGives(id, placeOf(it))); if (it.wordSt) add(it.wordSt); return st;
+  if (!it.set?.length && !it.wordSt && !it.own && !it.cor?.st) return it.st; const st = { ...it.st }, add = o => { for (const k in o) st[k] = (st[k] || 0) + o[k]; };
+  if (it.own) add(it.own); for (const id of it.set || []) add(stoneGives(id, placeOf(it))); if (it.wordSt) add(it.wordSt); if (it.cor?.st) add(it.cor.st); return st;
 }
 
 export const maxHoles = it => it.slot === 'weapon' ? R.most[BASES.weapon[it.b][5]] || 0 : R.most[it.slot] || 0;
 export const noSet = it => !(it.holes > (it.set?.length || 0));
 export const plain = it => it.rar === 0 && it.holes > 0; // the only kind that takes rune words
 const suits = (it, w) => w.on.includes(it.slot) || (it.slot === 'weapon' && w.on.includes(BASES.weapon[it.b][5])) || w.on.includes(placeOf(it));
-export const wordFits = (it, w) => !!w && plain(it) && !it.hid && !it.word && it.holes === w.runes.length && suits(it, w) && (it.set || []).every((id, i) => id === w.runes[i]);
+export const wordFits = (it, w) => !!w && plain(it) && !it.hid && !it.cor && !it.word && it.holes === w.runes.length && suits(it, w) && (it.set || []).every((id, i) => id === w.runes[i]);
 // The word an item spells now, once every socket is filled in the right order.
 export const spelled = it => !it.word && it.set?.length === it.holes ? WORDS.find(w => wordFits(it, w)) : undefined;
 
