@@ -55,7 +55,7 @@ export const HARD = { xp: 15, safe: 45, scare: 25, over: 1, boss: 4, flask: 60, 
 // over: it keeps up with the hero's level, but at most this far above the zone. reach: zones this many levels below its own are beneath it. leap: seconds between two rushes, from and to which distance, and their speed. power: life and damage against an ordinary monster, up: what each rank adds. mods: the most modifiers. gang: how many followers it has at rank 1, and at most. unique, uniqueUp: how often it drops one, and more per rank. second: the rank that carries two rare items.
 export const NEMESIS = {
   from: 6, boss: .5, common: .5, share: .1, most: 4, wins: 4, zones: 30, mins: 120, rest: 2, pause: 1, calm: 6, chance: .4, at: [.3, .7], wait: 12, far: [13, 20], again: 4, close: 5,
-  over: 5, reach: 6, speed: 2.8, leap: { every: 4, from: 2.5, to: 9, speed: 11 }, power: { life: 15, dmg: 3.6 }, up: { life: .2, dmg: .08 }, mods: 3, gang: [2, 5], unique: .03, uniqueUp: .02, second: 3, keep: 6,
+  over: 5, reach: 6, speed: 2.8, leap: { every: 6, from: 2.5, to: 9, speed: 11 }, power: { life: 9, dmg: 2.3 }, up: { life: .1, dmg: .04 }, mods: 3, gang: [1, 4], unique: .03, uniqueUp: .02, second: 3, keep: 6,
 };
 export const NEMESIS_TEXT = {
   names: ['Skerrit', 'Old Pinch', 'Dregg', 'Mother Vetch', 'Hobb', 'Nan Thistle', 'Low Tam', 'Grask', 'Wen', 'Sallow Jem', 'Uncle Rusk', 'Brindle', 'Mags', 'Tolliver', 'Crake', 'Little Ode'],

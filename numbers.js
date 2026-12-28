@@ -11,7 +11,9 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // l is a level, p is how many steps Peril is above 1.
 export const F = {
   hit: (rating, l, defence, dl) => clamp(2 * rating / (rating + defence) * l / (l + dl), .1, .95),
-  xpNeed: l => Math.round(150 * l ** 1.55),
+  xpNeed: l => Math.round(150 * l ** 1.55 * (1 + SLOWER.most * (Math.max(0, l - SLOWER.from) / (HERO.maxLevel - SLOWER.from)) ** SLOWER.curve)),
+  // How much stronger all enemies of a peril are than their level says. Items grow with the level, and better in more than one way at once, so without this every peril would be as easy as the last.
+  perilMight: p => { const n = Math.max(0, Math.min(p, PERIL.full) - PERIL.even), more = Math.max(0, p - PERIL.full); return { life: (1 + PERIL.mid.life * n) * PERIL.deep.life ** more, dmg: (1 + PERIL.mid.dmg * n) * PERIL.deep.dmg ** more }; },
   // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.full on, since there is no last peril.
   capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.full) - 1, more = Math.max(0, p - PERIL.full); return { el: 5 * n + .5 * more, phys: 2.5 * n + .25 * more }; },
   resistCap: 75, physCap: 50, blockCap: 50, // physCap: the most of an average blow that defense, block and armour can keep out together
@@ -28,7 +30,10 @@ export const F = {
 };
 // Perils have no end. At Peril 1 the zones have the levels of their table. Up to Peril `full` each zone climbs in even steps to level `cap`,
 // so the gaps between zones shrink, and at `full` they all stand at `cap`. From there every peril adds one level everywhere.
-export const PERIL = { full: 10, cap: 100 };
+// even: up to this peril enemies are only as strong as their level. mid: what each peril after that adds, deep: the factor for each one past `full`.
+export const PERIL = { full: 10, cap: 100, even: 4, mid: { life: 0, dmg: 0 }, deep: { life: 1, dmg: 1 } };
+// From level `from` on, a level takes longer than the curve in xpNeed says: `most` times as long again at the highest one.
+export const SLOWER = { from: 20, most: 0, curve: 1.3 };
 export const perilLevel = (lvl, p) => p >= PERIL.full ? PERIL.cap + p - PERIL.full : Math.round(lvl + (PERIL.cap - lvl) * (p - 1) / (PERIL.full - 1));
 // Past `from`, items get better by `each` of their strength at that level for every item level more. They have no end, but monsters grow a little faster.
 // grows: the modifiers that go on growing. What is capped or strong by itself, such as attack speed, critical hits and skill levels, stays.
@@ -81,7 +86,7 @@ export const HEROES = {
 // push: paces a hit moves an enemy back. needs: the attribute asked for, a start and so much for each level of the base.
 export const WEAPONS = {
   axe: { dmgp: 10, aps: 1.2, cone: .1, spin: 1.8 },
-  thrust: { dmgp: 35, reach: .9, aps: 1.65, added: .73, cone: .85, spin: 1.7, line: .35, rest: 20, needs: ['agility', 14, .9] },
+  thrust: { dmgp: 42, reach: .9, aps: 1.65, added: .73, cone: .85, spin: 1.7, line: .35, rest: 20, needs: ['agility', 14, .9] },
   great: { dmgp: 20, guard: 10, two: 1, reach: .6, aps: .95, added: 1.41, cone: -.1, spin: 2.1, wide: .26, rest: 40, push: .3, needs: ['might', 18, 1] },
   staff: { two: 1 },
   wand: { cast: 8 },
@@ -100,9 +105,10 @@ export const STAVES = { fire: 'pfire', cold: 'pcold', storm: 'pstorm', blight: '
 // The least and most that modifiers can change the speed of attacks, in percent.
 export const PACE = { least: -30, most: 90 };
 // Items. Each source drops `items`: a number, a chance, or [least, most]. rare and unique: the share of those items at peril 1 without magic find. plain: the share without modifiers. The rest is magic.
+// behind: a leader or named enemy this many levels above the worn weapon drops a weapon of the same kind, so nobody is stuck with an old one by bad luck. The number of items stays the same.
 // sure: how many of the boss's items are rare at least. The number of items is the same at every peril: a higher one only turns magic items into rare and unique ones.
-export const DROPS = { flask: 1 / 18, fits: .75, normal: { items: .045, rare: .046, unique: .003, plain: .6 }, champion: { items: .5, rare: .24, unique: .018, plain: 0 }, leader: { items: 2, rare: .14, unique: .014, plain: 0 }, named: { items: 2, rare: .23, unique: .04, plain: 0 },
-  boss: { items: 4, sure: 2, rare: .1, unique: .04, plain: 0 }, chest: { items: [1, 2], rare: .095, unique: .005, plain: .3 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
+export const DROPS = { flask: 1 / 18, fits: .75, behind: 5, normal: { items: .045, rare: .04, unique: .0018, plain: .6 }, champion: { items: .5, rare: .21, unique: .012, plain: 0 }, leader: { items: 2, rare: .125, unique: .0085, plain: 0 }, named: { items: 2, rare: .2, unique: .023, plain: 0 },
+  boss: { items: 4, sure: 2, rare: .1, unique: .025, plain: 0 }, chest: { items: [1, 2], rare: .084, unique: .0028, plain: .3 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
 // Monsters give up a chase `far` paces from home, or when the hero stays out of sight. They walk back and heal a little on the way.
 // One hit within the last `sore` seconds doesn't heal, and follows `angry` times as far.
 // While the hero is in town, everything left behind gets back the share `rest` of its life.
@@ -145,7 +151,7 @@ const ARMOUR = ['helm', 'body', 'hands', 'belt', 'feet'];
 export const SKILLS = {
   heavy: { hero: 'reaver', tree: 'Fury', at: [1, 0], aim: 'melee', cost: 3, cd: 0, range: 1.7, lame: 10, syn: [['arc', 6]], v: l => ({ dmg: 160 + 17 * l }) },
   arc: { hero: 'reaver', tree: 'Fury', at: [1, 2], aim: 'melee', cost: 3, cd: 0, range: 2.2, syn: [['heavy', 5]], v: l => ({ dmg: 80 + 8 * l }) },
-  hurl: { hero: 'reaver', tree: 'Fury', at: [3, 0], needs: ['heavy'], aim: 'shot', cost: 4, cd: 0, range: 7.5, speed: 11, syn: [['heavy', 5]], v: l => ({ dmg: 115 + 13 * l }) },
+  hurl: { hero: 'reaver', tree: 'Fury', at: [3, 0], needs: ['heavy'], aim: 'shot', cost: 4, cd: 0, range: 7.5, speed: 11, syn: [['heavy', 5]], v: l => ({ dmg: 165 + 14 * l }) },
   wound: { hero: 'reaver', tree: 'Fury', at: [6, 1], needs: ['arc'], passive: true, syn: [['rust', 4], ['spin', 4]], grow: ['bleed'], v: l => ({ chance: l ? 14 + 3 * l : 0, bleed: 80 + 8 * l, sec: 4 }) },
   spin: { hero: 'reaver', tree: 'Fury', at: [12, 1], needs: ['wound'], aim: 'around', cost: 10, cd: 5, range: 2.2, syn: [['arc', 6]], v: l => ({ dmg: 50 + 6 * l }) },
   roar: { hero: 'reaver', tree: 'Voice', at: [1, 1], aim: 'self', cost: 6, cd: 1, range: 9, syn: [['dread', 4]], grow: ['dmg', 'def'], v: l => ({ dmg: 14 + 4 * l, def: 20 + 6 * l, sec: 20 }) },
@@ -362,7 +368,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 24, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 25, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
@@ -375,7 +381,7 @@ export const PRICES = { base: 5, sell: [1.2, 1.8, 6, 13], buy: [6, 18, 80, 400],
 export const GAMBLE = { below: 5, above: 3, unique: .5, rare: 10, price: l => 20 + 24 * l, exact: 1.5, weapon: { of: ['weapon'], price: 1.2 }, armour: { of: ['offhand', 'helm', 'body', 'hands', 'belt', 'feet'], price: 1 }, jewelry: { of: ['ring', 'amulet'], price: 1.5 }, charm: { of: ['charm'], price: .6 } };
 // How much more often rare and unique items drop. higher: what perils add. It is half of `most` at `half` perils above the first and never reaches `most`, so perils without end are fine.
 // find: magic find counts at `part` of its worth, and less the more there is: at `half` percent, half of that. It can never add more than part x half percent.
-export const LUCK = { higher: { most: 1, half: 8 }, find: { rare: { part: .8, half: 200 }, unique: { part: .4, half: 150 } } };
+export const LUCK = { higher: { most: .5, half: 8 }, find: { rare: { part: .8, half: 200 }, unique: { part: .4, half: 150 } } };
 export const SHOP = { every: 600, goods: 10, above: 2, rar: [28, 50, 21, 1] };
 // [id, slot, base, item level, stats as [min, max]]
 export const UNIQUES = [

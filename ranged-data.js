@@ -28,8 +28,8 @@ export const CLASS = {
 };
 // Skills with `spell` have damage of their own, never miss and take the casting time. Those with `arms` need one of these weapons.
 export const SKILLS = {
-  bead: { hero: 'rook', tree: 'Quill', at: [1, 0], arms: ['bow'], aim: 'shot', cost: 3, cd: 0, range: 8, speed: 18, lame: 10, syn: [['pin', 5]], v: l => ({ dmg: 140 + 14 * l }) },
-  fan: { hero: 'rook', tree: 'Quill', at: [1, 2], arms: ['bow'], aim: 'shot', cost: 4, cd: 0, range: 6.5, speed: 16, syn: [['bead', 5]], v: l => ({ dmg: 72 + 7 * l, n: 5 }) },
+  bead: { hero: 'rook', tree: 'Quill', at: [1, 0], arms: ['bow'], aim: 'shot', cost: 3, cd: 0, range: 8, speed: 18, lame: 10, syn: [['pin', 5]], v: l => ({ dmg: 175 + 14 * l }) },
+  fan: { hero: 'rook', tree: 'Quill', at: [1, 2], arms: ['bow'], aim: 'shot', cost: 4, cd: 0, range: 6.5, speed: 16, syn: [['bead', 5]], v: l => ({ dmg: 86 + 8 * l, n: 5 }) },
   pin: { hero: 'rook', tree: 'Quill', at: [3, 0], needs: ['bead'], arms: ['bow'], aim: 'shot', cost: 4, cd: 3, range: 8, speed: 18, lame: 100, syn: [['bead', 5]], v: l => ({ dmg: 95 + 10 * l, sec: .6 }) },
   barbs: { hero: 'rook', tree: 'Quill', at: [6, 1], needs: ['fan'], passive: true, syn: [['skewer', 4], ['fan', 4]], grow: ['bleed'], v: l => ({ chance: l ? 14 + 3 * l : 0, bleed: 80 + 8 * l, sec: 4 }) },
   skewer: { hero: 'rook', tree: 'Quill', at: [9, 0], needs: ['pin'], arms: ['bow'], aim: 'shot', cost: 6, cd: 3, range: 9, speed: 20, syn: [['pin', 5]], v: l => ({ dmg: 130 + 13 * l }) },
@@ -45,7 +45,7 @@ export const SKILLS = {
   wings: { hero: 'rook', tree: 'Murder', at: [9, 1], needs: ['swarm', 'feast'], spell: 1, aim: 'self', cost: 10, cd: 14, range: 2.8, el: 'blight', pulse: .5, syn: [['swarm', 5]], v: l => ({ hit: [3 + 1.6 * l, 6 + 2.5 * l], dodge: Math.min(12, 5 + .6 * l), sec: 14 }) },
   murder: { hero: 'rook', tree: 'Murder', at: [12, 1], needs: ['wings'], spell: 1, aim: 'point', cost: 18, cd: 9, range: 7, el: 'blight', wide: 5, far: 10, speed: 6, pulse: .5, hits: 2, syn: [['swarm', 6], ['wings', 4]], v: l => ({ hit: [18 + 8 * l, 32 + 12.5 * l], weak: 20, sec: 4 }) },
   // One skill of its own for each kind of sword.
-  stitch: { hero: 'reaver', tree: 'Grit', at: [6, 0], needs: ['lunge'], arms: ['thrust'], aim: 'melee', cost: 5, cd: 3, range: 1.7, syn: [['lunge', 5]], hits: 4, v: l => ({ dmg: 84 + 8 * l }) },
+  stitch: { hero: 'reaver', tree: 'Grit', at: [6, 0], needs: ['lunge'], arms: ['thrust'], aim: 'melee', cost: 5, cd: 3, range: 1.7, syn: [['lunge', 5]], hits: 4, v: l => ({ dmg: 115 + 8 * l }) },
   topple: { hero: 'reaver', tree: 'Fury', at: [9, 2], needs: ['wound'], arms: ['great'], aim: 'melee', cost: 7, cd: 4, range: 2.4, lame: 20, syn: [['arc', 5]], v: l => ({ dmg: 125 + 13 * l, push: 1.6, stun: .5 }) },
 };
 const hits = v => `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`;

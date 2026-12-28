@@ -253,7 +253,7 @@ export function power(g, gear = g.hero.gear) {
   const hit = hitChance(s.rating, g.hero.lvl, monDef(ml), ml);
   const el = thrown(g, gear) && plainEl(g, gear), dps = ((s.min + s.max) / 2 * (1 + s.dmgp / 100) * (1 + (el && s['p' + el] || 0) / 100) * (s.arm.shot ? flown(g) : 1) + (s.fire + s.cold + s.storm) * (s.arm.added || 1)) * (1 + s.crit * s.critd / 1e4) * s.aps * hit;
   const land = hitChance(monRating(ml), ml, s.def, g.hero.lvl) * (1 - s.block / 100);
-  const away = 1 - Math.min(EVADE.cap, s.dodge) / 100, taken = (1 - s.guard / 100) * (1 - s.less / 100) * (.55 * away * letsIn(s, land, bare1(F.monDamage(ml), s.cut)) + .45 * (.5 + away / 2) * (1 - (s.rfire + s.rstorm + s.rblight) / 300));
+  const away = 1 - Math.min(EVADE.cap, s.dodge) / 100, taken = (1 - s.guard / 100) * (1 - s.less / 100) * (.55 * away * letsIn(s, land, bare1(F.monDamage(ml) * mightOf(g).dmg, s.cut)) + .45 * (.5 + away / 2) * (1 - (s.rfire + s.rstorm + s.rblight) / 300));
   // A caster's own spells, judged by a plain spell of the hero's level.
   const spell = kind(g).calm ? (5 + 2.2 * g.hero.lvl) * (1 + (s.spellp + (s.pstorm + s.pcold + s.pblight * .5) / 2) / 100) * (1 + s.skills * .09) * (1 + s.scrit * s.scritd / 1e4) * castRate(s) * (1 + s.spregen / 400) : 0;
   const more = extras(s), tough = s.maxHp / taken / (1 - s.elite / 300) * (1 + s.rollCd / 400) * (1 + s.hpRegen * 8 / s.maxHp) * (1 + s.at.ailment / 600) * (1 + (spell ? 0 : s.cripple) * .007);
@@ -845,11 +845,13 @@ function rollMods(r, rank, lvl) {
 const has = (m, k) => m?.mods?.includes(k) ? (m.minion ? MODS.half : 1) * (m.eased?.includes(k) ? 1 - TRAITS.ease / 100 : 1) : 0;
 // Shells that soften a hit. A slab cracks while its owner is soaked or stunned.
 const shell = (m, el) => m ? (1 - (m.wet > 0 || m.stun > 0 ? 0 : has(m, 'stone') * MODS.stone.cut)) * (el && el !== 'phys' ? 1 - has(m, 'ward') * MODS.ward.cut : 1) * (halved(m, el || 'phys') ? F.half : 1) * (MONSTERS[m.kind].weak === el ? F.weak : 1) : 1;
+// How much stronger the enemies here are than their level says. Rifts and trials bring their own factors.
+const mightOf = g => g.run?.rift || g.run?.trial ? { life: 1, dmg: 1, ...(g.run.rift?.life ? g.run.rift : g.run.trial) } : F.perilMight(g.peril);
 function spawn(g, kind, x, y, lvl, grp, { mod = null, lead = null, named = null, mods = [], minion = false } = {}) {
   const run = g.run, t = MONSTERS[kind], eased = mods.filter(k => traitKnown(g, k, 'ease'));
   if (!open(run, x, y, .3)) { const o = run.rooms.reduce((a, b) => (b.x - x) ** 2 + (b.y - y) ** 2 < (a.x - x) ** 2 + (a.y - y) ** 2 ? b : a); x = o.x + .5; y = o.y + .5; }
-  const rank = named ? NAMED_RANK : lead ? RANK.leader : mod ? RANK.champion : null, hp = F.monLife(lvl) * t.hp * (rank?.life || 1) * (1 + (Pact.bound(g, 'iron')?.life || 0) / 100) * ((run.rift || run.trial)?.life || 1) * (1 + COOP.life * (g.mates?.length || 0)), top = mod || lead || named;
-  const m = { id: g.nextId++, kind, x, y, px: x, py: y, lvl: lvl + (rank?.lvl || 0), hp, max: hp, dmg: F.monDamage(lvl) * t.dmg * (rank?.dmg || 1) * (1 + (Pact.bound(g, 'cruel')?.dmg || 0) / 100) * ((run.rift || run.trial)?.dmg || 1) * (1 + COOP.dmg * (g.mates?.length || 0)), spd: t.spd * (1 + (Pact.bound(g, 'swift')?.speed || 0) / 100) * (1 + MODS.swift.speed * has({ mods, minion, eased }, 'swift')), eased, r: t.r * (top ? 1.2 : 1), grp, mod, mods, minion, rank: named ? 'unique' : lead ? 'leader' : mod ? 'champion' : t.ai === 'boss' ? 'boss' : null, title: [...mods.map(k => MODS[k].name), (lead || named)?.name || t.name].join(' '), aura: (lead || named)?.aura || null, lead: lead?.id, named: named?.id, power: (lead || named)?.power, slips: 0, home: { x, y }, back: null, name: (lead || named)?.name || t.name, wake: false, lost: 0, act: null, cd: 0, stun: 0, slow: 0, weak: 0, fx: 0, fy: 1, phase: 0 };
+  const rank = named ? NAMED_RANK : lead ? RANK.leader : mod ? RANK.champion : null, hp = F.monLife(lvl) * t.hp * (rank?.life || 1) * (1 + (Pact.bound(g, 'iron')?.life || 0) / 100) * mightOf(g).life * (1 + COOP.life * (g.mates?.length || 0)), top = mod || lead || named;
+  const m = { id: g.nextId++, kind, x, y, px: x, py: y, lvl: lvl + (rank?.lvl || 0), hp, max: hp, dmg: F.monDamage(lvl) * t.dmg * (rank?.dmg || 1) * (1 + (Pact.bound(g, 'cruel')?.dmg || 0) / 100) * mightOf(g).dmg * (1 + COOP.dmg * (g.mates?.length || 0)), spd: t.spd * (1 + (Pact.bound(g, 'swift')?.speed || 0) / 100) * (1 + MODS.swift.speed * has({ mods, minion, eased }, 'swift')), eased, r: t.r * (top ? 1.2 : 1), grp, mod, mods, minion, rank: named ? 'unique' : lead ? 'leader' : mod ? 'champion' : t.ai === 'boss' ? 'boss' : null, title: [...mods.map(k => MODS[k].name), (lead || named)?.name || t.name].join(' '), aura: (lead || named)?.aura || null, lead: lead?.id, named: named?.id, power: (lead || named)?.power, slips: 0, home: { x, y }, back: null, name: (lead || named)?.name || t.name, wake: false, lost: 0, act: null, cd: 0, stun: 0, slow: 0, weak: 0, fx: 0, fy: 1, phase: 0 };
   run.mons.push(m); return m;
 }
 // ---------- ailments ----------
@@ -1225,7 +1227,7 @@ export function pointChange(g, id) {
 }
 // Percent of the damage kept out, by source. For blows: how much of an average blow in this zone defence, block and armour keep out together.
 export function resists(g, gear = g.hero.gear) {
-  const h = g.hero, ml = here(g), bare = { ...g, hero: { ...h, skills: {} } }, sets = [derive(bare, {}), derive(bare, gear), derive(g, gear)], hit = F.monDamage(ml), out = {};
+  const h = g.hero, ml = here(g), bare = { ...g, hero: { ...h, skills: {} } }, sets = [derive(bare, {}), derive(bare, gear), derive(g, gear)], hit = F.monDamage(ml) * mightOf(g).dmg, out = {};
   // sum: natural, gear and skills together. low: what the peril takes from that. spare: what is left over the cap, for higher perils to take.
   const s = sets[2], parts = (f, top, low) => { const [n, w, a] = sets.map(f); return { natural: n, gear: w - n, skills: a - w, sum: a, low, spare: Math.max(0, a - low - top), all: clamp(a - low, 0, top), cap: top }; };
   out.phys = parts(s => 100 * (1 - hitChance(monRating(ml), ml, s.def, h.lvl) * (1 - s.block / 100) * bare1(hit, s.cut)), s.tops.phys, s.low.phys);
@@ -2041,7 +2043,7 @@ function rollBy(g, r, p) {
   return false;
 }
 function hazards(g) {
-  if (!g.guest && ZONES[g.run.z].pits === 'bronze') { const lvl = here(g); flares(g, pitsOf(g.run), { mark, dmg: F.monDamage(lvl) * (g.run.rift?.dmg || 1), foes: g.run.mons, crowd: party(g).filter(p => !p.town).map(p => p.hero), harm: (m, part) => { if (!m.wake || immune(m, 'fire')) return; m.hp -= F.monLife(lvl) * part * skin(m) * (bossy(m) ? .5 : 1) * (halved(m, 'fire') ? F.half : 1); if (m.hp <= 0) die(g, m); } }); }
+  if (!g.guest && ZONES[g.run.z].pits === 'bronze') { const lvl = here(g); flares(g, pitsOf(g.run), { mark, dmg: F.monDamage(lvl) * mightOf(g).dmg, foes: g.run.mons, crowd: party(g).filter(p => !p.town).map(p => p.hero), harm: (m, part) => { if (!m.wake || immune(m, 'fire')) return; m.hp -= F.monLife(lvl) * part * skin(m) * (bossy(m) ? .5 : 1) * (halved(m, 'fire') ? F.half : 1); if (m.hp <= 0) die(g, m); } }); }
   const run = g.run, h = g.hero;
   const al = run.ally && !run.ally.dead ? run.ally : null;
   for (const k of run.marks) {
@@ -2119,9 +2121,9 @@ function attacksOf(k, hit) {
 // Life and damage are those of a plain one at the zone's level, before armour and resistance. `record` is the hero's own history with them.
 export function lore(g, kind) {
   const t = MONSTERS[kind], at = loreSteps(kind), points = g.know[kind] || 0, zones = ZONES.map((z, i) => i).filter(i => ZONES[i].mons.includes(kind)), lvl = zoneLevel(zones.includes(g.zone) ? g.zone : zones[0] ?? g.zone, g.peril), on = f => points >= at[f];
-  const next = Object.keys(at).find(f => !on(f)), hit = F.monDamage(lvl) * t.dmg, book = g.book[kind] || page({ book: {} }, kind);
+  const next = Object.keys(at).find(f => !on(f)), { life, dmg } = F.perilMight(g.peril), hit = F.monDamage(lvl) * t.dmg * dmg, book = g.book[kind] || page({ book: {} }, kind);
   return { kind, name: t.name, met: points > 0, points, zones, lvl, next: next ? { fact: next, need: at[next] - points, from: at[next] } : null, mastery: track(points, at), record: { ...book, rules: book.kills - book.hand },
-    life: on('life') ? Math.round(F.monLife(lvl) * t.hp) : null, weak: on('weak') ? { weak: t.weak || null, more: Math.round(100 * F.weak - 100), immune: t.im || [], half: t.half || [] } : null,
+    life: on('life') ? Math.round(F.monLife(lvl) * t.hp * life) : null, weak: on('weak') ? { weak: t.weak || null, more: Math.round(100 * F.weak - 100), immune: t.im || [], half: t.half || [] } : null,
     hit: on('hit') ? { el: t.el, low: Math.round(hit * .8), high: Math.round(hit * 1.2) } : null, speed: on('speed') ? { pace: t.spd, faster: t.spd > stats(g).speed, shot: t.shot || null } : null, skills: on('skills') ? { style: styleOf({ kind }), habits: HABITS[kind] } : null,
     resists: { cripple: on('weak') ? crippleRes(kind, bossy({ kind }) ? 'boss' : null) : null }, attacks: on('hit') ? attacksOf(kind, hit).filter(a => !a.strong || on('skills')) : null,
     tells: Object.entries(TELLS).filter(([, o]) => o.kind === kind).map(([id, o]) => ({ id, text: o.text })) };
@@ -2159,6 +2161,7 @@ function die(g, m) {
   const n = items >= 1 ? items : rnd(r) < items ? 1 : 0;
   for (let i = 0; i < n; i++) {
     let rar = rarityFrom(g, from, rnd(r)); if (isBoss && i < D.boss.sure) rar = Math.max(rar, 2);
+    const arm = i ? null : outgrown(g, from, m.lvl); if (arm && rar < 3) { drop(g, m, makePlain(g, m.lvl, Math.max(1, rar), 'weapon', pick(r, arm))); continue; }
     const loves = m.named && rnd(r) < .7 ? pick(r, NAMED.find(n => n.id === m.named).loves) : rareSlot(r, rar);
     drop(g, m, Bounty.wish(g, m.lvl, rar, m.named && loves) || makeItem(g, m.lvl, rar, loves));
   }
@@ -2173,6 +2176,11 @@ function die(g, m) {
   // The opening always brings a first rare find.
   if (g.kills === D.firstRareAt) drop(g, m, makeItem(g, Math.max(2, m.lvl), 2, 'weapon'));
   if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (run.rift) { run.marks = []; return; } if (!g.bossKills) { quest(g, QUEST.boss, m.name); g.freeHoles = (g.freeHoles || 0) + SOCKETS.gift; emit(g, { k: 'holes', n: SOCKETS.gift }); } else if (ZONES[run.z].act && !g.bosses?.[m.kind]) quest(g, QUEST.boss, m.name); if (ZONES[run.z].act) (g.bosses ||= {})[m.kind] = (g.bosses[m.kind] || 0) + 1; g.bossKills++; g.cleared = true; run.marks = []; const to = opensNext(run.z, g.peril), opens = !g.guest && to > perilOpen(g) ? g.perils = to : 0; emit(g, { k: 'victory', manual: g.manual, opens }); }
+}
+// The bases of the hero's own kind of weapon, when the one it carries has fallen too far behind this leader. null: nothing to make up for.
+function outgrown(g, from, lvl) {
+  const it = g.hero.gear.weapon; if (!['leader', 'named'].includes(from) || !it || lvl - it.il < DROPS.behind || g.bag.some(i => i.slot === 'weapon' && armOf(i) === armOf(it) && lvl - i.il < DROPS.behind)) return null;
+  return BASES.weapon.map((b, i) => i).filter(i => BASES.weapon[i][5] === armOf(it) && BASES.weapon[i][1] <= Math.min(lvl, g.hero.lvl)).sort((x, y) => BASES.weapon[x][1] - BASES.weapon[y][1]).slice(-2);
 }
 // Shards pay for taking points back. Bad luck cannot last: the count makes sure one falls in the end.
 function shard(g, m, chance, worth) { g.shardLuck += worth; if (rnd(g.rng.loot) < chance || g.shardLuck >= DROPS.shard.sure) { g.shardLuck = 0; g.shards++; see(g, 'goods', 'shard'); emit(g, { k: 'shard', x: m.x, y: m.y }); } }
