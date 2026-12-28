@@ -28,6 +28,7 @@ import { compendium, toZone } from './book.js'; import { gather } from './codex.
 import { buyer, errand, newGoods, justBought } from './buyer.js';
 import { buyerPage } from './buyer-page.js';
 import * as Sound from './sound.js';
+import { jukebox } from './jukebox.js';
 import { minimap } from './minimap.js';
 import { puzzleScreens } from './puzzle-ui.js'; import { dailyScreens, pair } from './daily-ui.js'; import { shareScreens } from './share-ui.js'; import { SHARE } from './share.js';
 import { SMALL } from './drops.js';
@@ -1756,6 +1757,7 @@ function away(sec) {
 const flip = (id, name, about, on, d) => `<div class="row"><label for="${id}"><strong>${name}</strong><br><span class="soft">${about}</span></label><input class="sw" type="checkbox" id="${id}" ${d} ${on ? 'checked' : ''}></div>`;
 function settings() { ask('Settings', `<p class="soft small">Version ${VERSION}${newer.next ? '. <button class="link" data-do="freshen">Reload for the new one</button>' : ''}</p><h3>Speed while the rules fight</h3>${party.room?.pace ? `<p class="soft">${party.paceSays()}</p><div class="btns"><button class="btn" data-do="pacepage">Speed of the room</button></div>` : `<div class="chips">${[1, 2, 4, 8].map(n => chip('speed', n, speed === n, n + '×')).join('')}</div>`}
   <h3>Sound</h3>${flip('mute', 'Mute everything', 'Also with the N key', loud.mute, 'data-mute')}${Object.entries({ music: 'Music', effects: 'Sound effects' }).map(([k, n]) => `<label class="vol ${loud.mute ? 'dim' : ''}"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${Math.round(loud[k] * 100)}" data-vol="${k}"><b>${Math.round(loud[k] * 100)}%</b></label>`).join('')}
+  <div class="btns"><button class="btn" data-do="music">Choose the music</button></div>
   <h3>Controls</h3><div class="row"><div><strong>Skills and buttons</strong><br><span class="soft">${touch ? 'Big buttons' : 'Mouse'}: ${bound('l') === bound('r') ? `${skillName(bound('l'))} on both` : `${skillName(bound('l'))} and ${skillName(bound('r'))}`}</span></div><button class="btn" data-do="binds">Change</button></div>${flip('tsw', 'Touch controls', 'A stick and thumb buttons when you play by hand', touch, 'data-touch')}
   <h3>Status icons over enemies</h3><div class="chips">${Object.entries(Fx.WHOSE).map(([k, [n]]) => chip('marks', k, (mine.marks || 'main') === k, n)).join('')}</div><p class="soft">${Fx.WHOSE[mine.marks || 'main'][1]}.</p>${fxKey()}
   <h3>Art style</h3><div class="chips">${chip('artlook', 'ink', ink, 'Inked')}${chip('artlook', 'pixel', !ink, 'Pixel')}</div><p class="soft">Changing it loads the page again. Your hero is saved first${party.room ? '. You leave the room, so ask the host for the code again' : ''}.</p>
@@ -1781,7 +1783,7 @@ const showPage = (id, q) => { openPage(id); paint(true); if (q) showAt(q); };
 function finds(word) {
   const q = word.trim().toLowerCase().split(/\s+/).filter(Boolean), fits = t => q.every(w => t.toLowerCase().includes(w)), out = [], add = (kind, name, where, go, more = '') => { if (fits(`${name} ${more}`)) out.push({ kind, name, where, go, score: q.length && name.toLowerCase().startsWith(q[0]) ? 0 : fits(name) ? 1 : 2 }); };
   for (const [k, l] of Object.entries(MENU)) for (const [id, n] of Object.entries(l)) if (hasPage(id)) add('Pages', HEADS[id] || n, NAV[k], () => showPage(id), n);
-  add('Pages', 'Play together', 'Co-op', () => { tab = 'party'; paint(true); }, 'party multiplayer room code friends trade'); add('Pages', 'Settings', 'Corner button', settings, 'options');
+  add('Pages', 'Play together', 'Co-op', () => { tab = 'party'; paint(true); }, 'party multiplayer room code friends trade'); add('Pages', 'Settings', 'Corner button', settings, 'options'); add('Pages', 'Music', 'Corner button', () => DO.music(), 'player jukebox song track synthwave listen test choose shuffle');
   if (!q.length) return out;
   for (const [n, more, id, at] of PLACES) if (hasPage(id)) add('Switches and settings', n, HEADS[id] || MENU[groupOf(id)][id], () => showPage(id, at), more);
   for (const [n, more, at] of SETS) add('Switches and settings', n, 'Settings', () => { settings(); showAt(at); }, more); add('Switches and settings', 'Keys and buttons', 'Settings', bindBox, 'controls bind keyboard mouse controller skills');
@@ -2117,8 +2119,10 @@ addEventListener('keyup', e => { if (down.delete(wayOf[e.code])) steer(); });
 // The player's own volumes, kept in this browser and not in the save.
 const SOUND = 'dread-delvers.sound', loud = { music: .5, effects: .7, mute: false }; try { Object.assign(loud, JSON.parse(localStorage.getItem(SOUND))); } catch { /* fine without */ }
 function volumes() { const on = !loud.mute && !document.hidden; Sound.volume({ music: on ? loud.music : 0, effects: on ? loud.effects : 0 }); try { localStorage.setItem(SOUND, JSON.stringify(loud)); } catch { /* fine without */ } }
+INK.note ||= 'M176 112 448 48v300a68 58 0 1 1-44-54V150l-184 43v219a68 58 0 1 1-44-54z';
+const songs1 = jukebox({ box, ask, again: again2, chip, esc, icon, loud, volumes, Sound, spotName: k => k === 'town' ? 'Town' : k === 'rift' ? 'Rifts' : ZONES.find(z => z.theme === k && !z.later)?.name || k }); Object.assign(DO, songs1.DO); document.addEventListener('change', e => songs1.pick(e.target));
 document.addEventListener('visibilitychange', volumes); volumes();
-let beat = 0; const tune = () => { if (performance.now() - beat < 500) return; beat = performance.now(); Sound.music(g.town ? 'town' : ZONES[g.zone].theme, g.town ? 0 : !$('boss').hidden ? 1 : (g.run?.mons.filter(m => m.hp > 0 && m.wake).length || 0) / 7); }; // more enemies, more drums
+let beat = 0; const tune = () => { if (performance.now() - beat < 500) return; beat = performance.now(); songs1.play(g.town ? 'town' : g.run?.rift ? 'rift' : ZONES[g.zone].theme, g.town ? 0 : !$('boss').hidden ? 1 : (g.run?.mons.filter(m => m.hp > 0 && m.wake).length || 0) / 7); }; // more enemies, more drums
 
 // ---------- saving ----------
 const KEY = 'dread-delvers.save.1';
@@ -2182,7 +2186,7 @@ addEventListener('storage', e => { if (e.key === REST_KEY && e.newValue) { busy 
 function takeBackup() {
   const b = backup; if (!b) return; backup = null; quit(); const now = home || g; home = null; puz.forget(); shared.forget(); if (b.puzzles) puz.load(b.puzzles); if (b.daily) puz.daily.load(b.daily);
   if (b.bare && now.hero.cls !== b.g.hero.cls) rest[now.hero.cls] = S.pack(now); else if (!b.bare) rest = Object.fromEntries(Object.entries(b.others).map(([k, n]) => [k, S.pack(n)])); g = b.g; delete rest[g.hero.cls]; kinfolk.forget(); if (b.bare) S.joinFolk(g, now); settle();
-  if (b.sound && typeof b.sound === 'object') { for (const k of ['music', 'effects']) if (b.sound[k] >= 0 && b.sound[k] <= 1) loud[k] = b.sound[k]; loud.mute = !!b.sound.mute; volumes(); } if (b.name) party.called(b.name);
+  if (b.sound && typeof b.sound === 'object') { for (const k of ['music', 'effects']) if (b.sound[k] >= 0 && b.sound[k] <= 1) loud[k] = b.sound[k]; loud.mute = !!b.sound.mute; songs1.load(b.sound.songs); volumes(); } if (b.name) party.called(b.name);
   store(); replaced(); savedAs = ''; box.close(); tab = null; if (b.art && b.art !== look1()) { setLook(b.art); let kept = false; try { kept = JSON.parse(localStorage.getItem(KEY)).at > Date.now() - 5000; } catch { /* private window */ } if (kept) { location.reload(); return; } } toast('Backup loaded');
 }
 
@@ -2244,7 +2248,7 @@ async function start(hot) {
   try { await loadArt(share => $('load').lastElementChild.style.setProperty('--w', share), firstSeen(data)); } catch { $('load').lastElementChild.replaceWith('The art did not load. Check your connection and open the page again.'); return; }
   view = makeView($('view')); $('load').remove();
   if (data?.g) try { g = S.unpack(data.g); rest = data.rest || {}; } catch { g = null; } const known = !!g; g ||= begin('reaver'); settle();
-  const [a, b] = $('mode').children; a.innerHTML = icon('rules') + 'Rules fight'; b.innerHTML = icon('hand') + 'I fight'; $('place').querySelector('[data-do]').innerHTML = icon('gears'); $('build').innerHTML = icon('swap'); $('chat').innerHTML = icon('chat') + '<u></u>'; $('party').innerHTML = icon('group'); $('party').hidden = !document.documentElement.hasAttribute('data-coop'); /* co-op screens still run on pretend teammates, so a release leaves this out */ $('home').innerHTML = `${icon('portal')}<span>Back to the fight</span>`; $('map').addEventListener('click', mapBox); $('stay').innerHTML = icon('defence'); new ResizeObserver(() => root.style.setProperty('--low', $('vitals').offsetTop + $('vitals').offsetHeight + 'px')).observe($('vitals'));
+  const [a, b] = $('mode').children; a.innerHTML = icon('rules') + 'Rules fight'; b.innerHTML = icon('hand') + 'I fight'; $('place').querySelector('[data-do]').innerHTML = icon('gears'); $('build').innerHTML = icon('swap'); $('tunes').innerHTML = icon('note'); $('chat').innerHTML = icon('chat') + '<u></u>'; $('party').innerHTML = icon('group'); $('party').hidden = !document.documentElement.hasAttribute('data-coop'); /* co-op screens still run on pretend teammates, so a release leaves this out */ $('home').innerHTML = `${icon('portal')}<span>Back to the fight</span>`; $('map').addEventListener('click', mapBox); $('stay').innerHTML = icon('defence'); new ResizeObserver(() => root.style.setProperty('--low', $('vitals').offsetTop + $('vitals').offsetHeight + 'px')).observe($('vitals'));
   setInterval(() => { if (busy) return; if (g.puzzle) { if (!press) paint(); return; } homely.tick(); kinfolk.tick(); if (ledger.run !== g.run && g.run) study('first'); else study(); if (!paused) S.goods(g); if (redo && S.gearReady(g) && !party.busy) suit(); if (mine.auto.best?.on && !stuck && !party.busy && free() && S.gearReady(g) && bestNow().n) upgrade(); if (mercDue && mine.auto.merc?.on && !party.busy && allJudged()) { mercDue = false; mercUp(); } a.setAttribute('aria-pressed', !g.manual); b.setAttribute('aria-pressed', g.manual); if (!press) paint(); }, 200);
   paint(true); requestAnimationFrame(loop); window.ui = { link, get g() { return g; }, get home() { return home; }, away, won, party };
   view.filter(wanted);

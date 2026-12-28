@@ -3,6 +3,8 @@
 //   music(place, heat)       'heath', 'wood', 'crypt', 'tower', 'town' or null. heat from 0 to 1 brings in drums and opens the sound
 //   volume({ music, effects })  each from 0 to 1. 0 turns it off
 import { LOW_MUSIC } from './act2-music.js';
+import { SONGS } from './songs.js';
+import { songBar } from './band.js';
 let ac = null, out = null, tune = null, fx = null, hall = null, hiss = null, timer = 0; const level = { music: .5, effects: .6 }, last = {};
 const hz = n => 440 * 2 ** ((n - 69) / 12), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Builds everything on a context, so a test can render it without speakers.
@@ -11,7 +13,7 @@ export function build(c) {
   // A stone room: noise that dies away.
   const n = c.sampleRate * 1.8 | 0, b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let low = 0; for (let i = 0; i < n; i++) { low += (Math.random() * 2 - 1 - low) * .35; d[i] = low * (1 - i / n) ** 3.2; } }
   hall = c.createConvolver(); hall.buffer = b; const wet = c.createGain(); wet.gain.value = .55; hall.connect(wet); wet.connect(out);
-  patch(place ? step(PLACES[place]) * 3 : .4); hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; volume({});
+  patch(place ? step(PIECES[place]) * 3 : .4, !!SONGS[place]); hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; volume({});
 }
 export function volume(v) { for (const k of ['music', 'effects']) if (v[k] != null) level[k] = clamp(+v[k] || 0, 0, 1); if (!ac) return; tune.gain.setTargetAtTime(level.music ** 1.6 * .75, ac.currentTime, .05); tune.room.gain.setTargetAtTime(level.music * .5, ac.currentTime, .05); fx.gain.setTargetAtTime(level.effects ** 1.6 * 2.6, ac.currentTime, .02); }
 
@@ -24,16 +26,16 @@ function bell(f, at, len, v, to = tune) { for (const [m, a, l] of [[.5, .5, 1], 
 // ---------- synths ----------
 // All music instruments play into one bus: `dry` straight, `duck` dips with every kick, `echo` repeats in time with the beat, `room` goes to the hall.
 let bus = null;
-function patch(sec) {
+function patch(sec, warm) {
   const g = v => { const n = ac.createGain(); n.gain.value = v; return n; }; tune = g(level.music ** 1.6 * .75); tune.connect(out); const dry = g(1), duck = g(1), echo = g(1), room = g(.5), back = g(.38), d = ac.createDelay(2), l = ac.createBiquadFilter();
-  dry.connect(tune); duck.connect(tune); d.delayTime.value = sec; l.type = 'lowpass'; l.frequency.value = 2400; echo.connect(d); d.connect(l); l.connect(back); back.connect(d); l.connect(duck); room.connect(tune.room = g(level.music * .5)); tune.room.connect(hall); bus = { dry, duck, echo, room };
+  let into = tune; if (warm) { const w = ac.createWaveShaper(); w.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.6) / 1.35); w.oversample = '2x'; w.connect(tune); into = w; } dry.connect(into); duck.connect(into); d.delayTime.value = sec; l.type = 'lowpass'; l.frequency.value = 2400; echo.connect(d); d.connect(l); l.connect(back); back.connect(d); l.connect(duck); room.connect(tune.room = g(level.music * .5)); tune.room.connect(hall); bus = { dry, duck, echo, room }; if (warm) bus.sides = [-.35, .35].map(x => { const s = ac.createStereoPanner(); s.pan.value = x; s.connect(duck); return s; });
 }
 const send = (n, to, v) => { const g = ac.createGain(); g.gain.value = v; n.connect(g); g.connect(to); };
 // Two saws a little apart through a filter that opens and closes, the heart of the sound.
-function synth(f, at, len, v, { type = 'sawtooth', apart = 7, from = 300, top = 2000, attack = .004, close = .25, q = 2, to = bus.duck, echo = 0, room = 0, wave = 0 } = {}) {
+function synth(f, at, len, v, { type = 'sawtooth', apart = 7, from = 300, top = 2000, attack = .004, close = .25, q = 2, to = bus.duck, echo = 0, room = 0, wave = 0, slide = 0 } = {}) {
   const g = ac.createGain(), l = ac.createBiquadFilter(), end = at + len; l.type = 'lowpass'; l.Q.value = q; l.frequency.setValueAtTime(from, at); l.frequency.exponentialRampToValueAtTime(top, at + attack + .005); l.frequency.exponentialRampToValueAtTime(from, at + attack + .005 + close);
   g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(v, at + attack); g.gain.setValueAtTime(v, Math.max(at + attack, end - .06)); g.gain.linearRampToValueAtTime(.0001, end); l.connect(g); g.connect(to); if (echo) send(g, bus.echo, echo); if (room) send(g, bus.room, room);
-  for (const d of apart ? [-apart, apart] : [0]) { const o = osc(type, f, at, len, l); o.detune.value = d; if (wave) { const lfo = ac.createOscillator(), a = ac.createGain(); lfo.frequency.value = 5.2; a.gain.setValueAtTime(0, at); a.gain.linearRampToValueAtTime(wave, at + Math.min(len, .5)); lfo.connect(a); a.connect(o.detune); lfo.start(at); lfo.stop(end + .05); } }
+  for (const d of apart ? [-apart, apart] : [0]) { const o = osc(type, slide || f, at, len, l); if (slide) o.frequency.exponentialRampToValueAtTime(f, at + Math.min(.06, len / 3)); o.detune.value = d; if (wave) { const lfo = ac.createOscillator(), a = ac.createGain(); lfo.frequency.value = 5.2; a.gain.setValueAtTime(0, at); a.gain.linearRampToValueAtTime(wave, at + Math.min(len, .5)); lfo.connect(a); a.connect(o.detune); lfo.start(at); lfo.stop(end + .05); } }
 }
 // A wide chord that breathes: each note once to the left and once to the right.
 function pad(notes, at, len, v, bright) {
@@ -69,6 +71,9 @@ const PLACES = {
   town: { bpm: 76, root: 55, bright: 1300, chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 10]], bass: '1.....1.2.......', arp: '0.2.1.3.2.4.3.1.', lead: 'glass', calm: true,
     tune: [[[10, 4], [7, 4], [3, 8], [null, 16]], [[7, 8], [3, 8], [null, 16]], [[10, 4], [14, 8], [10, 4], [null, 16]], [[5, 4], [10, 4], [9, 8], [null, 16]]] },
 };
+const PIECES = { ...PLACES, ...SONGS };
+// What there is to choose from: each piece with its length in bars and how long a bar lasts.
+export const TRACKS = Object.fromEntries(Object.entries(PIECES).map(([id, p]) => [id, { bars: p.bars || 32, bar: 16 * 15 / p.bpm }]));
 const LEADS = {
   glass: (n, at, len, v) => { synth(hz(n), at, len, v * .5, { type: 'triangle', apart: 5, from: 1500, top: 5000, close: .6, q: .7, echo: .5, room: .5, wave: 7, to: bus.dry }); osc('sine', hz(n + 12), at, len * .6, voice(at, len * .6, v * .14, .003, bus.dry)); },
   reed: (n, at, len, v) => synth(hz(n), at, len, v * .3, { type: 'square', apart: 6, from: 700, top: 2200, attack: .02, close: .5, q: 1.5, echo: .45, room: .4, wave: 9, to: bus.dry }),
@@ -78,6 +83,7 @@ let place = null, heat = 0, next = 0, bar = 0;
 const step = p => 15 / p.bpm;
 // One bar. Pads, bass and arpeggio always play. A fight brings in the kick, then snare and hats, and opens the filters.
 function phrase(p, at) {
+  if (p.plan) return songBar({ ac, bus, synth, pad, kick, snare, hat, tom, noise, voice, osc, LEADS, low: (to, f) => { const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f; l.connect(to); return l; } }, p, bar++, at, heat);
   const s = step(p), len = 16 * s, i = (bar >> 1) % 4, half = bar % 2, round = (bar >> 3) % 4, chord = p.chords[i], k = Math.max(p.always || 0, p.calm ? 0 : heat), open = 1 + k * .8, soft = () => .88 + Math.random() * .24;
   if (!half) pad(chord.map(n => p.root + n), at, len * 2, .034, p.bright * (1 + k * .35));
   let low = p.root + chord[0]; while (low > 42) low -= 12; while (low < 31) low += 12;
@@ -97,10 +103,22 @@ function phrase(p, at) {
   }
   bar++; return len;
 }
-function run() { if (!ac || !place || ac.state !== 'running') return; if (next < ac.currentTime - .2) next = ac.currentTime + .1; while (next < ac.currentTime + 1.2) next += phrase(PLACES[place], next); }
-export function music(where, h = 0) {
-  heat += (clamp(h, 0, 1) - heat) * .5; const to = PLACES[where] ? where : null; if (to === place) return; place = to; bar = 0; if (!ac) return;
-  const t = ac.currentTime, old = tune; for (const n of [old, old.room]) n?.gain.setTargetAtTime(.0001, t, .5); setTimeout(() => { old.disconnect(); old.room?.disconnect(); }, 4000); patch(to ? step(PLACES[to]) * 3 : .4); next = t + .6;
+let after = null, began = 0; const fade = (old, t, slow) => { for (const n of [old, old.room]) n?.gain.setTargetAtTime(.0001, t, slow); setTimeout(() => { old.disconnect(); old.room?.disconnect(); }, (t - ac.currentTime) * 1000 + slow * 8000); };
+// fn(id) hears that a piece has been played to its end and may name the next one, which then starts on the beat.
+export const onEnd = fn => { after = fn; };
+// The piece that plays now and how many seconds of it have passed.
+export const playing = () => place && ac ? { id: place, at: clamp(ac.currentTime - began, 0, TRACKS[place].bars * TRACKS[place].bar), of: TRACKS[place].bars * TRACKS[place].bar, on: ac.state === 'running' } : null;
+function run() {
+  if (!ac || !place || ac.state !== 'running') return; if (next < ac.currentTime - .2) { began += ac.currentTime + .1 - next; next = ac.currentTime + .1; }
+  while (next < ac.currentTime + 1.2) {
+    if (bar && bar % TRACKS[place].bars === 0) { const to = after?.(place); bar = 0; began = next; if (PIECES[to] && to !== place) { fade(tune, next, .6); place = to; patch(step(PIECES[to]) * 3, !!SONGS[to]); } }
+    next += phrase(PIECES[place], next);
+  }
+}
+// where: a piece, by its name in TRACKS. again starts it from the top even if it is the one that plays.
+export function music(where, h = 0, again = false) {
+  heat += (clamp(h, 0, 1) - heat) * .5; const to = own2(PIECES, where) ? where : null; if (to === place && !again) return; place = to; bar = 0; if (!ac) return;
+  const t = ac.currentTime; fade(tune, t, again ? .12 : .5); patch(to ? step(PIECES[to]) * 3 : .4, !!SONGS[to]); next = began = t + (again ? .15 : .6); run();
 }
 
 // ---------- effects ----------
@@ -140,10 +158,11 @@ function travel() { const [t, l, g] = e(1.3, .3, .5, .6); noise(t, l, g, 'lowpas
 // Sounds that come thick and fast are thinned out, so a crowd doesn't turn into noise.
 const GAP = { mend: 400, freeze: 150, hit: 55, miss: 110, die: 70, drop: 60, loot: 90, block: 120, ouch: 130, cast: 60, arc: 90, thud: 120, land: 200, bell: 700, no: 150, blast: 120, arrow: 80, gold: 80, town: 1500, back: 1500, travel: 1500 };
 export function play(v) { if (!ac || ac.state === 'suspended' || !level.effects || !own(v.k)) return; const now = ac.currentTime * 1000, id = v.k; if (now - (last[id] ?? -1e9) < (GAP[id] || 40)) return; last[id] = now; PLAY[id](v); }
-const own = k => Object.prototype.hasOwnProperty.call(PLAY, k);
+const own2 = (o, k) => Object.prototype.hasOwnProperty.call(o, k), own = k => own2(PLAY, k);
 
 // Browsers allow sound only after the first touch or key.
-export function wake() { if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; build(new C()); next = ac.currentTime + .3; timer ||= setInterval(run, 250); } if (ac.state !== 'running') ac.resume(); }
+export function wake() { if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; build(new C()); next = began = ac.currentTime + .3; timer ||= setInterval(run, 250); } if (ac.state !== 'running') ac.resume(); }
 if (typeof document !== 'undefined') { for (const k of ['pointerdown', 'keydown', 'touchend']) addEventListener(k, wake, { passive: true, capture: true }); document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); }); }
-// For tests: writes a stretch of music straight into the given context.
-export function compose(where, from, len, h = 0, start = 0) { place = where; heat = h; bar = start; patch(step(PLACES[where]) * 3); for (let t = from; t < from + len;) t += phrase(PLACES[where], t); }
+// For tests: one more bar of what compose() began, and a stretch of music written straight into the given context.
+export const oneBar = at => phrase(PIECES[place], at);
+export function compose(where, from, len, h = 0, start = 0) { place = where; heat = h; bar = start; patch(step(PIECES[where]) * 3, !!SONGS[where]); for (let t = from; t < from + len;) t += phrase(PIECES[where], t); }
