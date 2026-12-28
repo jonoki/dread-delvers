@@ -24,7 +24,7 @@ export async function loadArt(say = () => {}, soon = null) {
   list.pics = ink ? top?.pics || {} : Object.fromEntries(Object.entries(all0?.pics || {}).filter(([k]) => /-(gem|rune|socket|thrust|great)/.test(k))); // these exist only inked
   if (top) { Object.assign(top.sheets, SHEETS); top.lite = { ...top.lite, ...LITE }; if (small()) for (const n in top.lite) Object.assign(top.sheets[n], top.lite[n]); index('ink/', top); Object.assign(list.sheets, top.sheets); for (const n in top.props) list.props[n] = { ...list.props[n], ...top.props[n] }; for (const n in top.zones) Object.assign(list.zones[n], top.zones[n]); }
   if (ACT2.on) { const [more, places] = await Promise.all(['low/sprites.json', 'low/zones.json'].map(f => fetch(f).then(r => r.json()))); if (small()) for (const n in more.lite) Object.assign(more.sheets[n], more.lite[n]); index('low/', more); Object.assign(list.sheets, more.sheets); Object.assign(list.props, more.props); for (const n in more.zones) list.zones[n] = { ...list.zones[n], ...more.zones[n], props: { ...places.zones[n], base: places.base } }; for (const p of ['straight', 'end']) for (const how of ['dull', 'glow']) list.props[`channel-${p}-${how}`] = { w: 64, h: 64, file: `low/floor/channel-${p}-${how}.webp` }; }
-  const now = n => !top || !soon || soon.some(s => n === s || n === s + '-back'), later = Object.keys(list.sheets).filter(n => !now(n)).map(n => list.sheets[n].file);
+  const now = n => !top || !soon || soon.some(s => [s, s + '-back'].includes(n.replace(/-turned$/, ''))), later = Object.keys(list.sheets).filter(n => !now(n)).map(n => list.sheets[n].file);
   let n = 0; const names = [...new Set([...Object.keys(list.sheets).filter(now).map(n => list.sheets[n].file), ...Object.values(list.props).map(e => e.file)])], all = names.length + Object.values(list.zones).length * 4;
   await Promise.all([...names.map(async f => { img[f] = await load(f); say(++n / all); }), ...Object.entries(list.zones).map(async ([z, t]) => { const got = await Promise.all(SIDES.map(k => load(t[k]))); say((n += 4) / all); if (got.every(Boolean)) tex[z] = Object.fromEntries(SIDES.map((k, i) => [k, pixels(got[i], t.s)])); })]);
   (async () => { for (const f of later) img[f] ||= await load(f); })();
@@ -43,9 +43,10 @@ function dyed(file, col, how) {
 }
 // Pixel art keeps its hard squares and whole positions, also next to inked pieces.
 const place = (c, x, y, s) => { c.imageSmoothingEnabled = !!s; if (s) c.imageSmoothingQuality = 'medium'; if (s) c.translate(x, y); else c.translate(Math.round(x), Math.round(y)); };
+// A figure that turns left is its own mirror image. One that must keep something in the same hand names a second sheet, `turned`, to mirror instead.
 // o: { name, state, frame, flip, tint: [colour, blend], flash, scale, alpha }
 export function figure(c, x, y, o) {
-  const s = sheet(o.name), st = s.states[o.state] || Object.values(s.states)[0], i = st.first + (st.loop ? o.frame % st.frames : Math.min(st.frames - 1, o.frame)), w = s.cell[0] ?? s.cell, h = s.cell[1] ?? s.cell, d = s.s || 1, at = [i % s.cols * w * d, Math.floor(i / s.cols) * h * d, w * d, h * d, -s.anchor[0], -s.anchor[1], w, h];
+  const plain = sheet(o.name), s = (o.flip && plain.turned && sheet(plain.turned)) || plain, st = s.states[o.state] || Object.values(s.states)[0], i = st.first + (st.loop ? o.frame % st.frames : Math.min(st.frames - 1, o.frame)), w = s.cell[0] ?? s.cell, h = s.cell[1] ?? s.cell, d = s.s || 1, at = [i % s.cols * w * d, Math.floor(i / s.cols) * h * d, w * d, h * d, -s.anchor[0], -s.anchor[1], w, h];
   c.save(); place(c, x, y, s.s); if (o.turn) { c.translate(0, -24); c.rotate(o.turn); c.translate(0, 24); } const k = o.scale || 1; c.scale(o.flip ? -k : k, k); if (o.alpha != null) c.globalAlpha *= o.alpha;
   c.drawImage(o.tint ? dyed(s.file, ...o.tint) : img[s.file], ...at);
   if (o.flash) { c.globalAlpha *= .5; c.drawImage(dyed(s.file, '#fff3e0', 'source-over'), ...at); }
