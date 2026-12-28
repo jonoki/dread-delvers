@@ -36,9 +36,10 @@ function pulse(s, on, { cast, spells, leaps }) {
   }
 }
 // The share of a fight an effect works, how often it adds up on average, and how often a second it starts.
+// who.pulse: somebody else's way to count how often a second something happens.
 export function uptime(id, s, who) {
   const e = EFFECTS[id]; if (e.on.includes('still')) return { share: PULSE.still, n: PULSE.still, starts: 0 };
-  const r = e.on.reduce((n, on) => n + pulse(s, on, who), 0) * (e.chance ?? 100) / 100 / (e.every || 1); if (!r) return { share: 0, n: 0, starts: 0 };
+  const r = e.on.reduce((n, on) => n + (who.pulse || pulse)(s, on, who), 0) * (e.chance ?? 100) / 100 / (e.every || 1); if (!r) return { share: 0, n: 0, starts: 0 };
   const starts = 1 / ((e.cool || 0) + 1 / r), share = !e.sec ? 0 : e.cool ? Math.min(1, e.sec * starts) : 1 - Math.exp(-r * e.sec); return { share, n: e.most ? Math.min(e.most, r * e.sec) : share, starts };
 }
 // What the effects add on average, as stats for derive(): so everything that judges gear counts them the way it counts the rest. `blast` is damage a second.
@@ -48,7 +49,7 @@ export function mean(s, lvl, who) {
     const e = EFFECTS[id], v = s.fx[id], { share, n, starts } = uptime(id, s, who);
     const need = e.on[0] === 'low' ? PULSE.clutch : 1;
     for (const k of e.give || []) add(k, v * n * (k === 'less' ? need : 1)); if (e.blast) add('blast', life * v / 100 * crowd * starts * (e.blast.bleed || e.blast.el === 'blight' ? PULSE.slow : 1)); if (e.weak) add('less', v * share * .8);
-    if (e.shield) add('renew', v * starts * .7 * need); if (e.heal) add('renew', v * starts); if (e.haste) add('more', v / 10 * starts * 20);
+    if (e.shield) add('renew', v * starts * .7 * need); if (e.heal) add('renew', v * starts); if (e.haste) add('more', who.haste ? who.haste(v / 10, starts, s) : v / 10 * starts * 20);
   }
   return out;
 }

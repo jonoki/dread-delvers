@@ -105,13 +105,13 @@ export function choose(g, set, pool, hold) {
   const slots = Object.keys(SLOTS), kind = s => s.replace(/\d/, ''), ids = new Set();
   const worn = Object.values(g.hero.gear);
   pool = pool.filter(i => !i.hid && (worn.includes(i) || !S.canWear(g, i, {})) && !ids.has(i.id) && ids.add(i.id));
-  const rate = (gear, goal) => { const it = measured(g, gear); let miss = 0; for (const m of set.min) miss += Math.max(0, (m.n - measure(g, gear, m.k, m.el, it)) / Math.max(1, m.n)); return [miss, measure(g, gear, goal.k, goal.el, it) + measure(g, gear, 'tough', undefined, it) * 1e-5]; };
+  const rate = (gear, goal) => { const it = measured(g, gear); let miss = 0; for (const m of set.min) miss += Math.max(0, (m.n - measure(g, gear, m.k, m.el, it)) / Math.max(1, m.n)); return [miss, measure(g, gear, goal.k, goal.el, it) + measure(g, gear, 'tough', undefined, it) * 1e-5 + (measure(g, gear, 'move', undefined, it) * 10 + measure(g, gear, 'find', undefined, it)) * 1e-6]; };
   const beats = (a, b) => a[0] < b[0] - 1e-9 || (a[0] < b[0] + 1e-9 && a[1] > b[1] + 1e-9);
-  const climb = (gear, goal) => {
+  const climb = (gear, goal, single) => { // single: weapons for one hand only, so a pair with a shield gets its chance
     let at = rate(gear, goal);
     for (let pass = 0; pass < 4; pass++) { let moved = false;
       for (const s of slots) for (const it of pool) {
-        if ((hold && (gear[s]?.lock || (it.lock && !worn.includes(it)) || (S.twoHanded(it) && gear.offhand?.lock))) || it.slot !== kind(s) || Object.values(gear).some(x => x?.id === it.id) || (s === 'offhand' && S.twoHanded(gear.weapon))) continue;
+        if ((hold && (gear[s]?.lock || (it.lock && !worn.includes(it)) || (S.twoHanded(it) && gear.offhand?.lock))) || it.slot !== kind(s) || Object.values(gear).some(x => x?.id === it.id) || (s === 'offhand' && S.twoHanded(gear.weapon)) || (single && S.twoHanded(it))) continue;
         const next = { ...gear, [s]: it }; if (S.twoHanded(it)) delete next.offhand; const r = rate(next, goal); if (beats(r, at)) { gear = next; at = r; moved = true; }
       }
       if (!moved) break; }
@@ -119,6 +119,7 @@ export function choose(g, set, pool, hold) {
   };
   let best = climb({ ...g.hero.gear }, set.best);
   for (const m of set.min) { const other = climb(climb({ ...g.hero.gear }, m), set.best); if (beats(rate(other, set.best), rate(best, set.best))) best = other; }
+  const big = best.weapon; if (S.twoHanded(big) && !(hold && big.lock) && pool.some(i => i.slot === 'offhand')) for (const first of [set.best, ...set.min]) { const pair = climb(climb({ ...best, weapon: undefined }, first, true), set.best, true); if (pair.weapon && beats(rate(pair, set.best), rate(best, set.best))) best = climb(pair, set.best); }
   return { gear: best, short: set.min.filter(m => measure(g, best, m.k, m.el) < m.n - 1e-6).map(m => ({ ...m, got: measure(g, best, m.k, m.el) })) };
 }
 
@@ -131,11 +132,36 @@ export const THREAT = [
 export const threat = (level, hero) => THREAT.find(x => level - hero >= x.from);
 
 // The ways to dress the hero in one tap. Damage and survival never give up more than two fifths of the other, and magic find never more than that of either.
+// The best whole outfit for a goal, as a key of aimOf. The marks, bag sorting and auto-equip all ask here, so they always agree.
+// It looks again from what it found until nothing gets better, so putting it on never uncovers a next step. What is worn stays when the gain is next to nothing.
+export function goalGear(g, key, usual, pool) {
+  const a = aimOf(key, usual), worn = g.hero.gear; pool = shortlist(g, a, pool); const ids = o => Object.keys(SLOTS).map(k => o[k]?.id || 0).join(); let gear = worn;
+  for (let i = 0; i < 4; i++) { const from = { ...g, d: null, hero: { ...g.hero, gear } }, next = (a.strict ? choose(from, { best: a, min: [] }, pool, true) : dress(from, a.how, a.el, pool)).gear; if (ids(next) === ids(gear) || (i && !worth(g, a, gear, next))) break; gear = next; }
+  return worth(g, a, worn, gear) ? gear : worn;
+}
+// Only the most promising few for each place are tried together, so a full stash costs no more than a small one.
+function shortlist(g, a, pool) {
+  const worn = Object.values(g.hero.gear), keep = new Set(worn), by = {}; for (const i of pool) if (!i.hid && !worn.includes(i)) (by[i.slot] ||= []).push(i);
+  for (const k in by) {
+    const at = Object.keys(SLOTS).find(s => s.replace(/\d/, '') === k), few = k === 'ring' || k === 'charm' ? 6 : 4, light = k === 'weapon' ? by[k].filter(i => !S.twoHanded(i)) : [], one = i => { const gear = { ...g.hero.gear, [at]: i }; if (k === 'offhand' && S.twoHanded(gear.weapon)) delete gear.weapon; if (S.twoHanded(i)) delete gear.offhand; const d = measured(g, gear), m = (k, el) => measure(g, gear, k, el, d); return [m(a.k, a.el) + m('tough') * 1e-5, m('tough'), a.el ? m('dps', a.el) : 0]; };
+    if (by[k].length <= few) { by[k].forEach(i => keep.add(i)); continue; } const l = by[k].map(i => [i, one(i)]);
+    for (const n of [0, 1, 2]) { l.sort((x, y) => y[1][n] - x[1][n]); l.slice(0, n ? 2 : few).forEach(x => keep.add(x[0])); l.filter(x => light.includes(x[0])).slice(0, 2).forEach(x => keep.add(x[0])); }
+  }
+  return pool.filter(i => keep.has(i));
+}
+// Better at the goal, or as good at it and tougher, or as good at both and faster or luckier.
+const worth = (g, a, x, y) => { const at = (o, k, el) => measure(g, o, k, el), [g1, g2, t1, t2] = [at(x, a.k, a.el), at(y, a.k, a.el), at(x, 'tough'), at(y, 'tough')], rest = o => at(o, 'move') * 10 + at(o, 'find'); return g2 > g1 * 1.002 + .001 || (g2 >= g1 * .9995 && (t2 > t1 * 1.002 || (t2 >= t1 * .9995 && rest(y) > rest(x) + .5))); };
 export const DRESS = { damage: ['Damage', 'attack'], survive: ['Survival', 'defence'], even: ['Balanced', 'grade'], find: ['Magic find', 'find'] };
 // Only the hero's own better item chance counts, so mercenaries and what teammates look for have the first three.
 export const FIGHTS = Object.fromEntries(Object.entries(DRESS).filter(([k]) => k !== 'find'));
+// The other side may fall to 60% of the most the hero's own gear could give, never step by step below that however often this runs.
+let most = { key: '' };
+function mostOf(g, k, el, pool) {
+  const h = g.hero, key = JSON.stringify([h.cls, h.lvl, h.attr, h.skills, pool.map(i => i.id * (i.lock ? -1 : 1)).sort((a, b) => a - b)]); if (most.key !== key) most = { key };
+  return most[k + el] ??= measure(g, choose(g, { best: { k, el }, min: [] }, pool, true).gear, k, el);
+}
 export function dress(g, how, el, pool) {
-  const now = g.hero.gear, floor = k => ({ k, el, n: measure(g, now, k, el) * .6 });
+  const now = g.hero.gear, floor = k => ({ k, el, n: Math.min(measure(g, now, k, el), mostOf(g, k, el, pool) * .6) });
   return choose(g, { damage: { best: { k: 'dps', el }, min: [floor('tough')] }, survive: { best: { k: 'tough' }, min: [floor('dps')] }, even: { best: { k: 'both', el }, min: [] }, find: { best: { k: 'find' }, min: [floor('dps'), floor('tough')] } }[how], pool, true);
 }
 
@@ -158,8 +184,10 @@ export function upgradeFor(g, how, el, list) {
 export function judges(g, { attacks, equip, sets, goals }, extra = [], out = new Map()) {
   const worn = g.hero.gear, own = Object.values(worn).filter(Boolean), pool = [...own, ...g.bag, ...g.stash.flatMap(t => t.items), ...extra].filter(i => !i.hid), els = [...new Set(attacks)];
   const mark = (key, items) => { for (const it of items) if (it) { const l = out.get(it.id) || []; if (!l.includes(key)) l.push(key); out.set(it.id, l); } }, steps = [];
-  const merc = (key, how) => { for (const id in g.mercs || {}) steps.push(() => mark(key, Object.values(S.optimizeMerc({ ...g, bag: pool.filter(i => !own.includes(i)), stash: [], merc: { ...g.merc, id } }, MERCHOW[how]).gear))); };
-  if (goals) for (const k of goals) { const a = aimOf(k, attacks[0]); if (a) steps.push(() => mark(k, Object.values((a.strict ? choose(g, { best: a, min: [] }, pool, true) : dress(g, a.how, a.el, pool)).gear))); else if (k.startsWith('m:')) merc(k, k.slice(2)); }
+  const merc = (key, how) => { for (const id in g.mercs || {}) steps.push(() => mark(key, Object.values(S.optimizeMerc({ ...g, bag: pool.filter(i => !own.includes(i) && !heroes(out.get(i.id))), stash: [], merc: { ...g.merc, id } }, MERCHOW[how]).gear))); };
+  // With a two-handed weapon no shield counts, so the best one for the same goal is worked out beside a one-handed weapon.
+  const shields = pool.filter(i => i.slot === 'offhand' && !own.includes(i) && !blocked({ ...g, hero: { ...g.hero, gear: {} } }, i)), light = pool.filter(i => !S.twoHanded(i)), bare = { ...g, d: null, hero: { ...g.hero, gear: { ...worn, weapon: S.twoHanded(worn.weapon) ? undefined : worn.weapon } } };
+  if (goals) for (const k of goals) { if (!aimOf(k, attacks[0])) continue; steps.push(() => { const gear = goalGear(g, k, attacks[0], pool); mark(k, Object.values(gear)); if (S.twoHanded(gear.weapon) && shields.length) steps.push(() => mark('hand', [goalGear(bare, k, attacks[0], light).offhand].filter(i => shields.includes(i)))); }); }
   else { for (const how in DRESS) for (const el of how === 'survive' ? els.slice(0, 1) : els) steps.push(() => mark(how, Object.values(dress(g, how, el, pool).gear))); for (const how in MERCHOW) merc('m:' + how, how); }
   const kind = k => k.replace(/\d/, ''), places = k => Object.keys(SLOTS).filter(x => kind(x) === k), alone = (it, k, el) => { const gear = { ...worn }; for (const x of places(it.slot)) delete gear[x]; gear[places(it.slot)[0]] = it; if (S.twoHanded(it)) delete gear.offhand; return measure(g, gear, k, el); };
   // The best of a list for each kind of place, as many as fit there.
@@ -171,8 +199,11 @@ export function judges(g, { attacks, equip, sets, goals }, extra = [], out = new
   for (const set of sets) if (set.best) steps.push(() => mark('set', Object.values(choose(g, { best: set.best, min: set.min || [] }, pool).gear)));
   const wait = pool.filter(i => !own.includes(i) && S.canWear(g, i, {}));
   if (wait.length) for (const [k, el] of goals ? goals.map(k => aimOf(k, attacks[0])).filter(Boolean).map(a => [a.k, a.el]) : [...els.map(el => ['dps', el]), ['tough'], ['find']]) steps.push(() => { const now = measure(g, worn, k, el); mark('later', top(wait, k, el).filter(i => alone(i, k, el) > now * 1.02 + .01)); });
+  if (goals) steps.push(() => { for (const k of goals) if (k.startsWith('m:')) merc(k, k.slice(2)); }); // the hero chooses first, a mercenary gets what is left
   return { steps, out };
 }
+// Whether the hero has a use for an item, by its keys.
+export const heroes = l => !!l?.some(k => !k.startsWith('m:') && k !== 'later');
 const MERCHOW = { damage: 'damage', survive: 'survival', even: 'balanced' };
 // A goal as a key: one of DRESS, with a skill after a colon if it is not the usual one, or `!` and a measure for the absolute most of that, whatever it costs.
 export const RESIST = Object.fromEntries(['fire', 'cold', 'storm', 'blight'].filter(k => ELEMENTS[k]).map(k => ['r' + k, `${ELEMENTS[k]} resistance`.toLowerCase()]));

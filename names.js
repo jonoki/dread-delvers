@@ -63,7 +63,7 @@ export const STATES = {
   cripple: ['Crippled', 'Walks at half speed, attacks a third slower and winds up a third longer.'],
   bleed: ['Bleeding', 'Loses life twice a second. Every new wound adds to it.'],
 };
-export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first' };
+export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first', soon: 'dies soonest', late: 'takes longest to kill' };
 export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge' };
 // How each class dodges.
 export const DODGES = { roll: ['Roll', 'Rolls out of the way.'], blink: ['Gust Step', 'Vanishes into the wind and lands a little farther away. It takes slightly longer to come back.'] };
@@ -116,6 +116,7 @@ export const SKILLS = {
   front: ['Storm Front', v => `A wall of storm rolls away from you, dragging enemies along for ${hits(v)} storm damage twice a second. Soaked enemies take ${v.wet}% more on top.`],
   rinse: ['Clean Rain', v => `A short rain around you. It washes every ailment off you and your companions, heals ${v.heal.toFixed(0)}% of life, and soaks enemies for ${v.wet} seconds.`],
   illwind: ['Ill Wind', v => `A foul gust on a spot for ${hits(v)} blight damage. It poisons, and whatever ails one enemy there passes to all the others.`],
+  devil: ['Cinder Devil', v => `A small whirlwind of embers walks to a spot and then after whoever is nearest, for ${v.sec} seconds. It does ${hits(v)} fire damage twice a second to all it touches and sets them aflame. Soaked enemies don't catch fire.`],
   tail: ['Tailwind', v => `Always on: +${v.move}% movement speed and ${v.regen}% faster spirit recovery.`],
   step: ['Slipstream', v => `Ride the wind ${v.far.toFixed(1)} paces, through enemies and blows. Whoever stood near you is soaked.`],
   coat: ['Cloudcoat', v => `A coat of cloud takes the next ${v.soak} damage for you, for up to ${v.sec} seconds. Whoever strikes it is soaked and slowed.`],
@@ -314,6 +315,11 @@ export const EFFECTS = {
   'wind-turns': ['The Wind Turns', v => `Critical hits bring every skill ${v} seconds closer to ready`],
   'last-of-the-light': ['Last of the Light', (v, e) => `Drinking a flask, or a hit that leaves you below ${e.below}% life, makes you deal ${v}% more damage for ${e.sec} seconds`],
   'dark-noon': ['Noon Goes Dark', (v, e) => `Critical hits darken everyone within ${e.weak.r} paces: they deal ${v}% less damage for ${e.sec} seconds`],
+};
+// What the card of an item adds when a mercenary would wear it. no: why an effect does nothing there, by what should set it off or what it should add.
+export const HIRED_FX = {
+  no: { roll: 'who has no dodge move', leap: 'who has no dodge move', evade: 'who never dodges', ace: 'who never dodges', block: 'who carries no shield', cripple: 'who can\'t cripple enemies', wet: 'who can\'t soak enemies', fire: 'who sets nothing on fire', blight: 'who poisons nobody', cold: 'who chills nobody', bleed: 'who opens no wounds', pstorm: 'who deals no storm damage', other: 'who has no use for it' },
+  none: (name, why) => `Does nothing on ${name}, ${why}.`, cast: name => `Every attack of ${name} counts as a skill.`, flask: name => `Counts the flasks you give to ${name}.`, spirit: name => `Gives back life only, ${name} has no spirit.`, move: name => `Only the movement speed counts for ${name}.`,
 };
 export const COOLDOWN = n => ` (${n} second cooldown)`;
 // Everything else the status bar can show. The numbers come from the hero, see effectText in sim.js.

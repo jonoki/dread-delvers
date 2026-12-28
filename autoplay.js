@@ -9,6 +9,7 @@ export const BUILDS = {
   spin: { sk: ['arc', 'arc', 'craft', 'roar', 'brand', 'spin', 'spin', 'wind', 'spin'], at: ['might', 'vigour', 'vigour', 'focus', 'agility'] },
   storm: { cls: 'gale', sk: ['needle', 'needle', 'seeds', 'surge', 'needle', 'tail', 'drench', 'coat', 'needle', 'hail', 'surge', 'front', 'front', 'front', 'surge', 'front', 'front', 'drench'], at: ['focus', 'focus', 'vigour'] },
   sparks: { cls: 'gale', sk: ['seeds', 'needle', 'live', 'seeds', 'tail', 'burst', 'seeds', 'coat', 'burst', 'charge', 'seeds', 'bolt', 'bolt', 'bolt', 'burst', 'bolt'], at: ['focus', 'focus', 'vigour'] },
+  embers: { cls: 'gale', sk: ['tail', 'devil', 'devil', 'step', 'devil', 'illwind', 'devil', 'coat', 'devil', 'illwind', 'devil', 'clear', 'devil', 'illwind', 'devil'], at: ['focus', 'focus', 'vigour'] },
   careless: { sk: [], at: [] },
 };
 export function tend(g, b, st) {

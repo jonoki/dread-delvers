@@ -20,7 +20,7 @@ export function effectsOf(g, e) {
   return l;
 }
 export function textOf(g, e) {
-  const own = S.effectText?.(e.id, g); if (own) return own; const st = Content.STATE_TEXT?.[e.id];
+  const own = S.effectText?.(e.id, g, e.from?.merc && g.run?.ally); if (own) return own; const st = Content.STATE_TEXT?.[e.id];
   if (Array.isArray(st)) return { name: st[0], text: st.slice(1).join(' ') };
   if (e.id === 'keen') return { name: 'Perfect dodge', text: `You deal ${S.stats(g).aceDmg}% more damage.` };
   if (SHRINE_TEXT[e.id]) return { name: SHRINE_TEXT[e.id][0], text: SHRINE_TEXT[e.id][1](SHRINES[e.id].n) };
@@ -57,5 +57,5 @@ export function drawMarks(c, m, x, y, friend) {
   }); c.restore();
 }
 // ---------- special effects of uniques and rune words ----------
-// They never roll as modifiers, so they stand apart from them. x: an item, or the entry of a unique or a rune word.
-export const specialBox = x => (S.special?.(x) || []).map(e => `<div class="special"><svg class="i" viewBox="0 0 512 512" aria-hidden="true"><path d="${INK.brand}"/></svg><div><strong>${e.name || 'Special effect'}</strong><p>${e.text}</p>${e.range ? `<small class="soft">${e.range}</small>` : ''}</div></div>`).join('');
+// They never roll as modifiers, so they stand apart from them. x: an item, or the entry of a unique or a rune word. who: the mercenary it is shown for, whose note comes with it.
+export const specialBox = (x, who) => ((who ? S.hiredSpecial?.(who, x) : S.special?.(x)) || []).map(e => `<div class="special"><svg class="i" viewBox="0 0 512 512" aria-hidden="true"><path d="${INK.brand}"/></svg><div><strong>${e.name || 'Special effect'}</strong><p>${e.text}</p>${e.note ? `<p class="${e.idle ? 'down' : 'soft'}">${e.note}</p>` : ''}${e.range ? `<small class="soft">${e.range}</small>` : ''}</div></div>`).join('');

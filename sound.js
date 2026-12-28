@@ -103,7 +103,7 @@ export function music(where, h = 0) {
 
 // ---------- effects ----------
 const HITS = { phys: 'low', fire: 'fire', cold: 'ice', storm: 'zap' };
-const SPELLS = { needle: 'ice', hail: 'ice', drench: 'ice', surge: 'zap', seeds: 'zap', burst: 'zap', bolt: 'zap', front: 'zap', kite: 'zap', tail: 'wind', clear: 'wind', coat: 'wind', step: 'wind', roar: 'shout', dread: 'shout', banner: 'shout', brand: 'fire', stomp: 'quake', charge: 'zap' };
+const SPELLS = { needle: 'ice', hail: 'ice', drench: 'ice', surge: 'zap', seeds: 'zap', burst: 'zap', bolt: 'zap', front: 'zap', kite: 'zap', tail: 'wind', clear: 'wind', coat: 'wind', step: 'wind', roar: 'shout', dread: 'shout', banner: 'shout', brand: 'fire', devil: 'fire', stomp: 'quake', charge: 'zap' };
 const e = (len, v, a = .003, echo = 0, d = 0) => [ac.currentTime + d, len, voice(ac.currentTime + d, len, v, a, fx, echo)];
 const S = {
   low(v = 1) { let [t, l, g] = e(.13, .32 * v); osc('sine', 150, t, l, g, 55); [t, l, g] = e(.05, .16 * v, .001); noise(t, l, g, 'bandpass', 1500 + Math.random() * 700, 1); },

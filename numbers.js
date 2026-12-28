@@ -155,11 +155,13 @@ export const SKILLS = {
   hail: { hero: 'gale', tree: 'Rain', at: [9, 0], needs: ['drench'], aim: 'point', cost: 9, cd: 4, range: 7, el: 'cold', syn: [['needle', 5]], blast: 2.3, pulse: .5, v: l => ({ hit: [2 + 1.2 * l, 4 + 2 * l], sec: 4 }) },
   front: { hero: 'gale', tree: 'Rain', at: [12, 1], needs: ['surge', 'hail'], aim: 'point', cost: 22, cd: 10, range: 7, el: 'storm', syn: [['surge', 6], ['seeds', 4]], big: true, wide: 5.5, far: 10, speed: 4, pulse: .5, hits: 3, v: l => ({ hit: [16 + 7 * l, 27 + 11 * l], wet: 50 }) },
   rinse: { hero: 'gale', tree: 'Rain', at: [3, 0], needs: ['needle'], aim: 'self', cost: 10, cd: 14, range: 3.4, syn: [['drench', 5]], grow: ['heal'], v: l => ({ heal: 8 + 1.4 * l, wet: 5 }) },
-  illwind: { hero: 'gale', tree: 'Wind', at: [6, 0], needs: ['step'], aim: 'point', cost: 6, cd: 3, range: 7, el: 'blight', syn: [['needle', 5]], blast: 2.4, v: l => ({ hit: [4 + 1.6 * l, 7 + 2.6 * l] }) },
+  illwind: { hero: 'gale', tree: 'Wind', at: [6, 0], needs: ['step'], aim: 'point', cost: 6, cd: 3, range: 7, el: 'blight', syn: [['needle', 5], ['devil', 4]], blast: 2.4, v: l => ({ hit: [4 + 1.6 * l, 7 + 2.6 * l] }) },
+  // walk: paces a second on the way to its spot. drift: paces a second towards the nearest enemy within `seek` once it is there. It touches whoever stands within `blast`.
+  devil: { hero: 'gale', tree: 'Wind', at: [3, 2], needs: ['tail'], aim: 'point', cost: 6, cd: 4, range: 7, el: 'fire', syn: [['illwind', 5], ['tail', 3]], blast: 1.1, pulse: .5, walk: 7, drift: 2.4, seek: 5, v: l => ({ hit: [2 + 1.3 * l, 4 + 2.1 * l], sec: 6 }) },
   tail: { hero: 'gale', tree: 'Wind', at: [1, 1], passive: true, syn: [['step', 4]], grow: ['move'], v: l => ({ move: 2 * l, regen: 5 * l }) },
   step: { hero: 'gale', tree: 'Wind', at: [3, 0], needs: ['tail'], aim: 'away', cost: 5, cd: 6, range: 2.5, syn: [['tail', 3]], grow: ['far'], v: l => ({ far: 3.6 + .15 * l, wet: 5 }) },
   coat: { hero: 'gale', tree: 'Wind', at: [6, 2], needs: ['tail'], aim: 'self', cost: 9, cd: 12, range: 9, syn: [['step', 5], ['clear', 4]], grow: ['soak'], v: l => ({ soak: 20 + 12 * l, sec: 30 }) },
-  clear: { hero: 'gale', tree: 'Wind', at: [9, 1], needs: ['step', 'coat'], passive: true, syn: [['tail', 3]], grow: ['calm'], v: l => ({ cast: 3 * l, calm: 2 * l }) },
+  clear: { hero: 'gale', tree: 'Wind', at: [9, 1], needs: ['step', 'coat'], passive: true, syn: [['tail', 3], ['devil', 3]], grow: ['calm'], v: l => ({ cast: 3 * l, calm: 2 * l }) },
   kite: { hero: 'gale', tree: 'Wind', at: [12, 1], needs: ['clear'], aim: 'self', cost: 12, cd: 14, range: 6.5, el: 'storm', syn: [['seeds', 4]], pulse: .8, v: l => ({ hit: [4 + 2 * l, 8 + 3.2 * l], sec: 14 }) },
 };
 export const COST = .05; // each level after the first makes a skill this much dearer
@@ -341,15 +343,17 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 11, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 12, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
 // Gold. Prices are (base + item level) times the number for common, magic, rare and unique. roll: how much the best and the worst roll move that.
 // coin: gold from enemies and chests, a start and so much for each of their levels. repair: gold for each point of wear, by rarity, on top of TOWN.repair.
+// What a hero starts with once "Buy for me" is switched on: gold that always stays, the most for one item, how many purchases are remembered, and the highest number to enter.
+export const BUYER = { keep: 500, most: 5000, log: 10, top: 999999, fine: 90, times: [1, 20] }; // fine: the quality of the "excellent" rare that prices are compared with. times: how many of it a growing reserve can hold
 export const PRICES = { base: 5, sell: [.8, 1.6, 4, 13], buy: [6, 18, 80, 400], roll: .3, coin: [2, .2], repair: [.6, 1, 1.8, 2.6] };
 // Gambling for one kind of item: its level against the hero's, the chances in percent and the price by the hero's level. Charms are always magic, so they cost less.
-export const GAMBLE = { below: 5, above: 3, unique: .5, rare: 10, price: l => 20 + 24 * l, weapon: { of: ['weapon'], price: 1.2 }, armour: { of: ['offhand', 'helm', 'body', 'hands', 'belt', 'feet'], price: 1 }, jewelry: { of: ['ring', 'amulet'], price: 1.5 }, charm: { of: ['charm'], price: .6 } };
+export const GAMBLE = { below: 5, above: 3, unique: .5, rare: 10, price: l => 20 + 24 * l, exact: 1.5, weapon: { of: ['weapon'], price: 1.2 }, armour: { of: ['offhand', 'helm', 'body', 'hands', 'belt', 'feet'], price: 1 }, jewelry: { of: ['ring', 'amulet'], price: 1.5 }, charm: { of: ['charm'], price: .6 } };
 export const SHOP = { every: 600, goods: 10, above: 2, rar: [28, 50, 21, 1] };
 // [id, slot, base, item level, stats as [min, max]]
 export const UNIQUES = [
@@ -461,6 +465,9 @@ export const EFFECTS = {
 // swings: enemies hit by one attack. crowd: enemies caught by a blast, near a fighter and where a caster aims. blows: attacks on the hero a second that can be blocked or dodged. still: the share of a fight spent standing.
 // soak: seconds between two soakings, for who has such spells. clutch: how much more protection counts when it comes in need. slow: the part of a slow blast that an enemy lives to feel.
 export const PULSE = { swings: 1.5, crowd: [1.5, 2.5], blows: .5, still: .33, soak: 1.2, blight: 8, clutch: 2.5, slow: .5, each: { kill: 2.5, ace: 90, roll: 30, leap: 9, hurt: 1.2, low: 45, cast: 1, flask: 20 } };
+// The same for a mercenary: seconds between two of its own kills and so on, blows it takes a second, and the share of those a shield can catch.
+// does: what can set an effect off, for everyone and for each of them. gives: the stats an effect can add to one, next to the damage of its own element.
+export const HIRED = { blows: .7, caught: .7, less: 60, each: { kill: 7, hurt: 1.5, low: 40, flask: 90 }, does: { all: ['crit', 'kill', 'low', 'hurt', 'still', 'flask', 'cast'], hesper: ['block'], ilse: ['blight'], corvin: ['fire'] }, gives: ['ias', 'crit', 'more', 'less', 'renew', 'leech', 'defp', 'move'] };
 
 // The rule each skill gets when it is first learned, in the order they should be read.
 export const SUGGESTED = {
@@ -468,7 +475,7 @@ export const SUGGESTED = {
   roar: { c: 'fresh', a: 'roar', t: 'near' }, brand: { c: 'immune', el: 'phys', a: 'brand', t: 'near' }, lunge: { c: 'far', n: 3, a: 'lunge', t: 'near' }, hurl: { c: 'far', n: 3, a: 'hurl', t: 'shooter' },
   stomp: { c: 'crowd', n: 3, a: 'stomp', t: 'near' }, spin: { c: 'crowd', n: 3, a: 'spin', t: 'near' }, arc: { c: 'crowd', n: 2, a: 'arc', t: 'near' }, dread: { c: 'tough', a: 'dread', t: 'near' }, rust: { c: 'tough', a: 'rust', t: 'near' }, heavy: { c: 'always', a: 'heavy', t: 'near' }, banner: { c: 'crowd', n: 3, a: 'banner', t: 'near' },
   coat: { c: 'fresh', a: 'coat', t: 'near' }, step: { c: 'crowd', n: 2, a: 'step', t: 'near' }, front: { c: 'group', n: 3, a: 'front', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, bolt: { c: 'soaked', a: 'bolt', t: 'strong' }, kite: { c: 'fresh', a: 'kite', t: 'near' },
-  surge: { c: 'crowd', n: 2, a: 'surge', t: 'near' }, hail: { c: 'group', n: 3, a: 'hail', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, illwind: { c: 'group', n: 2, a: 'illwind', t: 'packed' }, burst: { c: 'group', n: 2, a: 'burst', t: 'packed' }, seeds: { c: 'group', n: 2, a: 'seeds', t: 'packed', more: [{ j: 'and', c: 'spirit', n: 35 }, { j: 'or', c: 'immune', el: 'cold' }] }, needle: { c: 'always', a: 'needle', t: 'near' },
+  surge: { c: 'crowd', n: 2, a: 'surge', t: 'near' }, hail: { c: 'group', n: 3, a: 'hail', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, devil: { c: 'group', n: 2, a: 'devil', t: 'packed', more: [{ j: 'and', c: 'immune', el: 'fire', not: true }, { j: 'or', c: 'tough' }, { j: 'and', c: 'immune', el: 'fire', not: true }] }, illwind: { c: 'group', n: 2, a: 'illwind', t: 'packed', more: [{ j: 'or', c: 'immune', el: 'fire' }] }, burst: { c: 'group', n: 2, a: 'burst', t: 'packed' }, seeds: { c: 'group', n: 2, a: 'seeds', t: 'packed', more: [{ j: 'and', c: 'spirit', n: 35 }, { j: 'or', c: 'immune', el: 'cold' }] }, needle: { c: 'always', a: 'needle', t: 'near' },
 };
 
 // One mercenary at a time. pull: how strongly enemies are drawn to it compared with the hero. sturdy: percent less damage taken.
@@ -507,3 +514,8 @@ export const NAMED = [
   { id: 'the-quiet-one', zone: 'cloister', kind: 'wisp', with: 'wisp', n: [2, 3], aura: 'chill', power: 'slip', loves: ['charm', 'offhand'], chance: .2 },
 ];
 export const NAMED_RANK = { life: 6.5, dmg: 1.3, xp: 9, lvl: 2, items: 2, luck: 7 };
+// Leaving zones off the route. usual: the limits a new hero has, 0 is off: least gold an hour, longest average visit in seconds, defeats among the visits that count, visits before a zone is judged,
+// and after how many zones a dropped one is tried again (0: never). better: how much better a dropped zone must be to change places with the last one left. fits: the suggested limits, as a part of the middle zone.
+export const WATCH = { usual: { gold: 0, secs: 0, deaths: 0, visits: 3, again: 20 }, span: { gold: [0, 1e6], secs: [0, 720], deaths: [0, 5], visits: [1, 5], again: [0, 100] }, step: { secs: 15, deaths: 1, visits: 1, again: 5 }, gold: [[1000, 50], [5000, 250], [20000, 1000], [Infinity, 5000]], better: 1.1, fits: { gold: .7, secs: 1.5 }, keep: 5 };
+// Gambling by itself: the gold it starts at, the most items on one visit, bag places it leaves free, and how many it remembers. GAMBLE.exact is how much dearer one exact slot is than its group.
+export const AUTOGAMBLE = { above: 10000, most: 10, free: 5, log: 10 };

@@ -7,6 +7,7 @@ import { SLOTS, RARITY, TOWN } from './content.js';
 
 export const GAMBLES = !!S.gamble;
 const KINDS = { weapon: ['Weapon', 'sword', 'Any type of weapon'], armour: ['Armor', 'coat', 'Any piece you wear, or a shield'], jewelry: ['Jewelry', 'ring', 'A ring or an amulet'], charm: ['Charm', 'charm', 'Takes a bag place when worn'] };
+for (const [k, pic] of Object.entries({ offhand: 'shield', helm: 'helm', body: 'coat', hands: 'gloves', belt: 'belt', feet: 'boots', ring: 'ring', amulet: 'amulet' })) KINDS[k] = [SLOTS[k], pic, 'One exact slot'];
 const LAST = 6, tint = it => `r${it.word ? 'w' : it.rar}`, num = v => Math.round(v * 10) / 10;
 
 // u: g, esc, pic, traits, baseLine(it), gems(it), who(it), row(it, why, extra, button), gate(), inTown(), wear(it) -> { no, say }, can store: near(), full(), store(it), sell(it), sound(it), bought(), top(), toast
@@ -28,6 +29,8 @@ export function gambling(u) {
   function cards() {
     return `<div class="gbpick">${S.GAMBLES.map(k => { const [n, pic, what] = KINDS[k], no = short(k); return `<article><span class="niche"><img class="pic" src="${picUrl('icon-' + pic)}" width="48" height="48" alt=""></span><div><h4>${n}</h4><span class="soft small">${what}</span></div><p><strong>${S.gamblePrice(u.g, k)} gold</strong>${no ? `<br><span class="small down">${no}</span>` : ''}</p><button class="btn go" data-do="gamble" data-v="${k}" aria-label="Gamble on ${n.toLowerCase()}" ${no ? 'disabled' : ''}>Gamble</button></article>`; }).join('')}</div>`;
   }
+  // One exact slot, for more gold.
+  const slots = () => `<h3>Pick the exact slot</h3><p class="soft small">The same odds for half as much gold again.</p><div class="gbslots">${S.GAMBLE_SLOTS.map(k => { const no = short(k); return `<button class="btn" data-do="gamble" data-v="${k}" aria-label="Gamble on ${KINDS[k][0].toLowerCase()} for ${S.gamblePrice(u.g, k)} gold${no ? `. ${no}` : ''}" ${no ? 'disabled' : ''}><img class="pic" src="${picUrl('icon-' + KINDS[k][1])}" width="32" height="32" alt=""><span>${KINDS[k][0]}<br><small>${S.gamblePrice(u.g, k)} gold</small></span></button>`; }).join('')}</div>`;
   // Again stays in the same place, however long the item's text is.
   function result(x) {
     const { it, kind } = x, at = where(x), no = short(kind), w = u.wear(it), again = `Again, ${S.gamblePrice(u.g, kind)} gold`;
@@ -38,8 +41,8 @@ export function gambling(u) {
   }
   function page() {
     if (!GAMBLES) return ''; fresh(); const g = u.g, x = list.includes(shown) ? shown : list[0], rest = list.filter(y => y !== x);
-    return `${x ? result(x) : ''}<div class="head"><h3>${x ? 'Gamble again' : 'Pick a kind'}</h3><span class="soft">${u.inTown() ? '' : `${g.gold} gold, bag `}${u.inTown() ? 'Bag ' : ''}${g.bag.length} of ${S.bagSize(g)}</span></div>${odds()}${cards()}
-    ${rest.length ? `<h3>Also from this visit</h3><ul class="log">${rest.map(y => u.row(y.it, `${kindOf(y.it)} ${SLOTS[y.it.slot].toLowerCase()}, item level ${y.it.il}`, say(y), `<button class="btn" data-do="gbshow" data-v="${y.it.id}">Show</button>`)).join('')}</ul>` : ''}<p class="soft small" style="margin-top:12px">You choose the kind, chance chooses the item. What you win stays in your bag until you wear, store or sell it. Bag sorting leaves it alone.</p>`;
+    return `${x ? result(x) : ''}<div class="head"><h3>${x ? 'Gamble again' : 'Pick a kind'}</h3><span class="soft">${u.inTown() ? '' : `${g.gold} gold, bag `}${u.inTown() ? 'Bag ' : ''}${g.bag.length} of ${S.bagSize(g)}</span></div>${odds()}${cards()}${slots()}${u.auto?.() || ''}
+    ${rest.length ? `<h3>Also from this visit</h3><ul class="log">${rest.map(y => u.row(y.it, `${kindOf(y.it)} ${SLOTS[y.it.slot].toLowerCase()}, item level ${y.it.il}`, say(y), `<button class="btn" data-do="gbshow" data-v="${y.it.id}">Show</button>`)).join('')}</ul>` : ''}<p class="soft small" style="margin-top:12px">You choose the kind, chance chooses the item. What you win by hand stays in your bag until you wear, store or sell it, and bag sorting leaves it alone. What was gambled for you is sorted like any other find.</p>`;
   }
 
   // ---------- repair ----------

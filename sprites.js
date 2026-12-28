@@ -28,7 +28,7 @@ export async function loadArt(say = () => {}, soon = null) {
 }
 // Where the picture of an icon is, such as 'icon-axe', 'skill-arc' or 'small-ring'.
 // The new swords have no pixel art of their own, so there they borrow the old one.
-export const picUrl = n => list?.pics?.[n] ? 'ink/' + list.pics[n] : `art/${n.replace(/(thrust|great)(-\d)?$/, 'sword')}.png`;
+export const picUrl = n => list?.pics?.[n] ? (list.pics[n].startsWith('data:') ? '' : 'ink/') + list.pics[n] : `art/${n.replace(/(thrust|great)(-\d)?$/, 'sword')}.png`;
 export const texture = z => tex[z] || Object.values(tex)[0];
 export const props = z => list?.zones[z]?.props || {};
 export const sheet = n => { const s = list?.sheets[n]; return s && img[s.file] ? s : null; };

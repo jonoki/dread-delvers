@@ -290,6 +290,17 @@ export function makeView(canvas) {
       }
     }
   }
+  // A leaning funnel of ash, narrow at the foot, with embers that climb round it. The near half of each turn has an inked edge. It stands among the bodies, so whoever is in front covers it.
+  function whirl(f) {
+    const [x, y] = iso(f.x, f.y);
+    const q = Math.min(1, f.t / 6, (f.life - f.t) / 10), spin = calm ? 1 : time * 7, tall = 66 * q, lean = u => Math.sin(spin * .3 + u * 2.4) * 7 * u, wide = u => (5 + 19 * u * u + 5 * u) * q;
+    c.save(); c.globalAlpha = Math.max(0, q); c.fillStyle = '#1a0f0c88'; oval(x, y, f.r * .8); c.fill(); c.strokeStyle = '#ff7a2a66'; c.lineWidth = 1.5; c.stroke();
+    const V = c.createLinearGradient(0, y, 0, y - tall); V.addColorStop(0, '#d9541ecc'); V.addColorStop(.45, '#8a4a30bb'); V.addColorStop(1, '#6b5a5266'); c.fillStyle = V; c.beginPath(); for (let i = 0; i <= 16; i++) { const j = i < 9 ? i : 16 - i, u = Math.min(j, 8) / 8, e = i < 9 ? -1 : 1; c.lineTo(x + lean(u) + e * wide(u), y - 3 - tall * u); } c.fill();
+    for (let i = 0; i < 9; i++) { const u = i / 8, w = wide(u), cx = x + lean(u), cy = y - 3 - tall * u, s = spin * (1.5 - u * .6) + i * 1.3; c.lineWidth = 2.6; c.strokeStyle = '#1a0f0ccc'; c.beginPath(); c.ellipse(cx, cy, w, w * .34, 0, .1, 3.04); c.stroke(); c.strokeStyle = i % 2 ? '#ff8a35' : '#ffd08a'; c.lineWidth = 2; c.beginPath(); c.ellipse(cx, cy, w, w * .34, 0, s, s + 2.6); c.stroke(); }
+    c.globalCompositeOperation = 'lighter'; const G = c.createRadialGradient(x, y - tall * .35, 0, x, y - tall * .35, 30); G.addColorStop(0, '#ff8a3566'); G.addColorStop(1, '#ff5a1000'); c.fillStyle = G; c.beginPath(); c.arc(x, y - tall * .35, 30, 0, 7); c.fill();
+    for (let i = 0; i < 12; i++) { const u = ((calm ? 0 : time * .8) + i * .29) % 1, an = spin + i * 2.1; c.fillStyle = i % 3 ? '#ffa24a' : '#ffe3a0'; bit(x + lean(u) + Math.cos(an) * (wide(u) + 3), y - 3 - tall * u + Math.sin(an) * wide(u) * .34, 2.5, 2.5); }
+    c.restore();
+  }
   // The trip between places: the last picture stays until the light covers it, then the new place shows.
   const TRIP = 1.2, old = document.createElement('canvas'); let trip = 0, door = null;
   function depart() { if (!floorOf || trip) return; old.width = canvas.width; old.height = canvas.height; old.getContext('2d').drawImage(canvas, 0, 0); trip = .001; }
@@ -339,9 +350,9 @@ export function makeView(canvas) {
     for (const d of dressing) if (near(d.x, d.y)) list.push([d.x + d.y + 1 - (d.solid ? 0 : .3), 7, d]);
     for (const t of run.things) if (near(t.x, t.y)) list.push([t.x + t.y, 8, t]);
     for (const m of run.mons) if (m.hp > 0) { const p = lerp(m, a); if (Math.abs(p[0] - hx) < R && Math.abs(p[1] - hy) < R) list.push([p[0] + p[1], 1, m, p]); }
-    if (!g.town) list.push([hx + hy, 2, h, [hx, hy]]); if (!g.town && run.ally && !run.ally.dead) { const p = lerp(run.ally, a); list.push([p[0] + p[1], 6, run.ally, p]); } for (const s of run.shots) { const p = lerp(s, a); list.push([p[0] + p[1], 3, s, p]); } for (const f of run.fields) if (f.k === 'kite' || f.k === 'banner') list.push([f.x + f.y, 5, f]);
+    if (!g.town) list.push([hx + hy, 2, h, [hx, hy]]); if (!g.town && run.ally && !run.ally.dead) { const p = lerp(run.ally, a); list.push([p[0] + p[1], 6, run.ally, p]); } for (const s of run.shots) { const p = lerp(s, a); list.push([p[0] + p[1], 3, s, p]); } for (const f of run.fields) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil') list.push([f.x + f.y, 5, f]);
     // The other players of the room, with a ring in their own colour.
-    for (const w of g.with || []) { if (w.town || !w.hero) continue; const p = lerp(w.hero, a); w.hero.key = 'mate' + w.who; list.push([p[0] + p[1], 9, w, p]); if (w.ally && !w.ally.dead) { const q = lerp(w.ally, a); w.ally.key = 'ally' + w.who; w.ally.ally = 1; list.push([q[0] + q[1], 6, w.ally, q]); } for (const s of w.shots || []) { const q = lerp(s, a); list.push([q[0] + q[1], 3, s, q]); } for (const f of w.fields || []) if (f.k === 'kite' || f.k === 'banner') list.push([f.x + f.y, 5, f]); } for (const i of run.items) list.push([i.x + i.y, 4, i]);
+    for (const w of g.with || []) { if (w.town || !w.hero) continue; const p = lerp(w.hero, a); w.hero.key = 'mate' + w.who; list.push([p[0] + p[1], 9, w, p]); if (w.ally && !w.ally.dead) { const q = lerp(w.ally, a); w.ally.key = 'ally' + w.who; w.ally.ally = 1; list.push([q[0] + q[1], 6, w.ally, q]); } for (const s of w.shots || []) { const q = lerp(s, a); list.push([q[0] + q[1], 3, s, q]); } for (const f of w.fields || []) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil') list.push([f.x + f.y, 5, f]); } for (const i of run.items) list.push([i.x + i.y, 4, i]);
     for (const o of run.gates || []) list.push([o.x + o.y + 1.6, 12, o]); if (run.way) list.push([run.way.x + run.way.y, 13, run.way]);
     portal(g, hx, hy, dt, list); for (const o of run.people || []) if (o.art) list.push([o.x + o.y, 11, o]);
     list.sort((p, q) => p[0] - q[0]);
@@ -369,7 +380,7 @@ export function makeView(canvas) {
       else if (k === 6) { const [x, y] = iso(...p); hired(o, x, y, g); }
       else if (k === 5) {
         const [x, y] = iso(o.x, o.y);
-        if (o.k === 'banner') { line('#6b4a34', 3, x, y, x, y - 58); const w = Math.sin(time * 3) * 3; blob('#b5342f', () => { c.moveTo(x, y - 57); c.quadraticCurveTo(x + 14, y - 60 + w, x + 26, y - 54 + w); c.lineTo(x + 20, y - 44 + w); c.lineTo(x + 26, y - 34 + w); c.quadraticCurveTo(x + 12, y - 38 + w, x, y - 34); }); }
+        if (o.k === 'devil') whirl(o); else if (o.k === 'banner') { line('#6b4a34', 3, x, y, x, y - 58); const w = Math.sin(time * 3) * 3; blob('#b5342f', () => { c.moveTo(x, y - 57); c.quadraticCurveTo(x + 14, y - 60 + w, x + 26, y - 54 + w); c.lineTo(x + 20, y - 44 + w); c.lineTo(x + 26, y - 34 + w); c.quadraticCurveTo(x + 12, y - 38 + w, x, y - 34); }); }
         else { const yy = y - 74 + Math.sin(time * 3 + o.i) * 5; c.strokeStyle = '#dfe9ee88'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x - 10, yy + 34, x - 4, y - 30); c.stroke(); blob('#6b7fd0', () => { c.moveTo(x, yy - 15); c.lineTo(x + 13, yy - 2); c.lineTo(x, yy + 15); c.lineTo(x - 13, yy - 2); }); c.strokeStyle = '#fff3b8'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 2, yy - 8); c.lineTo(x - 3, yy); c.lineTo(x + 3, yy); c.lineTo(x - 2, yy + 8); c.stroke(); }
       }
       else { // something on the ground: its slot's icon, with the glow of its rarity
