@@ -1,6 +1,7 @@
 // The data behind the compendium: where things come from, what the consumables do, and what a hero has found.
 // Reads the tables only. It must never import sim.js, because sim.js imports this file.
 import { AFFIXES, UNIQUES, BASES, ZONES, LEADERS, NAMED, openTiers } from './content.js';
+import { relic } from './codex.js';
 import { perilLevel, TPS, PERIL, RANK, NAMED_RANK, HERO, REFILL, RESPEC, DROPS, CHEST, SHOP, TOWN } from './numbers.js';
 
 // ---------- where things come from ----------
@@ -55,8 +56,8 @@ export function see(g, kind, id) {
   const s = g.seen[kind]; if (Object.hasOwn(s, id) && s[id]) return false; s[id] = 1; return true;
 }
 // Marks all an identified item shows. True when anything on it was new.
-export function seeItem(g, it) {
-  if (!it || typeof it !== 'object' || it.hid) return false; let fresh = false; const mark = (kind, id) => { if (see(g, kind, id)) fresh = true; };
+export function seeItem(g, it, owned) { // owned: it was there already, as when a save is loaded
+  if (!it || typeof it !== 'object' || it.hid) return false; let fresh = false; if (!owned) relic(g, it); const mark = (kind, id) => { if (see(g, kind, id)) fresh = true; };
   if (it.rar === 3) mark('unique', it.u || UNIQUES.find(u => u[0] === it.name)?.[6]); // very old saves have only the name
   else if (it.rar && isMap(it.st)) { const tag = tagOf(it.slot, it.b); AFFIXES.forEach((a, i) => { if (a[1].includes(tag) && Object.hasOwn(it.st, a[0]) && !!a[5] === (it.ti?.slow === a[0]) && (!isMap(it.ti) || Object.hasOwn(it.ti, a[0]))) mark('affix', i); }); }
   if (it.word) mark('word', it.word); for (const id of list(it.set)) mark('stone', id);
@@ -65,7 +66,7 @@ export function seeItem(g, it) {
 // Marks all the hero owns by now. For loading a save, also one from before g.seen.
 export function seeAll(g) {
   if (!g) return; if (!isMap(g.seen)) g.seen = {}; const h = g.hero || {};
-  for (const it of [...list(h.gear), ...list(g.bag), ...list(g.stash).flatMap(t => list(t?.items)), ...list(g.mercs).flatMap(m => list(m?.gear))]) seeItem(g, it);
+  for (const it of [...list(h.gear), ...list(g.bag), ...list(g.stash).flatMap(t => list(t?.items)), ...list(g.mercs).flatMap(m => list(m?.gear))]) seeItem(g, it, true);
   for (const id in g.uniques || {}) if (Object.hasOwn(UNIQUE, id)) see(g, 'unique', id);
   for (const id in g.stones || {}) if (g.stones[id] > 0) see(g, 'stone', id);
   if (h.flasks > 0) see(g, 'goods', 'life'); if (h.vials > 0) see(g, 'goods', 'spirit'); if (g.shards > 0) see(g, 'goods', 'shard');

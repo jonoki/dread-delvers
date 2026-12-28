@@ -17,7 +17,7 @@ import { count, closeTally, freshTally, used, did } from './tally.js';
 let by = null; // the skill whose hit lands right now, for the counts
 import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, noSet, wordFits, spelled, withStone, withWord, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, withStone, withWord };
 import { fights, ways, skin, soft, HITS, PITS, pits, wading, flares } from './act2-fight.js';
-import * as Rift from './rift.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Pact from './pact.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
+import * as Rift from './rift.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Pact from './pact.js'; export { riftOpen, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js';
 export { SIZE }; import { sources as sourcesOf, GOODS, see, seeItem, seeAll } from './compendium.js'; export { GOODS }; export const sources = (kind, id) => sourcesOf(kind, id, { stones: STONES, words: WORDS });
 
@@ -169,6 +169,7 @@ export function derive(g, gear, only = null, plus = null) {
   Object.assign(s, { holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0, capfire: 0, capcold: 0, capstorm: 0, capblight: 0, capphys: 0 });
   s.pfire = s.pblight = s.dodge = s.cripple = 0; s.more = s.less = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
   const both = twoHanded(gear.weapon);
+  if (CODEX.on && h.attr !== K.attr) { const c = codexStats(g.codex); for (const x in c) s[x] += c[x]; }
   for (const k in gear) {
     const it = gear[k]; if (!it || (both && k === 'offhand')) continue; // no hand left for a shield
     const st = given(it); for (const x in st) if (!only || FLAT.includes(x) || (only === 'plus' && x === 'skills')) s[x] += st[x];

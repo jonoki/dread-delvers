@@ -1,11 +1,11 @@
 // How bows, snares and crows work, for the next update. The numbers and the switch are in ranged-data.js.
 // sim.js calls this only while the switch is on, and hands over the few functions of its own that are needed here.
-import { TPS, SKILLS, HEROES } from './content.js';
+import { TPS, SKILLS, HEROES, bossy } from './content.js';
 
 export function ranged(use) {
   const { rnd, dist, near, stats, strike, zap, afflict, put, solid, sees, clear, emit, face, spotFor, passed, move, flown, thrown, lasting } = use;
-  const isBoss = m => m.kind === 'toll', of = (g, k) => g.run.fields.filter(f => f.k === k);
-  // Holds an enemy in place. Old Toll can't be held. Whoever is caught, he as well, takes more damage from a hero with Birdlime.
+  const isBoss = bossy, of = (g, k) => g.run.fields.filter(f => f.k === k);
+  // Holds an enemy in place. Bosses can’t be held. Whoever is caught, he as well, takes more damage from a hero with Birdlime.
   function hold(g, m, secs) { m.held = g.tick + Math.round(secs * TPS); if (isBoss(m)) return; m.stun = Math.max(m.stun || 0, Math.round(secs * TPS)); m.act = null; m.held = g.tick + m.stun; }
   // An arrow. `done` lists who it has met, shared by all arrows of a spread, so nobody is hit twice by one shot.
   function shoot(g, fx, fy, own, how, b, o = {}) {

@@ -24,7 +24,7 @@ import { overall } from './overall.js';
 import { VERSION, fresher } from './fresh.js';
 import { gambler, spin, plan } from './autogamble.js';
 import { autogamblePage } from './autogamble-page.js';
-import { compendium, toZone } from './book.js';
+import { compendium, toZone } from './book.js'; import { gather } from './codex.js'; import { relicSays } from './codex-page.js';
 import { buyer, errand, newGoods, justBought } from './buyer.js';
 import { buyerPage } from './buyer-page.js';
 import * as Sound from './sound.js';
@@ -258,6 +258,7 @@ function happened(ev) {
     if (e.k === 'lore') toast(`<strong>${e.name}</strong>: ${e.facts.map(f => FACTS[f]?.[0].toLowerCase()).filter(Boolean).join(' and ')} learned`, 'tap', 'tolore', e.kind);
     if (e.k === 'mastery') toast(`<strong>${e.kind ? beastName(e.kind) : S.modLore(g, e.mod).name}, mastery ${e.level}</strong>: ${e.text || e.name}`, 'tap', 'tolore', e.kind || 'mod:' + e.mod);
     if (e.k === 'slip') toast('Your enemy slipped away. It is still in this zone');
+    if (e.k === 'relic') toast(relicSays(e), 'tap', 'torelic');
     if (e.k === 'shrine') toast(`<strong>${SHRINE_TEXT[e.id][0]}</strong>. ${SHRINE_TEXT[e.id][1](SHRINES[e.id].n)}`);
     if (e.k === 'chest') toast('Opened a chest');
     if (e.k === 'call') toast('The drowned answer the bell');
@@ -1823,6 +1824,7 @@ const mv = (i, j) => { const l = books(); if (j < 0 || j >= l.length || i === j)
 const nums = v => v.split(',').map(Number);
 
 const DO = {
+  torelic: () => { box.close(); openPage('book'); book1.DO.bkpart('relic'); },
   ...replay.DO, ...pacts.DO,
   ...watchDoes(() => g),
   whyhit: v => { whyHit = whyHit === +v ? -1 : +v; }, perilsay: () => perilSay(), toperil: () => { box.close(); openPage('world'); setTimeout(() => showAt('.perils')); },
@@ -2159,6 +2161,7 @@ function practice(then) {
 }
 // Points the screens at the hero in play. A hero from an older save gets its filters here.
 function settle() {
+  gather(g, home ? {} : rest); // the relic codex belongs to all heroes
   mine = g.ui ||= { ...fresh(G.MAIN[g.hero.cls]), bag: freshBag(true) }; if (mine.bag && mine.bag.v !== 2 && !mine.bag.marked) { mine.bag.marked = 1; for (const x of mine.stowed || []) if (x.why !== 'You stored it') { const it = inStash(x); if (it && it.rar < 3) it.auto = g.hero.cls; } } leaner(); buyer(g, mine.auto); gambler(g); delete mine.auto.buy; delete mine.auto.cap; mine.limits ||= { lost: 4, gold: 0 }; mine.auto.reveal ??= mine.auto.wear ? 2 : 0; wears(); mine.later ||= {}; mine.attrs ||= P.freshAttrs(g.hero.cls, mine.grow.how === 'me' ? 'me' : 'even'); mine.clicks ||= {}; mine.goal ||= { how: 'damage', skill: G.MAIN[g.hero.cls] }; mine.back ||= 'mates'; mine.picks ||= []; g.ev = []; g.auto = null; g.filter = { min: 0, below: 0 }; g.sellBelow = 0; // the filters and plans of these screens take over from the game's simpler ones
   { const a = mine.auto.best, b = bagRules(); if (a?.on && a.how !== b.main) { b.also = [...new Set([b.main, ...b.also])].filter(x => x !== a.how); b.main = a.how; } } // the goal gear was put on for stays the goal
   G.forHero(g.hero.cls); bySkill = G.MAIN[g.hero.cls]; by = 'goal'; tree = ''; skill = null; planning = false; wasGear = null; item = 0; tabAt = 0; open = -1; book = 'rules'; pit = []; undo = []; picked.clear(); shelves(); S.setManual(g, false);
@@ -2166,7 +2169,7 @@ function settle() {
 // The heroes share one stash. It goes along to whoever plays.
 function swapHero(cls) {
   if (home) { g = home; home = null; if (cls === (g.hard ? 'hard:' : '') + g.hero.cls) return settle(); }
-  const hard = cls.startsWith('hard:'), was = !!g.hard; let stash = g.stash; if (!g.hard?.over) rest[(was ? 'hard:' : '') + g.hero.cls] = S.pack(g); if (hard !== was) { rest[was ? '$hardstash' : '$stash'] = stash; stash = rest[hard ? '$hardstash' : '$stash'] || S.newStash(); }
+  const hard = cls.startsWith('hard:'), was = !!g.hard; if (was && g.codex) rest.$hardcodex = g.codex; let stash = g.stash; if (!g.hard?.over) rest[(was ? 'hard:' : '') + g.hero.cls] = S.pack(g); if (hard !== was) { rest[was ? '$hardstash' : '$stash'] = stash; stash = rest[hard ? '$hardstash' : '$stash'] || S.newStash(); }
   if (rest[cls]) g = S.unpack(rest[cls]); else { g = begin(cls.replace('hard:', '')); if (hard) S.harden(g); } delete rest[cls]; S.adopt(g, stash); if (g.ui) g.ui.later = {}; settle();
 }
 // The figures the first picture needs: both heroes, the mercenary, and who lives in the zone the save stands in.
