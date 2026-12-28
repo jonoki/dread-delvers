@@ -8,7 +8,7 @@ import { HERO } from './content.js';
 export const RENOWN = {
   on: true, cost: rank => 150000 + 5000 * rank,
   board: {
-    force: { stat: 'more', each: .1 }, giant: { stat: 'big', each: .2 },
+    force: { stat: 'more', each: .1 }, giant: { stat: 'big', each: .25 },
     endure: { stat: 'life', each: 4 }, hide: { stat: 'def', each: 2 }, steady: { stat: 'elite', each: .25, most: 40 },
     well: { stat: 'spirit', each: 2 }, stride: { stat: 'move', each: .25, most: 40 },
     eye: { stat: 'find', each: .1 }, purse: { stat: 'gold', each: .1 }, study: { stat: 'learn', each: .1 },

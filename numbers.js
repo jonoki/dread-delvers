@@ -12,8 +12,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const F = {
   hit: (rating, l, defence, dl) => clamp(2 * rating / (rating + defence) * l / (l + dl), .1, .95),
   xpNeed: l => Math.round(150 * Math.pow(l, 1.55) * (1 + SLOWER.most * Math.pow(Math.max(0, l - SLOWER.from) / (HERO.maxLevel - SLOWER.from), SLOWER.curve))),
-  // How much stronger all enemies of a peril are than their level says. Items grow with the level, and better in more than one way at once, so without this every peril would be as easy as the last.
-  perilMight: p => { const n = Math.max(0, Math.min(p, PERIL.full) - PERIL.even), more = Math.max(0, p - PERIL.full); return { life: (1 + PERIL.mid.life * n) * Math.pow(PERIL.deep.life, more), dmg: (1 + PERIL.mid.dmg * n) * Math.pow(PERIL.deep.dmg, more) }; },
+  // How much stronger all enemies of a peril are than their level says.
+  perilMight: p => { const n = Math.max(0, p - PERIL.steep.from); return { life: Math.pow(PERIL.steep.life, n), dmg: Math.pow(PERIL.steep.dmg, n) }; },
   // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.full on, since there is no last peril.
   capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.full) - 1, more = Math.max(0, p - PERIL.full); return { el: 5 * n + .5 * more, phys: 2.5 * n + .25 * more }; },
   resistCap: 75, physCap: 50, blockCap: 50, // physCap: the most of an average blow that defense, block and armour can keep out together
@@ -30,8 +30,8 @@ export const F = {
 };
 // Perils have no end. At Peril 1 the zones have the levels of their table. Up to Peril `full` each zone climbs in even steps to level `cap`,
 // so the gaps between zones shrink, and at `full` they all stand at `cap`. From there every peril adds one level everywhere.
-// even: up to this peril enemies are only as strong as their level. mid: what each peril after that adds, deep: the factor for each one past `full`.
-export const PERIL = { full: 10, cap: 100, even: 4, mid: { life: 0, dmg: 0 }, deep: { life: 1, dmg: 1 } };
+// steep: after Peril `from`, each peril multiplies the life and the damage of all enemies by these, on top of the higher level.
+export const PERIL = { full: 10, cap: 100, steep: { from: 100, life: 1.01, dmg: 1.01 } };
 // From level `from` on, a level takes longer than the curve in xpNeed says: `most` times as long again at the highest one.
 export const SLOWER = { from: 20, most: 3, curve: 1.3 };
 export const perilLevel = (lvl, p) => p >= PERIL.full ? PERIL.cap + p - PERIL.full : Math.round(lvl + (PERIL.cap - lvl) * (p - 1) / (PERIL.full - 1));
@@ -368,7 +368,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 27, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 28, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
