@@ -41,6 +41,7 @@ export function hosting(g, name = 'Host') {
 }
 // ---------- the guest ----------
 export function visiting(g, send) {
+  S.leaveRift(g); // a descent of one's own ends at somebody else's door
   const own = { zone: g.zone, route: [...g.route], policy: g.policy, peril: g.peril }; g.guest = true; g.run = null; g.town = null; g.with = []; let zone = -1, n = 0, hits = new Map(), used = new Set();
   const flush = () => { if (hits.size || used.size) send({ k: 'hits', zone, hits: [...hits], used: [...used] }); hits = new Map(); used = new Set(); };
   // News waits for the next step, so what it does to a monster (thorns, a cold cloud) is noticed and passed on too.

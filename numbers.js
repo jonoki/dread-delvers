@@ -3,6 +3,7 @@
 export const TPS = 20; // simulation steps per second
 export const MAX_SKILL = 12;
 export const MAX_RULES = 12;
+export const DEFAULTS = 8; // the most rules a hero gets without the player adding any
 export const MAX_JOINED = 4; // conditions in one rule
 export const ruleSlots = lvl => Math.min(MAX_RULES, 4 + Math.floor(lvl / 2)); // four at first, one more every second level
 
@@ -59,7 +60,7 @@ export const MODS = {
 export const HEROES = {
   reaver: {
     // The class's way to dodge: nothing can hurt the hero for `ticks` moments, in which it gets `far` paces. every: seconds until the next. blink: it is there at once instead of running through.
-    dodge: { id: 'roll', ticks: 7, far: 3.36, every: 2.5 }, guard: 22, res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'thrust', 'great'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
+    dodge: { id: 'roll', ticks: 7, far: 3.36, every: 2.5 }, guard: 32, big: 30, res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'thrust', 'great'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
     life: (vigour, l) => 40 + vigour * 3 + l * 5, spirit: (focus, l) => 15 + focus * 1.5 + l,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .9 + focus * .02 + maxSpirit * .011,
     rating: l => 40 + l * 6, defence: agility => agility * .4 + 5, spell: () => 0,
@@ -68,7 +69,7 @@ export const HEROES = {
     dodge: { id: 'blink', ticks: 7, far: 4.2, every: 3, blink: 1 }, res: { storm: 10, cold: 5 }, attr: { might: 8, agility: 14, vigour: 15, focus: 28 }, weapon: 18, likes: ['staff', 'wand'], calm: { reach: 2.5, dmg: 20 }, basic: { range: 6.5, speed: 13, el: 'storm' },
     life: (vigour, l) => 14 + vigour * 2 + l * 4.6, spirit: (focus, l) => 20 + focus * 1.4 + l * 2,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .6 + focus * .015 + maxSpirit * .008,
-    rating: l => 50 + l * 9, defence: agility => agility * .4 + 5, spell: a => Math.max(0, a.focus * .7 - 16),
+    rating: l => 50 + l * 9, defence: agility => agility * .4 + 5, spell: a => Math.max(0, a.focus * .95 - 31),
   },
 };
 // The weapon classes. two: needs both hands. reach adds paces to weapon attacks. aps: the usual attacks a second, `steady` skills that keep their own time hit
@@ -78,8 +79,8 @@ export const HEROES = {
 // push: paces a hit moves an enemy back. needs: the attribute asked for, a start and so much for each level of the base.
 export const WEAPONS = {
   axe: { dmgp: 10, aps: 1.2, cone: .1, spin: 1.8 },
-  thrust: { reach: .9, aps: 1.65, added: .73, cone: .85, spin: 1.7, line: .35, rest: 20, needs: ['agility', 14, .9] },
-  great: { dmgp: 10, guard: 10, two: 1, reach: .6, aps: .85, added: 1.41, cone: -.1, spin: 2.1, wide: .26, rest: 40, push: .3, needs: ['might', 18, 1] },
+  thrust: { dmgp: 35, reach: .9, aps: 1.65, added: .73, cone: .85, spin: 1.7, line: .35, rest: 20, needs: ['agility', 14, .9] },
+  great: { dmgp: 20, guard: 10, two: 1, reach: .6, aps: .95, added: 1.41, cone: -.1, spin: 2.1, wide: .26, rest: 40, push: .3, needs: ['might', 18, 1] },
   staff: { two: 1 },
   wand: { cast: 8 },
 };
@@ -96,7 +97,10 @@ export const EVADE = { mastery: 100, level: 5, gap: 50, cap: 66 };
 export const STAVES = { fire: 'pfire', cold: 'pcold', storm: 'pstorm', blight: 'pblight' }, STAFF = { lo: l => 4 + .4 * l, hi: l => 8 + .9 * l, top: [24, 40] };
 // The least and most that modifiers can change the speed of attacks, in percent.
 export const PACE = { least: -30, most: 90 };
-export const DROPS = { chance: .11, flask: 1 / 18, fits: .75, perPeril: .15, unique: 1 / 360, rare: 1 / 14, magic: .43, champion: { chance: .6, luck: 3 }, leader: { items: 2, luck: 5 }, boss: { items: 5, luck: 10 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
+// Items. Each source drops `items`: a number, a chance, or [least, most]. rare and unique: the share of those items at peril 1 without magic find. plain: the share without modifiers. The rest is magic.
+// sure: how many of the boss's items are rare at least. The number of items is the same at every peril: a higher one only turns magic items into rare and unique ones.
+export const DROPS = { flask: 1 / 18, fits: .75, normal: { items: .045, rare: .046, unique: .003, plain: .6 }, champion: { items: .5, rare: .24, unique: .018, plain: 0 }, leader: { items: 2, rare: .14, unique: .014, plain: 0 }, named: { items: 2, rare: .23, unique: .04, plain: 0 },
+  boss: { items: 4, sure: 2, rare: .1, unique: .04, plain: 0 }, chest: { items: [1, 2], rare: .095, unique: .005, plain: .3 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
 // Monsters give up a chase `far` paces from home, or when the hero stays out of sight. They walk back and heal a little on the way.
 // One hit within the last `sore` seconds doesn't heal, and follows `angry` times as far.
 // While the hero is in town, everything left behind gets back the share `rest` of its life.
@@ -137,17 +141,17 @@ const ARMOUR = ['helm', 'body', 'hands', 'belt', 'feet'];
 // Weapon skills have dmg, a percent of weapon damage. Spells have hit [lowest, highest] and never miss.
 // syn: every point spent in a related skill adds this many percent. It counts for damage, or for the values named in `grow`, which `tops` can hold down. Levels from gear don't count.
 export const SKILLS = {
-  heavy: { hero: 'reaver', tree: 'Fury', at: [1, 0], aim: 'melee', cost: 3, cd: 0, range: 1.7, lame: 10, syn: [['arc', 6]], v: l => ({ dmg: 150 + 15 * l }) },
+  heavy: { hero: 'reaver', tree: 'Fury', at: [1, 0], aim: 'melee', cost: 3, cd: 0, range: 1.7, lame: 10, syn: [['arc', 6]], v: l => ({ dmg: 160 + 17 * l }) },
   arc: { hero: 'reaver', tree: 'Fury', at: [1, 2], aim: 'melee', cost: 3, cd: 0, range: 2.2, syn: [['heavy', 5]], v: l => ({ dmg: 80 + 8 * l }) },
-  hurl: { hero: 'reaver', tree: 'Fury', at: [3, 0], needs: ['heavy'], aim: 'shot', cost: 4, cd: 1, range: 7.5, speed: 11, syn: [['heavy', 5]], v: l => ({ dmg: 75 + 9 * l }) },
+  hurl: { hero: 'reaver', tree: 'Fury', at: [3, 0], needs: ['heavy'], aim: 'shot', cost: 4, cd: 0, range: 7.5, speed: 11, syn: [['heavy', 5]], v: l => ({ dmg: 115 + 13 * l }) },
   wound: { hero: 'reaver', tree: 'Fury', at: [6, 1], needs: ['arc'], passive: true, syn: [['rust', 4], ['spin', 4]], grow: ['bleed'], v: l => ({ chance: l ? 14 + 3 * l : 0, bleed: 80 + 8 * l, sec: 4 }) },
   spin: { hero: 'reaver', tree: 'Fury', at: [12, 1], needs: ['wound'], aim: 'around', cost: 10, cd: 5, range: 2.2, syn: [['arc', 6]], v: l => ({ dmg: 50 + 6 * l }) },
   roar: { hero: 'reaver', tree: 'Voice', at: [1, 1], aim: 'self', cost: 6, cd: 1, range: 9, syn: [['dread', 4]], grow: ['dmg', 'def'], v: l => ({ dmg: 14 + 4 * l, def: 20 + 6 * l, sec: 20 }) },
-  brand: { hero: 'reaver', tree: 'Voice', at: [3, 0], needs: ['roar'], aim: 'melee', cost: 4, cd: 2, range: 1.7, el: 'fire', syn: [['roar', 5]], v: l => ({ dmg: 135 + 16 * l }) },
+  brand: { hero: 'reaver', tree: 'Voice', at: [3, 0], needs: ['roar'], aim: 'melee', cost: 4, cd: 2, range: 1.7, el: 'fire', syn: [['roar', 5]], v: l => ({ dmg: 155 + 19 * l }) },
   dread: { hero: 'reaver', tree: 'Voice', at: [3, 2], needs: ['roar'], aim: 'around', cost: 6, cd: 8, range: 4, syn: [['roar', 4]], grow: ['sec'], v: l => ({ weak: Math.min(50, 14 + 2 * l), slow: 35, sec: 6 }) },
-  stomp: { hero: 'reaver', tree: 'Voice', at: [6, 0], needs: ['brand'], aim: 'around', cost: 7, cd: 6, range: 2.7, lame: 20, el: 'storm', syn: [['roar', 6]], v: l => ({ dmg: 90 + 10 * l, stun: 1.2 }) },
+  stomp: { hero: 'reaver', tree: 'Voice', at: [6, 0], needs: ['brand'], aim: 'around', cost: 7, cd: 6, range: 2.7, lame: 20, el: 'storm', syn: [['roar', 6]], v: l => ({ dmg: 110 + 13 * l, stun: 1.2 }) },
   banner: { hero: 'reaver', tree: 'Voice', at: [12, 1], needs: ['dread', 'stomp'], aim: 'self', cost: 10, cd: 16, range: 5, syn: [['roar', 4], ['sear', 4]], grow: ['dmg', 'heal'], v: l => ({ dmg: 10 + 3 * l, heal: .8 + .15 * l, sec: 14 }) },
-  rust: { hero: 'reaver', tree: 'Fury', at: [9, 0], needs: ['hurl'], aim: 'melee', cost: 4, cd: 2, range: 1.7, el: 'blight', syn: [['wound', 5]], v: l => ({ dmg: 110 + 11 * l, stacks: 2 }) },
+  rust: { hero: 'reaver', tree: 'Fury', at: [9, 0], needs: ['hurl'], aim: 'melee', cost: 4, cd: 2, range: 1.7, el: 'blight', syn: [['wound', 5]], v: l => ({ dmg: 140 + 15 * l, stacks: 2 }) },
   sear: { hero: 'reaver', tree: 'Voice', at: [9, 1], needs: ['brand'], aim: 'self', cost: 8, cd: 14, range: 3, syn: [['wind', 5], ['brand', 3]], grow: ['heal'], v: l => ({ heal: 10 + 1.5 * l, each: 3, most: 5 }) },
   craft: { hero: 'reaver', tree: 'Grit', at: [1, 0], passive: true, syn: [['heavy', 3]], grow: ['dmg'], v: l => ({ dmg: 6 * l, crit: l }) },
   hide: { hero: 'reaver', tree: 'Grit', at: [1, 2], passive: true, syn: [['stand', 4]], grow: ['def'], v: l => ({ def: 10 * l, res: 2 * l }) },
@@ -161,11 +165,11 @@ export const SKILLS = {
   burst: { hero: 'gale', tree: 'Spark', at: [6, 1], needs: ['seeds'], aim: 'sparks', cost: 6, cd: 3, range: 9, el: 'storm', syn: [['seeds', 6]], blast: 1.7, hits: 3, v: l => ({ hit: [4 + 2.2 * l, 8 + 3.6 * l] }) },
   charge: { hero: 'gale', tree: 'Spark', at: [9, 2], needs: ['burst'], passive: true, syn: [['bolt', 4]], grow: ['each'], v: l => ({ each: l ? 3 + .6 * l : 0, most: 10 }) },
   bolt: { hero: 'gale', tree: 'Spark', at: [12, 1], needs: ['live', 'charge'], aim: 'point', cost: 12, cd: 5, range: 8, el: 'storm', syn: [['burst', 5], ['needle', 4]], blast: 1.1, big: true, v: l => ({ hit: [30 + 13 * l, 60 + 21 * l] }) },
-  needle: { hero: 'gale', tree: 'Rain', at: [1, 1], aim: 'shot', cost: 3, cd: 0, range: 7, speed: 14, el: 'cold', syn: [['drench', 5]], v: l => ({ hit: [3 + 1.7 * l, 5 + 2.6 * l], wet: 4 }) },
+  needle: { hero: 'gale', tree: 'Rain', at: [1, 1], aim: 'shot', cost: 3, cd: 0, range: 7, speed: 14, el: 'cold', syn: [['drench', 5]], v: l => ({ hit: [3.5 + 2.4 * l, 6 + 3.7 * l], wet: 4 }) },
   surge: { hero: 'gale', tree: 'Rain', at: [3, 2], needs: ['needle'], aim: 'around', cost: 7, cd: 5, range: 3.4, el: 'cold', syn: [['needle', 6]], v: l => ({ hit: [4 + 1.5 * l, 7 + 2.3 * l], push: 2.6, wet: 6 }) },
   drench: { hero: 'gale', tree: 'Rain', at: [6, 1], needs: ['needle'], passive: true, syn: [['surge', 3]], grow: ['dmg'], v: l => ({ dmg: 25 + 3 * l, sec: .4 * l }) },
   hail: { hero: 'gale', tree: 'Rain', at: [9, 0], needs: ['drench'], aim: 'point', cost: 9, cd: 4, range: 7, el: 'cold', syn: [['needle', 5]], blast: 2.3, pulse: .5, v: l => ({ hit: [2 + 1.2 * l, 4 + 2 * l], sec: 4 }) },
-  front: { hero: 'gale', tree: 'Rain', at: [12, 1], needs: ['surge', 'hail'], aim: 'point', cost: 22, cd: 10, range: 7, el: 'storm', syn: [['surge', 6], ['seeds', 4]], big: true, wide: 5.5, far: 10, speed: 4, pulse: .5, hits: 3, v: l => ({ hit: [16 + 7 * l, 27 + 11 * l], wet: 50 }) },
+  front: { hero: 'gale', tree: 'Rain', at: [12, 1], needs: ['surge', 'hail'], aim: 'point', cost: 22, cd: 10, range: 7, el: 'storm', syn: [['surge', 6], ['seeds', 4]], big: true, wide: 5.5, far: 10, speed: 4, pulse: .5, hits: 3, v: l => ({ hit: [18 + 8 * l, 30 + 12.5 * l], wet: 50 }) },
   rinse: { hero: 'gale', tree: 'Rain', at: [3, 0], needs: ['needle'], aim: 'self', cost: 10, cd: 14, range: 3.4, syn: [['drench', 5]], grow: ['heal'], v: l => ({ heal: 8 + 1.4 * l, wet: 5 }) },
   illwind: { hero: 'gale', tree: 'Wind', at: [6, 0], needs: ['step'], aim: 'point', cost: 6, cd: 3, range: 7, el: 'blight', syn: [['needle', 5], ['devil', 4]], blast: 2.4, v: l => ({ hit: [4 + 1.6 * l, 7 + 2.6 * l] }) },
   // walk: paces a second on the way to its spot. drift: paces a second towards the nearest enemy within `seek` once it is there. It touches whoever stands within `blast`.
@@ -206,7 +210,7 @@ export const MONSTERS = {
   witch: { weak: 'fire', hp: 0.9, dmg: 0.9, spd: 1.8, r: 0.38, ai: 'pool', el: 'blight', xp: 1.4, pack: [1, 3], im: ['blight'], art: 'witch', shot: 8, strong: { id: 'witch-pool', every: 2, x: .32, r: 1.2, wait: 16, stay: 60, at: 'you' } },
   wisp: { weak: 'blight', hp: 0.5, dmg: 1.05, spd: 2.8, r: 0.3, ai: 'ranged', el: 'storm', xp: 1.3, pack: [3, 4], shot: 9, half: ['phys'], art: 'wisp', cripple: 100, strong: { id: 'wisp-clap', every: 4, x: 1.7, r: 1.15, wait: 18, at: 'you' } },
   // Recoloured kin that fight differently: the drowned chill whoever they hit, embers burst into fire when they die.
-  drowned: { weak: 'storm', hp: 1.35, dmg: 1, spd: 1.35, r: 0.42, ai: 'melee', el: 'cold', xp: 1.3, pack: [3, 5], im: ['cold'], chill: 1.5, art: 'husk', tint: 'drowned', strong: { id: 'drowned-grip', every: 4, x: 1.9, r: 1.2, wait: 22, at: 'front' } },
+  drowned: { weak: 'storm', hp: 1.35, dmg: 1, spd: 1.35, r: 0.42, ai: 'melee', el: 'cold', xp: 1.3, pack: [3, 5], half: ['cold'], chill: 1.5, art: 'husk', tint: 'drowned', strong: { id: 'drowned-grip', every: 4, x: 1.9, r: 1.2, wait: 22, at: 'front' } },
   ember: { weak: 'cold', hp: 0.45, dmg: 0.6, spd: 3.3, r: 0.32, ai: 'melee', el: 'fire', xp: 0.8, pack: [3, 6], im: ['fire'], bursts: 1.4, art: 'gnaw', tint: 'ember', strong: { id: 'ember-pounce', every: 5, x: 2, r: .9, wait: 14, at: 'you', leap: 1 } },
   toll: { weak: 'storm', hp: 24.7, dmg: 2.3, spd: 1.9, r: 0.95, ai: 'boss', el: 'phys', xp: 60, art: 'toll', cripple: 75 },
 };
@@ -275,7 +279,7 @@ export const BASES = {
 // Swords came later. content.js puts them, with their better makes, behind everything above, so saved items keep their rows.
 export const SWORDS = [
   [2, 3, 6, 1.65, 'thrust'], [7, 6, 11, 1.65, 'thrust'], [13, 10, 17, 1.65, 'thrust'], [19, 14, 24, 1.65, 'thrust'],
-  [3, 7, 15, .85, 'great'], [8, 14, 27, .85, 'great'], [14, 21, 43, .85, 'great'], [20, 30, 59, .85, 'great'],
+  [3, 7, 15, .95, 'great'], [8, 14, 27, .95, 'great'], [14, 21, 43, .95, 'great'], [20, 30, 59, .95, 'great'],
 ];
 // Every base comes back in three better makes, `up` levels higher. Their damage and armour grow with the level they ask for, and `block` is added for each make.
 // They follow the rows above in every list, and saves point at rows, so a new row above would shift them: add new ones behind the makes, in content.js.
@@ -356,7 +360,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 16, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 17, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
@@ -364,9 +368,12 @@ export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how 
 // coin: gold from enemies and chests, a start and so much for each of their levels. repair: gold for each point of wear, by rarity, on top of TOWN.repair.
 // What a hero starts with once "Buy for me" is switched on: gold that always stays, the most for one item, how many purchases are remembered, and the highest number to enter.
 export const BUYER = { keep: 500, most: 5000, log: 10, top: 999999, fine: 90, times: [1, 20] }; // fine: the quality of the "excellent" rare that prices are compared with. times: how many of it a growing reserve can hold
-export const PRICES = { base: 5, sell: [.8, 1.6, 4, 13], buy: [6, 18, 80, 400], roll: .3, coin: [2, .2], repair: [.6, 1, 1.8, 2.6] };
+export const PRICES = { base: 5, sell: [1.2, 1.8, 6, 13], buy: [6, 18, 80, 400], roll: .3, coin: [2.3, .23], repair: [.6, 1, 1.8, 2.6] };
 // Gambling for one kind of item: its level against the hero's, the chances in percent and the price by the hero's level. Charms are always magic, so they cost less.
 export const GAMBLE = { below: 5, above: 3, unique: .5, rare: 10, price: l => 20 + 24 * l, exact: 1.5, weapon: { of: ['weapon'], price: 1.2 }, armour: { of: ['offhand', 'helm', 'body', 'hands', 'belt', 'feet'], price: 1 }, jewelry: { of: ['ring', 'amulet'], price: 1.5 }, charm: { of: ['charm'], price: .6 } };
+// How much more often rare and unique items drop. higher: what perils add. It is half of `most` at `half` perils above the first and never reaches `most`, so perils without end are fine.
+// find: magic find counts at `part` of its worth, and less the more there is: at `half` percent, half of that. It can never add more than part x half percent.
+export const LUCK = { higher: { most: 1, half: 8 }, find: { rare: { part: .8, half: 200 }, unique: { part: .4, half: 150 } } };
 export const SHOP = { every: 600, goods: 10, above: 2, rar: [28, 50, 21, 1] };
 // [id, slot, base, item level, stats as [min, max]]
 export const UNIQUES = [
@@ -486,8 +493,8 @@ export const HIRED = { blows: .7, caught: .7, less: 60, each: { kill: 7, hurt: 1
 export const SUGGESTED = {
   sear: { c: 'sick', st: 'any', a: 'sear', t: 'near', more: [{ j: 'or', c: 'life', n: 45 }] }, rinse: { c: 'sick', st: 'any', a: 'rinse', t: 'near', more: [{ j: 'or', c: 'life', n: 50 }] },
   roar: { c: 'fresh', a: 'roar', t: 'near' }, brand: { c: 'immune', el: 'phys', a: 'brand', t: 'near' }, lunge: { c: 'far', n: 3, a: 'lunge', t: 'near' }, hurl: { c: 'far', n: 3, a: 'hurl', t: 'shooter' },
-  stomp: { c: 'crowd', n: 3, a: 'stomp', t: 'near' }, spin: { c: 'crowd', n: 3, a: 'spin', t: 'near' }, arc: { c: 'crowd', n: 2, a: 'arc', t: 'near' }, dread: { c: 'tough', a: 'dread', t: 'near' }, rust: { c: 'tough', a: 'rust', t: 'near' }, heavy: { c: 'always', a: 'heavy', t: 'near' }, banner: { c: 'crowd', n: 3, a: 'banner', t: 'near' },
-  coat: { c: 'fresh', a: 'coat', t: 'near' }, step: { c: 'crowd', n: 2, a: 'step', t: 'near' }, front: { c: 'group', n: 3, a: 'front', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, bolt: { c: 'soaked', a: 'bolt', t: 'strong' }, kite: { c: 'fresh', a: 'kite', t: 'near' },
+  stomp: { c: 'crowd', n: 3, a: 'stomp', t: 'near', more: [{ j: 'or', c: 'tough' }] }, spin: { c: 'crowd', n: 3, a: 'spin', t: 'near', more: [{ j: 'or', c: 'tough' }] }, arc: { c: 'crowd', n: 2, a: 'arc', t: 'near' }, dread: { c: 'tough', a: 'dread', t: 'near' }, rust: { c: 'tough', a: 'rust', t: 'near' }, heavy: { c: 'always', a: 'heavy', t: 'near' }, banner: { c: 'crowd', n: 3, a: 'banner', t: 'near' },
+  coat: { c: 'fresh', a: 'coat', t: 'near' }, step: { c: 'crowd', n: 2, a: 'step', t: 'near' }, front: { c: 'group', n: 3, a: 'front', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, bolt: { c: 'group', n: 3, a: 'bolt', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, kite: { c: 'fresh', a: 'kite', t: 'near' },
   surge: { c: 'crowd', n: 2, a: 'surge', t: 'near' }, hail: { c: 'group', n: 3, a: 'hail', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, devil: { c: 'group', n: 2, a: 'devil', t: 'packed', more: [{ j: 'and', c: 'immune', el: 'fire', not: true }, { j: 'or', c: 'tough' }, { j: 'and', c: 'immune', el: 'fire', not: true }] }, illwind: { c: 'group', n: 2, a: 'illwind', t: 'packed', more: [{ j: 'or', c: 'immune', el: 'fire' }] }, burst: { c: 'group', n: 2, a: 'burst', t: 'packed' }, seeds: { c: 'group', n: 2, a: 'seeds', t: 'packed', more: [{ j: 'and', c: 'spirit', n: 35 }, { j: 'or', c: 'immune', el: 'cold' }] }, needle: { c: 'always', a: 'needle', t: 'near' },
 };
 
@@ -515,7 +522,7 @@ export const MAPS = {
   bone: { rooms: [12, 14], path: [7, 9], loops: [1, 2], door: 3, pieces: ['burial', 'pillars', 'hall', 'ring', 'cross'], chests: [2, 3], shrines: [0, 2] },
   cloister: { rooms: [11, 13], path: [6, 9], loops: [1, 3], door: 3, pieces: ['chapel', 'pillars', 'hall', 'aisle', 'yard'], chests: [2, 4], shrines: [1, 2] },
 };
-export const CHEST = { reach: 1.1, items: [1, 3], luck: 3, gold: 6, flask: .35, detour: 14 };
+export const CHEST = { reach: 1.1, gold: 6, flask: .35, detour: 14 };
 // Shrines: how long the blessing lasts in seconds, and its size in percent.
 export const SHRINES = { bell: { sec: 0, n: 100 }, ember: { sec: 45, n: 30 }, salt: { sec: 45, n: 25 }, magpie: { sec: 60, n: 60 }, post: { sec: 45, n: 25 }, candle: { sec: 60, n: 40 } };
 // Named monsters live in some zones only. chance: how often one is there on a visit. loves: the kinds of item it drops more of.
@@ -526,7 +533,7 @@ export const NAMED = [
   { id: 'brother-tinder', zone: 'cloister', kind: 'cinder', with: 'cinder', n: [2, 3], aura: 'burn', power: 'flare', loves: ['weapon', 'belt'], chance: .3 },
   { id: 'the-quiet-one', zone: 'cloister', kind: 'wisp', with: 'wisp', n: [2, 3], aura: 'chill', power: 'slip', loves: ['charm', 'offhand'], chance: .2 },
 ];
-export const NAMED_RANK = { life: 6.5, dmg: 1.3, xp: 9, lvl: 2, items: 2, luck: 7 };
+export const NAMED_RANK = { life: 6.5, dmg: 1.3, xp: 9, lvl: 2 };
 // Leaving zones off the route. usual: the limits a new hero has, 0 is off: least gold an hour, longest average visit in seconds, defeats among the visits that count, visits before a zone is judged,
 // and after how many zones a dropped one is tried again (0: never). better: how much better a dropped zone must be to change places with the last one left. fits: the suggested limits, as a part of the middle zone.
 export const WATCH = { usual: { gold: 0, secs: 0, deaths: 0, visits: 3, again: 20 }, span: { gold: [0, 1e6], secs: [0, 720], deaths: [0, 5], visits: [1, 5], again: [0, 100] }, step: { secs: 15, deaths: 1, visits: 1, again: 5 }, gold: [[1000, 50], [5000, 250], [20000, 1000], [Infinity, 5000]], better: 1.1, fits: { gold: .7, secs: 1.5 }, keep: 5 };

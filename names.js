@@ -80,7 +80,7 @@ export const RARE_A = ['Grief', 'Raven', 'Hollow', 'Gallow', 'Marrow', 'Storm', 
 export const RARE_B = { offhand: ['Wall', 'Gate', 'Rampart'], weapon: ['Bite', 'Edge', 'Verdict', 'Song'], helm: ['Brow', 'Crown', 'Gaze'], body: ['Shell', 'Mantle', 'Ward'], hands: ['Grasp', 'Clutch', 'Knuckle'], belt: ['Coil', 'Strap', 'Knot'], feet: ['Tread', 'Stride', 'Path'], ring: ['Loop', 'Band', 'Eye'], amulet: ['Charm', 'Token', 'Heart'] };
 export const RARITY = ['Common', 'Magic', 'Rare', 'Unique'];
 export const HEROES = {
-  reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% defense.` },
+  reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% defense. Champions and bosses take ${t.big}% more damage.` },
   gale: { name: 'Galewright', role: 'Weather caster. Weak, busy spells soak and spark the ground until the storm front is ready.', trait: t => `Spells do ${t.calm.dmg}% more damage while no enemy is within ${t.calm.reach} paces.` },
 };
 export const WEAPONS = { axe: ['Greataxe', '+10% damage'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', '+10% damage and 10% less damage taken. Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
@@ -363,7 +363,7 @@ export const STATS = {
   agility: v => `+${v} Agility`,
   vigour: v => `+${v} Vigour`,
   focus: v => `+${v} Focus`,
-  find: v => `+${v}% chance of better items`,
+  find: v => `+${v}% magic find`,
   gold: v => `+${v}% gold`,
   kill: v => `+${v} life for each kill`,
   regen: v => `Recover ${v} life a second`,
@@ -385,14 +385,14 @@ export const MERCS = {
 };
 export const LIGHTS = {
   shelter: ['Shelter', v => `You take ${v}% less damage`, '#d9c9a0'], nettles: ['Nettles', v => `Whoever strikes you or the mercenary is hurt for ${v}% of the life of a common enemy`, '#a9d65c'],
-  keen: ['Keen Eye', v => `${v}% better chance of good items`, '#ffd75e'], road: ['Open Road', v => `You move ${v}% faster`, '#8fe0c8'],
+  keen: ['Keen Eye', v => `${v}% more magic find`, '#ffd75e'], road: ['Open Road', v => `You move ${v}% faster`, '#8fe0c8'],
   lamp: ['Warm Lamp', v => `${v}% faster spirit recovery`, '#ffb45a'], hearth: ['Hearth', v => `You recover ${v}% of your life a second`, '#ff8a6a'],
 };
 
 export const OPTIMIZE = { damage: 'Damage', survival: 'Survival', balanced: 'Balanced' };
 export const SHRINES = {
   bell: ['Weeping Bell', () => 'Life, spirit and your mercenary are whole again', '#8fe0c8'], ember: ['Ember Font', v => `You deal ${v}% more damage`, '#ff9a4d'],
-  salt: ['Salt Stone', v => `You take ${v}% less damage`, '#e8eef0'], magpie: ['Magpie Cairn', v => `${v}% better chance of good items`, '#ffd75e'],
+  salt: ['Salt Stone', v => `You take ${v}% less damage`, '#e8eef0'], magpie: ['Magpie Cairn', v => `${v}% more magic find`, '#ffd75e'],
   post: ['Traveller\'s Post', v => `You move and strike ${v}% faster`, '#8fbcff'], candle: ['Scholar\'s Candle', v => `${v}% more experience`, '#cdb8ff'],
 };
 export const POWERS = { slip: 'slips away when hurt', pools: 'brews three pools at once', split: 'falls apart into a swarm', flare: 'throws fire in every direction' };

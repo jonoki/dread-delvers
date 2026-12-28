@@ -57,6 +57,8 @@ export function shopping(g, want) {
     let l = l0, m = l.length ? ready(g, want, slots) : null; while (m) {
       let u = null; for (let i = 0; i <= order.length && !u; i++) { const some = l.filter(x => turn(x) === i); if (some.length) u = best(m, want, some); } if (!u) break; // the biggest upgrade of the first type that has one
       l = l.filter(x => x !== u.it); if (!pays(u.it)) { missed.add(u.it.id); continue; } add(u.it, 'gear', u); m = dressed(m, u); }
+    // A later find can push out an earlier one, such as a third good ring. What the whole outfit no longer needs stays with the merchant.
+    if (want.goal && out.length > 1) { const w = Object.values(g.hero.gear).filter(Boolean), pool = [...w, ...own(g).filter(i => !w.some(x => x.id === i.id)), ...out.map(o => o.it)], on = Object.values(G.goalGear(g, want.goal.how, want.goal.skill, pool)); for (const o of [...out]) if (!on.includes(o.it)) { out.splice(out.indexOf(o), 1); seen.delete(o.it.id); gold += o.price; room++; } }
   }
   if (b.by !== 'equip') {
     const rule = it => { const r = G.verdict('loot', want.loot, G.about(g, it)); return r?.a === 'ask' ? r : null; }, asked = goods.map(it => ({ it, r: rule(it) })).filter(x => x.r).sort((x, y) => turn(x.it) - turn(y.it) || rank(y.it) - rank(x.it));

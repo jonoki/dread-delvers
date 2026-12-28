@@ -16,7 +16,7 @@ const GROUPS = {
     dodge: ['Dodge chance', P], rollCd: ['Dodge ready sooner', p], aceCd: ['Dodge ready sooner after a perfect one', p], aceLife: ['Life for a perfect dodge', p], cut: ['Taken off each physical hit', n], guard: ['Less damage taken', p], elite: ['Less damage from champions, leaders and bosses', p], slamRes: ['Less damage from marked ground', p] },
   Attributes: Object.fromEntries(Object.keys(ATTRS).map(k => [k, [ATTRS[k][0], N]])),
   Skills: { skills: ['All skills', N], arcFull: ['Cleaving Arc hits all around you', ON], stompR: ['Reach of Thunder Stomp', P], lungeCd: ['Lunging Strike ready sooner', p], spinLong: ['Length of Reaping Spin', P], hailLong: ['Length of Hailfield', P], kites: ['Kites of Storm Kite', N], frontCd: ['Storm Front ready sooner', p] },
-  Other: { find: ['Chance of better items', P], gold: ['Gold found', P], learn: ['Experience', P], move: ['Movement speed', P], spirit: ['Spirit', N], spregen: ['Spirit recovery', P], spkill: ['Spirit for each kill', N], aceSp: ['Spirit for a perfect dodge', N], holes: ['Sockets', n] },
+  Other: { find: ['Magic find', P], gold: ['Gold found', P], learn: ['Experience', P], move: ['Movement speed', P], spirit: ['Spirit', N], spregen: ['Spirit recovery', P], spkill: ['Spirit for each kill', N], aceSp: ['Spirit for a perfect dodge', N], holes: ['Sockets', n] },
 };
 const TIED = { arcFull: 'arc', stompR: 'stomp', lungeCd: 'lunge', spinLong: 'spin', hailLong: 'hail', kites: 'kite', frontCd: 'front' }, KNOWN = new Set(Object.values(GROUPS).flatMap(Object.keys));
 
@@ -61,6 +61,7 @@ export function overall(u) {
       case 'dmgp': return { text: 'Counts for weapon hits, not for spells.' }; case 'spellp': return { text: 'Counts for spells, not for weapon hits.' };
       case 'fire': case 'cold': case 'storm': return { text: `Counts for weapon hits, not for spells.${kind === 1 ? '' : ` With your ${low(WEAPON_TEXT[S.armOf(gear.weapon)][0])}, each hit adds ${r1(100 * kind)}% of it.`}` };
       case 'defp': return { text: `Raises the defense you have from items and Agility. In all you have ${Math.round(s.def)} defense.` }; case 'cut': return { text: 'At least 40% of a hit always gets through.' };
+      case 'find': { const more = k => r1(100 * (S.findBonus(s.find, k) - 1)); return { text: `In all you have ${r1(s.find)}%. Rare items drop ${more('rare')}% more often and unique items ${more('unique')}% more often. It never adds more items, and each further point does a little less.` }; }
       case 'skills': return { text: 'Counts for every skill you have learned.' }; default: return {};
     }
   }

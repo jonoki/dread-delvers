@@ -2,16 +2,18 @@
 // The free PeerJS service only introduces them. Nothing here needs a key.
 import * as S from './sim.js';
 import { hosting, visiting } from './coop.js';
-import { trader, judge, scavenger, card, readCard, showBag, readBag, asking, helps, selfId, words } from './trade.js';
+import { trader, judge, scavenger, card, readCard, showBag, readBag, asking, helps, selfId, anew, words } from './trade.js';
 import { keeper, reader } from './chat.js';
 import { COOP } from './content.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PREFIX = 'dread-delvers-', PART = 8000, QUIET = 12000, WAIT = 15000, FULL = 1 << 18;
 export const readCode = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+// This opening of the page. Two players can hold copies of one save (a second tab, a loaded backup), so the save's own id is not enough to tell them apart.
+const visit = crypto.randomUUID(), PULSE = 4500;
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), v => LETTERS[v % LETTERS.length]).join('');
 // Why a room could not be opened or joined, in words for the player.
 export const WHY = {
   code: 'No room has that code. Check it with the host, and make sure their game is still open.', service: 'The service that connects players can\'t be reached. Check your connection, then try again.',
-  direct: 'The room was found, but your two networks would not connect directly. Try another network, such as a phone hotspot.', full: 'That room already has four players.', version: 'You and the host have different versions of the game. Reload the page on both sides.',
+  direct: 'The room was found, but your two networks would not connect directly. Try another network, such as a phone hotspot.', full: 'That room already has four players.', hard: 'That room is for hardcore heroes only.', soft: 'Hardcore heroes can only join rooms of other hardcore heroes.', version: 'You and the host have different versions of the game. Reload the page on both sides.',
   lost: 'The connection to the host was lost.', closed: 'The host closed the room.', old: 'This browser can\'t connect to other players. Try a current version of Chrome, Edge, Firefox or Safari.',
 };
 const fail = k => Object.assign(new Error(WHY[k]), { why: k });
@@ -24,7 +26,7 @@ function wire(conn, hear, gone) {
   conn.on('data', s => { last = Date.now(); if (typeof s !== 'string' || s === 'p') return; part += s.slice(1); if (part.length > 4e6) return end('lost'); if (s[0] === '+') return; let o = null; try { o = JSON.parse(part); } catch { /* skip it */ } part = ''; if (o && typeof o === 'object') hear(o); });
   conn.on('close', () => end('lost')); conn.on('error', () => end('lost'));
   // A slow line skips old positions and never skips anything else.
-  return { send(o) { if (o.k === 'state' && conn.dataChannel?.bufferedAmount > FULL) return; const s = JSON.stringify(o); for (let i = 0; i < s.length; i += PART) raw((i + PART < s.length ? '+' : '.') + s.slice(i, i + PART)); }, end };
+  return { send(o) { if (o.k === 'state' && conn.dataChannel?.bufferedAmount > FULL) return; const s = JSON.stringify(o); for (let i = 0; i < s.length; i += PART) raw((i + PART < s.length ? '+' : '.') + s.slice(i, i + PART)); }, end, get heard() { return last; } };
 }
 // Steps the game twenty times a second, also while the tab is hidden, where a normal timer would slow down.
 // rate: how many times faster than normal. late(): the longest wait between two rounds since the last call, in ms, which grows when this device can't keep up.
@@ -80,18 +82,24 @@ export async function openRoom(g, { name = 'Player', save, on = () => {}, late =
   const pace = pacer({ hand: () => !!g.manual, late, tell: o => { for (const l of lines.values()) l.send({ k: 'pace', ...o }); on('pace', o); } });
   law.answer(0, x.deal.pending(selfId(g)));
   peer.on('connection', conn => {
-    let who = 0; const slow = setTimeout(() => { if (!who) conn.close(); }, WAIT);
+    let who = 0, asked = false; const slow = setTimeout(() => { if (!who) conn.close(); }, WAIT);
     const line = wire(conn, o => {
       if (!who) {
-        if (o.k !== 'hello' || typeof o.pid !== 'string') return; clearTimeout(slow); const no = why => { line.send({ k: 'no', why }); setTimeout(() => line.end('no'), 500); }; if (o.v !== COOP.v) return no('version');
-        for (const [w, l] of lines) if (l.pid === o.pid) l.end('again'); // the same player coming back
-        who = H.join(m => line.send(m), words(o.name) || 'Player'); if (!who) return no('full'); line.pid = o.pid; lines.set(who, line);
-        line.send({ k: 'welcome', who, pid: selfId(g) }); line.send({ k: 'card', who: 0, name, card: x.card(true) }); for (const m of x.team.values()) line.send({ k: 'card', who: m.who, name: m.name, card: card(m.g) });
-        pace.join(who); line.send({ k: 'pace', ...pace.now }); talk.joined(who, o.pid.slice(0, 40)); if (Array.isArray(o.held)) law.answer(who, o.held.filter(h => h?.[1] === selfId(g)).map(h => h[0])); return;
+        if (o.k !== 'hello' || typeof o.pid !== 'string' || asked) return; asked = true; clearTimeout(slow); const no = why => { line.send({ k: 'no', why }); setTimeout(() => line.end('no'), 500); }; if (o.v !== COOP.v) return no('version'); if (!!o.hard !== !!g.hard) return no(g.hard ? 'hard' : 'soft');
+        if (o.pid === selfId(g)) return no('twin'); const old = [...lines.values()].find(l => l.pid === o.pid);
+        // The same player coming back, or somebody else with a copy of that save? A line that still sends has a player at its other end.
+        if (old && old.visit !== o.visit) { const at = Date.now(); setTimeout(() => { if (lines.has(old.who) && old.heard > at) no('twin'); else { old.end('again'); admit(o, no); } }, PULSE); return; }
+        old?.end('again'); return admit(o, no);
       }
       if (o.k === 'card') { x.meet(who, o); H.rename(who, words(o.name) || 'Player'); for (const [w, l] of lines) if (w !== who) l.send({ k: 'card', who, name: words(o.name), card: o.card }); }
       else if (o.k === 'beat') pace.heard(who, o); else if (o.k === 'say') talk.hear(who, x.team.get(who)?.name, o); else if (o.k === 'held') law.held(who, o); else if (o.k === 'drop') law.drop(who, o); else if (TRADE.includes(o.k)) post(o.to, o, who); else H.hear(who, o);
     }, () => { clearTimeout(slow); if (!who) return; lines.delete(who); pace.leave(who); talk.left(who); H.leave(who); law.left(who); x.leave(who); });
+    function admit(o, no) {
+      if (!conn.open) return;
+      who = H.join(m => line.send(m), words(o.name) || 'Player'); if (!who) return no('full'); Object.assign(line, { pid: o.pid, visit: o.visit, who }); lines.set(who, line);
+      line.send({ k: 'welcome', who, pid: selfId(g) }); line.send({ k: 'card', who: 0, name, card: x.card(true) }); for (const m of x.team.values()) line.send({ k: 'card', who: m.who, name: m.name, card: card(m.g) });
+      pace.join(who); line.send({ k: 'pace', ...pace.now }); talk.joined(who, o.pid.slice(0, 40)); if (Array.isArray(o.held)) law.answer(who, o.held.filter(h => h?.[1] === selfId(g)).map(h => h[0]));
+    }
   });
   // Another name during the room: the next card carries it to everyone.
   const rename = v => { v = words(v); if (!v || v === name) return; name = v; H.rename(0, v); for (const l of lines.values()) l.send({ k: 'card', who: 0, name, card: x.card(true) }); };
@@ -100,7 +108,7 @@ export async function openRoom(g, { name = 'Player', save, on = () => {}, late =
 }
 export async function joinRoom(g, code, { name = 'Player', save, on = () => {}, late = () => 0, accept } = {}) {
   await library(); if (!window.RTCPeerConnection) throw fail('old'); code = readCode(code); if (code.length < 6) throw fail('code'); name = words(name) || 'Player';
-  let hand = false, line = null, you = 0, hostId = '', over = false, V = null; const send = o => line?.send(o), post = (to, o) => send({ ...o, to }), x = shared(g, { save, changed: on, host: () => hostId, post, accept }), talk = reader(g, { send, heard: l => on('chat', l) });
+  let twins = 0, hand = false, line = null, you = 0, hostId = '', over = false, V = null; const send = o => line?.send(o), post = (to, o) => send({ ...o, to }), x = shared(g, { save, changed: on, host: () => hostId, post, accept }), talk = reader(g, { send, heard: l => on('chat', l) });
   async function connect() {
     const peer = new window.Peer(options());
     try {
@@ -109,15 +117,15 @@ export async function joinRoom(g, code, { name = 'Player', save, on = () => {}, 
         peer.on('error', e => { clearTimeout(t); no(fail(e.type === 'peer-unavailable' ? 'code' : e.type === 'browser-incompatible' ? 'old' : e.type === 'webrtc' ? 'direct' : 'service')); });
         peer.on('open', () => { found = true; const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'raw' });
           conn.on('open', () => { let in1 = false; const l = wire(conn, o => {
-            if (o.k === 'no') { clearTimeout(t); return no(fail(WHY[o.why] ? o.why : 'closed')); }
+            if (o.k === 'no') { clearTimeout(t); if (o.why === 'twin') return no(Object.assign(fail('closed'), { why: 'twin' })); return no(fail(WHY[o.why] ? o.why : 'closed')); }
             if (o.k === 'welcome') { clearTimeout(t); in1 = true; you = o.who; hostId = String(o.pid); line = l; l.peer = peer; V ||= visiting(g, m => send(m)); send({ k: 'card', name, card: x.card(true) }); return ok(); }
             if (!in1) return; if (o.k === 'bye') { over = true; stop(); return on('lost', 'closed'); }
             if (o.k === 'beat') l.send({ k: 'beat', n: o.n, hand: g.manual ? 1 : 0, late: Math.round(late()) }); else if (o.k === 'pace') on('pace', { want: +o.want || 1, now: COOP.pace.all.includes(o.now) ? o.now : 1, why: ['hand', 'slow'].includes(o.why) ? o.why : '', who: o.who === you ? 'me' : +o.who || 0 }); else if (o.k === 'chat') talk.hear(o); else if (o.k === 'card') { if (o.who !== you) x.meet(o.who, o); } else if (o.k === 'settle') x.deal.settle(String(o.id), !!o.done); else if (TRADE.includes(o.k)) x.hear(o.from, o);
             else { V.hear(o); if (o.k === 'left') x.leave(o.who); }
           }, () => { peer.destroy(); if (in1 && !over) again(); else no(fail('direct')); });
-          l.send({ k: 'hello', v: COOP.v, name, pid: selfId(g), held: Object.entries(g.held || {}).map(([id, h]) => [id, h.host]) }); }); });
+          l.send({ k: 'hello', visit, v: COOP.v, ...(g.hard ? { hard: 1 } : {}), name, pid: selfId(g), held: Object.entries(g.held || {}).map(([id, h]) => [id, h.host]) }); }); });
       });
-    } catch (e) { peer.destroy(); throw e; }
+    } catch (e) { peer.destroy(); if (e.why !== 'twin' || twins++) throw e; anew(g); save?.(); return connect(); }
   }
   // A dropped line is tried again before the player goes back to their own game.
   async function again() { line = null; on('wait'); for (const m of [...x.team.values()]) { x.team.delete(m.who); x.deal.gone(m.who); x.lost.gone(m.who); x.asks.gone(m.who); } g.with = []; for (let i = 0; i < 3 && !over; i++) { try { await connect(); on('back'); return; } catch (e) { if (e.why === 'full' || e.why === 'version') break; await new Promise(ok => setTimeout(ok, 1500 * (i + 1))); } } if (!over) { over = true; stop(); on('lost', 'lost'); } }

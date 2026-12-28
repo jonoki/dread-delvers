@@ -9,6 +9,8 @@ import { checkFx } from './effects.js';
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const TOP = 1e6, GOLD = 1e9, ASK = { open: 3, gap: 3 }, MARK = { test: m => typeof m === 'string' && /^[\w-]{8,40}:\d{1,12}$/.test(m) };
 export const selfId = g => g.pid ||= crypto.randomUUID();
+// Somebody else in the room plays a copy of this save. This one gets its own id, and its items new marks, so trades can tell the copies apart.
+export function anew(g) { g.pid = crypto.randomUUID(); for (const it of owned(g)) delete it.mark; }
 export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);
 
 // ---------- items from another player ----------

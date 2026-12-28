@@ -16,14 +16,14 @@ export function forHero(cls) { for (const k in HITS) delete HITS[k]; HITS.basic 
 forHero('reaver');
 // n: [lowest, highest, step, start, unit]
 export const MEASURES = {
-  find: { t: 'Better item chance', icon: 'find', show: v => `+${Math.round(v)}%` }, dps: { t: 'Damage from a skill', icon: 'attack', pick: skills(), n: [5, 2000, 5, 60, ''], show: v => v.toFixed(0) },
+  find: { t: 'Magic find', icon: 'find', show: v => `+${Math.round(v)}%` }, dps: { t: 'Damage from a skill', icon: 'attack', pick: skills(), n: [5, 2000, 5, 60, ''], show: v => v.toFixed(0) },
   life: { t: 'Life', icon: 'life', n: [50, 3000, 10, 300, ''], show: v => Math.round(v) }, tough: { t: 'Toughness', icon: 'defence', show: v => Math.round(v) }, res: { t: 'Lowest resistance', icon: 'immune', n: [0, 75, 5, 10, '%'], show: v => Math.round(v) + '%' },
   move: { t: 'Movement speed', icon: 'move', n: [4, 7, .1, 4.4, ' paces'], show: v => v.toFixed(1) }, gold: { t: 'Gold found', icon: 'gold', show: v => `+${Math.round(v)}%` }, learn: { t: 'Experience', icon: 'learn', show: v => `+${Math.round(v)}%` }, def: { t: 'Defense', icon: 'defence', n: [10, 2000, 10, 100, ''], show: v => Math.round(v) },
 };
 export const naming = m => m.k === 'dps' ? `${m.el === 'basic' ? 'plain attack' : SKILLS[m.el].name} damage a second` : MEASURES[m.k].t.toLowerCase();
 
 // ---------- conditions ----------
-export const TRAITS = { find: 'better item chance', life: 'life', dmgp: '% damage', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', ...(STATS.pierce ? { pierce: '% chance for arrows to fly on' } : {}), move: 'movement speed', spellp: '% spell damage', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
+export const TRAITS = { find: 'magic find', life: 'life', dmgp: '% damage', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', ...(STATS.pierce ? { pierce: '% chance for arrows to fly on' } : {}), move: 'movement speed', spellp: '% spell damage', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
 // The signs a condition can use. A condition without one means what it meant before signs could be chosen.
 export const SIGNS = { '>': '&gt;', '<': '&lt;', '=': '=', '>=': '≥', '<=': '≤', '!=': '≠' }, SAID = { '>': 'more than', '<': 'less than', '=': 'exactly', '>=': 'at least', '<=': 'at most', '!=': 'anything but' };
 export const signOf = (kind, c) => c.op || COND[kind][c.c].sign || '>=';
@@ -160,7 +160,7 @@ function shortlist(g, a, pool) {
 // Better at the goal, or as good at it and tougher, or as good at both and faster or luckier.
 const worth = (g, a, x, y) => { const at = (o, k, el) => measure(g, o, k, el), [g1, g2, t1, t2] = [at(x, a.k, a.el), at(y, a.k, a.el), at(x, 'tough'), at(y, 'tough')], rest = o => at(o, 'move') * 10 + at(o, 'find'); return g2 > g1 * 1.002 + .001 || (g2 >= g1 * .9995 && (t2 > t1 * 1.002 || (t2 >= t1 * .9995 && rest(y) > rest(x) + .5))); };
 export const DRESS = { damage: ['Damage', 'attack'], survive: ['Survival', 'defence'], even: ['Balanced', 'grade'], find: ['Magic find', 'find'] };
-// Only the hero's own better item chance counts, so mercenaries and what teammates look for have the first three.
+// Only the hero's own magic find counts, so mercenaries and what teammates look for have the first three.
 export const FIGHTS = Object.fromEntries(Object.entries(DRESS).filter(([k]) => k !== 'find'));
 // The other side may fall to 60% of the most the hero's own gear could give, never step by step below that however often this runs.
 let most = { key: '' };
