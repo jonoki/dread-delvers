@@ -33,7 +33,7 @@ export const F = {
 // even: up to this peril enemies are only as strong as their level. mid: what each peril after that adds, deep: the factor for each one past `full`.
 export const PERIL = { full: 10, cap: 100, even: 4, mid: { life: 0, dmg: 0 }, deep: { life: 1, dmg: 1 } };
 // From level `from` on, a level takes longer than the curve in xpNeed says: `most` times as long again at the highest one.
-export const SLOWER = { from: 20, most: 0, curve: 1.3 };
+export const SLOWER = { from: 20, most: 3, curve: 1.3 };
 export const perilLevel = (lvl, p) => p >= PERIL.full ? PERIL.cap + p - PERIL.full : Math.round(lvl + (PERIL.cap - lvl) * (p - 1) / (PERIL.full - 1));
 // Past `from`, items get better by `each` of their strength at that level for every item level more. They have no end, but monsters grow a little faster.
 // grows: the modifiers that go on growing. What is capped or strong by itself, such as attack speed, critical hits and skill levels, stays.
@@ -368,7 +368,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 25, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 26, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
