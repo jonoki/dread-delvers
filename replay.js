@@ -1,6 +1,6 @@
 // Numbers, names and switches of the replay features: endless rifts, bounties with target farming, and hardcore heroes.
-// One switch for each. Rifts and bounties are on since Oki chose so on 2026-12-28; hardcore stays off, and then nothing of it shows. With all three off the game plays exactly as it did without these files.
-export const REPLAY = { rifts: true, bounties: true, hard: false };
+// One switch for each. Hardcore stays off, and then nothing of it shows. With all of them off the game plays exactly as it did without these files.
+export const REPLAY = { rifts: true, bounties: true, hard: false, nemesis: true };
 
 // The rift goes down floor by floor until the hero falls. Floor 1 has monsters of level `from`, and each floor adds `step`.
 // Deeper than level `top`, every floor multiplies their life and damage as well, so there is always a floor that is too hard.
@@ -47,3 +47,17 @@ export const PLURAL = { witch: 'Mire Witches' }; // all others just get an s
 // Hardcore heroes. xp: how many percent more experience they get. careful: a hero on rules goes on only when its last visit never took it below `safe` percent of its life
 // and it is `over` levels above the next zone (`boss` above a boss). A visit that took it below `scare` percent sends it somewhere easier until its next level. flask: it drinks at this life at the latest.
 export const HARD = { xp: 15, safe: 45, scare: 25, over: 1, boss: 4, flask: 60, keep: 20 };
+
+// The nemesis. from: the hero's level when the first one can appear. boss: how often a defeat by a boss makes one, common: the same for an ordinary monster. A champion, leader or named enemy that wins always does.
+// share: the part of the gold it takes with each win, most: never more than this many rare items sell for. wins, zones, mins: it gives up after so many wins, cleared zones or minutes, and the gold comes back.
+// rest: how many visits it stays away after a win, pause: after a visit where neither won, calm: cleared zones before a new one can appear. chance: how likely it comes on a visit, and that much more on every visit it didn't.
+// at: how much of the zone is dead when it comes. wait: how many seconds it lets a fight go on first. far: how many steps away it starts. again: seconds until it finds a hero that was in town. close: it counts as the one who won from this far.
+// over: it keeps up with the hero's level, but at most this far above the zone. reach: zones this many levels below its own are beneath it. leap: seconds between two rushes, from and to which distance, and their speed. power: life and damage against an ordinary monster, up: what each rank adds. mods: the most modifiers. gang: how many followers it has at rank 1, and at most. unique, uniqueUp: how often it drops one, and more per rank. second: the rank that carries two rare items.
+export const NEMESIS = {
+  from: 6, boss: .5, common: .5, share: .1, most: 4, wins: 4, zones: 30, mins: 120, rest: 2, pause: 1, calm: 6, chance: .4, at: [.3, .7], wait: 12, far: [13, 20], again: 4, close: 5,
+  over: 5, reach: 6, speed: 2.8, leap: { every: 4, from: 2.5, to: 9, speed: 11 }, power: { life: 15, dmg: 3.6 }, up: { life: .2, dmg: .08 }, mods: 3, gang: [2, 5], unique: .03, uniqueUp: .02, second: 3, keep: 6,
+};
+export const NEMESIS_TEXT = {
+  names: ['Skerrit', 'Old Pinch', 'Dregg', 'Mother Vetch', 'Hobb', 'Nan Thistle', 'Low Tam', 'Grask', 'Wen', 'Sallow Jem', 'Uncle Rusk', 'Brindle', 'Mags', 'Tolliver', 'Crake', 'Little Ode'],
+  by: ['Purse-Cutter', 'the Magpie', 'Gravepicker', 'Coin-Eye', 'Quickfinger', 'the Bootless', 'Ringbiter', 'the Tax Man', 'Pocketful', 'the Debt'],
+};

@@ -46,7 +46,7 @@ export const setMarks = v => Object.assign(marks, v);
 const paths = new Map(), path = k => { if (!paths.has(k)) paths.set(k, ink ? [new Path2D(INK[k] || INK.always)] : (ICONS[k] || ICONS.always).map(p => new Path2D(p))); return paths.get(k); };
 // x, y: the middle of the lower edge of the row.
 export function drawMarks(c, m, x, y, friend) {
-  const g = marks.game; if (!g || (!friend && (marks.mode === 'off' || (marks.mode === 'main' && m !== marks.target && !['boss', 'unique', 'leader', 'champion'].includes(rankOf(m)))))) return;
+  const g = marks.game; if (!g || (!friend && (marks.mode === 'off' || (marks.mode === 'main' && m !== marks.target && !['boss', 'unique', 'nemesis', 'leader', 'champion'].includes(rankOf(m)))))) return;
   const l = order(effectsOf(g, m).filter(e => !resting(e))).slice(0, 5); if (!l.length) return; const s = 15, gap = s + 4, w = l.length * gap - 4; c.save();
   l.forEach((e, i) => {
     const [k, col] = lookOf(e), x0 = Math.round(x - w / 2 + i * gap), y0 = Math.round(y - s), mid = x0 + s / 2, r = s / 2 + 1, shape = q => { c.beginPath(); for (const [a, b] of e.good ? [[-1, -.45], [-.45, -1], [.45, -1], [1, -.45], [1, .45], [.45, 1], [-.45, 1], [-1, .45]] : [[-1, -1], [1, -1], [1, .4], [0, 1.25], [-1, .4]]) c.lineTo(mid + a * (r + q), y0 + s / 2 + b * (r + q)); c.closePath(); };

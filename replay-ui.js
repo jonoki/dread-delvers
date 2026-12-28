@@ -1,7 +1,7 @@
 // The screens of the replay features: the Rift and Bounties pages of the Route tab, and what hardcore adds to choosing a hero.
 // ui.js makes one of these with what it shares, asks it for its pages, and passes events and buttons on.
 import * as S from './sim.js'; import { ZONES, HERO, UNIQUES, MONSTERS, MERC_TEXT, HERO_TEXT, SLOTS, WEAPON_TEXT, MODS } from './content.js';
-import { REPLAY, RIFT, RIFT_TEXT, BOUNTY, HARD } from './replay.js'; import { floorPlan, riftOf } from './rift.js';
+import { REPLAY, RIFT, RIFT_TEXT, BOUNTY, HARD, NEMESIS } from './replay.js'; import { floorPlan, riftOf } from './rift.js';
 const first = t => t.charAt(0).toUpperCase() + t.slice(1), many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 const kindName = k => WEAPON_TEXT[k]?.[0] || SLOTS[k];
 // The name of the place a visit or a defeat belongs to: a floor of the rift, or a zone.
@@ -59,17 +59,41 @@ export function replayScreens(u) {
   // Shown when it happens, after time away, and when the page is opened on a hero that fell.
   function gone() { const o = u.g.hard?.over; if (!o) return false; ask('Your hero is gone', `<p>${story(o)}</p><p class="soft">Its name stays among the fallen. The hardcore stash stays too, for the next one.</p><div class="btns">${button('playhard', o.cls, 'Start another', true)}${button('heroes', '', 'Choose a hero')}</div>`, { shut: false }); return true; }
 
-  const LEGS = { rift, jobs };
+  // ---------- the nemesis ----------
+  const coins = n => `${n} gold`, share = `${Math.round(NEMESIS.share * 100)}%`, times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+  const BORN = { boss: n => `It robbed your hero after a boss won in ${ZONES[n.zone].name}`, champion: n => `It beat your hero in ${ZONES[n.zone].name}`, common: n => `It beat your hero in ${ZONES[n.zone].name} and made its name that way` };
+  function nemesis() {
+    const g = u.g, s = S.nemesisOf(g), n = s.now, here = S.hunter(g), alone = !g.mates && !g.guest, left = n ? Math.max(1, Math.min(NEMESIS.zones - (g.runs - n.runs), 999)) : 0, wins = n ? NEMESIS.wins - n.wins : 0;
+    const intro = `<p class="soft">When your hero falls, an enemy may take ${share} of your gold and make a name for itself. It then hunts your hero, and gets stronger every time it wins.</p>`;
+    const now = g.hard ? row('Not for hardcore heroes', 'They fall only once.', '') : !n ? row('Nobody is hunting you', g.hero.lvl < NEMESIS.from ? `The first one can appear at level ${NEMESIS.from}.` : 'The next one that beats your hero may change that.', '')
+      : `<div class="stop here nemnow">${u.portrait(n.kind)}<div><strong>${esc(S.titleOf(n))}</strong> ${tag(n.lvl)}<br><span class="soft">${MONSTERS[n.kind].name}, rank ${n.rank}</span></div></div>
+      <p class="nemmods">${n.mods.map(k => `<span title="${esc(MODS[k].text)}">${icon('mod-' + k)}${MODS[k].name}</span>`).join(' ')}</p>
+      <div class="nums"><div><b>${n.purse}</b>of your gold</div><div><b>${n.wins}</b>${n.wins === 1 ? 'win' : 'wins'} since</div><div><b>${left}</b>${left === 1 ? 'zone' : 'zones'} until it gives up</div></div>
+      <p>${BORN[n.from](n)}. ${here ? '<strong class="down">It is in this zone now.</strong>' : !alone ? 'It stays away while you play together.' : n.call ? g.run?.nem ? 'You called it out. It is on its way.' : S.here(g) < S.nemesisFrom(n) ? `You called it out. It comes once your hero is in a zone of level ${S.nemesisFrom(n)} or higher.` : 'You called it out. It comes on your next visit.' : `It hunts in zones of level ${S.nemesisFrom(n)} and up.`}</p>
+      <p class="soft">Beat it for your gold and ${n.rank >= NEMESIS.second ? 'two rare items' : 'a rare item'}, with a chance of a unique that grows with its rank. If it gives up, or wins ${wins === 1 ? 'once' : times(wins)} more, it leaves and all your gold comes back.</p>
+      ${here || n.call || !alone ? '' : `<div class="btns">${button('nemcall', '', 'Call it out', true)}</div>`}`;
+    return `${intro}${now}${s.beaten ? `<h3>Settled <span class="soft">${s.beaten} beaten, best rank ${s.best}</span></h3>` : s.last.length ? '<h3>Settled</h3>' : ''}${s.last.map(l => row(esc(l.name), `${MONSTERS[l.kind].name}, level ${l.lvl}, rank ${l.rank}. ${l.how === 'slain' ? `Beaten ${l.hand ? 'by hand' : 'by your rules'}` : 'Gave up and left your gold'}`, `<span class="soft">+${l.purse}</span>`)).join('')}`;
+  }
+  const NEWS = {
+    born: e => `<strong>${esc(e.name)}</strong> ${e.took ? `took ${coins(e.took)}` : 'found your purse empty'} and hunts your hero now`, won: e => `<strong>${esc(e.name)} won again</strong>. Now rank ${e.rank}${e.took ? `, with ${e.took} more of your gold` : ''}`,
+    here: e => `<strong>${esc(e.name)} has found your hero</strong>`, slain: e => `<strong>${esc(e.name)} is beaten</strong>${e.took ? `<br>You have your ${coins(e.took)} back` : ''}`, left: e => `<strong>${esc(e.name)} gave up the hunt</strong>${e.took ? `<br>Your ${coins(e.took)} came back` : ''}`, off: e => `${esc(e.name)} slipped away for now`,
+  };
+  // For the list of what happened while the player was away. `s` is what it was before.
+  const nemesisSince = was => { const s = u.g.nemesis; if (!REPLAY.nemesis || !s) return ''; const n = s.now, done = s.beaten - (was?.beaten || 0), l = []; if (done > 0) l.push(`Your hero beat ${done === 1 ? 'a nemesis' : `${done} nemeses`}`); if (n) l.push(`${esc(S.titleOf(n))} hunts your hero and holds ${coins(n.purse)}`); return l.length ? `<h3>Nemesis</h3><ul class="facts">${l.map(t => `<li><span>${t}</span></li>`).join('')}</ul>` : ''; };
+
+  const LEGS = { rift, jobs, nemesis };
   return {
-    get key() { const g = u.g; return JSON.stringify([g.rift, g.bounty, g.hard, g.bag.length >= S.bagSize(g), shaped?.id]); },
-    has: id => id === 'rift' ? REPLAY.rifts : id === 'jobs' ? REPLAY.bounties : true, page: id => LEGS[id]?.() ?? null, hardHeroes, careful, dead, gone, placeOf,
+    get key() { const g = u.g; return JSON.stringify([g.rift, g.bounty, g.hard, REPLAY.nemesis && [g.nemesis, S.hunter(g)?.id, !!g.run?.nem, g.runs, !!g.mates], g.bag.length >= S.bagSize(g), shaped?.id]); },
+    has: id => id === 'rift' ? REPLAY.rifts : id === 'jobs' ? REPLAY.bounties : id === 'nemesis' ? REPLAY.nemesis : true, nemesisSince, page: id => LEGS[id]?.() ?? null, hardHeroes, careful, dead, gone, placeOf,
     // For the line under the name of the place.
+    hunted: g => { const m = S.hunter(g); return m ? `<span class="far hunt"><span class="down">Nemesis here</span></span>` : null; },
     floor: g => g.run?.rift && g.run.rift.omen ? `<span class="far" title="${RIFT_TEXT.omens[g.run.rift.omen] || ''}"><span class="omen1">${icon('mod-' + g.run.rift.omen)}</span></span>` : '',
     title: g => g.run?.rift ? placeOf(g.run) : S.inRift(g) ? RIFT_TEXT.floor(g.rift.depth) : null,
     // Playing by hand, once the floor is clear.
     onward: g => g.run?.rift ? `<strong>Floor ${g.run.rift.d} cleared</strong><span>Take the gate, or go straight down</span><button class="btn go" data-do="riftdown">Floor ${g.run.rift.d + 1}</button>` : null,
     again: g => { if (!S.inRift(g)) return false; const d = g.rift.depth; S.leaveRift(g); const was = g.rift.start; g.rift.start = Math.min(d, g.rift.deep + 1); S.enterRift(g); g.rift.start = was; return true; },
     happened(e) {
+      if (e.k === 'nemesis') toast(NEWS[e.how](e), 'tap', 'page', 'nemesis');
       if (e.k === 'floor') { toast(`<strong>Floor ${e.d} cleared</strong><br>${e.glass} riftglass${e.record && (e.how !== 'group' || e.d > 1) ? `. Your deepest ${{ rules: 'by your rules', hand: 'by hand', group: 'in a group' }[e.how]}` : ''}`, 'tap', 'page', 'rift'); if (e.first) toast('First win over this boss floor. Odo Pell will add a socket for free'); }
       if (e.k === 'riftend' && e.r.why !== 'left') toast(`<strong>The descent ended on floor ${e.r.to}</strong><br>${many(e.r.floors, 'floor')}, ${e.r.glass} riftglass`, 'tap', 'page', 'rift');
       if (e.k === 'bounty') toast(`<strong>Bounty done</strong><br>${esc(e.text)}: ${e.gold} gold${{ item: ' and an item', stone: ' and a gem or rune' }[e.pay] || ''}`, 'tap', 'page', 'jobs');
@@ -78,6 +102,7 @@ export function replayScreens(u) {
     // Switches with data-replay.
     flip(k, on) { const g = u.g; if (k === 'again') S.setRift(g, { again: on }); if (k === 'follow') S.setFollow(g, on); if (k === 'careful') S.setCareful(g, on); },
     DO: {
+      nemcall: () => { if (S.callOut(u.g)) toast(u.g.run?.nem ? 'It heard you, and is on its way' : 'It heard you, and comes on your next visit'); },
       riftgo: () => { if (!S.enterRift(u.g)) toast('The way down is closed'); }, riftleave: () => S.leaveRift(u.g), riftdown: () => S.travel(u.g, u.g.zone), riftstart: v => S.setRift(u.g, { start: v }), riftstep: v => { const r = riftOf(u.g); S.setRift(u.g, { start: Math.max(1, r.start + +v) }); },
       riftshape: k => { const it = S.shape(u.g, k); if (!it) return; shaped = it; u.reveal(it); }, riftsee: v => u.openItem(+v),
       jobswap: v => { if (!S.reroll(u.g, +v)) toast('Not enough gold'); }, wantpick: v => wantBox(v), want: v => { const [kind, id] = v.split(','); S.setWant(u.g, { kind, id }); u.close(); }, wantclear: () => S.setWant(u.g, null),
