@@ -177,7 +177,7 @@ export function derive(g, gear, only = null, plus = null) {
   let min = 1, max = 3, aps = 1.2, def = 0;
   Object.assign(s, { holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0, capfire: 0, capcold: 0, capstorm: 0, capblight: 0, capphys: 0 });
   s.pfire = s.pblight = s.dodge = s.cripple = 0; s.more = s.less = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
-  if (RENOWN.on && h.attr !== K.attr) { const r = renownStats(g.renown); for (const x in r) s[x] += r[x]; }
+  if (RENOWN.on && h.attr !== K.attr) { const { def: hard = 0, ...r } = renownStats(g.renown); def += hard; for (const x in r) s[x] += r[x]; }
   if (Family.FAMILY.on && g.family && h.attr !== K.attr) { const r = Family.kinStats(g); for (const x in r) s[x] += r[x]; }
   const both = twoHanded(gear.weapon);
   if (CODEX.on && h.attr !== K.attr) { const c = codexStats(g.codex); for (const x in c) s[x] += c[x]; }
@@ -2157,7 +2157,7 @@ function die(g, m) {
   if (run.trial) { emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id }); if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; run.left--; } run.marks = []; } return; } // a trial pays with what it unlocks
   if (rnd(r) < DROPS.flask) { run.items.push({ x: m.x, y: m.y, flask: 1, t: 0 }); emit(g, { k: 'flaskdrop' }); }
   emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id });
-  gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100) * Pact.plenty(g, 'xp') * Chart.plenty(g, 'xp'))));
+  gain(g, Math.min(Math.round(xpNeed(h.lvl) * F.oneKill), Math.round(F.monXp(m.lvl) * t.xp * (m.named ? NAMED_RANK.xp : m.aura ? RANK.leader.xp : m.mod ? RANK.champion.xp : 1) * F.levelGap(m.lvl - h.lvl, h.lvl) * (1 + (s.learn + blessed(g, 'candle')) / 100) * Pact.plenty(g, 'xp') * Chart.plenty(g, 'xp'))));
   if (rnd(r) < DROPS.coin || isBoss) run.log.gold += coin(g, Math.round(int(r, 1, 4) * (PRICES.coin[0] + m.lvl * PRICES.coin[1]) * (isBoss ? 25 : 1) * (1 + s.gold / 100)));
   const D = DROPS, from = isBoss ? 'boss' : m.named ? 'named' : m.aura ? 'leader' : m.mod ? 'champion' : 'normal', { items } = D[from];
   const n = items >= 1 ? items : rnd(r) < items ? 1 : 0;
