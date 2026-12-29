@@ -25,7 +25,7 @@ export function hosting(g, name = 'Host') {
     leave(who) { const o = guests.get(who); if (!o || !g.with) return; guests.delete(who); S.dropGhost(g, o.ghost); g.with = g.with.filter(w => w.who !== who); for (const q of guests.values()) q.send({ k: 'left', who }); },
     step() {
       const had = g.run; S.step(g); glide(g); if (g.run && g.run !== had) zone++;
-      const mons = g.run?.mons || [], flat = m => [m.id, r2(m.x), r2(m.y), Math.round(m.hp * 10) / 10, m.wake ? 1 : 0, r2(m.fx), r2(m.fy), m.moving ? m.off > g.tick - 6 ? 2 : 1 : 0, m.act ? [m.act.k || 0, m.act.t, m.act.at] : 0, m.phase, ...FLAGS.slice(0, 5).map(k => Math.round(m[k] || 0)), m.max, m.chill > 0 || m.burn > 0 || m.venom > 0 || m.bleedT > 0 ? AILS.map(k => r2(m[k] || 0)) : 0, ...(m.tag > 0 || m.taunt > 0 ? [CALLS.map(k => m[k] || 0)] : [])], beat = ++n % EVERY === 0, wide = n % 20 === 0, mine = beat && g.run && { who: 0, name, ...me(g) };
+      const mons = g.run?.mons || [], flat = m => [m.id, r2(m.x), r2(m.y), Math.round(m.hp * 10) / 10, m.wake ? 1 : m.back ? 2 : 0, r2(m.fx), r2(m.fy), m.moving ? m.off > g.tick - 6 ? 2 : 1 : 0, m.act ? [m.act.k || 0, m.act.t, m.act.at] : 0, m.phase, ...FLAGS.slice(0, 5).map(k => Math.round(m[k] || 0)), m.max, m.chill > 0 || m.burn > 0 || m.venom > 0 || m.bleedT > 0 ? AILS.map(k => r2(m[k] || 0)) : 0, ...(m.tag > 0 || m.taunt > 0 ? [CALLS.map(k => m[k] || 0)] : [])], beat = ++n % EVERY === 0, wide = n % 20 === 0, mine = beat && g.run && { who: 0, name, ...me(g) };
       for (const o of guests.values()) {
         const out = o.ghost.out.splice(0); for (const e of out) if (e.k === 'zone') { e.zone = zone; o.known = new Set(e.mons.map(m => m.id)); }
         if (g.run) for (const m of mons) if (!o.known.has(m.id)) { o.known.add(m.id); if (m.hp > 0) out.push({ k: 'spawn', m: S.newcomer(m) }); }
@@ -66,7 +66,7 @@ export function visiting(g, send) {
       if (o.k === 'left') { g.with = (g.with || []).filter(w => w.who !== o.who); return; }
       if (o.k !== 'state') return; for (const p of o.all) follow(g, p.who, p); if (o.zone !== zone || !g.run) return; const run = g.run; run.left = o.left; run.going = o.going; run.to = o.to; for (const i of o.used) if (run.things[i]) run.things[i].used = true;
       const by = new Map(run.mons.map(m => [m.id, m]));
-      for (const a of o.mons) { const m = by.get(a[0]); if (!m || m.dead) continue; const [, x, y, hp, wake, fx, fy, moving, act, phase, slow, stun, weak, weakBy, wet] = a, mine = hits.get(m.id)?.hp || 0;
+      for (const a of o.mons) { const m = by.get(a[0]); if (!m || m.dead) continue; const [, x, y, hp, up, fx, fy, moving, act, phase, slow, stun, weak, weakBy, wet] = a, wake = up === 1, mine = hits.get(m.id)?.hp || 0; m.back = up === 2 ? [] : null; // on its way home
         if (wake && !m.wake && m.named && !m.met) { m.met = 1; (g.met[m.named] ||= [0, 0])[0]++; g.ev?.push({ k: 'named', name: m.name }); }
         m.tx = x; m.ty = y; m.hp = Math.max(.1, hp - mine); m.max = a[15]; AILS.forEach((k, i) => { m[k] = a[16] ? a[16][i] : 0; }); CALLS.forEach((k, i) => { if (a[17]?.[i] > (m[k] || 0)) m[k] = a[17][i]; }); m.wake = !!wake; m.fx = fx; m.fy = fy; m.moving = moving ? 3 : 0; if (moving === 2) m.off = g.tick; /* backing off, which rules can ask about */ m.act = act ? { k: act[0], t: act[1], at: act[2], seen: m.act?.k === act[0] && m.act.t <= act[1] + 2 ? m.act.seen : undefined } : null; /* seen: whether this hero noticed the blow */ m.phase = phase; Object.assign(m, { slow, stun, weak, weakBy, wet }); }
     },

@@ -20,9 +20,27 @@ export const formSays = k => { const [name, says] = FORM_TEXT[k]; return { name,
 // The rule a changed skill asks for, where the usual one would leave it unused.
 export const RULES = { straw: { c: 'group', n: 2, a: 'straw', t: 'packed', more: [{ j: 'or', c: 'tough' }] }, surge: { c: 'group', n: 3, a: 'surge', t: 'packed' } };
 
+const turnOf = stats => (g, id) => stats(g).turn?.[id];
+// The numbers of changed skills. They only read, so they can be worked out without the fight.
+export function turnNumbers({ stats, lasts }) {
+  const of = turnOf(stats);
+  return {
+    // How much further away a changed skill is of use, in paces.
+    reach: (g, id) => id === 'arc' && of(g, 'arc') ? FORM.arc.far - 1.5 : id === 'surge' && of(g, 'surge') ? FORM.surge.far - SKILLS.surge.range : 0,
+    pace: (g, id) => id === 'spin' && of(g, 'spin') ? Math.round(TURN.spin.act * TPS) : null,
+    // For skillDamage(): how much more one enemy takes over time than from the skill as it was, and how many hits an unusual one makes.
+    factor(g, id, v) {
+      const own = of(g, id); if (!own) return 1; const q = own.v / 100;
+      if (own.form) return { burst: q, surge: 1 + q, skewer: 1 + q, swarm: 1 + q, deadfall: 1 + q, illwind: 1 + q * FORM.illwind.sec * 2 }[id] || 1;
+      if (id === 'hurl') return 1 + q; if (id === 'stomp') return 1 + q * TURN.stomp.after.length; if (id === 'hail' || id === 'wire') return 1 + q; if (id === 'bolt') return g.hero.skills.seeds ? 1 + q : 1;
+      if (id === 'devil') { const n = Math.floor(lasts(g, 'devil', v) / SKILLS.devil.pulse); let sum = 0; for (let i = 0; i < n; i++) sum += Math.min(i, TURN.devil.most); return 1 + q * sum / (n || 1); }
+      if (id === 'spin') return q * Math.floor(TURN.spin.sec * (1 + stats(g).spinLong / 100) / TURN.spin.every) / Math.floor(Math.round(2 * TPS * (1 + stats(g).spinLong / 100)) / 6); return 1;
+    },
+  };
+}
 export function turns(use) {
   const { rnd, dist, near, stats, strike, zap, solid, sees, clear, emit, face, spotFor, move, skillLevel, values, lasts, immune } = use;
-  const of = (g, id) => stats(g).turn?.[id], more = (v, q) => ({ ...v, hit: v.hit.map(n => n * q) }), lay = (g, o) => g.run.fields.push({ t: 0, ...o });
+  const of = turnOf(stats), more = (v, q) => ({ ...v, hit: v.hit.map(n => n * q) }), lay = (g, o) => g.run.fields.push({ t: 0, ...o });
   const nearestOf = (list, p) => list.reduce((b, m) => !b || dist(m, p) < dist(b, p) ? m : b, null);
   const ACTS = {
     hurl(g, a, v, t, syn, own) { const h = g.hero, k = SKILLS.hurl, s = k.speed / TPS; g.run.shots.push({ x: h.x, y: h.y, px: h.x, py: h.y, vx: h.fx * s, vy: h.fy * s, own: v.dmg * syn, how: 'hurl', el: 'phys', life: 5 * TPS, out: Math.round(.8 * TPS), turn: 'hurl', q: own.v / 100, done: [] }); },
@@ -57,8 +75,6 @@ export function turns(use) {
     // Whether the skill was dealt with here. Otherwise it goes on as usual.
     act(g, a, v, t, syn) { const own = of(g, a.id), f = own && ACTS[a.id]; if (!f) return false; if (a.spot || t) face(g.hero, a.spot || t); f(g, a, v, t, syn, own); return true; },
     after(g, a, v, t, syn) { const own = of(g, a.id); if (own) AFTER[a.id]?.(g, a, v, t, syn, own); },
-    // How much further away a changed skill is of use, in paces.
-    reach: (g, id) => id === 'arc' && of(g, 'arc') ? FORM.arc.far - 1.5 : id === 'surge' && of(g, 'surge') ? FORM.surge.far - SKILLS.surge.range : 0,
     // After a leap has landed: on to the next enemy, if there is one it hasn't had. True when the hero is in the air again.
     leap(g, a, t) {
       const k = FORM.lunge; if (!of(g, 'lunge') || (a.leaps || 0) >= k.most) return false; const done = [...(a.done || []), t.id], h = g.hero;
@@ -124,17 +140,8 @@ export function turns(use) {
     worth(g, id, t) {
       if (!of(g, id)) return null; const out = k => g.run.fields.some(f => f.k === k);
       if (id === 'hail') return !g.run.fields.some(f => f.orbit && f.life - f.t > .5 * TPS) && near(g, TURN.hail.throws - .5).some(m => m.wake && sees(g.run, g.hero, m));
-      if (id === 'straw') return !out('straw') && t.wake && dist(t, g.hero) < SKILLS.straw.range; // crows don't care that Old Toll isn't fooled
+      if (id === 'straw') return !out('straw') && t.wake && dist(t, g.hero) < SKILLS.straw.range; // crows don't care that a boss isn't fooled
       if (id === 'wire') return !(t.stun > 5); if (id === 'illwind') return !g.run.fields.some(f => f.k === 'air' && dist(f, t) < 1.2 && f.life - f.t > TPS); return null;
-    },
-    pace: (g, id) => id === 'spin' && of(g, 'spin') ? Math.round(TURN.spin.act * TPS) : null,
-    // For skillDamage(): how much more one enemy takes over time than from the skill as it was, and how many hits an unusual one makes.
-    factor(g, id, v) {
-      const own = of(g, id); if (!own) return 1; const q = own.v / 100;
-      if (own.form) return { burst: q, surge: 1 + q, skewer: 1 + q, swarm: 1 + q, deadfall: 1 + q, illwind: 1 + q * FORM.illwind.sec * 2 }[id] || 1;
-      if (id === 'hurl') return 1 + q; if (id === 'stomp') return 1 + q * TURN.stomp.after.length; if (id === 'hail' || id === 'wire') return 1 + q; if (id === 'bolt') return g.hero.skills.seeds ? 1 + q : 1;
-      if (id === 'devil') { const n = Math.floor(lasts(g, 'devil', v) / SKILLS.devil.pulse); let sum = 0; for (let i = 0; i < n; i++) sum += Math.min(i, TURN.devil.most); return 1 + q * sum / (n || 1); }
-      if (id === 'spin') return q * Math.floor(TURN.spin.sec * (1 + stats(g).spinLong / 100) / TURN.spin.every) / Math.floor(Math.round(2 * TPS * (1 + stats(g).spinLong / 100)) / 6); return 1;
     },
   };
 }

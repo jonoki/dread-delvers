@@ -115,11 +115,11 @@ export const PACE = { least: -30, most: 90 };
 export const DROPS = { flask: 1 / 18, fits: .75, behind: 5, normal: { items: .045, rare: .04, unique: .0018, plain: .6 }, champion: { items: .5, rare: .21, unique: .012, plain: 0 }, leader: { items: 2, rare: .125, unique: .0085, plain: 0 }, named: { items: 2, rare: .2, unique: .023, plain: 0 },
   boss: { items: 4, sure: 2, rare: .1, unique: .025, plain: 0 }, chest: { items: [1, 2], rare: .084, unique: .0028, plain: .3 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
 // Monsters give up a chase `far` paces from home, or when the hero stays out of sight. They walk back and heal a little on the way.
-// One hit within the last `sore` seconds doesn't heal, and follows `angry` times as far.
+// One hit within the last `sore` seconds never gives up and doesn't heal.
 // While the hero is in town, everything left behind gets back the share `rest` of its life.
 // Seconds before a hero on rules gives a zone up: without a kill in a normal zone, without one against the boss, and in all.
 export const STUCK = [180, 600, 720];
-export const CHASE = { far: 16, sight: 11, patience: 3, back: 1.4, heal: .02, sore: 4, angry: 1.6, rest: .4 };
+export const CHASE = { far: 16, sight: 11, patience: 3, back: 1.4, heal: .02, sore: 4, rest: .4 };
 // The portal is free but slow. A hit pushes the cast back by push times the share of life it took: 10% of life costs a third
 // of the cast, 30% all of it. The automatic hero gives up after `patience` seconds and tries again later. Prices follow the hero's level.
 // wear: percent added by a hit taken, a hit dealt and a defeat. Past `tired` the gear works `weaker` percent worse until it is repaired.
@@ -225,7 +225,7 @@ export const MONSTERS = {
   // Recoloured kin that fight differently: the drowned chill whoever they hit, embers burst into fire when they die.
   drowned: { weak: 'storm', hp: 1.35, dmg: 1, spd: 1.35, r: 0.42, ai: 'melee', el: 'cold', xp: 1.3, pack: [3, 5], half: ['cold'], chill: 1.5, art: 'husk', tint: 'drowned', strong: { id: 'drowned-grip', every: 4, x: 1.9, r: 1.2, wait: 22, at: 'front' } },
   ember: { weak: 'cold', hp: 0.45, dmg: 0.6, spd: 3.3, r: 0.32, ai: 'melee', el: 'fire', xp: 0.8, pack: [3, 6], im: ['fire'], bursts: 1.4, art: 'gnaw', tint: 'ember', strong: { id: 'ember-pounce', every: 5, x: 2, r: .9, wait: 14, at: 'you', leap: 1 } },
-  toll: { weak: 'storm', hp: 24.7, dmg: 2.3, spd: 1.9, r: 0.95, ai: 'boss', el: 'phys', xp: 60, art: 'toll', cripple: 75 },
+  toll: { weak: 'storm', hp: 29, dmg: 3.1, spd: 1.9, r: 0.95, ai: 'boss', fight: 'sluice', el: 'phys', xp: 60, art: 'toll', cripple: 75 },
 };
 // Ordinary attacks do `usual` times a monster's damage, now that every few of them a stronger one comes. Two strong ones never start within `gap` seconds of each other, whoever makes them.
 export const STRONG = { usual: .85, cuff: .55, gap: 1.2 };
@@ -233,7 +233,7 @@ export const STRONG = { usual: .85, cuff: .55, gap: 1.2 };
 export const TELLS = {
   'husk-claw': { kind: 'husk' }, 'gnaw-bite': { kind: 'gnaw' }, 'cinder-fire': { kind: 'cinder' }, 'thorn-arrow': { kind: 'thorn' }, 'brute-slam': { kind: 'brute' }, 'witch-pool': { kind: 'witch' }, 'wisp-spark': { kind: 'wisp' },
   'drowned-claw': { kind: 'drowned' }, 'ember-bite': { kind: 'ember' }, 'ember-burst': { kind: 'ember', src: 'Emberling burst' },
-  'toll-slam': { kind: 'toll', src: 'Hammer slam' }, 'toll-charge': { kind: 'toll', src: 'Charge' }, 'toll-ring': { kind: 'toll', src: 'Ringing wave' }, 'toll-bells': { kind: 'toll', src: 'Falling bell' },
+  'toll-slam': { kind: 'toll', src: 'Gate slam' }, 'toll-coffin': { kind: 'toll', src: 'Drifting coffin' }, 'toll-burst': { kind: 'toll', src: 'Burst drain' },
   'husk-smash': { kind: 'husk', src: 'Grave smash' }, 'gnaw-pounce': { kind: 'gnaw', src: 'Gnawer pounce' }, 'cinder-fall': { kind: 'cinder', src: 'Falling cinder' }, 'thorn-rain': { kind: 'thorn', src: 'Arrow rain' }, 'wisp-clap': { kind: 'wisp', src: 'Thunderclap' },
   'drowned-grip': { kind: 'drowned', src: 'Drowning blow' }, 'ember-pounce': { kind: 'ember', src: 'Burning pounce' }, 'brute-cuff': { kind: 'brute' }, 'witch-hex': { kind: 'witch' },
 };
@@ -270,7 +270,7 @@ export const SCENERY = {
   heath: ['tomb', 'banner', 'bones', 'brazier', 'bush', 'heap', 'log', 'rubble', 'stone', 'stump', 'tree', 'wheel'],
   wood: ['bones', 'boulder', 'cage', 'deadlog', 'fern', 'gravepost', 'hangtree', 'logs', 'oakstump', 'pine'],
   crypt: ['basin', 'blocks', 'candles', 'coffin', 'mourner', 'pillar', 'sarcophagus', 'skulls', 'urn'],
-  tower: ['bell', 'gear', 'rope', 'tripod'],
+  tower: ['gear', 'rope', 'tripod'],
 };
 // Weapon: [level, min, max, attacks a second, type, percent spell damage]. Shield: [level, defence, block chance]. Armour: [level, defence].
 // Saved items point at a row by its place, so add new rows at the end.
@@ -374,7 +374,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 33, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 34, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

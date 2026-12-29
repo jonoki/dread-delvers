@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { hosting, visiting } from './coop.js';
 import { trader, judge, scavenger, card, readCard, showBag, readBag, asking, helps, selfId, anew, words } from './trade.js';
 import { keeper, reader } from './chat.js';
-import { COOP } from './content.js';
+import { COOP } from './content.js'; import { SHARE } from './share.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PREFIX = 'dread-delvers-', PART = 8000, QUIET = 12000, WAIT = 15000, FULL = 1 << 18;
 export const readCode = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 // This opening of the page. Two players can hold copies of one save (a second tab, a loaded backup), so the save's own id is not enough to tell them apart.
@@ -58,17 +58,19 @@ export function pacer({ hand, late, tell }) {
     },
   };
 }
-const SHOP = ['want', 'sold', 'gone'], LOOK = ['bag', 'ask', 'nope'], TRADE = ['open', 'offer', 'agree', 'close', 'gift', 'giftno', ...SHOP, ...LOOK];
+const SHOP = ['want', 'sold', 'gone'], LOOK = ['bag', 'ask', 'nope', 'ruleset'], TRADE = ['open', 'offer', 'agree', 'close', 'gift', 'giftno', ...SHOP, ...LOOK];
 // What both sides share: teammates' cards, trades, and helping hands.
 function shared(g, { save, changed, host, post, accept }) {
   const team = new Map(), lost = scavenger(g, { post, save, host, changed: why => changed('finds', why) }), deal = trader(g, { post, save, host, accept, changed: (why, gift) => gift?.sale ? changed('finds', gift.sale) : gift ? changed('gift', { ...gift, done: why === 'done' }) : changed('trade', why) }); let sent = '', n = 0;
   const asks = asking(g, { post, changed }); let bagSent = '', b = 0;
   // Every player shows the others their bag, a moment after it changed. Everything that arrives is checked.
   const showing = fresh => { if (fresh != null) return post(fresh, { k: 'bag', items: showBag(g) }); if (++b % 60 || !team.size) return; asks.tidy(who => team.get(who)?.bag); const items = showBag(g), s = JSON.stringify(items); if (s === bagSent) return; bagSent = s; for (const who of team.keys()) post(who, { k: 'bag', items }); };
-  const look = (from, o) => { const m = team.get(from); if (!m) return; if (o.k === 'bag') { m.bag = readBag(o.items); changed('team'); } else asks.hear(from, o); };
-  return { team, deal, lost, hear: (from, o) => LOOK.includes(o.k) ? look(from, o) : (SHOP.includes(o.k) ? lost : deal).hear(from, team.get(from)?.name || 'Player', o), helps: it => helps(team, it), meet(who, o) { const m = readCard(o.card), name = words(o.name) || 'Player'; if (m) { const had = team.get(who); team.set(who, { who, name, g: m, bag: had?.bag || null }); changed('team'); if (!had) showing(who); } }, leave(who) { const m = team.get(who); team.delete(who); deal.gone(who); lost.gone(who); asks.gone(who); changed('left', m?.name); }, asks, showing, card(force) { if (!force && ++n % 40) return null; const c = card(g), s = JSON.stringify(c); if (!force && s === sent) return null; sent = s; return c; } };
+  const look = (from, o) => { const m = team.get(from); if (!m) return; if (o.k === 'bag') { m.bag = readBag(o.items); changed('team'); } else if (o.k === 'ruleset') { if (typeof o.text === 'string' && o.text.length <= SHARE.longest && calm(from, 1000)) changed('ruleset', { who: from, text: o.text }); } else asks.hear(from, o); };
+  // A ruleset for a teammate, as its code. Neither side takes them faster than people send them.
+  const times = new Map(), calm = (k, ms) => { const now = Date.now(); if (now - (times.get(k) || 0) < ms) return false; times.set(k, now); return true; }, sendSet = (who, text) => { if (!team.has(who) || text.length > SHARE.longest || !calm(`to ${who}`, 2000)) return false; post(who, { k: 'ruleset', text }); return true; };
+  return { team, deal, lost, sendSet, hear: (from, o) => LOOK.includes(o.k) ? look(from, o) : (SHOP.includes(o.k) ? lost : deal).hear(from, team.get(from)?.name || 'Player', o), helps: it => helps(team, it), meet(who, o) { const m = readCard(o.card), name = words(o.name) || 'Player'; if (m) { const had = team.get(who); team.set(who, { who, name, g: m, bag: had?.bag || null }); changed('team'); if (!had) showing(who); } }, leave(who) { const m = team.get(who); team.delete(who); deal.gone(who); lost.gone(who); asks.gone(who); changed('left', m?.name); }, asks, showing, card(force) { if (!force && ++n % 40) return null; const c = card(g), s = JSON.stringify(c); if (!force && s === sent) return null; sent = s; return c; } };
 }
-const common = (x, me) => ({ team: x.team, give: (who, it, auto) => x.team.has(who) && x.deal.give(who, x.team.get(who).name, it, auto), buyLost: x.lost.buy, helps: x.helps, asks: x.asks, trade: { get now() { return x.deal.now; }, open: who => x.deal.open(who, x.team.get(who)?.name || 'Player'), offer: x.deal.offer, agree: x.deal.agree, close: x.deal.close }, you: me });
+const common = (x, me) => ({ team: x.team, give: (who, it, auto) => x.team.has(who) && x.deal.give(who, x.team.get(who).name, it, auto), buyLost: x.lost.buy, sendSet: x.sendSet, helps: x.helps, asks: x.asks, trade: { get now() { return x.deal.now; }, open: who => x.deal.open(who, x.team.get(who)?.name || 'Player'), offer: x.deal.offer, agree: x.deal.agree, close: x.deal.close }, you: me });
 
 // on(what, detail): 'team', 'left' (name), 'trade' (why), 'wait', 'back', 'finds' (why: lost loot), 'lost' (why: the room is over).
 export async function openRoom(g, { name = 'Player', save, on = () => {}, late = () => 0, accept } = {}) {

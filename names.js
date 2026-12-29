@@ -135,7 +135,7 @@ export const MONSTERS = {
   wisp: 'Chapel Wisp',
   drowned: 'Drowned Husk',
   ember: 'Emberling',
-  toll: 'Old Toll, the Drowned Bell',
+  toll: 'The Sluicekeeper',
 };
 // Levels of mastery over a kind of enemy or a modifier: a name and what it gives.
 export const LEVELS = {
@@ -146,14 +146,14 @@ export const LEVELS = {
 // The attacks a rule can name: "The enemy is about to ...".
 export const TELLS = {
   'husk-claw': 'claw', 'gnaw-bite': 'bite', 'cinder-fire': 'hit you with fire', 'thorn-arrow': 'hit you with an arrow', 'brute-slam': 'slam the ground', 'witch-pool': 'drop a pool of blight', 'wisp-spark': 'hit you with a spark',
-  'drowned-claw': 'claw', 'ember-bite': 'bite', 'ember-burst': 'burst into flames', 'toll-slam': 'slam the ground', 'toll-charge': 'charge', 'toll-ring': 'send out a ringing wave', 'toll-bells': 'drop a bell',
+  'drowned-claw': 'claw', 'ember-bite': 'bite', 'ember-burst': 'burst into flames', 'toll-slam': 'slam the ground', 'toll-coffin': 'send coffins down the current', 'toll-burst': 'burst a drain',
   'husk-smash': 'smash down with both fists', 'gnaw-pounce': 'pounce', 'cinder-fall': 'call down fire', 'thorn-rain': 'rain arrows', 'wisp-clap': 'call down lightning', 'drowned-grip': 'strike with a wave of cold', 'ember-pounce': 'pounce in flames', 'brute-cuff': 'strike with a fist', 'witch-hex': 'hit you with a hex',
 };
 // What each kind can do, shown once enough of them have fallen.
 export const HABITS = {
   husk: ['Walks up and claws', 'Winds up a heavy smash'], gnaw: ['Runs in and bites', 'Pounces where you stand', 'Comes in large packs'], cinder: ['Throws fire from a distance', 'Calls down fire where you stand', 'Its hits can set you aflame'], thorn: ['Shoots fast arrows from a distance', 'Rains arrows on where you stand'],
   brute: ['Strikes with its fists', 'Marks the ground, then slams it'], witch: ['Throws hexes from a distance', 'Leaves pools of blight on the ground', 'Its hits can poison you'], wisp: ['Throws sparks from a distance', 'Calls down lightning where you stand', 'Blades and arrows do half damage to it'],
-  drowned: ['Walks up and claws', 'Winds up a heavy blow', 'Its hits chill you'], ember: ['Runs in and bites', 'Pounces where you stand', 'Bursts into flames when it dies'], toll: ['Marks the ground, then slams it', 'Charges across the room', 'Sends out ringing waves', 'Calls down bells'],
+  drowned: ['Walks up and claws', 'Winds up a heavy blow', 'Its hits chill you'], ember: ['Runs in and bites', 'Pounces where you stand', 'Bursts into flames when it dies'], toll: ['His current pushes everybody but him, and turns when he works his wheel', 'Sends coffins down the current. One that hits him stops there and hurts him', 'Slams the ground in front of him', 'Bursts the drains under you', 'Calls four of the drowned at two thirds and at one third of his life'],
 };
 export const LEADERS = {
   'maud-kindle': 'Maud Kindle',
@@ -168,7 +168,7 @@ export const ZONES = [
   ['Flooded Crypt', 'The water carries blight. Do not stand in it.'],
   ['Ossuary Halls', 'Grave Brutes mark the ground before they strike.'],
   ['Ember Cloister', 'Zealots throw fire. Wisps cannot be cut, so bring another kind of damage.'],
-  ['The Bell Tower', 'Old Toll rings to hold back the sea. Every stroke wakes the drowned.'],
+  ['The Great Sluice', 'The Sluicekeeper keeps the crypts under water. Every turn of his wheel wakes the drowned.'],
 ];
 export const BASES = {
   weapon: ['Notched Hatchet', 'Ditch Axe', 'Reaping Axe', 'Felling Axe', 'Gravedigger Axe', 'Hooked Axe', 'Pit Cleaver', 'Rope-Cutter Axe', 'Boar Axe', 'Ferry Axe', 'Salt Axe', 'Headsman Axe', 'Watch Axe', 'Quarry Axe', 'Ossuary Axe', 'Anchor Axe', 'Widowmaker Axe', 'Gate Axe', 'Weathervane', 'Tuning Fork', 'Lightning Rod', 'Glass Reed', 'Mast of the Lost Ship', 'Copper Quill', 'Steeple Spike', 'Thunderhead Fork'],
@@ -189,7 +189,7 @@ export const STAVES = { fire: 'Ashen', cold: 'Rimed', storm: 'Electrified', blig
 export const SWORDS = ['Drain Spike', 'Duelling Needle', 'Vestry Estoc', 'Gravewire Rapier', 'Fencepost Blade', 'Barge Greatsword', 'Lychgate Greatsword', 'Mourner\'s Greatsword'];
 // What some axes were called when there were blades, mauls and polearms. Saved items still carry the old names.
 export const RENAMED = {'Ditch Spade': 'Ditch Axe', 'Reaping Hook': 'Reaping Axe', 'Gravedigger Maul': 'Gravedigger Axe', 'Hooked Falchion': 'Hooked Axe', 'Bell Hammer': 'Rope-Cutter Axe', 'Boar Spear': 'Boar Axe', 'Ferry Hook': 'Ferry Axe', 'Salt Cutlass': 'Salt Axe', 'Watch Halberd': 'Watch Axe', 'Quarry Maul': 'Quarry Axe', 'Grave Saw': 'Ossuary Axe', 'Anchor Maul': 'Anchor Axe', 'Gate Pike': 'Gate Axe',
-  // Bells belong to Old Toll and the Bellfounder only. The plate comes before the prefix, which had the same name.
+  // Bells belong to the Bellfounder only. The plate comes before the prefix, which had the same name.
   'Bell-Cutter Axe': 'Rope-Cutter Axe', 'Bell-Bronze Plate': 'Cast-Bronze Plate', 'Bell-Bronze': 'Bronze-Bound', 'Tollbreaker': 'Stormsplitter'};
 // The three better makes of every base, and the three higher tiers of every modifier.
 export const MAKES = ['Tempered', 'Dread', 'Sovereign', 'Ageless'];

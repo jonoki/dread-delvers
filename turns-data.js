@@ -1,5 +1,6 @@
 // Uniques that change how a skill works, so finding one can be the start of another build. All their numbers and texts are here; turns.js holds how they work and turns-draw.js how they look.
 // While TURNS is false nothing in this file touches the game: the items are in no table and can't drop.
+import './ranged-data.js'; // its rows come before these, whichever file is loaded first
 import * as N from './numbers.js';
 import * as T from './names.js';
 import { FIRST_BOW } from './ranged-data.js'; // after the archer, whose skills some of them change

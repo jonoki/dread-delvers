@@ -1,5 +1,6 @@
 // Bows, attack skills that ask for a kind of weapon, and a ranged class (its id is 'rook', its shown name stands only in install below). All its numbers and texts are here.
 // While RANGED is false nothing in this file touches the game. Turning it on adds rows to the tables of numbers.js and names.js before content.js joins them.
+import './act2.js'; // its rows come before these, whichever file is loaded first
 import * as N from './numbers.js';
 import * as T from './names.js';
 const local = () => typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('next') === 'ranged';
@@ -59,7 +60,7 @@ export const TEXTS = {
   wire: ['Wire Snare', v => `Lay a snare. The first enemy to step in takes ${hits(v)} damage and is held for ${v.sec.toFixed(1)} seconds. Up to 3 at a time.`],
   pitch: ['Pitch Pot', v => `Throw a pot of burning pitch for ${hits(v)} fire damage around the spot. It sets enemies on fire.`],
   lime: ['Birdlime', v => `Always on: snares hold ${v.sec.toFixed(1)} seconds longer, and enemies caught in a snare or under a deadfall take ${v.dmg}% more damage from you.`],
-  straw: ['Straw Man', v => `Set up a straw man that enemies close by attack instead of you. It lasts ${v.sec.toFixed(1)} seconds or until it has taken ${Math.round(v.life)} damage. Old Toll isn't fooled.`],
+  straw: ['Straw Man', v => `Set up a straw man that enemies close by attack instead of you. It lasts ${v.sec.toFixed(1)} seconds or until it has taken ${Math.round(v.life)} damage. Bosses aren't fooled.`],
   deadfall: ['Deadfall', v => `A great log drops on a spot after a moment for ${hits(v)} damage and stuns for ${v.stun} seconds.`],
   eye: ['Keen Eye', v => `Always on: +${v.crit}% critical chance and +${v.move.toFixed(1)}% movement speed.`],
   swarm: ['Set Upon', v => `Crows tear at an enemy for ${v.sec} seconds, doing ${hits(v)} blight damage twice a second. When it dies they move on to the next. Up to 2 flocks at a time.`],

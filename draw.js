@@ -2,6 +2,7 @@
 import { drawMarks } from './status.js';
 import { STONES } from './sockets.js';
 import { FOUNDER } from './act2-fight.js';
+import { drawWater, drawCoffin, drawWheel } from './sluice.js';
 import { SIZE, bagSize, joins, gateOpen, states, pitsOf } from './sim.js';
 import { scenery } from './maps.js';
 import { makeTerrain } from './terrain.js';
@@ -197,12 +198,12 @@ export function makeView(canvas) {
     if (m.nem) { const beat = (time * .7) % 1; c.strokeStyle = '#ff3a5c'; c.lineWidth = 3; c.globalAlpha = (1 - beat) * .8; c.beginPath(); c.ellipse(x, y, (18 + beat * 26) * big, (9 + beat * 13) * big, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
     if (m.aura) { const [, , col] = AURAS[m.aura], beat = (time * .6) % 1; c.strokeStyle = col; c.lineWidth = 3; for (const q of [beat, (beat + .5) % 1]) { c.globalAlpha = (1 - q) * .7; c.beginPath(); c.ellipse(x, y, 20 + q * 70, 10 + q * 35, 0, 0, 7); c.stroke(); } c.globalAlpha = 1; }
     const walk = m.moving ? (time * (hero ? 2.1 : 1.3 + (MONSTERS[m.kind]?.spd || 2) * .25) + id * .37) % 1 : null, hit = m.act ? Math.min(1, m.act.t / (hero ? m.act.len : m.act.at)) : null;
-    const swing = !m.act ? null : hero ? { state: stance(m, own), t: round ? 9 : m.act.t, at: round ? 9 : m.act.at < 1e8 ? m.act.at : 1e9, len: round ? 99 : m.act.len } : { state: { slam: 'slam', ring: 'ring', bells: 'call', charge: 'charge', rush: 'charge', cast: 'cast', stuck: 'none' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
+    const swing = !m.act ? null : hero ? { state: stance(m, own), t: round ? 9 : m.act.t, at: round ? 9 : m.act.at < 1e8 ? m.act.at : 1e9, len: round ? 99 : m.act.len } : { state: { slam: 'slam', ring: 'ring', wheel: sheet('toll')?.states.wheel ? 'wheel' : 'ring', coffin: 'call', burst: 'call', dazed: 'dazed', rush: 'charge', cast: 'cast', stuck: 'none' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
     const pose = !hero && m.act?.k === 'spent' ? { state: 'spent', t: m.act.t, at: 0, len: 12 } : !hero && m.kind === 'mould' && m.hatch != null ? { state: 'hatch', t: FOUNDER.hatch * TPS - m.hatch, at: FOUNDER.hatch * TPS / 2, len: FOUNDER.hatch * TPS } : swing;
     if (art) {
       const o = { scale: rank === 1 ? 1 : rank, pace: hero ? 1.15 : m.slow > 0 ? .6 : m.wake === false ? .5 : 1 };
       const away = hero && m.roll > 0 && HEROES[m.cls]?.dodge, tumble = away && !away.blink && sheet(Next.rolls(m));
-      if (away?.blink) { const q = 1 - m.roll / away.ticks; o.alpha = .15 + .85 * q * q; gust(x, y, q); } else if (away && !tumble) o.turn = (away.ticks - m.roll) * .9 * (flip < 0 ? -1 : 1); if (hero && m.dead) { o.turn = 1.45; o.alpha = .8; } if (DYE[m.kind] && !sheet(m.kind)) o.tint = DYE[m.kind]; if (NAMEDYE[m.lead || m.named]) o.tint = NAMEDYE[m.lead || m.named]; if (m.odd === 'hoarder') { o.tint = ['#f0b428', 'color']; o.scale = 1.4; }
+      if (away?.blink) { const q = 1 - m.roll / away.ticks; o.alpha = .15 + .85 * q * q; gust(x, y, q); } else if (away && !tumble) o.turn = (away.ticks - m.roll) * .9 * (flip < 0 ? -1 : 1); if (hero && m.dead) { o.turn = 1.45; o.alpha = .8; } if (DYE[m.kind] && !sheet(m.kind)) o.tint = DYE[m.kind]; if (kind === 'toll' && !sheet('toll')?.states.wheel) o.tint = ['#5a827c', 'color']; if (NAMEDYE[m.lead || m.named]) o.tint = NAMEDYE[m.lead || m.named]; if (m.odd === 'hoarder') { o.tint = ['#f0b428', 'color']; o.scale = 1.4; }
       if (way) { if (way.alpha != null) o.alpha = way.alpha; if (way.turn) o.turn = way.turn; if (way.frame != null && !way.sheet) { o.state = way.state; o.frame = way.frame; } if (way.sheet && sheet(way.sheet)) { figure(c, x, y, { name: way.sheet, state: way.state, frame: way.frame, flip: way.dir < 0, turn: o.turn, alpha: o.alpha }); return; } }
       if (hero && RANGED) { y = Next.dress(m, own, o, y, away, tumble); Next.hold(kit, m, own, armFor(m), x, y, true); }
       posed(mine ? mine : tumble ? Next.rolls(m) : own, m, x, y, tumble ? { state: 'roll', t: away.ticks - m.roll, at: away.ticks / 2, len: away.ticks + 1 } : way ? way.act : pose, o);
@@ -396,13 +397,16 @@ export function makeView(canvas) {
     for (const e of fx) if (e.k === 'stain') { const [x, y] = iso(e.x, e.y); c.fillStyle = `rgba(60,20,24,${.4 * (1 - e.t / e.d)})`; c.beginPath(); c.ellipse(x, y, 15, 7, 0, 0, 7); c.fill(); }
     for (const p of g.town ? [] : pitsOf(run)) p.theme === 'tide' ? tidePool(p) : channel(p, run);
     for (const m of run.mons) if (m.hp > 0 && m.phase >= 10 && (m.kind === 'founder' || MONSTERS[m.kind].skin)) { const [x, y] = iso(...lerp(m, a)); c.fillStyle = `rgba(255,170,70,${.28 + Math.sin(time * 6) * .08})`; oval(x, y, m.r * 2); c.fill(); c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.stroke(); }
+    if (!g.town) { drawWater(c, run, iso, time, calm, SIZE); drawWheel(c, run, iso, time); }
     for (const m of run.marks) {
+      if (m.drift && m.t < m.wait - 9) continue; // the lane shows the coffin's way, its circles only just before it is there
       const [x, y] = iso(m.x, m.y), q = Math.min(1, (m.t + a) / m.wait);
       if (m.kind === 'ring') { if (m.t <= m.wait) { c.strokeStyle = `rgba(205,184,255,${.25 + q * .6})`; c.lineWidth = 3; oval(x, y, 1.6 - q * .9); c.stroke(); } else { const r = m.r + 7 / TPS * a; c.strokeStyle = '#cdb8ff'; c.lineWidth = 7; oval(x, y, r); c.stroke(); c.strokeStyle = '#ffffffcc'; c.lineWidth = 2; c.stroke(); } continue; }
       if (m.kind === 'line') { const n = [-m.dy * m.r, m.dx * m.r], pts = [[m.x + n[0], m.y + n[1]], [m.x + n[0] + m.dx * m.len, m.y + n[1] + m.dy * m.len], [m.x - n[0] + m.dx * m.len, m.y - n[1] + m.dy * m.len], [m.x - n[0], m.y - n[1]]].map(p => iso(...p)); c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.fillStyle = `rgba(255,84,60,${.15 + q * .35})`; c.fill(); c.strokeStyle = '#ff8a68'; c.lineWidth = 2; c.stroke(); continue; }
       const col = m.el === 'blight' ? '169,214,92' : '255,84,60', on = m.stay && m.t > m.wait;
       c.fillStyle = `rgba(${col},${on ? .42 : .16})`; oval(x, y, m.r); c.fill(); c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 2; c.stroke(); if (!on) { c.fillStyle = `rgba(${col},.4)`; oval(x, y, m.r * q); c.fill(); }
     }
+    for (const m of run.marks) if (m.coffin) drawCoffin(c, m, m.t + a, iso, time);
     if (g.manual) {
       const t = run.mons.find(m => m.id === g.input.target && m.hp > 0);
       if (t) { const [x, y] = iso(...lerp(t, a)); c.strokeStyle = '#ffd75e'; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.lineDashOffset = -time * 20; oval(x, y, t.r + .25); c.stroke(); c.setLineDash([]); }

@@ -21,7 +21,7 @@ export const ZONES = N.ZONES.map((z, i) => ({ ...z, name: T.ZONES[i][0], blurb: 
 // The neighbours of each zone, the way back first: { to, shut }. The village is -1, and `shut` is the zone that has to be visited first.
 { const at = n => ZONES.findIndex(z => z.theme === n); ZONES.forEach((z, i) => { z.links = N.LINKS.filter(l => l.slice(0, 2).includes(z.theme)).map(([a, b, shut]) => ({ to: at(a === z.theme ? b : a), shut: shut ? at(shut) : null })).filter(l => l.to >= 0 || N.LINKS.some(k => k[0] === 'town' && k[1] === z.theme)).sort((a, b) => (a.shut != null) - (b.shut != null) || a.to - b.to); }); }
 export const OPTIMIZE_NAMES = T.OPTIMIZE;
-export const LAST = ZONES.findIndex(z => z.boss); // Old Toll
+export const LAST = ZONES.findIndex(z => z.boss); // the first act's boss
 // The level of zone number z at a peril, and the way back: the peril that a level belongs to, in parts too.
 const { PERIL: P } = N, stepAt = p => P.steps[p - 2] ?? 1, lastOf = p => { let l = ZONES.at(-1).lvl; for (let q = 2; q <= p; q++) l += Math.round(stepAt(q) * ZONES.length); return l; };
 P.full = 2; while (lastOf(P.full) <= P.cap) P.full++;

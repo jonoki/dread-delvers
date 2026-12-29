@@ -5,7 +5,7 @@
 import { SONGS } from './songs.js';
 // The first set, which had no names while nobody could see them. [name, what it is like, its place]
 const FIRST = {
-  heath: ['Ashen Mile', 'A steady night drive', 'heath'], wood: ['Under the Boughs', 'Stalking, a little crooked', 'wood'], crypt: ['Drowned Lamps', 'Slow and under water', 'crypt'], tower: ['Toll', 'Boss music with a tolling bell', 'tower'], town: ['Hearthside', 'Soft and warm', 'town'],
+  heath: ['Ashen Mile', 'A steady night drive', 'heath'], wood: ['Under the Boughs', 'Stalking, a little crooked', 'wood'], crypt: ['Drowned Lamps', 'Slow and under water', 'crypt'], tower: ['Floodgate', 'Boss music, fast and dark', 'tower'], town: ['Hearthside', 'Soft and warm', 'town'],
   harbour: ['Slack Water', 'A slow swell', 'harbour'], bone: ['Dry Rattle', 'Dry and ticking', 'bone'], cloister: ['Vespers in Ash', 'A hot march', 'cloister'], foundry: ['Hammerfall', 'Boss music with hammer strokes', 'foundry'],
 };
 export const LIST = { ...Object.fromEntries(Object.entries(SONGS).map(([id, s]) => [id, { name: s.name, mood: s.mood, at: s.at }])), ...Object.fromEntries(Object.entries(FIRST).map(([id, [name, mood, at]]) => [id, { name, mood, at: [at] }])) };

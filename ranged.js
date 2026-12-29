@@ -2,6 +2,16 @@
 // sim.js calls this only while the switch is on, and hands over the few functions of its own that are needed here.
 import { TPS, SKILLS, HEROES, bossy } from './content.js';
 
+// What this class adds to the hero's numbers. It only reads, so the numbers can be worked out without the fight.
+export function rangedNumbers({ stats }) {
+  return {
+    // What the class's always-on skills add to the hero's numbers.
+    derive(s, on) { const eye = on('eye'), feast = on('feast'), barbs = on('barbs'); s.crit += eye.crit; s.move += eye.move; s.kill += feast.kill; s.spkill += feast.spirit; if (barbs.chance) s.wound = barbs; s.lime = on('lime'); s.scrit += eye.crit; },
+    // The first bow attack after a hop is faster.
+    quick: (g, id) => g.hero.nock > g.tick && stats(g).arm.shot && (id === 'basic' || SKILLS[id]?.arms?.includes('bow')) ? HEROES[g.hero.cls].dodge.quick || 1 : 1,
+    guarded: g => g.run?.fields.find(f => f.k === 'wings')?.v?.dodge || 0,
+  };
+}
 export function ranged(use) {
   const { rnd, dist, near, stats, strike, zap, afflict, put, solid, sees, clear, emit, face, spotFor, passed, move, flown, thrown, lasting } = use;
   const isBoss = bossy, of = (g, k) => g.run.fields.filter(f => f.k === k);
@@ -39,13 +49,8 @@ export function ranged(use) {
   function aim(g, a, t) { if (a.spot || t) face(g.hero, a.spot || t); return true; }
 
   return {
-    // What the class's always-on skills add to the hero's numbers.
-    derive(s, on) { const eye = on('eye'), feast = on('feast'), barbs = on('barbs'); s.crit += eye.crit; s.move += eye.move; s.kill += feast.kill; s.spkill += feast.spirit; if (barbs.chance) s.wound = barbs; s.lime = on('lime'); s.scrit += eye.crit; },
     acts: id => id in ACTS, act: (g, a, v, t, syn) => ACTS[a.id](g, a, v, t, syn), shoot, hit,
-    // The first bow attack after a hop is faster.
-    quick: (g, id) => g.hero.nock > g.tick && stats(g).arm.shot && (id === 'basic' || SKILLS[id]?.arms?.includes('bow')) ? HEROES[g.hero.cls].dodge.quick || 1 : 1,
     more: (g, m) => m.held > g.tick ? 1 + (stats(g).lime?.dmg || 0) / 100 : 1,
-    guarded: g => g.run?.fields.find(f => f.k === 'wings')?.v?.dodge || 0,
     // Whether the automatic hero should spend a skill on this enemy now.
     worth(g, id, t) {
       if (id === 'wire') return !(t.stun > 5) && !of(g, 'wire').some(f => dist(f, t) < 1.4);

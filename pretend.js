@@ -39,6 +39,7 @@ export function pretend(u, tell) {
     pace(n) { Object.assign(room.pace, { want: n, now: room.pace.why ? 1 : n }); tell.changed(); },
     ping(who, id) { const p = room.people.find(x => x.who === who); if (p.asked[id] || Object.values(p.asked).filter(x => x === 'sent').length > 2) return false; p.asked[id] = 'sent'; later(2500, () => { const it = p.bag.find(i => i.id === id); if (it.rar === 3 || room.trade) { p.asked[id] = 'no'; return tell.refused(who, id); } p.bag = p.bag.filter(i => i !== it); p.rev++; this.trade(who); Object.assign(room.trade, { theirs: [it], told: false }); tell.changed(); }); },
     rename() {}, unask(who, id) { room.asks = room.asks.filter(a => a.who !== who || a.id !== id); },
+    sendSet: () => true,
     write(text) { room.chat.push({ n: seq++, me: true, name: 'You', text, at: Date.now() }); later(2200, () => tell.heard([write(pick(room.people), pick(LINES))])); }, read() { for (const m of room.chat) m.new = false; },
     open() { u.practice(() => { open(Array.from({ length: 6 }, () => pick([...LETTERS])).join(''), 'me'); later(900, start); [0, 1, 2].forEach(i => later(1800 + i * 1500, () => join(i))); later(9000, () => drop('me', 2)); later(11000, () => drop(3, 3)); }); },
     join(name, code) { if (code === 'XXXXXX') return tell.left(WHY.none); u.practice(() => { open(code, 2); later(1100, () => { start(); join(0); }); later(2600, () => join(1)); }); },

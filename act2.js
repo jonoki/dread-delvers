@@ -4,18 +4,17 @@ import * as N from './numbers.js';
 import * as T from './names.js';
 const asked = () => { try { return globalThis.process?.env?.ACT2 !== '0' && new URLSearchParams(globalThis.location?.search || '').get('act2') !== '0'; } catch { return true; } };
 export const ACT2 = { on: asked() };
-// Old Toll leads on to this act. The boss of the last act opens the next peril (opensNext in sim.js).
-export const actOf = z => z.act || 1;
+// The Sluicekeeper leads on to this act. The boss of the last act opens the next peril (opensNext in sim.js).
 // Two more pieces for open ground. Same letters as in maps.js.
 export const PIECES = {
   quays: ['.........', '.##...##.', '....p....', '..?......', '.c.....s.', '......?..', '....p....', '.##...##.', '....u....'],
   wreck: ['.........', '..####...', '.....##..', '..p...#..', '....c....', '..?...p..', '.........', '.s....?..', '....u....'],
 };
 const ZONES = [
-  [{ lvl: 15, theme: 'harbour', mons: ['hullback', 'netter', 'silt', 'drowned'], packs: 14, lead: 'harbourmaster-coyle', pits: 'tide' }, ['Dead Harbour', 'Old Toll held the sea back. He is silent, the tide is out, and the ships lie where they sank.']],
+  [{ lvl: 15, theme: 'harbour', mons: ['hullback', 'netter', 'silt', 'drowned'], packs: 14, lead: 'harbourmaster-coyle', pits: 'tide' }, ['Dead Harbour', 'The gate stands open and the water has run out. The ships lie where they sank.']],
   [{ lvl: 18, theme: 'bone', mons: ['sexton', 'bonehusk', 'marrow', 'brute'], packs: 14, lead: 'orrick-the-bonemason' }, ['Ossuary Halls', 'The dead do not stay down here. Stop whoever calls them up.']],
   [{ lvl: 21, theme: 'cloister', mons: ['cinder', 'ladler', 'emberwisp', 'brute'], packs: 14, lead: 'abbot-sear', pits: 'bronze' }, ['Ember Cloister', 'Zealots throw fire, and Ladlers pour it where you wanted to stand.']],
-  [{ lvl: 24, theme: 'foundry', mons: ['founder'], boss: true, packs: 1 }, ['The Casting Floor', 'Old Toll was cast here. The Bellfounder means to cast him again.']],
+  [{ lvl: 24, theme: 'foundry', mons: ['founder'], boss: true, packs: 1 }, ['The Casting Floor', 'The Bellfounder is casting one great bell, to call the sea back.']],
 ];
 if (ACT2.on) {
   // Ossuary Halls and Ember Cloister were finished for the first act but left out. They move behind the tower, so saved zone numbers stay right.
@@ -73,7 +72,7 @@ if (ACT2.on) {
     ['the-quiet-one', .04, ['the-held-note', 'ring', 0, 20, { spirit: [15, 30], crit: [3, 6], storm: [8, 16] }], ['The Held Note', 'If you can hear it, it has already ended.'], 'rest-and-return', { on: ['evade', 'ace'], v: [14, 22], sec: 4, cool: 6, give: ['crit'] }, ['Rest and Return', (v, e) => `Dodging a blow or a shot, or a perfect dodge, gives +${v}% critical chance for ${e.sec} seconds`]],
   ];
   for (const [who, odds, row, words, fx, how, says] of UNIQUES) { N.UNIQUES.push(row); T.UNIQUES[row[0]] = words; N.EFFECTS[fx] = { from: row[0], ...how }; T.EFFECTS[fx] = says; Object.assign([...N.LEADERS, ...N.NAMED].find(n => n.id === who), { gives: row[0], odds }); }
-  // The boss. Its fight is in act2-fight.js. The figure is Old Toll's until the new one is drawn.
+  // The boss. Its fight is in act2-fight.js. The figure is that of `toll` until the new one is drawn.
   Object.assign(N.MONSTERS, {
     founder: { weak: 'cold', hp: 21, dmg: 2, spd: 1.8, r: 0.95, ai: 'boss', fight: 'founder', el: 'phys', im: [], xp: 60, art: 'toll', cripple: 75 },
     mould: { hp: 1.1, dmg: 0, spd: 0, r: 0.5, ai: 'still', fight: 'mould', el: 'fire', im: ['fire'], xp: .3, art: 'brute', cripple: 100 },

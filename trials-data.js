@@ -43,7 +43,7 @@ export const TRIALS = {
   murder: { cls: 'rook', tree: 'Murder', foe: 'founder', lvl: 24, life: 0.8, grow: 0, dmg: 1.6, pacts: ['alone'], gives: 'swarm' },
 };
 export const TRIAL_TEXT = {
-  fury: ['Trial of Fury', 'Old Toll never had a visitor who came only to shout with an axe.'], voice: ['Trial of Voice', 'The crypt is full, and it is very quiet. Do something about that.'], grit: ['Trial of Grit', 'She has melted down better men. Stand there anyway.'],
+  fury: ['Trial of Fury', 'The Sluicekeeper has never had to turn his wheel against so much shouting.'], voice: ['Trial of Voice', 'The crypt is full, and it is very quiet. Do something about that.'], grit: ['Trial of Grit', 'She has melted down better men. Stand there anyway.'],
   spark: ['Trial of Sparks', 'He is made of metal, and he is the tallest thing for miles.'], rain: ['Trial of Rain', 'The heath has been burning since spring. Nobody asked it to stop.'], wind: ['Trial of Wind', 'A furnace needs air. Give her more than she wanted.'],
   quill: ['Trial of Quills', 'Everything in this wood runs at you. That is all it does.'], snare: ['Trial of Snares', 'He walks the same round every night. You have all evening to prepare.'], murder: ['Trial of Crows', 'They remember whose smoke drove them from their nests.'],
 };

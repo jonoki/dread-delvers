@@ -1,17 +1,18 @@
 // Build sharing: a build as a short text, and back. No screen code.
 // Whatever comes out of a pasted text was written by a stranger. So nothing of it is used as it stands: every rule, number and name is put together
 // anew from the lists of the game, and what they don't know is left out and counted. A name is the only free text, and it carries no markup.
+import { oldTells } from './sluice.js';
 import { SKILLS, HEROES, HERO, CONDITIONS, TARGETS, ELEMENTS, MONSTERS, MODS, TELLS, ZONES, ATTRS, SLOTS, BASES, STATS, UNIQUES, MAX_RULES, MAX_JOINED, MAX_SKILL, ACTIONS, ROLLS, ruleSlots } from './content.js';
 import * as S from './sim.js'; import * as G from './gear.js';
 import { HAZARDS } from './avoid.js';
 import { attrPoints, orderOf, attrOrder } from './ready.js';
 
-export const SHARE = { on: true, longest: 12000, unpacked: 60000, name: 24 }; // on: the switch. longest: characters of a code. unpacked: the most it may hold
+export const SHARE = { on: true, sets: true, longest: 12000, unpacked: 60000, name: 24 }; // on: the switch for builds. sets: the one for single rulesets. longest: characters of a code. unpacked: the most it may hold
 export const PARTS = { points: 'Talents and attributes', plan: 'Plan for later points', rules: 'Fight rules', loot: 'Loot filter', equip: 'Equip filter', goals: 'Route goals' };
 
 // ---------- checking ----------
-const own = (o, k) => (typeof k === 'string' || typeof k === 'number') && Object.hasOwn(o, k), obj = o => !!o && typeof o === 'object' && !Array.isArray(o), list = (l, most) => Array.isArray(l) ? l.slice(0, most) : [];
-const num = (v, lo, hi, or) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or, whole = (v, lo, hi, or) => Math.round(num(v, lo, hi, or));
+export const own = (o, k) => (typeof k === 'string' || typeof k === 'number') && Object.hasOwn(o, k), obj = o => !!o && typeof o === 'object' && !Array.isArray(o), list = (l, most) => Array.isArray(l) ? l.slice(0, most) : [];
+export const num = (v, lo, hi, or) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or, whole = (v, lo, hi, or) => Math.round(num(v, lo, hi, or));
 export const plainName = (t, or = '') => (typeof t === 'string' ? t.replace(/[^\p{L}\p{N} .,'!?()+\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, SHARE.name) : '') || or;
 const SIGNS = ['>', '<', '=', '!=', '<=', '>=', 'over', 'under'];
 const STATE = { sick: ['any', 'fire', 'blight', 'cold'], ailing: ['any', 'fire', 'blight', 'cold', 'bleed', 'wet'], style: ['melee', 'ranged', 'spell'], speed: ['faster', 'slower', 'over', 'under'], doing: ['flee', 'aim'], route: ['push', 'farm'] };
@@ -28,13 +29,13 @@ function when(c) {
   if (SIGNS.includes(c.op)) out.op = c.op; if (c.not === true) out.not = true; return out;
 }
 // The same for the filters, whose conditions are listed in gear.js.
-function whenItem(kind, c, cls) {
+export function whenItem(kind, c, cls) {
   const all = G.COND[kind]; if (!obj(c) || !own(all, c.c)) return null; const d = all[c.c], out = { c: c.c };
   if (d.pick && !(c.c === 'plain' && c.el === undefined)) { const el = String(c.el); if (!(c.c === 'dps' ? el === 'basic' || (own(SKILLS, el) && SKILLS[el].hero === cls && !SKILLS[el].passive) : own(d.pick, el))) return null; out.el = el; }
   if (d.n) out.n = num(c.n, d.n[0], d.n[1], d.n[3]); if (['>', '<', '=', '!=', '<=', '>='].includes(c.op)) out.op = c.op; if (c.not === true) out.not = true; return out;
 }
 // The conditions of a rule. If one of them is unknown the whole rule goes, because without it the rule would mean something else.
-function joined(r, one) {
+export function joined(r, one) {
   const first = one(r), more = []; if (!first) return null; if (r.more !== undefined && (!Array.isArray(r.more) || r.more.length >= MAX_JOINED)) return null;
   for (const m of r.more || []) { const c = one(m); if (!c) return null; more.push({ j: m.j === 'or' ? 'or' : 'and', ...c }); } return more.length ? { ...first, more } : first;
 }
@@ -47,6 +48,8 @@ export function fightRule(r, cls) {
   if (obj(r.cut)) out.cut = { again: whole(r.cut.again, 0, 9, 0), rest: r.cut.rest === 'calm' ? 'calm' : whole(r.cut.rest, 0, 120, 5), life: whole(r.cut.life, 0, 90, 0) };
   return out;
 }
+// What to do in each zone. The usual way needs no line.
+export function goalsOf(o) { const goals = {}; if (obj(o)) for (const z of ZONES.keys()) { const x = own(o, z) && o[z]; if (obj(x)) { const n = { way: x.way === 'advance' ? 'advance' : 'full', ...(x.elites === true ? { elites: true } : {}), ...(x.shrines === true ? { shrines: true } : {}) }; if (n.way !== 'full' || n.elites || n.shrines) goals[z] = n; } } return goals; }
 export function itemRule(kind, r, cls) { const out = obj(r) && own(G.DEED[kind], r.a) && joined(r, c => whenItem(kind, c, cls)); return out ? { ...out, a: r.a, ...(kind === 'loot' && r.a === 'always' && Number.isInteger(r.top) && r.top > 0 && r.top < 11 ? { top: r.top } : {}) } : null; }
 const skillsOf = (o, cls) => obj(o) ? Object.fromEntries(Object.keys(SKILLS).filter(k => SKILLS[k].hero === cls && own(o, k)).map(k => [k, whole(o[k], 0, MAX_SKILL, 0)]).filter(([, n]) => n > 0)) : {};
 const attrsOf = (o, lvl) => { let left = attrPoints(lvl) + 100; return Object.fromEntries(Object.keys(ATTRS).map(k => { const n = Math.min(left, whole(obj(o) && own(o, k) ? o[k] : 0, 0, 999, 0)); left -= n; return [k, n]; }).filter(([, n]) => n > 0)); };
@@ -61,7 +64,7 @@ function wish(x) {
 export function cleanBuild(o) {
   if (!obj(o) || !own(HEROES, o.cls)) return { why: 'This code holds no build that this version of the game knows.' };
   const cls = o.cls, lvl = whole(o.lvl, 1, HERO.maxLevel, 1); let lost = 0; const rules = (l, one, most) => { const all = list(l, 40), good = all.map(one).filter(Boolean); lost += all.length - good.length; return good.slice(0, most); };
-  const f = obj(o.fight) ? o.fight : {}, goals = {}; if (obj(o.goals)) for (const z of ZONES.keys()) { const x = own(o.goals, z) && o.goals[z]; if (obj(x)) { const n = { way: x.way === 'advance' ? 'advance' : 'full', ...(x.elites === true ? { elites: true } : {}), ...(x.shrines === true ? { shrines: true } : {}) }; if (n.way !== 'full' || n.elites || n.shrines) goals[z] = n; } }
+  const f = obj(o.fight) ? o.fight : {}, goals = goalsOf(o.goals);
   const build = {
     cls, lvl, name: plainName(o.name, 'Shared build'), skills: skillsOf(o.skills, cls), attr: attrsOf(o.attr, lvl), plan: list(o.plan, 160).filter(p => Array.isArray(p) && own(SKILLS, p[0]) && SKILLS[p[0]].hero === cls).flatMap(([k, n]) => Array(whole(n, 0, MAX_SKILL, 0)).fill(k)).slice(0, 160),
     hits: [0, 1, 2].map(i => hit(list(o.hits, 3)[i], cls)), keep: [0, 1, 2].map(i => ['any', 'min', 'max'].includes(list(o.keep, 3)[i]) ? o.keep[i] : 'any'),
@@ -91,7 +94,7 @@ async function squeeze(bytes, how, most) { // reads piece by piece and stops at 
   for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > most) { r.cancel().catch(() => {}); throw new Error('too long'); } out.push(value); }
   const all = new Uint8Array(n); let at = 0; for (const p of out) { all.set(p, at); at += p.length; } return all;
 }
-// kind: a letter for what is inside, 'B' for a build. Browsers without the packing give a longer text that reads everywhere all the same.
+// kind: a letter for what is inside, 'B' for a build, 'R' for a ruleset, 'D' for a daily result. Browsers without the packing give a longer text that reads everywhere all the same.
 export async function encode(kind, o) {
   const bytes = new TextEncoder().encode(JSON.stringify(o)); let how = '1', body = bytes; try { body = await squeeze(bytes, new CompressionStream('deflate-raw'), 1e6); } catch { how = '0'; body = bytes; }
   const t = `${kind}${how}${to64(body)}`; return `${HEAD}-${t}-${sum(t)}`;
@@ -101,9 +104,9 @@ export async function decode(kind, text) {
   const no = why => ({ why }); if (typeof text !== 'string' || !text.trim()) return no('There is nothing in it.'); if (text.length > SHARE.longest) return no('This text is too long to be a code from this game.');
   const m = /DREAD-([A-Z])([01])([\w-]+)-([a-z0-9]{6})(?![\w-])/.exec(text.replace(/\s+/g, '')) || /DREAD-([A-Z])([01])([\w-]+)-([a-z0-9]{6})/.exec(text);
   if (!m) return no(/DREAD-/.test(text) ? 'The code is not complete. Copy all of it, from DREAD to its last letter.' : 'There is no code from this game in this text.');
-  if (sum(m[1] + m[2] + m[3]) !== m[4]) return no('The code is damaged or not complete. Copy it once more.'); if (m[1] !== kind) return no(m[1] === 'B' ? 'This is the code of a build. It belongs on the Builds page.' : m[1] === 'D' ? 'This is a result from the daily dungeon. It belongs on that page.' : 'This code is from a newer version of the game.');
+  if (sum(m[1] + m[2] + m[3]) !== m[4]) return no('The code is damaged or not complete. Copy it once more.'); if (m[1] !== kind) return no(m[1] === 'B' ? 'This is the code of a build. It belongs on the Builds page.' : m[1] === 'D' ? 'This is a result from the daily dungeon. It belongs on that page.' : m[1] === 'R' ? 'This is the code of a ruleset. Paste it on a page with rules, such as Fight or Loot.' : 'This code is from a newer version of the game.');
   if (m[2] === '1' && typeof DecompressionStream === 'undefined') return no('This browser is too old to read codes. Update it and try again.');
-  try { const b = from64(m[3]), raw = m[2] === '1' ? await squeeze(b, new DecompressionStream('deflate-raw'), SHARE.unpacked) : b; return { o: JSON.parse(new TextDecoder().decode(raw)) }; } catch { return no('The code is damaged, so it can\'t be read.'); }
+  try { const b = from64(m[3]), raw = m[2] === '1' ? await squeeze(b, new DecompressionStream('deflate-raw'), SHARE.unpacked) : b; return { o: JSON.parse(oldTells(new TextDecoder().decode(raw))) }; } catch { return no('The code is damaged, so it can\'t be read.'); }
 }
 export const buildCode = b => encode('B', { v: 1, ...b, plan: b.plan.reduce((l, k) => { if (l.at(-1)?.[0] === k) l.at(-1)[1]++; else l.push([k, 1]); return l; }, []) });
 export async function readBuild(text) { const r = await decode('B', text); return r.why ? r : cleanBuild(r.o); }

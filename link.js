@@ -54,6 +54,7 @@ export function connect(u, tell) {
     if (what === 'left') tell.gone({ name: why });
     if (what === 'chat') { look(); const l = why.filter(m => m.pid !== u.g.pid && m.n > (R ? readTo(u.g, R.hostId) : 0)); if (l.length) tell.heard?.(l); return; }
     if (what === 'asked') { look(); return tell.asked?.(why.who, why.it.id); } if (what === 'refused') { look(); return tell.refused?.(why.who, -number(why.mark)); }
+    if (what === 'ruleset') return tell.ruleset?.(why.who, why.text);
     if (what === 'gift') { look(); return tell.gift?.(why); }
     if (what === 'finds' && why === 'bought') tell.say('Bought. It is in your bag'); if (what === 'finds' && why === 'gone') tell.say('Somebody was faster. You have your gold back'); if (what === 'finds' && why === 'sold') tell.say('A teammate bought something you left behind');
     if (what === 'trade' && why === 'done') { const t = room.trade; room.trade = null; tell.traded([t?.theirs.map(i => i.name).join(', '), t?.theirGold ? `${t.theirGold} gold` : ''].filter(Boolean).join(' and ')); } else if (what === 'trade' && TRADE[why]) { room.trade = null; tell.over(TRADE[why]); }
@@ -89,6 +90,8 @@ export function connect(u, tell) {
     say: wish, back(v) { u.g.homeward = v; }, route(l) { if (room && room.host !== 'me') u.g.hint = [...l]; },
     // Gives an item from the bag or the stash to a teammate. tell.gift says what became of it.
     give(who, it, auto) { const ok = !!R?.give(who, it, auto); if (ok) look(); return ok; },
+    // Sends the code of a ruleset. false when it came too fast or nobody is there.
+    sendSet(who, text) { return !!R?.sendSet(who, text); },
     trade(who) { if (R && R.trade.open(who)) { trading(); drawn(); } },
     offer(items) { R?.trade.offer(items.map(i => i.id), room.trade?.gold || 0); look(); }, gold(n) { if (R && room.trade && n !== room.trade.gold) { R.trade.offer(room.trade.mine.map(i => i.id), n); look(); } },
     agree(yes) { if (!R || !room.trade) return; if (yes) R.trade.agree(); else R.trade.offer(room.trade.mine.map(i => i.id), room.trade.gold); look(); }, cancel() { R?.trade.close(); if (room) look(); },

@@ -1,16 +1,16 @@
 // "Avoid hazards and area attacks": the rule action that walks the hero out of marked ground and keeps it from walking in.
-// Every danger is an entry in run.marks, or Old Toll on the move. A new hazard needs one line in HAZARDS and nothing else.
+// Every danger is an entry in run.marks, or a Hullback on the move. A new hazard needs one line in HAZARDS and nothing else.
 //   group: where it stands in the list of the rule. from: the enemy that makes it, if it is one kind.
 //   by: the names its marks carry (`tell`, `name` or `src`). Without it, the id itself.
 // A mark that no line knows is avoided too, and can't be switched off.
 import { AVOID, MONSTERS, MODS, TELLS, ZONES, TPS } from './content.js';
-export const HAZARD_GROUPS = { ground: 'Ground that stays dangerous', strong: 'Strong attacks', burst: 'Bursts', boss: 'Old Toll', founder: 'The Bellfounder' };
+export const HAZARD_GROUPS = { ground: 'Ground that stays dangerous', strong: 'Strong attacks', burst: 'Bursts', boss: 'The Sluicekeeper', founder: 'The Bellfounder' };
 export const HAZARDS = {
   pool: { group: 'ground', name: 'Blight pools', from: 'witch', by: ['witch-pool'] },
   'husk-smash': { group: 'strong', from: 'husk' }, 'gnaw-pounce': { group: 'strong', from: 'gnaw' }, 'ember-pounce': { group: 'strong', from: 'ember' }, 'thorn-rain': { group: 'strong', from: 'thorn' }, 'brute-slam': { group: 'strong', name: 'Ground slam', from: 'brute' },
   'drowned-grip': { group: 'strong', from: 'drowned' }, 'wisp-clap': { group: 'strong', from: 'wisp' }, 'cinder-fall': { group: 'strong', from: 'cinder' },
   'ember-burst': { group: 'burst', from: 'ember' }, grudge: { group: 'burst', name: `${MODS.grudge.name} enemies, when they die`, by: [MODS.grudge.name] }, bell: { group: 'burst', name: `Circles of ${MODS.bell.name} enemies`, by: [MODS.bell.name] },
-  'toll-slam': { group: 'boss', from: 'toll' }, 'toll-ring': { group: 'boss', from: 'toll' }, 'toll-bells': { group: 'boss', from: 'toll' }, 'toll-charge': { group: 'boss', from: 'toll' },
+  'toll-slam': { group: 'boss', from: 'toll' }, 'toll-coffin': { group: 'boss', from: 'toll' }, 'toll-burst': { group: 'boss', from: 'toll' },
   ...(MONSTERS.founder ? {
     'ladler-pour': { group: 'ground', from: 'ladler' }, channel: { group: 'ground', name: 'Flaring bronze channels', from: 'ladler', by: ['Bronze channel'] },
     'hull-rush': { group: 'strong', from: 'hullback' }, 'netter-net': { group: 'strong', from: 'netter' }, 'silt-pounce': { group: 'strong', from: 'silt' }, 'bonehusk-smash': { group: 'strong', from: 'bonehusk' }, 'emberwisp-fall': { group: 'strong', from: 'emberwisp' },
@@ -36,7 +36,6 @@ export function avoiding({ dist, open, move, stats, pace, notice, seen, blow, wa
       if (blow(g, k) < AVOID.least * (k.stay ? .5 : 1)) continue;
       if (dist(k, h) < k.r + 6) out.push({ x: k.x, y: k.y, r: k.r + .25, left: lies ? 0 : k.wait - k.t, stay: !!k.stay, hit: blow(g, k) });
     }
-    for (const m of run.mons) if (m.act?.k === 'charge' && !m.act.hit && m.hp > 0 && !skip.includes('toll-charge') && spot(m.act, 'Charge')) { const along = (h.x - m.x) * m.act.x + (h.y - m.y) * m.act.y; out.push({ line: 1, x: m.x, y: m.y, dx: m.act.x, dy: m.act.y, r: 1.55, left: Math.max(0, 16 - m.act.t) + Math.max(0, (along - 1.35) / (13 / TPS)), hit: 1 }); }
     for (const m of run.mons) if (m.hp > 0 && !m.act?.hit && (m.act?.k === 'rush' || m.act?.how === 'rush') && !skip.includes('hull-rush') && spot(m.act, 'Hull rush')) { const along = (h.x - m.x) * m.act.x + (h.y - m.y) * m.act.y; if (along < 9) out.push({ line: 1, x: m.x, y: m.y, dx: m.act.x, dy: m.act.y, r: 1.25, left: (m.act.k === 'strong' ? m.act.at - m.act.t : 0) + Math.max(0, (along - 1) / (11 / TPS)), hit: 1 }); }
     return out;
   }
@@ -52,7 +51,7 @@ export function avoiding({ dist, open, move, stats, pace, notice, seen, blow, wa
   }
   // One moment of avoiding. True when it moved the hero, so nothing else happens now.
   function step(g, r) {
-    const h = g.hero, run = g.run; run.shun = null; if (!r || h.roll > 0 || h.dead || h.act?.id === 'portal' || (!run.marks.length && !run.mons.some(m => ['charge', 'rush'].includes(m.act?.k)))) return false;
+    const h = g.hero, run = g.run; run.shun = null; if (!r || h.roll > 0 || h.dead || h.act?.id === 'portal' || (!run.marks.length && !run.mons.some(m => m.act?.k === 'rush'))) return false;
     let all = dangers(g, r); if (run.brave > g.tick) all = all.filter(o => !o.stay); if (!all.length) return false;
     run.shun = all; const on = all.filter(o => inside(h, o)); if (!on.length) return false;
     const v = pace(g), way = exit(g, all, v); if (!way) return false; const need = Math.ceil(way.far / v) + 1, left = Math.min(...on.map(o => o.left)), a = h.act;
