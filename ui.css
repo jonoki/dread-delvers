@@ -738,3 +738,6 @@ svg.arrow{border:0;margin-top:0}
 .purse{display:inline-flex;align-items:center;gap:5px;flex:none;color:#f0cf86;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}.purse svg,.purse img{width:20px;height:20px}.purse b{font-weight:700}
 .purse .away{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.stays{margin:8px 0 0}
 @media(max-width:759px){.purse{font-size:16px;gap:3px}.purse svg,.purse img{width:18px;height:18px}#sheet>header:has(.purse) h2{font-size:clamp(20px,6.4vw,27px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.ilv{position:absolute;inset:4px 5px auto;z-index:2;display:flex;justify-content:space-between;pointer-events:none;color:#fff6e4;font-size:12px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;paint-order:stroke;-webkit-text-stroke:3px #150f18}
+.ilv b{font-weight:700}.ilv b:first-child{color:#f0cf86}.grid:has(.ilv),#sheet #bagged:has(.ilv){grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}.ilv.tight{font-size:11px;letter-spacing:-.05em;inset:4px 3px auto}
+.niche:has(.ilv) .pic{margin-top:14%}.niche:has(.ilv) .fits{top:30%}.niche:has(.ilv) .dots{top:21px}.niche:has(.ilv) .glint .glstars{top:32%}.niche:has(.star) .ilv{top:10px}
