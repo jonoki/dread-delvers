@@ -1,7 +1,7 @@
 // Bounties and target farming. Jobs are made from the zones and monsters the game has, so new ones join in by themselves.
 // sim.js reports what happened through mark(), and asks wish() what a drop should become. Nothing here runs while the switch is off.
 import { ZONES, MONSTERS, LEADERS, NAMED, UNIQUES, HEROES, HERO, BASES, TPS } from './content.js';
-import { REPLAY, BOUNTY, JOB_TEXT, PLURAL, dice, draw } from './replay.js';
+import { REPLAY, RIFT, BOUNTY, JOB_TEXT, PLURAL, dice, draw } from './replay.js';
 import { riftOpen } from './rift.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
@@ -13,7 +13,7 @@ const plural = k => PLURAL[k] || `${MONSTERS[k].name}s`;
 
 function newJob(g, b) {
   const r = dice(g.seed, 77, b.made++), n = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1)), zones = ZONES.map((_, i) => i).filter(i => !ZONES[i].boss && K.canReach(g, i)), boss = ZONES.map((_, i) => i).filter(i => ZONES[i].boss && g.bossKills > 0 && K.canReach(g, i));
-  const taken = new Set(b.jobs.map(j => j.kind + (j.of ?? ''))), can = Object.entries(BOUNTY.kinds).filter(([k]) => (k !== 'boss' || boss.length) && (k !== 'floors' || riftOpen(g)));
+  const taken = new Set(b.jobs.map(j => j.kind + (j.of ?? ''))), can = Object.entries(BOUNTY.kinds).filter(([k]) => (k !== 'boss' || boss.length) && (k !== 'floors' || (riftOpen(g) && g.hero.lvl >= RIFT.from - 6)));
   for (let i = 0; ; i++) {
     let x = r() * can.reduce((s, [, k]) => s + k.weight, 0); const [kind, k] = can.find(([, k]) => (x -= k.weight) < 0) || can[0], j = { id: b.made, kind, have: 0, at: g.tick, moved: g.tick, need: n(...k.need), zone: null, of: null };
     if (kind === 'clear') j.zone = j.of = draw(r, zones);

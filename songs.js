@@ -106,4 +106,5 @@ export function read(id, r) {
   const form = r.form.split(' ').map(x => { const [, k, who, up] = /^(\w):([a-z]+)(?:\+(\d))?$/.exec(x); return { part: parts[k], who: new Set(who), up: +up || 0 }; }), plan = form.flatMap(f => f.part.chords.map((_, i) => ({ ...f, i, last: i === f.part.chords.length - 1 })));
   return { ...r, id, parts, form, plan, bars: plan.length };
 }
-export const SONGS = Object.fromEntries(Object.entries(RAW).map(([id, r]) => [id, read(id, r)]));
+import { HUSH_SONGS } from './act3-music.js';
+export const SONGS = Object.fromEntries(Object.entries({ ...RAW, ...HUSH_SONGS }).map(([id, r]) => [id, read(id, r)]));

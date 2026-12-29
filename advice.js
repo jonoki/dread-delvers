@@ -149,7 +149,7 @@ function fallLine(g, o) {
 }
 const limits = d => d.n ? `, n from ${d.n[0]} to ${d.n[1]}${d.n[4] ? ` ${d.n[4]}` : ''}${d.flat ? ` (or "unit":"flat" with ${d.flat[0]} to ${d.flat[1]})` : ''}${d.r ? `, within from ${d.r[0]} to ${d.r[1]} paces` : ''}` : '';
 const picks = o => Object.entries(o).map(([k, t]) => `"${k}"${t && t.toLowerCase() !== k ? ` ${t.replace(/^% /, '')}` : ''}`).join(', ');
-const STATE = { sick: 'any, fire, blight, cold', ailing: 'any, fire, blight, cold, bleed, wet', style: 'melee, ranged, spell', speed: 'faster, slower (no n), over, under (with n)', doing: 'flee, aim', route: 'push, farm' };
+const STATE = { sick: 'any, fire, blight, cold', ailing: 'any, fire, blight, cold, bleed, wet', style: 'melee, ranged, spell', speed: 'faster, slower (no n), over, under (with n)', doing: 'flee, aim', antlers: 'whole, broken', route: 'push, farm' };
 function fightWords(g) {
   const met = k => S.lore(g, k).met, el = Object.keys(ELEMENTS).join(', '), kinds = Object.keys(MONSTERS).filter(met), tells = Object.keys(TELLS).filter(k => S.mastered(g, TELLS[k].kind)), mods = S.modList().filter(k => S.traitKnown(g, k, 'rule')), way = g.way || {};
   return Object.entries(CONDITIONS).flatMap(([k, d]) => { const of = STATE[k] ?? ({ kind: kinds.map(x => `${x} (${kindName(x)})`).join(', '), tell: tells.map(x => `${x} (${kindName(TELLS[x].kind)} is about to ${TELLS[x].text})`).join(', '), modded: mods.map(x => `${x} (${MODS[x].name})`).join(', '), zone: ZONES.map((z, i) => i <= g.unlocked || way[i] ? `${i} (${z.name})` : '').filter(Boolean).join(', ') })[k] ?? (d.el !== undefined ? el : null);

@@ -4,13 +4,13 @@ export const REPLAY = { rifts: true, bounties: true, hard: false, nemesis: true 
 
 // The rift goes down floor by floor until the hero falls. Floor 1 has monsters of level `from`, and each floor adds `step`.
 // Deeper than level `top`, every floor multiplies their life and damage as well, so there is always a floor that is too hard.
-// packs: how many wait on a floor. kinds: how many kinds of monster it mixes, from all zones. boss: every so many floors a boss waits instead.
+// packs: how many wait on a floor. least: the fewest enemies on one, more packs come until there are as many. kinds: how many kinds of monster it mixes, from all zones. boss: every so many floors a boss waits instead.
 // hard and bossHard: how much of their usual life and damage the enemies have. The first floor is no harder than a zone, and `hard` is reached at floor `full`.
 // finds: how often enemies drop uniques, against their usual rate, so that the rift is not the best place for them although it has more bosses. things: the most chests and shrines on a floor.
 // omen: from this floor on, all ordinary monsters of a floor share one modifier at a follower's strength.
 // back: an automatic descent starts this many floors above the one where the last one ended.
 export const RIFT = {
-  from: 12, step: 1, top: 90, life: 1.07, dmg: 1.035, packs: 7, kinds: 3, boss: 10, hard: { life: 1.35, dmg: 1.4 }, full: 10, finds: .7, bossHard: { life: .6, dmg: .85 }, things: 1, omen: 3, back: 3, keep: 8,
+  from: 12, step: 1, top: 90, life: 1.07, dmg: 1.035, packs: 7, least: 15, kinds: 3, boss: 10, hard: { life: 1.35, dmg: 1.4 }, full: 10, finds: .7, bossHard: { life: .6, dmg: .85 }, things: 1, omen: 3, back: 3, keep: 8,
   // Riftglass for a cleared floor: `floor`, and one more for every `per` floors of depth. A boss floor pays `bossTimes` as much. The first time a boss floor is beaten adds `first` and one socket at Odo Pell's.
   glass: { floor: 2, per: 10, bossTimes: 4, first: 15 },
   // What a shaped item costs, by the level it is made at, and its chances. It has the level of the deepest floor cleared, but never more than `above` levels over the hero's, unless the hero has the highest level there is.

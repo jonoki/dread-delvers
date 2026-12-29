@@ -1,7 +1,7 @@
 // Draws the fight. Reads the game, never changes it.
 import { drawMarks } from './status.js';
 import { STONES } from './sockets.js';
-import { FOUNDER } from './act2-fight.js';
+import { FOUNDER } from './act2-fight.js'; import { stagSheet, stagPose, hanging, lying, snowed, hornBar, lookUp } from './act3-stag-draw.js'; import { UNDER, HANGS, SOLID, inRow, stirred, wakes } from './act3-ways.js';
 import { drawWater, drawCoffin, drawWheel } from './sluice.js';
 import { SIZE, bagSize, joins, gateOpen, states, pitsOf } from './sim.js';
 import { scenery } from './maps.js';
@@ -178,35 +178,48 @@ export function makeView(canvas) {
   // The short tail of a staff's bolt, which tells it from the round shots of enemies.
   function bolt(o, x, y, col) { const an = Math.atan2((o.vx + o.vy) * TH, (o.vx - o.vy) * TW); c.save(); c.translate(x, y); c.rotate(an); const G = c.createLinearGradient(-34, 0, 4, 0); G.addColorStop(0, col + '00'); G.addColorStop(1, col); c.fillStyle = G; c.beginPath(); c.moveTo(-34, 0); c.quadraticCurveTo(-8, -7, 4, -5); c.lineTo(4, 5); c.quadraticCurveTo(-8, 7, -34, 0); c.fill(); c.restore(); }
   // The named ones without a drawing are larger, tinted versions of their kind.
-  const NAMEDYE = { 'harbourmaster-coyle': ['#3f6f8a', 'color'], 'barnacle-bess': ['#7a9a9a', 'color'], 'abbot-sear': ['#e8a23c', 'color'], 'brother-tinder': ['#8a8f9a', 'color'], 'the-quiet-one': ['#dfe6ee', 'color'] };
-  const sheetOf = m => m.kind === 'founder' && ['cast', 'spent'].includes(m.act?.k) && sheet('founder-cast') ? 'founder-cast' : [(m.lead || m.named || '').split('-')[0], m.kind].find(n => n && sheet(n));
+  const NAMEDYE = { 'harbourmaster-coyle': ['#3f6f8a', 'color'], 'barnacle-bess': ['#7a9a9a', 'color'], 'abbot-sear': ['#e8a23c', 'color'], 'brother-tinder': ['#8a8f9a', 'color'], 'the-quiet-one': ['#dfe6ee', 'color'], 'varrick-the-drowned': ['#5f9a94', 'color'], whitemaw: ['#eef6ff', 'soft-light'] };
+  const sheetOf = m => m.kind === 'stag' ? stagSheet(m, sheet) : m.kind === 'founder' && ['cast', 'spent'].includes(m.act?.k) && sheet('founder-cast') ? 'founder-cast' : [(m.lead || m.named || '').split('-')[0], m.kind].find(n => n && sheet(n));
   // Which of its pictures a hero's skill is played with. A sheet that lacks one falls back on the plain attack.
   const SHOUT = ['roar', 'dread', 'banner', 'sear', 'stomp'], ROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // the four ways a spinning hero looks, one turn for every hit
   function stance(m, own) {
     const id = m.act.id, st = sheet(own)?.states || {}, want = id === 'spin' ? 'spin' : id === 'hurl' ? 'throw' : m.cls === 'reaver' ? SHOUT.includes(id) && 'cast' : id !== 'basic' && (m.cls === 'gale' || SKILLS[id]?.spell) && 'cast';
     return st[want] ? want : 'attack';
   }
+  // A hound under the snow: a moving heap, and the furrow behind it.
+  function snowTrail(m, x, y) { const [dx, dy] = iso(m.fx, m.fy), l = Math.hypot(dx, dy) || 1; for (let i = 5; i >= 0; i--) { const w = 15 - i * 1.7, bx = x - dx / l * i * 11 + Math.sin(i * 2.4 + (m.id || 0)) * 2, by = y - dy / l * i * 11; c.globalAlpha = 1 - i * .15; c.fillStyle = '#7f98ad'; c.beginPath(); c.ellipse(bx, by, w, w * .5, 0, 0, 7); c.fill(); c.fillStyle = '#e8f1f6'; c.beginPath(); c.ellipse(bx, by - (i ? 2 : 5 + Math.sin(time * 14) * 1.2), w * .86, w * (i ? .36 : .6), 0, 0, 7); c.fill(); } c.globalAlpha = 1; }
+  // Snow on a ledge that will come down, cracks in the ice, and guests who may only look frozen.
+  function hushFloor(p, run) {
+    const [x, y] = iso(p.x, p.y); if (p.theme === 'slide') { const hot = run.marks.some(m => m.name === 'Snow slide' && Math.hypot(m.x - p.x, m.y - p.y) < 1); for (const q of p.at) { const [a, b] = iso(q.x, q.y); if (hot) { c.fillStyle = 'rgba(20,32,60,.34)'; oval(a, b, p.r * 1.15); c.fill(); } else { c.fillStyle = 'rgba(232,241,246,.55)'; c.beginPath(); c.ellipse(a, b, 24, 11, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(110,140,165,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b - 3, 18, .4, 2.6); c.stroke(); } } return; }
+    if (p.theme !== 'crack') return; const q = stirred(p), n = 7; if (q >= 1) { if (!picture(c, 'icehole', x, y)) { c.fillStyle = '#0f2233'; oval(x, y, .8); c.fill(); } return; }
+    c.strokeStyle = `rgba(222,242,250,${.35 + q * .6})`; c.lineWidth = 1.5 + q * 1.5; for (let i = 0; i < n; i++) { const a = i * 6.283 / n + p.x, r = (.5 + q * .9) * (1 + (i % 3) * .25), [mx, my] = iso(p.x + Math.cos(a + .25) * r * .5, p.y + Math.sin(a + .25) * r * .5), [ex, ey] = iso(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); c.beginPath(); c.moveTo(x, y); c.lineTo(mx, my); c.lineTo(ex, ey); c.stroke(); }
+  }
   function actor(m, x, y, hero, g) {
+    if (!hero && m.phase === 5 && m.act?.k === 'trail') { shade(x, y, 13); snowed(c, x, y, time); return; }
+    if (!hero && MONSTERS[m.kind].hangs && (!m.wake || m.phase === HANGS)) { const q = m.wake ? .8 : .3 + Math.sin(time * 1.5 + (m.id || 0)) * .06; c.fillStyle = `rgba(14,20,40,${q})`; c.beginPath(); c.ellipse(x, y, m.wake ? 24 : 15, m.wake ? 12 : 7.5, 0, 0, 7); c.fill(); return; }
+    if (!hero && MONSTERS[m.kind].dives && m.phase === UNDER) { snowTrail(m, x, y); return; }
     if (!hero && MONSTERS[m.kind].buried && !m.wake) { shade(x, y, 11); c.fillStyle = '#5b5446'; c.beginPath(); c.ellipse(x, y - 1, 11, 5 + Math.sin(time * 2 + (m.id || 0)) * .6, 0, 3.14, 6.283); c.fill(); return; }
     const way = hero && !m.dead ? poses.get(m) : null; if (way) { if (way.alpha <= 0) return; m = { ...m, key: m.key || 'hero', act: null, moving: way.walk ? 1 : 0, fx: way.dir, fy: -way.dir }; x += way.dx || 0; y += way.dy || 0; }
     const round = hero && m.act?.id === 'spin' && !(m.roll > 0); if (round) { const [fx, fy] = ROUND[Math.floor(m.act.t / 1.5) % 4]; m = { ...m, key: m.key || 'hero', fx, fy, moving: 0 }; }
     const kind = hero ? 'hero' : MONSTERS[m.kind].art, flip = (m.fx - m.fy) < 0 ? -1 : 1;
-    const held = hero && m.cls === 'reaver' && 'reaver-' + armFor(m), own = hero ? held && sheet(held) && sheet(held + '-back') ? held : Next.body(m, armFor(m), sheet) : MONSTERS[m.kind].art === 'archer' ? 'thorn' : MONSTERS[m.kind].art, mine = !hero && sheetOf(m), art = !!sheet(mine || own), rank = !hero && (NAMEDYE[m.lead || m.named] || m.nem) ? 1.3 : !hero && (m.mod || m.aura || m.named) && !['toll', 'founder'].includes(kind) ? 1.15 : 1;
-    const big = kind === 'brute' ? 1.5 : ['toll', 'founder'].includes(kind) ? 2.5 : 1, id = m.id || 0, tall = art ? sheet(mine || own).height * rank : (kind === 'gnaw' ? 30 : 56) * big;
-    shade(x, y, (['toll', 'founder'].includes(kind) ? 46 : 14 * big) * rank);
+    const held = hero && m.cls === 'reaver' && 'reaver-' + armFor(m), own = hero ? held && sheet(held) && sheet(held + '-back') ? held : Next.body(m, armFor(m), sheet) : MONSTERS[m.kind].art === 'archer' ? 'thorn' : MONSTERS[m.kind].art, mine = !hero && sheetOf(m), art = !!sheet(mine || own), rank = !hero && (NAMEDYE[m.lead || m.named] || m.nem) ? 1.3 : !hero && (m.mod || m.aura || m.named) && !['toll', 'founder', 'stag'].includes(kind) ? 1.15 : 1;
+    const big = kind === 'brute' ? 1.5 : ['toll', 'founder', 'stag'].includes(kind) ? 2.5 : 1, id = m.id || 0, tall = art ? sheet(mine || own).height * rank : (kind === 'gnaw' ? 30 : 56) * big;
+    shade(x, y, (['toll', 'founder', 'stag'].includes(kind) ? 46 : 14 * big) * rank);
     if (m.mod) { c.strokeStyle = TELL[m.mod]; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 18 * big, 9 * big, 0, 0, 7); c.stroke(); }
     if (m.nem) { const beat = (time * .7) % 1; c.strokeStyle = '#ff3a5c'; c.lineWidth = 3; c.globalAlpha = (1 - beat) * .8; c.beginPath(); c.ellipse(x, y, (18 + beat * 26) * big, (9 + beat * 13) * big, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
     if (m.aura) { const [, , col] = AURAS[m.aura], beat = (time * .6) % 1; c.strokeStyle = col; c.lineWidth = 3; for (const q of [beat, (beat + .5) % 1]) { c.globalAlpha = (1 - q) * .7; c.beginPath(); c.ellipse(x, y, 20 + q * 70, 10 + q * 35, 0, 0, 7); c.stroke(); } c.globalAlpha = 1; }
     const walk = m.moving ? (time * (hero ? 2.1 : 1.3 + (MONSTERS[m.kind]?.spd || 2) * .25) + id * .37) % 1 : null, hit = m.act ? Math.min(1, m.act.t / (hero ? m.act.len : m.act.at)) : null;
-    const swing = !m.act ? null : hero ? { state: stance(m, own), t: round ? 9 : m.act.t, at: round ? 9 : m.act.at < 1e8 ? m.act.at : 1e9, len: round ? 99 : m.act.len } : { state: { slam: 'slam', ring: 'ring', wheel: sheet('toll')?.states.wheel ? 'wheel' : 'ring', coffin: 'call', burst: 'call', dazed: 'dazed', rush: 'charge', cast: 'cast', stuck: 'none' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
+    const swing = !m.act ? null : hero ? { state: stance(m, own), t: round ? 9 : m.act.t, at: round ? 9 : m.act.at < 1e8 ? m.act.at : 1e9, len: round ? 99 : m.act.len } : { state: { slam: 'slam', ring: 'ring', wheel: sheet('toll')?.states.wheel ? 'wheel' : 'ring', coffin: 'call', burst: 'call', dazed: 'dazed', rush: 'charge', cast: 'cast', stuck: 'none', eat: 'none', rake: 'rake', hour: 'hour', call: 'hour', held: 'none', leap: 'leap', kick: 'kick', stamp: 'stamp' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
     const pose = !hero && m.act?.k === 'spent' ? { state: 'spent', t: m.act.t, at: 0, len: 12 } : !hero && m.kind === 'mould' && m.hatch != null ? { state: 'hatch', t: FOUNDER.hatch * TPS - m.hatch, at: FOUNDER.hatch * TPS / 2, len: FOUNDER.hatch * TPS } : swing;
     if (art) {
       const o = { scale: rank === 1 ? 1 : rank, pace: hero ? 1.15 : m.slow > 0 ? .6 : m.wake === false ? .5 : 1 };
+      if (!hero && m.phase === SOLID && MONSTERS[m.kind].sets) o.tint = ['#bfe9fb', 'hard-light'];
+      if (!hero && MONSTERS[m.kind].row && m.wake && inRow(g, m)) { const f = Math.atan2(m.fy, m.fx); c.strokeStyle = 'rgba(190,230,248,.85)'; c.lineWidth = 3; c.beginPath(); for (let i = -4; i <= 4; i++) { const [a, b] = iso(Math.cos(f + i * .24) * .75, Math.sin(f + i * .24) * .75); i === -4 ? c.moveTo(x + a, y + b) : c.lineTo(x + a, y + b); } c.stroke(); } // the shields of a row
       const away = hero && m.roll > 0 && HEROES[m.cls]?.dodge, tumble = away && !away.blink && sheet(Next.rolls(m));
       if (away?.blink) { const q = 1 - m.roll / away.ticks; o.alpha = .15 + .85 * q * q; gust(x, y, q); } else if (away && !tumble) o.turn = (away.ticks - m.roll) * .9 * (flip < 0 ? -1 : 1); if (hero && m.dead) { o.turn = 1.45; o.alpha = .8; } if (DYE[m.kind] && !sheet(m.kind)) o.tint = DYE[m.kind]; if (kind === 'toll' && !sheet('toll')?.states.wheel) o.tint = ['#5a827c', 'color']; if (NAMEDYE[m.lead || m.named]) o.tint = NAMEDYE[m.lead || m.named]; if (m.odd === 'hoarder') { o.tint = ['#f0b428', 'color']; o.scale = 1.4; }
       if (way) { if (way.alpha != null) o.alpha = way.alpha; if (way.turn) o.turn = way.turn; if (way.frame != null && !way.sheet) { o.state = way.state; o.frame = way.frame; } if (way.sheet && sheet(way.sheet)) { figure(c, x, y, { name: way.sheet, state: way.state, frame: way.frame, flip: way.dir < 0, turn: o.turn, alpha: o.alpha }); return; } }
       if (hero && RANGED) { y = Next.dress(m, own, o, y, away, tumble); Next.hold(kit, m, own, armFor(m), x, y, true); }
-      posed(mine ? mine : tumble ? Next.rolls(m) : own, m, x, y, tumble ? { state: 'roll', t: away.ticks - m.roll, at: away.ticks / 2, len: away.ticks + 1 } : way ? way.act : pose, o);
+      if (!hero && m.kind === 'stag') Object.assign(o, stagPose(m, time)); posed(mine ? mine : tumble ? Next.rolls(m) : own, m, x, y, tumble ? { state: 'roll', t: away.ticks - m.roll, at: away.ticks / 2, len: away.ticks + 1 } : way ? way.act : pose, o);
       if (hero && RANGED) Next.hold(kit, m, own, armFor(m), x, y, false);
     } else {
     c.save(); c.translate(x, y); c.scale(flip, 1);
@@ -225,7 +238,7 @@ export function makeView(canvas) {
     } else if (kind === 'wisp') {
       const q = Math.sin(time * 3 + id) * 4; c.globalCompositeOperation = 'lighter'; const r = c.createRadialGradient(0, -26 + q, 1, 0, -26 + q, 26); r.addColorStop(0, '#fff'); r.addColorStop(.25, '#c9b2ffcc'); r.addColorStop(1, '#8f6bff00'); c.fillStyle = r; c.beginPath(); c.arc(0, -26 + q, 26, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over';
       blob('#efe6ff', () => { c.moveTo(-6, -32 + q); c.quadraticCurveTo(0, -42 + q, 6, -32 + q); c.lineTo(3, -16 + q); c.lineTo(0, -21 + q); c.lineTo(-4, -14 + q); }); c.fillStyle = OUT; c.fillRect(0, -31 + q, 2, 4); c.fillRect(-4, -31 + q, 2, 4);
-    } else if (['toll', 'founder'].includes(kind)) {
+    } else if (['toll', 'founder', 'stag'].includes(kind)) {
       const w = walk == null ? 0 : Math.sin(walk * 6.283), up = m.act ? (m.act.k === 'slam' ? (hit < .85 ? -1.9 * hit : 1) : m.act.k === 'ring' ? Math.sin(time * 40) * .1 : 0) : 0;
       line('#4d4a63', 12, -11, -26, -11 + w * 7, -3); line('#4d4a63', 12, 11, -26, 11 - w * 7, -3); c.translate(m.act?.k === 'ring' ? Math.sin(time * 50) * 2 : 0, -Math.abs(w) * 3);
       line('#5c5876', 10, -24, -70, -36, -44);
@@ -249,8 +262,9 @@ export function makeView(canvas) {
     if (m.wet > 0) { c.fillStyle = '#8fd8ff'; for (let i = 0; i < 4; i++) { const q = (time * 1.4 + i * .27) % 1; c.globalAlpha = 1 - q; bit(x - 11 + i * 7, y - 40 * big + q * 34 * big, 1.8, 6); } c.globalAlpha = 1; }
     if (m.bleedT > 0) { c.fillStyle = '#d8323a'; for (let i = 0; i < 5; i++) { const q = (time * 1.1 + i * .37) % 1; bit(near0(x - 10 * big + i * 5 * big), near0(y - 34 * big + q * 32 * big), 3, 6); } }
     if (m.stun > 0) { c.fillStyle = '#ffe27a'; for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; bit(x + Math.cos(a) * 11 - 1.5, y - 56 * big + Math.sin(a) * 4, ink ? 4 : 3); } }
-    if (!hero && m.wake && m.hp < m.max && !['toll', 'founder'].includes(kind)) { const w = Math.round(26 * big), bx = Math.round(x - w / 2), by = Math.round(y - tall - 6); c.fillStyle = '#161016'; c.fillRect(bx - 1, by - 1, w + 2, 5); c.fillStyle = m.mod || m.aura ? '#ffbe54' : '#dc4f48'; c.fillRect(bx, by, Math.round(w * Math.max(0, m.hp / m.max)), 3); }
-    if (!hero && m.wake) level(m, x, y - tall - 9, g); if (!hero) ails(m, x, y - tall - (m.mods?.length && m.wake ? 46 : 25)); if ((m.mods?.length || m.odd) && !['toll', 'founder'].includes(m.kind) && (m.wake || Math.hypot(m.x - g.hero.x, m.y - g.hero.y) < 10)) drawPlate(o2, m, x, y - tall - (m.wake ? 26 : 10), W / Z);
+    if (!hero && m.wake && m.hp < m.max && !['toll', 'founder', 'stag'].includes(kind)) { const w = Math.round(26 * big), bx = Math.round(x - w / 2), by = Math.round(y - tall - 6); c.fillStyle = '#161016'; c.fillRect(bx - 1, by - 1, w + 2, 5); c.fillStyle = m.mod || m.aura ? '#ffbe54' : '#dc4f48'; c.fillRect(bx, by, Math.round(w * Math.max(0, m.hp / m.max)), 3); }
+    if (!hero && m.kind === 'stag') hornBar(c, m, x, y - tall - 6);
+    if (!hero && m.wake) level(m, x, y - tall - 9, g); if (!hero) ails(m, x, y - tall - (m.mods?.length && m.wake ? 46 : 25)); if ((m.mods?.length || m.odd) && !['toll', 'founder', 'stag'].includes(m.kind) && (m.wake || Math.hypot(m.x - g.hero.x, m.y - g.hero.y) < 10)) drawPlate(o2, m, x, y - tall - (m.wake ? 26 : 10), W / Z);
   }
 
   // Small icons over somebody's head, and what the ailment looks like on the body: flames, rising bubbles, a rim of frost.
@@ -282,7 +296,7 @@ export function makeView(canvas) {
       if (e.k === 'ouch') flash.set('hero', time + .07);
       if (e.k === 'shrine') { fx.push({ ...p, t: 0, d: .7, k: 'ring', r: 3, col: '#ffe0b0' }); sparks(p, '#ffe0b0', 14); }
       if (e.k === 'chest') sparks(p, '#ffbe54', 14);
-      if (e.k === 'rise') sparks(p, '#e8dfc4', 14); if (e.k === 'slip') sparks(p, '#8f6bff', 16);
+      if (e.k === 'rise') sparks(p, '#e8dfc4', 14); if (e.k === 'slip') sparks(p, '#8f6bff', 16); if (e.k === 'dive' || e.k === 'crackle') sparks(p, '#eaf4f8', 10); if (e.k === 'tune') fx.push({ ...p, t: 0, d: .6, k: 'ring', r: e.r, col: '#9fdcf2' });
       if (e.k === 'wound') { fx.push({ ...p, t: 0, d: .9, k: 'num', s: 'bleeding', col: '#ff5560', j: 0 }); sparks(p, '#d8323a', 10); }
       if (e.k === 'miss') fx.push({ ...p, t: 0, d: .6, k: 'num', s: 'miss', col: '#c4bccb', j: 0 });
       if (e.k === 'block' && Next.onStraw(g, e)) sparks(p, '#d3a94f', 6); else if (e.k === 'block') fx.push({ ...p, t: 0, d: .6, k: 'num', s: 'dodged', col: '#a9e3d2', j: 0 });
@@ -389,19 +403,21 @@ export function makeView(canvas) {
     c.setTransform(canvas.d, 0, 0, canvas.d, 0, 0); c.fillStyle = DARK; c.fillRect(0, 0, W, H);
     o2.setTransform(1, 0, 0, 1, 0, 0); o2.clearRect(0, 0, over.width, over.height); c.imageSmoothingEnabled = false; if (!run) return;
     if (floorOf !== run) { build(run); cam = iso(h.x, h.y); }
-    const [hx, hy] = lerp(h, a), [tx, ty] = iso(hx, hy), k = Math.min(1, dt * 7); cam[0] += (tx - cam[0]) * k; cam[1] += (ty - cam[1]) * k;
+    const [hx, hy] = lerp(h, a), [tx, ty] = lookUp(run, ...iso(hx, hy), iso), k = Math.min(1, dt * 7); cam[0] += (tx - cam[0]) * k; cam[1] += (ty - cam[1]) * k;
     shake *= .86; const ox = shake > .3 ? (Math.random() - .5) * shake : 0, oy = shake > .3 ? (Math.random() - .5) * shake : 0;
     const snap = v => Math.round(v * K) / K, mx = snap(aw / 2 - cam[0] + ox), my = snap(ah * .54 - cam[1] + oy), k2 = over.width / W * Z; c.setTransform(K, 0, 0, K, mx * K, my * K); o2.setTransform(k2, 0, 0, k2, mx * k2, my * k2); view = [mx, my];
     c.imageSmoothingEnabled = !!land.fine; land.ground(c, -mx, -my, aw - mx, ah - my);
     for (const e of fx) if (e.k === 'plume' && e.t < e.d) Next.plume(c, e, ...iso(e.x, e.y), e.t / e.d); // behind everybody
     for (const e of fx) if (e.k === 'stain') { const [x, y] = iso(e.x, e.y); c.fillStyle = `rgba(60,20,24,${.4 * (1 - e.t / e.d)})`; c.beginPath(); c.ellipse(x, y, 15, 7, 0, 0, 7); c.fill(); }
-    for (const p of g.town ? [] : pitsOf(run)) p.theme === 'tide' ? tidePool(p) : channel(p, run);
+    for (const p of g.town ? [] : pitsOf(run)) p.theme === 'tide' ? tidePool(p) : p.theme === 'bronze' ? channel(p, run) : hushFloor(p, run);
     for (const m of run.mons) if (m.hp > 0 && m.phase >= 10 && (m.kind === 'founder' || MONSTERS[m.kind].skin)) { const [x, y] = iso(...lerp(m, a)); c.fillStyle = `rgba(255,170,70,${.28 + Math.sin(time * 6) * .08})`; oval(x, y, m.r * 2); c.fill(); c.strokeStyle = '#ffd27a'; c.lineWidth = 3; c.stroke(); }
     if (!g.town) { drawWater(c, run, iso, time, calm, SIZE); drawWheel(c, run, iso, time); }
     for (const m of run.marks) {
+      if (m.lies) { lying(c, m, iso(m.x, m.y), picture); continue; }
       if (m.drift && m.t < m.wait - 9) continue; // the lane shows the coffin's way, its circles only just before it is there
       const [x, y] = iso(m.x, m.y), q = Math.min(1, (m.t + a) / m.wait);
       if (m.kind === 'ring') { if (m.t <= m.wait) { c.strokeStyle = `rgba(205,184,255,${.25 + q * .6})`; c.lineWidth = 3; oval(x, y, 1.6 - q * .9); c.stroke(); } else { const r = m.r + 7 / TPS * a; c.strokeStyle = '#cdb8ff'; c.lineWidth = 7; oval(x, y, r); c.stroke(); c.strokeStyle = '#ffffffcc'; c.lineWidth = 2; c.stroke(); } continue; }
+      if (m.snow) { snowed(c, ...iso(m.x + m.dx * m.len * q, m.y + m.dy * m.len * q), time, m.snow === 1 && q > .8); }
       if (m.kind === 'line') { const n = [-m.dy * m.r, m.dx * m.r], pts = [[m.x + n[0], m.y + n[1]], [m.x + n[0] + m.dx * m.len, m.y + n[1] + m.dy * m.len], [m.x - n[0] + m.dx * m.len, m.y - n[1] + m.dy * m.len], [m.x - n[0], m.y - n[1]]].map(p => iso(...p)); c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.fillStyle = `rgba(255,84,60,${.15 + q * .35})`; c.fill(); c.strokeStyle = '#ff8a68'; c.lineWidth = 2; c.stroke(); continue; }
       const col = m.el === 'blight' ? '169,214,92' : '255,84,60', on = m.stay && m.t > m.wait;
       c.fillStyle = `rgba(${col},${on ? .42 : .16})`; oval(x, y, m.r); c.fill(); c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 2; c.stroke(); if (!on) { c.fillStyle = `rgba(${col},.4)`; oval(x, y, m.r * q); c.fill(); }
@@ -423,6 +439,7 @@ export function makeView(canvas) {
     for (let y = Math.max(0, gy - R); y < Math.min(SIZE, gy + R); y++) for (let x = Math.max(0, gx - R); x < Math.min(SIZE, gx + R); x++) if (!(run.ground || run.grid)[y * SIZE + x] && land.solid(x, y) && near(x, y) && !lone.has(y * SIZE + x)) list.push([x + y + 1, 0, x, y]);
     for (const d of dressing) if (near(d.x, d.y)) list.push([d.x + d.y + 1 - (d.solid ? 0 : .3), 7, d]);
     for (const t of run.things) if (near(t.x, t.y)) list.push([t.x + t.y, 8, t]);
+    if (!g.town) for (const p of pitsOf(run)) if (p.theme === 'guest' && near(p.x, p.y) && stirred(p) < 1) list.push([p.x + p.y, 16, p]);
     const odd = run.odd?.k !== 'rival' && run.odd, hole = odd?.k === 'hoarder' ? odd.hole : odd; if (hole && near(hole.x, hole.y)) list.push([hole.x + hole.y - (odd.k === 'door' ? .5 : 0), 15, { ...odd, x: hole.x, y: hole.y }]);
     for (const m of run.mons) if (m.hp > 0) { const p = lerp(m, a); if (Math.abs(p[0] - hx) < R && Math.abs(p[1] - hy) < R) list.push([p[0] + p[1], 1, m, p]); }
     if (!g.town) list.push([hx + hy, 2, h, [hx, hy]]); if (!g.town && run.ally && !run.ally.dead) { const p = lerp(run.ally, a); list.push([p[0] + p[1], 6, run.ally, p]); } for (const s of run.shots) { const p = lerp(s, a); list.push([p[0] + p[1], 3, s, p]); } for (const f of run.fields) if (f.k === 'kite' || f.k === 'banner' || f.k === 'devil' || f.k === 'coat') list.push([f.x + f.y, 5, f]);
@@ -431,6 +448,7 @@ export function makeView(canvas) {
     for (const o of run.gates || []) list.push([o.x + o.y + 1.6, 12, o]); if (run.way) list.push([run.way.x + run.way.y, 13, run.way]);
     for (const f of laid) if (Next.front(f[0]) != null) list.push([Next.front(f[0]), 14, f]);
     poses.set(h, portal('me', h, run, dt, a, list)); for (const o of run.people || []) if (o.art || o.site != null) list.push([o.x + o.y, 11, o]);
+    for (const m of run.marks) if (m.hang || m.rises) list.push([m.x + m.y + .2, 16, m]);
     list.sort((p, q) => p[0] - q[0]);
     for (const [, k, o, p] of list) {
       if (k === 0) { const [x, y] = iso(o, p), dx = o - hx, dy = p - hy, hide = dx + dy > 0 && dx + dy < 7 && Math.abs(dx - dy) < 2.6; c.globalAlpha = hide ? .4 : 1; c.imageSmoothingEnabled = !!land.fine; land.wall(c, o, p, x, y); c.globalAlpha = 1; }
@@ -456,6 +474,8 @@ export function makeView(canvas) {
         else figure(c, x, y, { name: o.art, state: 'idle', frame: Math.floor(time * s.states.idle.fps + o.x * 5), flip: o.flip }); text(TOWNSFOLK[o.who], x, y - (own ? Math.max(s.height, 128) : s.height) - 8, 17, '#f0dcae');
       }
       else if (k === 14) Next.stand(kit, o, time, a);
+      else if (k === 16) hanging(c, o, iso(o.x, o.y), a, time, picture);
+      else if (k === 16) { const [x, y] = iso(o.x, o.y), q = stirred(o); shade(x, y - 1, 13); picture(c, Math.floor(o.x) % 2 ? 'frozenlord' : 'frozenlady', x + (q ? Math.sin(time * 45) * 2.5 * q : 0), y); } // a guest who begins to shake is waking
       else if (k === 15) { // a rare surprise that stands in the zone
         const [x, y] = iso(o.x, o.y), s = o.k === 'merchant' && sheet('merchant'), far = Math.hypot(o.x - hx, o.y - hy), up = { door: 74, grave: 60, merchant: (s?.height || 60) + 8 }[o.k]; shade(x, y, o.k === 'merchant' ? 13 : 20); c.globalAlpha = o.k === 'door' && o.used ? .45 : 1;
         if (s) figure(c, x, y, { name: 'merchant', state: 'idle', frame: Math.floor(time * s.states.idle.fps), tint: ['#8fa6d8', 'multiply'] }); else picture(c, { door: 'sealed', grave: 'grave', hoarder: 'burrow' }[o.k], x, y); c.globalAlpha = 1;
@@ -496,11 +516,12 @@ export function makeView(canvas) {
   function world(px, py) { const x = (px - W / 2) / Z + cam[0], y = (py - H * .54) / Z + cam[1]; return { x: (x / TW + y / TH) / 2, y: (y / TH - x / TW) / 2 }; }
   function under(g, px, py) { // the enemy whose body is under the pointer
     if (g.town?.place) { let who = null, near = 1e9; for (const o of g.town.place.people) { const [x, y] = iso(o.x, o.y), sx = (x - cam[0]) * Z + W / 2, sy = (y - cam[1]) * Z + H * .54, dx = Math.abs(px - sx), up = sy - py, big = o.who === 'portal'; if (dx < (big ? 40 : 22) * Z + 6 && up > -14 && up < (big ? 105 : 84) * Z && dx < near) { near = dx; who = o; } } const q = world(px, py), road = g.town.place.people.find(o => o.who === 'road'); return who || (Math.hypot(road.x - q.x, road.y - q.y) < 2.2 ? road : null); }
-    let b = null, bd = 1e9; for (const m of g.run?.mons || []) if (m.hp > 0) { const [x, y] = iso(m.x, m.y), sx = (x - cam[0]) * Z + W / 2, sy = (y - cam[1]) * Z + H * .54, tall = (['toll', 'founder'].includes(m.kind) ? 105 : m.kind === 'gnaw' ? 20 : 50) * Z, dx = Math.abs(px - sx), up = sy - py; if (dx < (['toll', 'founder'].includes(m.kind) ? 40 : 20) * Z + 6 && up > -14 && up < tall + 8 && dx < bd) { bd = dx; b = m; } } if (b || !g.run) return b;
+    let b = null, bd = 1e9; for (const m of g.run?.mons || []) if (m.hp > 0) { const [x, y] = iso(m.x, m.y), sx = (x - cam[0]) * Z + W / 2, sy = (y - cam[1]) * Z + H * .54, tall = (m.kind === 'stag' ? 165 : ['toll', 'founder', 'stag'].includes(m.kind) ? 105 : m.kind === 'gnaw' ? 20 : 50) * Z, dx = Math.abs(px - sx), up = sy - py; if (dx < (m.kind === 'stag' && up > 62 * Z ? 70 : ['toll', 'founder', 'stag'].includes(m.kind) ? 40 : 20) * Z + 6 && up > -14 && up < tall + 8 && dx < bd) { bd = dx; b = m; } } if (b || !g.run) return b;
     const q = world(px, py), way = g.run.way, sees = (o, r, up) => { const [x, y] = at(o.x, o.y); return Math.abs(px - x) < r * Z && y - py > -16 * Z && y - py < up * Z; }; if (way && sees(way, 20, 104)) return { id: 'way', who: 'way', ...way };
     const o = (g.run.gates || []).find(o => sees(o, 48, 95) || Math.hypot(o.x - q.x, o.y - q.y) < 1.2); return o ? { id: 'gate' + o.to, who: 'gate', to: o.to, x: o.x, y: o.y } : null;
   }
   // Where a spot on the ground is on the page, for labels that follow someone.
   const at = (x, y) => { const [a, b] = iso(x, y); return [(a - cam[0]) * Z + W / 2, (b - cam[1]) * Z + H * .54]; };
-  return { frame, events, world, under, at, minimap, filter: f => { show = f; } };
+  const high = (m, py) => at(m.x, m.y)[1] - py > 62 * Z;
+  return { frame, events, world, under, high, at, minimap, filter: f => { show = f; } };
 }

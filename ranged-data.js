@@ -1,6 +1,6 @@
 // Bows, attack skills that ask for a kind of weapon, and a ranged class (its id is 'rook', its shown name stands only in install below). All its numbers and texts are here.
 // While RANGED is false nothing in this file touches the game. Turning it on adds rows to the tables of numbers.js and names.js before content.js joins them.
-import './act2.js'; // its rows come before these, whichever file is loaded first
+import './act2.js'; import './act3.js'; import './act3-stag-data.js'; // their rows come before these, whichever file is loaded first
 import * as N from './numbers.js';
 import * as T from './names.js';
 const local = () => typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('next') === 'ranged';

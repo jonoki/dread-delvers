@@ -1,5 +1,7 @@
 // Joins the numbers and the names into the tables that the rest of the game reads.
 import './act2.js';
+import './act3.js';
+import './act3-stag-data.js';
 import * as N from './numbers.js';
 import * as T from './names.js';
 import { RANGED, BOWS, BOW_NAMES, FIRST_BOW } from './ranged-data.js'; export { RANGED };

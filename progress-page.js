@@ -27,7 +27,7 @@ export function isBetter(g, aim, it) {
 const RARE_SLOTS = ['weapon', 'weapon', 'offhand', 'helm', 'body', 'hands', 'belt', 'feet', 'ring', 'ring', 'amulet']; // as rareSlot in sim.js: a rare drop is never a charm
 // Works out how likely one kill brings an upgrade. How often each rarity drops is known exactly, so only "is an item of this rarity better" is found by trying items. Call step() until done.
 export function oddsFor(g, aim, enough = 1000) {
-  const q = shadow(g, g.tick), z = g.zone, zone = ZONES[z], lvl = S.here(g), peril = g.peril, reach = [LAST, END].filter((b, i, l) => l.indexOf(b) === i && b <= g.unlocked).at(-1) ?? LAST, lead = LEADERS.find(l => l.id === zone.lead), pools = {}, r = q.rng.loot;
+  const q = shadow(g, g.tick), z = g.zone, zone = ZONES[z], lvl = S.here(g), peril = g.peril, reach = ZONES.flatMap((z, i) => z.boss && i <= g.unlocked ? [i] : []).at(-1) ?? LAST, lead = LEADERS.find(l => l.id === zone.lead), pools = {}, r = q.rng.loot;
   const pool = (l, rar, only) => pools[`${l}:${rar}:${only || ''}`] ||= { l, rar, only, n: 0, hit: 0, slots: {} };
   const rows = [
     { k: 'normal', name: 'Normal enemy', from: 'normal', lvl }, { k: 'champion', name: 'Champion', from: 'champion', lvl: lvl + RANK.champion.lvl },

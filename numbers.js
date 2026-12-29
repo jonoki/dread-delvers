@@ -14,8 +14,8 @@ export const F = {
   xpNeed: l => Math.round(150 * Math.pow(l, 1.55) * quick(l) * (1 + SLOWER.most * Math.pow(Math.max(0, l - SLOWER.from) / (HERO.maxLevel - SLOWER.from), SLOWER.curve))),
   // How much stronger all enemies of a peril are than their level says.
   perilMight: p => { const n = Math.max(0, p - PERIL.steep.from); return { life: Math.pow(PERIL.steep.life, n), dmg: Math.pow(PERIL.steep.dmg, n) }; },
-  // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.full on, since there is no last peril.
-  capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.full) - 1, more = Math.max(0, p - PERIL.full); return { el: 5 * n + .5 * more, phys: 2.5 * n + .25 * more }; },
+  // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.worn on, since there is no last peril.
+  capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.worn) - 1, more = Math.max(0, p - PERIL.worn); return { el: 5 * n + .5 * more, phys: 2.5 * n + .25 * more }; },
   // cutMost: the most that counts of what gear, stones, corruption, the codex, family and effects add up to, in percent. leastHit: the share of a hit that gets through whatever protects the hero. Only shields that soak damage can take that too.
   cutMost: { less: 60, elite: 50, slamRes: 50 }, leastHit: .1,
   resistCap: 75, physCap: 50, blockCap: 50, // physCap: the most of an average blow that defense, block and armour can keep out together
@@ -34,7 +34,7 @@ export const F = {
 // `steps` levels above the one before it: the first number is for Peril 2, and past the list it is 1. `full` is the first peril with a zone past `cap`: there all zones stand at `cap`, and
 // from there every peril adds one level everywhere. content.js works `full` out from the number of zones, and holds perilLevel.
 // steep: after Peril `from`, each peril multiplies the life and the damage of all enemies by these, on top of the higher level.
-export const PERIL = { full: 10, steps: [2, 1.5], cap: 100, steep: { from: 100, life: 1.01, dmg: 1.01 } };
+export const PERIL = { full: 10, worn: 10, steps: [2, 1.5], cap: 100, steep: { from: 100, life: 1.01, dmg: 1.01 } };
 // From level `from` on, a level takes longer than the curve in xpNeed says: `most` times as long again at the highest one.
 // Up to level `to` a level needs only this share of the curve, so heroes keep up with the big steps of the first perils. From there it rises to the whole at `until`.
 export const QUICK = { least: .25, to: 20, until: 50 };
@@ -228,7 +228,8 @@ export const MONSTERS = {
   toll: { weak: 'storm', hp: 29, dmg: 3.1, spd: 1.9, r: 0.95, ai: 'boss', fight: 'sluice', el: 'phys', xp: 60, art: 'toll', cripple: 75 },
 };
 // Ordinary attacks do `usual` times a monster's damage, now that every few of them a stronger one comes. Two strong ones never start within `gap` seconds of each other, whoever makes them.
-export const STRONG = { usual: .85, cuff: .55, gap: 1.2 };
+// least: seconds of warning every strong attack gives, also from bosses, traits and the rift. Attack speed only shortens the pause between attacks.
+export const STRONG = { usual: .85, cuff: .55, gap: 1.2, least: .7 };
 // The attacks a rule can name, by kind. `src` is the lesson that practice in dodging it counts towards, where that isn't the monster's own name.
 export const TELLS = {
   'husk-claw': { kind: 'husk' }, 'gnaw-bite': { kind: 'gnaw' }, 'cinder-fire': { kind: 'cinder' }, 'thorn-arrow': { kind: 'thorn' }, 'brute-slam': { kind: 'brute' }, 'witch-pool': { kind: 'witch' }, 'wisp-spark': { kind: 'wisp' },
@@ -374,7 +375,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 34, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 35, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

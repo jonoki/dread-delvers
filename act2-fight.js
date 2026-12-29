@@ -38,7 +38,7 @@ export function fights({ mark, chase, spawn, emit, power, rnd, wound }) {
 
 // The strong attacks of the regular monsters. start: marks the ground and gives the wind-up, or null when there is nothing to do yet. end: what happens after it.
 const RUSH = { speed: 11, again: 12 }; // paces a second, and moments of warning before a second rush
-export function ways({ mark, spawn, emit, shoot, power, rnd, wound, dist, sees, move, hurt, hurtAlly, notice, autoRoll, judge }) {
+export function ways({ mark, spawn, emit, shoot, power, rnd, wound, dist, sees, move, hurt, hurtAlly, notice, autoRoll, judge, more }) {
   const own = (m, o, wait) => ({ wait, el: MONSTERS[m.kind].el, own: m.id, tell: o.id });
   const aim = (g, m, p, o, wait) => { const d = dist(m, p) || 1, x = (p.x - m.x) / d, y = (p.y - m.y) / d; m.fx = x; m.fy = y; mark(g, m, { x: m.x, y: m.y, kind: 'line', dx: x, dy: y, len: o.far + m.r, r: o.r, ...own(m, o, wait), dmg: 0 }); return { x, y }; };
   const WAYS = {
@@ -59,6 +59,7 @@ export function ways({ mark, spawn, emit, shoot, power, rnd, wound, dist, sees, 
       end(g, m, p, o, a) { const q = g.run.mons.find(q => q.id === a.of); if (q) rise(g, q, o.life, 12); },
     },
   };
+  Object.assign(WAYS, more); // the third act's
   function rise(g, m, part, wait) { const o = spawn(g, m.kind, m.x, m.y, m.lvl, 99); o.raised = 1; o.max = m.max; o.hp = m.max * part; o.wake = true; o.stun = wait; g.run.left++; emit(g, { k: 'rise', x: m.x, y: m.y }); return o; }
   // The run itself, one moment at a time. It can be rolled out of, and a wall ends it early.
   function rush(g, m) {
@@ -71,7 +72,7 @@ export function ways({ mark, spawn, emit, shoot, power, rnd, wound, dist, sees, 
     if (a.t < a.at) return;
     if (a.near) judge(g, src, !!a.struck, true, undefined, a.ace);
     const p = m.on && al ? al : h;
-    if (a.left > 0) { m.act = { k: 'strong', how: 'rush', t: 0, at: RUSH.again, ...aim(g, m, p, o, RUSH.again), left: 0 }; return; }
+    if (a.left > 0) { m.act = { k: 'strong', how: 'rush', t: 0, at: wound(m, RUSH.again), ...aim(g, m, p, o, wound(m, RUSH.again)), left: 0 }; return; }
     m.open = Math.round(o.stuck * TPS); m.phase = 10; m.act = { k: 'stuck', t: 0, at: m.open }; m.cd = m.open + 16;
   }
   return {

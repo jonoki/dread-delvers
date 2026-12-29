@@ -15,7 +15,7 @@ export const own = (o, k) => (typeof k === 'string' || typeof k === 'number') &&
 export const num = (v, lo, hi, or) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or, whole = (v, lo, hi, or) => Math.round(num(v, lo, hi, or));
 export const plainName = (t, or = '') => (typeof t === 'string' ? t.replace(/[^\p{L}\p{N} .,'!?()+\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, SHARE.name) : '') || or;
 const SIGNS = ['>', '<', '=', '!=', '<=', '>=', 'over', 'under'];
-const STATE = { sick: ['any', 'fire', 'blight', 'cold'], ailing: ['any', 'fire', 'blight', 'cold', 'bleed', 'wet'], style: ['melee', 'ranged', 'spell'], speed: ['faster', 'slower', 'over', 'under'], doing: ['flee', 'aim'], route: ['push', 'farm'] };
+const STATE = { sick: ['any', 'fire', 'blight', 'cold'], ailing: ['any', 'fire', 'blight', 'cold', 'bleed', 'wet'], style: ['melee', 'ranged', 'spell'], speed: ['faster', 'slower', 'over', 'under'], doing: ['flee', 'aim'], antlers: ['whole', 'broken'], route: ['push', 'farm'] };
 const about = { kind: k => own(MONSTERS, k), tell: k => own(TELLS, k), zone: k => own(ZONES, k) && /^\d+$/.test(k) };
 // One condition of a fight rule, or null.
 function when(c) {

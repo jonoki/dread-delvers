@@ -2,15 +2,15 @@
 //   place  each place has its own pieces and goes on to the next of them at every visit and after every play
 //   mix    the pieces switched on, one after the other in a random order
 //   one    one piece everywhere
-import { SONGS } from './songs.js';
+import { SONGS } from './songs.js'; import { HUSH_FIRST } from './act3-music.js';
 // The first set, which had no names while nobody could see them. [name, what it is like, its place]
 const FIRST = {
   heath: ['Ashen Mile', 'A steady night drive', 'heath'], wood: ['Under the Boughs', 'Stalking, a little crooked', 'wood'], crypt: ['Drowned Lamps', 'Slow and under water', 'crypt'], tower: ['Floodgate', 'Boss music, fast and dark', 'tower'], town: ['Hearthside', 'Soft and warm', 'town'],
-  harbour: ['Slack Water', 'A slow swell', 'harbour'], bone: ['Dry Rattle', 'Dry and ticking', 'bone'], cloister: ['Vespers in Ash', 'A hot march', 'cloister'], foundry: ['Hammerfall', 'Boss music with hammer strokes', 'foundry'],
+  harbour: ['Slack Water', 'A slow swell', 'harbour'], bone: ['Dry Rattle', 'Dry and ticking', 'bone'], cloister: ['Vespers in Ash', 'A hot march', 'cloister'], foundry: ['Hammerfall', 'Boss music with hammer strokes', 'foundry'], ...HUSH_FIRST,
 };
 export const LIST = { ...Object.fromEntries(Object.entries(SONGS).map(([id, s]) => [id, { name: s.name, mood: s.mood, at: s.at }])), ...Object.fromEntries(Object.entries(FIRST).map(([id, [name, mood, at]]) => [id, { name, mood, at: [at] }])) };
 const IDS = Object.keys(LIST), has = id => typeof id === 'string' && Object.hasOwn(LIST, id);
-export const SPOTS = ['heath', 'wood', 'crypt', 'tower', 'harbour', 'bone', 'cloister', 'foundry', 'town', 'rift'];
+export const SPOTS = ['heath', 'wood', 'crypt', 'tower', 'harbour', 'bone', 'cloister', 'foundry', 'stair', 'tarn', 'court', 'throne', 'town', 'rift'];
 export const piecesOf = spot => IDS.filter(id => LIST[id].at.includes(spot));
 // The player's choice, made safe: it may come from an old browser or a backup file. by: a piece for one place, off: left out of the mix.
 export function clean(c) {

@@ -1,6 +1,6 @@
 // How the uniques that change a skill work. Numbers, texts and the switch are in turns-data.js.
 // sim.js calls this only while the switch is on, and hands over the few functions of its own that are needed here.
-import { TPS, SKILLS, EFFECTS, bossy } from './content.js';
+import { TPS, SKILLS, EFFECTS, bossy } from './content.js'; import { shrugs } from './depths.js';
 import { TURN, IDS, SHARE } from './turns-data.js';
 import { TRIALS_ON, FORM, FORM_TEXT } from './trials-data.js';
 
@@ -58,7 +58,7 @@ export function turns(use) {
     },
   });
   // Throws an enemy to a spot in half a second and leaves it stunned there. Bosses stay where they are.
-  const heap = (g, m, at, secs) => { if (bossy(m)) return; m.act = null; m.stun = Math.max(m.stun || 0, Math.round(secs * TPS)); if (dist(m, at) > .3) m.push = { x: (at.x - m.x) / 8, y: (at.y - m.y) / 8, t: 8 }; };
+  const heap = (g, m, at, secs) => { if (bossy(m)) return; if (!shrugs(m, () => rnd(g.rng.fight))) { m.act = null; m.stun = Math.max(m.stun || 0, Math.round(secs * TPS)); } if (dist(m, at) > .3) m.push = { x: (at.x - m.x) / 8, y: (at.y - m.y) / 8, t: 8 }; };
   // What comes on top of the skill as it always was.
   const AFTER = {
     arc(g, a, v, t, syn, own) { const h = g.hero, k = FORM.arc, r = 2.2 + stats(g).reach, had = {}; for (const m of near(g, r)) if (((m.x - h.x) * h.fx + (m.y - h.y) * h.fy) > 0) had[m.id] = 1; lay(g, { k: 'wave', x: h.x + h.fx, y: h.y + h.fy, dx: h.fx, dy: h.fy, wide: k.wide, speed: k.speed, life: Math.round((r - 1 + k.far) / k.speed * TPS), own: v.dmg * syn * own.v / 100, had }); }, // whoever the blade itself reaches is not cut twice

@@ -1,6 +1,6 @@
 // Builds a zone's map from hand-made pieces. The same zone and seed always give the same map.
 import { ZONES, MAPS, SCENERY } from './content.js';
-import { PIECES as MORE } from './act2.js';
+import { PIECES as MORE } from './act2.js'; import { PIECES as HUSH } from './act3.js';
 export const SIZE = 46;
 const N = SIZE * SIZE, BOARD = 4, CELL = 11;
 // Pieces are 9 by 9. # wall, . floor, ? wall about half the time. The letters are places that may or may not be used:
@@ -21,7 +21,7 @@ export const PIECES = {
   yard: ['##.....##', '#.......#', '..?.p.?..', '.........', '.c..#..s.', '.........', '..?.p.?..', '#.......#', '##..u..##'],
   start: ['.........', '.........', '...?.....', '.........', '.........', '.........', '.....?...', '.........', '.........'],
 };
-Object.assign(PIECES, MORE);
+Object.assign(PIECES, MORE, HUSH);
 function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6d2b79f5 >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]], key = (x, y) => y * BOARD + x, inside = (x, y) => x >= 0 && y >= 0 && x < BOARD && y < BOARD;
 

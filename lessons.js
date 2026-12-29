@@ -11,8 +11,9 @@ export const LESSONS = {
   ...(MONSTERS.founder ? {
     silt: { crowd: 3 }, bonehusk: { crowd: 3 }, netter: { crowd: 3 }, marrow: { first: 7 }, emberwisp: { first: 7 }, sexton: { first: 9 }, ladler: { strong: 1 },
     hullback: { strong: 1, when: m => m.phase >= 10, says: ['a Hullback is stuck after its rush', 'Use your strongest attack that is ready'] },
-    founder: { strong: 1, when: m => m.phase >= 10, says: ['the Bellfounder is vulnerable', 'Use your strongest attack that is ready'] },
+    stag: { strong: 1, alone: true }, founder: { strong: 1, when: m => m.phase >= 10, says: ['the Bellfounder is vulnerable', 'Use your strongest attack that is ready'] },
   } : {}),
+  ...(MONSTERS.pikeman ? { pikeman: { crowd: 3 }, drifthound: { strong: 1, when: m => m.phase !== 1, says: ['a Drift Hound is out of the snow', 'Use your strongest attack that is ready'] }, hangfrost: { strong: 1 }, piper: { first: 9 }, snowgnaw: { crowd: 3 }, palehusk: { crowd: 3 }, rimearcher: { first: 7 }, gravebound: { strong: 1 } } : {}),
 };
 const an = n => `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`;
 export function lessonText(kind) {

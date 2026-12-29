@@ -2,7 +2,7 @@
 //   play(event)              an event from the game, such as { k: 'hit', crit: true }, or { k: 'tap' } from the page
 //   music(place, heat)       'heath', 'wood', 'crypt', 'tower', 'town' or null. heat from 0 to 1 brings in drums and opens the sound
 //   volume({ music, effects })  each from 0 to 1. 0 turns it off
-import { LOW_MUSIC } from './act2-music.js';
+import { LOW_MUSIC } from './act2-music.js'; import { HUSH_MUSIC } from './act3-music.js';
 import { SONGS } from './songs.js';
 import { songBar } from './band.js';
 let ac = null, out = null, tune = null, fx = null, hall = null, hiss = null, timer = 0; const level = { music: .5, effects: .6 }, last = {};
@@ -56,7 +56,7 @@ function tom(at, f, v) { osc('sine', f * 1.6, at, .3, voice(at, .32, v, .002, bu
 // chords and tune are semitones above `root`. tune: [semitone, sixteenths] over the two bars of its chord, null rests.
 // bass and arp: sixteen steps of a bar. bass: 1 low, 2 an octave up. arp: which note of the chord, counting on into the next octave.
 const PLACES = {
-  ...LOW_MUSIC,
+  ...LOW_MUSIC, ...HUSH_MUSIC,
   // D minor, a night drive over burnt fields.
   heath: { bpm: 92, root: 50, bright: 1500, chords: [[0, 3, 7, 14], [-4, 0, 3, 7], [5, 8, 12, 15], [-5, -2, 2, 5]], bass: '1.1.1.121.1.1.12', arp: '0213021302130213', lead: 'glass',
     tune: [[[7, 6], [5, 2], [3, 4], [2, 4], [0, 8], [null, 8]], [[7, 6], [3, 6], [0, 12], [null, 8]], [[5, 6], [8, 6], [10, 4], [12, 8], [null, 8]], [[10, 6], [7, 6], [2, 12], [null, 8]]] },

@@ -1,14 +1,15 @@
 // The endless rift. It borrows the maps, monsters and bosses of the zones, so a zone or boss added to the game appears here by itself.
 // sim.js calls these at a few places and hands over the functions it owns through plug(). Nothing here runs while the switch is off.
 import { perilOf, PERIL, ZONES, MONSTERS, MODS, MOD_IDS, F, HEROES, HERO, BASES, TPS } from './content.js';
-import { REPLAY, RIFT, dice, draw } from './replay.js';
+import { REPLAY, RIFT, dice, draw } from './replay.js'; import { gained } from './depths.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
 const fresh = () => ({ on: false, depth: 1, seed: 1, start: 'auto', again: true, glass: 0, deep: 0, best: { rules: null, hand: null, group: null }, runs: [], now: null, back: null });
 // By plain multiplication, so that every browser and the later server get the very same number.
 const grown = (by, n) => { let x = 1; for (; n > 0; n--) x *= by; return x; };
 export const riftOf = g => g.rift ||= fresh();
-export const riftOpen = g => REPLAY.rifts && g.bossKills > 0;
+export const riftOpen = g => REPLAY.rifts && (RIFT.after ? g.perils > 1 || g.bosses?.[RIFT.after] > 0 || !!g.rift?.kept : g.bossKills > 0);
+export const riftBoss = () => MONSTERS[RIFT.after || ZONES.find(z => z.boss).mons[0]].name.replace(/^The /, 'the ');
 // Whether this game is going down the rift by its own choice. A guest follows the host and only has run.rift.
 export const inRift = g => !!g.rift?.on && !g.guest;
 
@@ -20,12 +21,12 @@ export function floorZone(seed, d) {
 }
 // All about a floor: its level, monsters and omen.
 export function floorPlan(seed, d) {
-  const zone = floorZone(seed, d), z = ZONES[zone], r = dice(seed, d, 2), lvl = riftLevel(d), over = beyond(d), part = Math.min(1, (d - 1) / (RIFT.full - 1)), H = z.boss ? RIFT.bossHard : { life: 1 + (RIFT.hard.life - 1) * part, dmg: 1 + (RIFT.hard.dmg - 1) * part }, power = { lvl, life: grown(RIFT.life, over) * H.life, dmg: grown(RIFT.dmg, over) * H.dmg };
+  const zone = floorZone(seed, d), z = ZONES[zone], r = dice(seed, d, 2), lvl = riftLevel(d), over = beyond(d), { out: sunk, last } = gained(seed, d, RIFT.boss, dice), part = Math.min(1, (d - 1) / (RIFT.full - 1)), H = z.boss ? RIFT.bossHard : { life: 1 + (RIFT.hard.life - 1) * part, dmg: 1 + (RIFT.hard.dmg - 1) * part }, power = { lvl, life: grown(RIFT.life, over) * H.life * (1 + (sunk.life || 0) / 100), dmg: grown(RIFT.dmg, over) * H.dmg * (1 + (sunk.harm || 0) / 100), ...(last ? { sunk } : {}) };
   if (z.boss) return { d, zone, boss: true, omen: null, mons: z.mons, packs: 1, things: RIFT.things, ...power };
   // Two of the zone's own kinds would make it feel like that zone, so the kinds come from everywhere. Only one of them may shrug off weapons.
   const pool = [...new Set(ZONES.filter(z => !z.boss).flatMap(z => z.mons))], mons = [];
   while (mons.length < Math.min(RIFT.kinds, pool.length)) { const k = draw(r, pool.filter(k => !mons.includes(k) && !(MONSTERS[k].im?.includes('phys') && mons.some(o => MONSTERS[o].im?.includes('phys'))))); if (!k) break; mons.push(k); }
-  return { d, zone, omen: d >= RIFT.omen ? draw(r, MOD_IDS.filter(k => MODS[k].from <= lvl)) : null, mons, packs: RIFT.packs, things: d % 2 ? RIFT.things : 2 * RIFT.things, ...power };
+  return { d, zone, omen: d >= RIFT.omen ? draw(r, MOD_IDS.filter(k => MODS[k].from <= lvl)) : null, mons, packs: RIFT.packs, least: RIFT.least, things: d % 2 ? RIFT.things : 2 * RIFT.things, ...power };
 }
 // The floor the next visit will be, for startRun. null outside the rift.
 export const riftPlan = g => inRift(g) ? floorPlan(g.rift.seed, g.rift.depth) : null;
@@ -75,7 +76,8 @@ export function floorDone(g, log) {
   if (first) { r.bossed = d; g.freeHoles = (g.freeHoles || 0) + 1; }
   r.glass += glass; const best = { d, secs: log.secs, lvl: g.hero.lvl, cls: g.hero.cls }, record = beats(best, r.best[how]); if (record) r.best = { ...r.best, [how]: best };
   if (how !== 'group') r.deep = Math.max(r.deep, d); if (r.now && !g.guest) { r.now.floors++; r.now.glass += glass; }
-  K.emit(g, { k: 'floor', d, glass, first, how, record, secs: log.secs });
+  const next = d % RIFT.boss === 0 && !g.guest ? gained(r.seed, d + 1, RIFT.boss, dice) : null;
+  K.emit(g, { k: 'floor', d, glass, first, how, record, secs: log.secs, ...(next?.last ? { gain: Object.fromEntries((next.last === 'after' ? ['life', 'harm'] : [next.last]).map(k => [k, next.out[k]])) } : {}) });
 }
 export const shapeLevel = g => Math.max(1, Math.min(g.hero.lvl >= HERO.maxLevel ? Infinity : g.hero.lvl + RIFT.shape.above, riftLevel(Math.max(1, riftOf(g).deep))));
 // What can be shaped: any slot, and each class of weapon the hero can use.

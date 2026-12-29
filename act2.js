@@ -4,7 +4,7 @@ import * as N from './numbers.js';
 import * as T from './names.js';
 const asked = () => { try { return globalThis.process?.env?.ACT2 !== '0' && new URLSearchParams(globalThis.location?.search || '').get('act2') !== '0'; } catch { return true; } };
 export const ACT2 = { on: asked() };
-// The Sluicekeeper leads on to this act. The boss of the last act opens the next peril (opensNext in sim.js).
+// The Sluicekeeper leads on to this act, and its boss to the third. The boss of the last act opens the next peril (opensNext in sim.js).
 // Two more pieces for open ground. Same letters as in maps.js.
 export const PIECES = {
   quays: ['.........', '.##...##.', '....p....', '..?......', '.c.....s.', '......?..', '....p....', '.##...##.', '....u....'],

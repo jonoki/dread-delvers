@@ -4,7 +4,7 @@
 //   by: the names its marks carry (`tell`, `name` or `src`). Without it, the id itself.
 // A mark that no line knows is avoided too, and can't be switched off.
 import { AVOID, MONSTERS, MODS, TELLS, ZONES, TPS } from './content.js';
-export const HAZARD_GROUPS = { ground: 'Ground that stays dangerous', strong: 'Strong attacks', burst: 'Bursts', boss: 'The Sluicekeeper', founder: 'The Bellfounder' };
+export const HAZARD_GROUPS = { ground: 'Ground that stays dangerous', strong: 'Strong attacks', burst: 'Bursts', boss: 'The Sluicekeeper', founder: 'The Bellfounder', stag: 'The Hollow Stag' };
 export const HAZARDS = {
   pool: { group: 'ground', name: 'Blight pools', from: 'witch', by: ['witch-pool'] },
   'husk-smash': { group: 'strong', from: 'husk' }, 'gnaw-pounce': { group: 'strong', from: 'gnaw' }, 'ember-pounce': { group: 'strong', from: 'ember' }, 'thorn-rain': { group: 'strong', from: 'thorn' }, 'brute-slam': { group: 'strong', name: 'Ground slam', from: 'brute' },
@@ -16,6 +16,11 @@ export const HAZARDS = {
     'hull-rush': { group: 'strong', from: 'hullback' }, 'netter-net': { group: 'strong', from: 'netter' }, 'silt-pounce': { group: 'strong', from: 'silt' }, 'bonehusk-smash': { group: 'strong', from: 'bonehusk' }, 'emberwisp-fall': { group: 'strong', from: 'emberwisp' },
     'founder-sweep': { group: 'founder', from: 'founder' }, 'founder-pour': { group: 'founder', from: 'founder' }, 'founder-bronze': { group: 'founder', name: 'Poured bronze', from: 'founder', by: ['Poured bronze'] }, 'founder-cast': { group: 'founder', from: 'founder' },
   } : {}),
+  ...(MONSTERS.pikeman ? {
+    'frost-patch': { group: 'ground', name: 'Patches of frost', from: 'rimearcher', by: ['Frost patch'] }, 'snow-slide': { group: 'ground', name: 'Snow slides', from: 'pikeman', by: ['Snow slide'] },
+    ...Object.fromEntries(['pikeman-row', 'drifthound-burst', 'hangfrost-drop', 'piper-tune', 'snowgnaw-pounce', 'palehusk-smash', 'rimearcher-burst', 'gravebound-spikes'].map(k => [k, { group: 'strong', from: k.split('-')[0] }])),
+  } : {}),
+  ...(MONSTERS.stag ? Object.fromEntries(['stag-rake', 'stag-icicle', 'stag-hour', 'stag-leap', 'stag-kick', 'stag-stamp'].map(id => [id, { group: 'stag', from: 'stag' }])) : {}),
 };
 export const hazardName = id => HAZARDS[id].name || TELLS[id]?.src || id;
 export const hazardOf = k => Object.keys(HAZARDS).find(id => (HAZARDS[id].by || [id]).some(n => n === k.tell || n === k.name || n === k.src)) || null;

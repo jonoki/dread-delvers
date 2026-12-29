@@ -1,6 +1,6 @@
 // How bows, snares and crows work, for the next update. The numbers and the switch are in ranged-data.js.
 // sim.js calls this only while the switch is on, and hands over the few functions of its own that are needed here.
-import { TPS, SKILLS, HEROES, bossy } from './content.js';
+import { TPS, SKILLS, HEROES, bossy } from './content.js'; import { shrugs } from './depths.js';
 
 // What this class adds to the hero's numbers. It only reads, so the numbers can be worked out without the fight.
 export function rangedNumbers({ stats }) {
@@ -16,7 +16,7 @@ export function ranged(use) {
   const { rnd, dist, near, stats, strike, zap, afflict, put, solid, sees, clear, emit, face, spotFor, passed, move, flown, thrown, lasting } = use;
   const isBoss = bossy, of = (g, k) => g.run.fields.filter(f => f.k === k);
   // Holds an enemy in place. Bosses can’t be held. Whoever is caught, he as well, takes more damage from a hero with Birdlime.
-  function hold(g, m, secs) { m.held = g.tick + Math.round(secs * TPS); if (isBoss(m)) return; m.stun = Math.max(m.stun || 0, Math.round(secs * TPS)); m.act = null; m.held = g.tick + m.stun; }
+  function hold(g, m, secs) { if (shrugs(m, () => rnd(g.rng.fight))) return; m.held = g.tick + Math.round(secs * TPS); if (isBoss(m)) return; m.stun = Math.max(m.stun || 0, Math.round(secs * TPS)); m.act = null; m.held = g.tick + m.stun; }
   // An arrow. `done` lists who it has met, shared by all arrows of a spread, so nobody is hit twice by one shot.
   function shoot(g, fx, fy, own, how, b, o = {}) {
     const h = g.hero, s = stats(g), v = b.speed / TPS;
@@ -24,7 +24,7 @@ export function ranged(use) {
   }
   function hit(g, s, m) {
     s.done.push(m.id); strike(g, m, s.own * flown(g, Math.hypot(s.x - s.x0, s.y - s.y0)), s.how, 'phys');
-    if (s.how === 'pin' && m.hp > 0 && !isBoss(m)) { m.stun = Math.max(m.stun || 0, Math.round(s.sec * TPS)); m.act = null; }
+    if (s.how === 'pin' && m.hp > 0 && !isBoss(m) && !shrugs(m, () => rnd(g.rng.fight))) { m.stun = Math.max(m.stun || 0, Math.round(s.sec * TPS)); m.act = null; }
     if (!s.through) s.stop = 1;
   }
   const lay = (g, o) => g.run.fields.push({ t: 0, ...o });

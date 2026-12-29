@@ -6,7 +6,7 @@ export const tripsOn = () => HOME.village && HOME.trips;
 
 // Materials are shared by all heroes, like the stash. from: the zones they come from, by theme. A cleared zone brings `clear` of its own, and one more for each peril up to `most` more.
 // A boss brings `boss` bronze and nothing else. A cleared floor of the rift brings `floor`, of the three common ones in turn.
-export const MATS = { timber: { from: ['wood', 'harbour'] }, stone: { from: ['heath', 'bone'] }, iron: { from: ['crypt', 'cloister'] }, bronze: { from: ['tower', 'foundry'] } };
+export const MATS = { timber: { from: ['wood', 'harbour', 'stair'] }, stone: { from: ['heath', 'bone', 'court'] }, iron: { from: ['crypt', 'cloister', 'tarn'] }, bronze: { from: ['tower', 'foundry', 'throne'] } };
 export const GATHER = { clear: 4, most: 4, boss: 2, floor: 2 };
 
 // What the levels of a building cost. Each has a main material and a second one. A level needs the one before.
@@ -32,7 +32,7 @@ export const LAMPS = { price: 60, mins: [0, 30, 60, 60], places: [0, 1, 1, 2], e
 // Trophies: what each enemy with a name leaves behind. [stat, how much]. ranks: the wins from which it counts `times` as much.
 export const TROPHIES = {
   'maud-kindle': ['lifep', 3], 'the-ninth-hanged-man': ['move', 4], 'sister-brine': ['spregen', 14], 'harbourmaster-coyle': ['gold', 8], 'orrick-the-bonemason': ['defp', 12], 'abbot-sear': ['cull', 8],
-  'cousin-rook': ['gold', 6], 'widow-tansy': ['kill', 2], marrowjack: ['thorns', 10], 'brother-tinder': ['learn', 4], 'the-quiet-one': ['spkill', 2], 'barnacle-bess': ['find', 10], toll: ['big', 5], founder: ['lifep', 4],
+  'cousin-rook': ['gold', 6], 'widow-tansy': ['kill', 2], marrowjack: ['thorns', 10], 'brother-tinder': ['learn', 4], 'the-quiet-one': ['spkill', 2], 'barnacle-bess': ['find', 10], toll: ['big', 5], founder: ['lifep', 4], whitemaw: ['move', 4], 'varrick-the-drowned': ['defp', 12], 'malgrave-the-ninth-course': ['kill', 2], stag: ['big', 5],
 };
 export const RANKS = [{ wins: 1, times: 1 }, { wins: 25, times: 1.5 }, { wins: 100, times: 2 }];
 
