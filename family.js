@@ -13,10 +13,11 @@ const K = {}; export const plug = o => Object.assign(K, o);
 // gifts: stat and how much. kind: a new ancestor is offered the best fit of each of the three kinds. most: how many of one gift count.
 export const FAMILY = {
   on: true, from: 100, floor: 150, show: 40, fall: 40, up: 5,
+  steps: [25, 50, 100, 200], step: .25, // Renown a retiring hero can put into its gift, and how much stronger each step makes it. What it doesn't put in becomes Death's Favor (favor.js).
   gifts: {
     arm: { kind: 'attack', stat: 'more', n: 2 }, giant: { kind: 'attack', stat: 'big', n: 4 },
     blood: { kind: 'guard', stat: 'lifep', n: 2 }, steady: { kind: 'guard', stat: 'elite', n: 2.5 },
-    foot: { kind: 'way', stat: 'move', n: 1.5 }, eye: { kind: 'way', stat: 'find', n: 5 }, purse: { kind: 'way', stat: 'gold', n: 5 }, mind: { kind: 'way', stat: 'learn', n: 3 }, well: { kind: 'way', stat: 'spregen', n: 6 }, belt: { kind: 'way', n: 1, most: 1 },
+    foot: { kind: 'way', stat: 'move', n: 1.5 }, eye: { kind: 'way', stat: 'find', n: 5 }, purse: { kind: 'way', stat: 'gold', n: 5 }, mind: { kind: 'way', stat: 'learn', n: 3 }, well: { kind: 'way', stat: 'spregen', n: 6 }, belt: { kind: 'way', n: 1, most: 1, fixed: true },
   },
 };
 export const KINDS = ['attack', 'guard', 'way'];
@@ -43,7 +44,12 @@ export function active(g) {
   if (!FAMILY.on || !g.family) return []; const f = g.family;
   return list(f.up?.[side(g)]).map(id => list(f.folk).find(a => a.id === id)).filter((a, i, l) => a && Object.hasOwn(FAMILY.gifts, a.gift) && counts(g, a) && l.indexOf(a) === i).slice(0, FAMILY.up);
 }
-const tally = g => { const n = {}; for (const a of active(g)) n[a.gift] = Math.min(FAMILY.gifts[a.gift].most ?? Infinity, (n[a.gift] || 0) + 1); return n; };
+// How many gifts of the usual strength an ancestor's gift is worth, by the step of Renown that went into it.
+export const strength = (k, step) => 1 + (FAMILY.gifts[k]?.fixed ? 0 : FAMILY.step * Math.max(0, Math.min(FAMILY.steps.length, step | 0))), giftOf = (k, step) => round(FAMILY.gifts[k].n * strength(k, step));
+export const favorOf = g => g.family?.favor || 0;
+const tally = g => { const n = {}; for (const a of active(g)) n[a.gift] = Math.min(FAMILY.gifts[a.gift].most ?? Infinity, (n[a.gift] || 0) + strength(a.gift, a.step)); return n; };
+// What becomes of a retiring hero's Renown: { step, paid, favor }. A step it can't pay, or that does nothing for this gift, counts as none.
+export function renownPlan(g, gift, step = 0) { const has = g.renown?.rank || 0, s = !FAMILY.gifts[gift]?.fixed && FAMILY.steps[step - 1] <= has ? step : 0, paid = s ? FAMILY.steps[s - 1] : 0; return { step: s, paid, favor: has - paid }; }
 // Everything the family adds: by stat for sim.js, and by gift for the page.
 export function kinStats(g) { const out = {}, n = tally(g); for (const k in n) { const o = FAMILY.gifts[k]; if (o.stat) out[o.stat] = round((out[o.stat] || 0) + o.n * n[k]); } return out; }
 export const kinSum = g => Object.entries(tally(g)).map(([k, n]) => [k, round(FAMILY.gifts[k].n * n)]);
@@ -97,13 +103,13 @@ export function estate(g) {
   return { worn, bag: [...g.bag], gold: g.gold + (g.nemesis?.now?.purse || 0), stones: { ...g.stones }, glass: g.rift?.glass || 0, shards: g.shards || 0, holes: g.freeHoles || 0, charts: [...list(g.charts)], lost: [...list(g.lost)] };
 }
 // The hero becomes an ancestor. g is over afterwards and must not be played or saved again: whoever carries on gets its stash and family, and inherit() the rest.
-export function farewell(g, { name, gift }, now) {
+export function farewell(g, { name, gift, step }, now) {
   const can = offers(g); if (retireNo(g) || !can.some(o => o.k === gift)) return null; if (g.run) K.leaveLoot(g);
-  const a = ancestor(g, name, now, { gift }), e = estate(g), c = familyOf(g).chest, tabs = g.stash.filter(t => !t.uniq); let stowed = 0;
+  const r = renownPlan(g, gift, step), a = ancestor(g, name, now, { gift, ...(r.step ? { step: r.step } : {}) }), e = estate(g), c = familyOf(g).chest, tabs = g.stash.filter(t => !t.uniq); let stowed = 0;
   for (const it of e.worn) { const t = tabs.find(t => t.items.length < STASH.size); if (t) { t.items.push(it); stowed++; } else c.items.push(it); }
   c.items.push(...e.bag); apart(c.items); c.gold += e.gold; c.glass += e.glass; c.shards += e.shards; c.holes += e.holes; c.charts.push(...e.charts); for (const id in e.stones) if (e.stones[id] > 0) c.stones[id] = (c.stones[id] || 0) + e.stones[id];
   g.hero.gear = {}; g.bag = []; g.mercs = {}; g.merc = null; g.gold = 0; g.stones = {}; g.charts = []; g.shards = g.freeHoles = 0; if (g.rift) g.rift.glass = 0; if (g.nemesis) g.nemesis.now = null;
-  add(g, a); return { a, stowed, kept: c.items.length };
+  g.family.favor = favorOf(g) + r.favor; add(g, a); return { a, stowed, kept: c.items.length, favor: r.favor };
 }
 // For the hero that carries on: what Maud still holds, and what the codex and the compendium know.
 export function inherit(g, old) {
@@ -112,7 +118,7 @@ export function inherit(g, old) {
   takeKnown(g, old); g.seen = mergeMaps(g.seen, old.seen); g.family = old.family; g.d = null; return g;
 }
 // A hardcore hero fell. High enough, it joins as well, with the gift that fits it best until the player picks another.
-export function fallen(g, now) { if (!FAMILY.on || !g.hard || g.hero.lvl < FAMILY.fall) return null; const can = offers(g), f = fits(g), best = [...can].sort((a, b) => f[b.k][0] - f[a.k][0])[0], a = ancestor(g, '', now, { hard: 1, gift: best.k, open: can }); add(g, a); return a; }
+export function fallen(g, now) { if (!FAMILY.on || !g.hard || g.hero.lvl < FAMILY.fall) return null; const can = offers(g), f = fits(g), best = [...can].sort((a, b) => f[b.k][0] - f[a.k][0])[0], a = ancestor(g, '', now, { hard: 1, gift: best.k, open: can }); familyOf(g).favor = favorOf(g) + (g.renown?.rank || 0); add(g, a); return a; }
 export function pickGift(g, id, k) { const a = list(g.family?.folk).find(x => x.id === id); if (!FAMILY.on || !a?.open?.some(o => o.k === k)) return false; a.gift = k; delete a.open; fit(g); return true; }
 
 // ---------- the chest ----------
@@ -139,7 +145,7 @@ function tidyWays(f) { const obj = o => !!o && typeof o === 'object' && !Array.i
 // Makes sure a family from a file has the shape everything here expects.
 export function tidyFamily(g) {
   if (!g.family) return g; const f = g.family; tidyWays(f); const n = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0, c = f.chest || {}, ids = v => list(v).filter(x => typeof x === 'string'), counted = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => n(v)).map(([k, v]) => [k, n(v)]));
-  g.family = { ...f, folk: list(f.folk).filter(a => a && typeof a.id === 'string' && K.classes[a.cls]).map(a => ({ ...a, name: cleanName(a.name) || 'Nameless', did: a.did || {} })), up: { usual: ids(f.up?.usual), hard: ids(f.up?.hard) },
+  g.family = { ...f, favor: n(f.favor), made: n(f.made), folk: list(f.folk).filter(a => a && typeof a.id === 'string' && K.classes[a.cls]).map(a => ({ ...a, name: cleanName(a.name) || 'Nameless', did: a.did || {} })), up: { usual: ids(f.up?.usual), hard: ids(f.up?.hard) },
     chest: { ...c, items: apart(list(c.items).filter(i => i?.slot && i.st).map(K.bestow)), gold: n(c.gold), stones: counted(c.stones), glass: n(c.glass), shards: n(c.shards), holes: n(c.holes), charts: list(c.charts).filter(m => m && ZONES[m.z]) } }; return g;
 }
 // An older kind of save brings one hero and its stash. The ancestors of the game it joins stay, and so does the chest unless the save has its own.
