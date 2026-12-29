@@ -64,13 +64,14 @@ export const COND = {
   sets: {
     boss: { t: 'Zone boss is', icon: 'boss', pick: BOSS, say: c => `the zone boss is ${BOSS[c.el] || 'gone'}`, test: (x, c) => x.zone === +c.el },
     zone: { t: 'Zone is', icon: 'zone', pick: Object.fromEntries(ZONES.map((z, i) => [i, z.name])), say: c => `the zone is ${ZONES[c.el]?.name || 'gone'}`, test: (x, c) => x.zone === +c.el },
+    route: { t: 'Route is', icon: 'move', pick: { push: 'Pushing', farm: 'Farming' }, say: c => `the route is ${c.el === 'farm' ? 'farming' : 'pushing'}`, test: (x, c) => x.mode === c.el },
     element: { t: 'Enemies deal', icon: 'element', pick: ELEMENTS, say: c => `enemies there deal ${ELEMENTS[c.el].toLowerCase()} damage`, test: (x, c) => ZONES[x.zone].mons.some(m => MONSTERS[m].el === c.el) },
     peril: { t: 'Peril', icon: 'tough', n: [1, 9999, 1, 3, ''], say: c => `Peril ${than('sets', c, '')}`, test: (x, c) => meets(x.peril, c) },
     choose: { t: 'Only when I choose', icon: 'hand', say: () => 'only when I choose it', test: () => false },
   },
 };
-export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'sock', 'slot', 'staff', 'grade', 'low', 'trait', 'holes', 'who', 'up'], 'Uniques and rune words': ['owned', 'beat', 'beats'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'element', 'peril'], 'No condition': ['choose'] } };
-export const DEED = { loot: { keep: 'Keep while useful', ask: 'Keep while useful and tell me', always: 'Always keep the best', sell: 'Sell it' }, equip: { keep: 'Wear it', ask: 'Ask me first', never: 'Leave it' } };
+export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'sock', 'slot', 'staff', 'grade', 'low', 'trait', 'holes', 'who', 'up'], 'Uniques and rune words': ['owned', 'beat', 'beats'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'route', 'element', 'peril'], 'No condition': ['choose'] } };
+export const DEED = { loot: { keep: 'Keep while best for a goal', ask: 'Keep while best for a goal, and tell me', always: 'Always keep the best', hold: 'Keep until I sell it', sell: 'Sell it' }, equip: { keep: 'Wear it', ask: 'Ask me first', never: 'Leave it' } };
 // "And" ties conditions together first, "or" separates the groups, as in the hero's own rules.
 export function each(kind, r, x) { return [r, ...(r.more || [])].map(c => (!!COND[kind][c.c] && !!COND[kind][c.c].test(x, c) !== !!c.not)); }
 // A rule that still misses a condition or a decision never counts.

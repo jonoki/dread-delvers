@@ -46,7 +46,7 @@ const place = (c, x, y, s) => { c.imageSmoothingEnabled = !!s; if (s) c.imageSmo
 // A figure that turns left is its own mirror image. One that must keep something in the same hand names a second sheet, `turned`, to mirror instead.
 // o: { name, state, frame, flip, tint: [colour, blend], flash, scale, alpha }
 export function figure(c, x, y, o) {
-  const plain = sheet(o.name), s = (o.flip && plain.turned && sheet(plain.turned)) || plain, st = s.states[o.state] || Object.values(s.states)[0], i = st.first + (st.loop ? o.frame % st.frames : Math.min(st.frames - 1, o.frame)), w = s.cell[0] ?? s.cell, h = s.cell[1] ?? s.cell, d = s.s || 1, at = [i % s.cols * w * d, Math.floor(i / s.cols) * h * d, w * d, h * d, -s.anchor[0], -s.anchor[1], w, h];
+  const plain = sheet(o.name), s = (o.flip && plain.turned && sheet(plain.turned)) || plain, st = s.states[o.state] || Object.values(s.states)[0], n = st.loop ? o.frame % st.frames : Math.min(st.frames - 1, o.frame), i = st.seq ? st.seq[n] : st.first + n, w = s.cell[0] ?? s.cell, h = s.cell[1] ?? s.cell, d = s.s || 1, at = [i % s.cols * w * d, Math.floor(i / s.cols) * h * d, w * d, h * d, -s.anchor[0], -s.anchor[1], w, h];
   c.save(); place(c, x, y, s.s); if (o.turn) { c.translate(0, -24); c.rotate(o.turn); c.translate(0, 24); } const k = o.scale || 1; c.scale(o.flip ? -k : k, k); if (o.alpha != null) c.globalAlpha *= o.alpha;
   c.drawImage(o.tint ? dyed(s.file, ...o.tint) : img[s.file], ...at);
   if (o.flash) { c.globalAlpha *= .5; c.drawImage(dyed(s.file, '#fff3e0', 'source-over'), ...at); }

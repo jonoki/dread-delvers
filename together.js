@@ -35,12 +35,12 @@ export function together(u) {
   const suits = it => others().map(p => ({ p, n: gain(p, it) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
   const marks = it => { const l = suits(it); return l.length ? `<span class="fits">${l.map(x => badge(x.p.who)).join('')}</span>` : ''; };
   // What a teammate would do with an item: { n, why }, or null. Their goal comes first, then what their loot filter asks for or always keeps.
-  // "Keep while useful" alone doesn't count, because it says nothing about the item.
+  // "Keep while best for a goal" alone doesn't count, because it says nothing about the item.
   const asks = new Map();
   function use1(p, it) {
     const n = gain(p, it); if (n) return { n, why: `+${n}% ${WAYS[p.goal.how]}` }; const key = `${p.who}|${p.rev}|${it.id}`; if (asks.has(key)) return asks.get(key); if (asks.size > 2000) asks.clear();
     const was = G.COPIES.of, own = [...Object.values(p.hero.gear || {}), ...(p.bag || [])].filter(Boolean), f = { hero: p.hero, zone: u.g.zone, wait: {}, bag: [], stash: [] }; let out = null;
-    try { G.COPIES.of = x => G.among(own, x); if ((it.rar === 3 || !G.blocked(f, it)) && ['ask', 'always'].includes(G.verdict('loot', p.loot || [], { ...G.about(f, it), helps: () => false })?.a)) out = { n: 0, why: 'their loot filter wants it' }; } catch { out = null; } finally { G.COPIES.of = was; } // a filter from another version
+    try { G.COPIES.of = x => G.among(own, x); if ((it.rar === 3 || !G.blocked(f, it)) && ['ask', 'always', 'hold'].includes(G.verdict('loot', p.loot || [], { ...G.about(f, it), helps: () => false })?.a)) out = { n: 0, why: 'their loot filter wants it' }; } catch { out = null; } finally { G.COPIES.of = was; } // a filter from another version
     asks.set(key, out); return out;
   }
   // The teammate who gets an item nobody here needs: the one it helps most. `full`: they have no room right now.
@@ -50,7 +50,7 @@ export function together(u) {
     return x ? { who: x.p.who, name: x.p.name, why: x.use.why, full: noRoom(x.p) } : null;
   }
   // Whether this player has a use for what a teammate's game sends by itself. The last word is here, not with the sender.
-  const useful = it => self(it) > 0 ? `+${self(it)}% ${WAYS[u.mine.goal.how]}` : ['ask', 'always'].includes(u.call(it)) ? 'your loot filter wants it' : '';
+  const useful = it => self(it) > 0 ? `+${self(it)}% ${WAYS[u.mine.goal.how]}` : ['ask', 'always', 'hold'].includes(u.call(it)) ? 'your loot filter wants it' : '';
   const told = new Map(); // why an item was sent, until it has arrived
   const notice = (...a) => { toast(...a); document.getElementById('toasts').lastChild?.classList.add('vital'); };
   const giving = () => !!link?.give && room?.state === 'open', able1 = () => others().filter(p => !p.gone), mineAt = id => [...u.g.bag, ...u.g.stash.flatMap(t => t.items), ...Object.values(u.g.hero.gear)].find(i => i?.id === id);
@@ -165,7 +165,7 @@ export function together(u) {
   const onStop = z => { if (!room) return ''; const by = others().filter(p => p.route?.includes(z)), host = guest() && by.find(p => p.who === room.host); return by.length ? `<span class="picks">${host ? `<b>${esc(host.name)}'s route</b>` : ''}${by.filter(p => p !== host).map(p => badge(p.who)).join('')}</span>` : ''; };
 
   // ---------- loot left on the ground ----------
-  const wanted = o => o.owner !== 'me' && ['keep', 'ask', 'always'].includes(u.call(o.it)), forSale = () => lost().filter(o => o.until === undefined || secs(o.until) > 0);
+  const wanted = o => o.owner !== 'me' && ['keep', 'ask', 'always', 'hold'].includes(u.call(o.it)), forSale = () => lost().filter(o => o.until === undefined || secs(o.until) > 0);
   function gleaner() {
     const g = u.g, here = u.inTown(), every = forSale(), worth = o => o.it.hid ? 0 : u.gains(o.it).length, all = every.filter(o => u.whoFits(o.it)).sort((a, b) => !!worth(b) - !!worth(a)), mine = all.filter(o => o.owner === 'me'), rest = all.filter(o => o.owner !== 'me'), team = rest.filter(wanted), hid = rest.length - team.length;
     const row = o => { const { it } = o, own = o.owner === 'me', first = !own && secs(o.first) > 0, block = G.blocked(g, it), x = block ? null : G.about(g, it), d = x && [u.shift(x.change('dps', u.bySkill), '%', 'damage'), u.shift(x.change('tough'), '%', 'toughness')].filter(Boolean).join(' '), poor = g.gold < o.price, full = g.bag.length >= S.bagSize(u.g);
@@ -237,7 +237,7 @@ export function together(u) {
     offer: v => { const [who, id] = v.split(',').map(Number), it = u.g.bag.find(i => i.id === id); if (!it || !person(who)) return toast('That item is no longer in your bag'); if (room.state !== 'open') return toast('Wait until the connection is back'); DO.trade(who); if (!room.trade.mine.includes(it)) link.offer([...room.trade.mine, it]); look = id; table(); },
     tlook: v => { look = look === +v ? 0 : +v; table(); }, tonly: v => { only = v; table(); }, tadd: v => { const it = u.g.bag.find(i => i.id === +v); if (it && !it.lock && room.trade.mine.length < MOST) { link.offer([...room.trade.mine, it]); look = 0; } table(); }, tdrop: v => { link.offer(room.trade.mine.filter(i => i.id !== +v)); look = 0; table(); },
     tyes: () => { link.agree(!room.trade.meYes); table(); }, tcancel: () => { link.cancel(); trade = ''; u.close(); toast('Trade cancelled. You keep everything'); },
-    useroute: v => { const l = person(+v).route.filter(z => z <= u.g.unlocked); S.setRoute(u.g, l); toast(`You took ${nameOf(+v)}'s route`); link.route(l); },
+    useroute: v => { const l = person(+v).route.filter(z => z <= u.g.unlocked); u.farm(l); toast(`You took ${nameOf(+v)}'s route. It is the first rule of yours now`, 'tap', 'toroute'); link.route(l); },
     toleft: () => { u.open('town', 'lost'); }, leftlook: v => { look = look === +v ? 0 : +v; }, regainall: () => { for (const o of able()) { u.stay(o.it); link.regain(o.id); } u.bought(); }, regain: v => { const o = lost().find(x => x.id === +v); if (o) { u.stay(o.it); link.regain(o.id); } }, pass: v => { link.pass(+v); toast('Your teammates can buy it now'); },
   };
   // Closing the trade window by its cross or the Escape key ends the trade.

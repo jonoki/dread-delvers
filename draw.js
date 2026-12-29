@@ -18,7 +18,7 @@ const { drawPlate, startPlates } = Plates;
 import { drawDrop } from './drops.js';
 import { threat } from './gear.js';
 import { RIFT_TEXT } from './replay.js'; import { chartName } from './charts.js'; import { HOME_TEXT } from './home.js';
-import { ZONES, HEROES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, WEAPONS, unnamed, TOWN, TPS, RANGED } from './content.js';
+import { ZONES, HEROES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, WEAPONS, unnamed, TOWN, TPS, RANGED, SKILLS } from './content.js';
 const TW = 32, TH = 16, SHRINE_ART = { bell: 'shrine-gold', ember: 'shrine-red', salt: 'shrine-blue', magpie: 'shrine-violet', post: 'shrine-green', candle: 'shrine-teal' };
 export const iso = (x, y) => [(x - y) * TW, (x + y) * TH];
 const DARK = '#120d12'; // beyond the walls
@@ -78,8 +78,11 @@ export function makeView(canvas) {
   // Draws one figure from its sheet. The frame that lands the blow falls on the moment the rules count it.
   function posed(name, m, x, y, act, o = {}) {
     const up = m.fx + m.fy < -.05 && sheet(name + '-back'), n = up ? name + '-back' : name, s = sheet(n); if (!s) return 0;
-    const st = s.states, left = m.fx - m.fy < 0, flip = (s.face === 'left') !== left, id = m.key || (m.ally ? 'ally' : m.id || 'hero'); const beat = typeof m.id === 'number' ? m.id : 0; let state = st.walk ? 'walk' : Object.keys(st)[0], frame = 0, was = seenAct.get(id);
-    if (act && st[act.state]) { const a = st[act.state], land = a.land ?? a.frames >> 1; state = act.state; frame = act.t < act.at ? Math.floor(act.t / act.at * land) : land + Math.floor((act.t - act.at) / Math.max(1, act.len - act.at) * (a.frames - land)); seenAct.set(id, { state, frame, at: time }); }
+    const left = m.fx - m.fy < 0, flip = (s.face === 'left') !== left, st = ((flip && s.turned && sheet(s.turned)) || s).states, id = m.key || (m.ally ? 'ally' : m.id || 'hero'); const beat = typeof m.id === 'number' ? m.id : 0; let state = st.walk ? 'walk' : Object.keys(st)[0], frame = 0, was = seenAct.get(id);
+    // Whoever turns the body into a shot does so once: shots that follow at once start from the last one, and the turn back comes after them.
+    const soon = was && time - was.at < .3, more = st.again && act?.state === 'attack' && soon && (was.state === 'again' || was.state === 'attack' && act.t < was.t), rest = was ? time - was.at - .1 : 0;
+    if (act && st[act.state]) { state = more ? 'again' : act.state; const a = st[state], land = a.land ?? a.frames >> 1; frame = act.t < act.at ? Math.floor(act.t / act.at * land) : land + Math.floor((act.t - act.at) / Math.max(1, act.len - act.at) * (a.frames - land)); seenAct.set(id, { state, frame, at: time, t: act.t }); }
+    else if (st.after && was && !m.moving && ['attack', 'again'].includes(was.state) && rest < st.after.frames / 12) { state = rest < 0 ? was.state : 'after'; frame = rest < 0 ? st[state].frames - 1 : Math.floor(rest * 12); }
     else if (was && time - was.at < .4 && !m.moving && st[was.state] && was.frame + (time - was.at) * 22 < st[was.state].frames) { state = was.state; frame = Math.floor(was.frame + (time - was.at) * 22); }
     else if ((m.moving || act?.state === 'charge') && st.walk) frame = Math.floor(time * (st.walk.fps || 10) * (act?.state === 'charge' ? 2 : o.pace || 1) + beat * 3);
     else if (st.idle) { state = 'idle'; frame = Math.floor(time * (st.idle.fps || 5) + beat); }
@@ -133,7 +136,7 @@ export function makeView(canvas) {
   // The path of a blade, timed by the blow. Swords and wide cuts run over the ground the rules count as hit, turning the way the drawn blade turns, which flips with the picture and between front and back.
   // A thrusting sword shoots straight out. An axe or maul comes down from over the shoulder, where its drawings jump from raised to landed.
   function slash(m, x, y, a) {
-    const w = WEAPONS[armFor(m)], id = m.act?.id; if (m.cls !== 'reaver' || w.shot || !(w.wide || w.line ? ['basic', 'heavy', 'arc', 'rust', 'brand'] : ['basic', 'heavy', 'arc']).includes(id)) return;
+    const w = WEAPONS[armFor(m)], id = m.act?.id; if (id === 'spin' && m.cls === 'reaver' && !m.dead) return reap(x, y, m.act.t + a, w.spin || 1.8, m.act.len); if (m.cls !== 'reaver' || w.shot || !(w.wide || w.line ? ['basic', 'heavy', 'arc', 'rust', 'brand'] : ['basic', 'heavy', 'arc']).includes(id)) return;
     const q = (m.act.t + a - m.act.at + (w.line ? 2.5 : w.wide ? 1.5 : 1)) / (w.line ? 5 : 6), left = m.fx - m.fy < 0, up = m.fx + m.fy < -.05, side = left === up ? -1 : 1; if (q <= 0 || q >= 1) return;
     if (!w.line && !w.wide && id !== 'arc') return chop(x, y, q, left ? -1 : 1, up, id === 'heavy');
     const far = (id === 'arc' ? 2.2 : id === 'basic' ? 1.7 : 1.9) + (w.reach || 0), to = Math.atan2(m.fy, m.fx), half = id === 'arc' ? Math.acos(w.cone ?? .1) : w.line ? 0 : id === 'basic' ? Math.acos(w.wide) : .9, col = { rust: '169,214,92', brand: '255,154,61' }[id] || '255,243,224';
@@ -147,6 +150,11 @@ export function makeView(canvas) {
       for (let i = 0; i < N; i++) { const g0 = from + (lead - from) * i / N, g1 = from + (lead - from) * (i + 1) / N, t0 = i / N, t1 = (i + 1) / N; c.fillStyle = `rgba(${col},${.85 * t1 * (1 - q * .7)})`; c.beginPath(); c.moveTo(...at(g0, far)); c.lineTo(...at(g1, far)); c.lineTo(...at(g1, far * (1 - .28 * t1))); c.lineTo(...at(g0, far * (1 - .28 * t0))); c.fill(); }
     }
     c.restore();
+  }
+  // The ring of Reaping Spin: one turn for every hit, as far out as it reaches.
+  function reap(x, y, t, far, len) {
+    const lead = (t - .4) / 6 * Math.PI * 2 - .3, long = Math.min(4.4, t * 1.05), N = 26, fade = Math.min(1, (len - t) / 3), at = (g, r) => { const [i, j] = iso(Math.cos(g) * r, Math.sin(g) * r); return [x + i, y + j - 20]; }; if (long <= 0 || fade <= 0) return;
+    c.save(); for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, g0 = lead - long * (1 - t0), g1 = lead - long * (1 - t1); c.fillStyle = `rgba(255,243,224,${.75 * t1 * t1 * fade})`; c.beginPath(); c.moveTo(...at(g0, far)); c.lineTo(...at(g1, far)); c.lineTo(...at(g1, far * (1 - .24 * t1))); c.lineTo(...at(g0, far * (1 - .24 * t0))); c.fill(); } c.restore();
   }
   // The crescent an axe leaves: `way` is 1 for a figure that looks right. Seen from behind the blade stops at the hip instead of the ground.
   function chop(x, y, q, way, behind, big) {
@@ -163,7 +171,7 @@ export function makeView(canvas) {
   // A hero's arrow shows from the bow hand on, points where it flies on screen, and sinks over four paces. A teammate's says nothing about where it began.
   function loosed(o, p, x, y, h) {
     if (o.x0 == null) return Next.arrow(c, o, x, y - 40);
-    const far = Math.hypot(p[0] - o.x0, p[1] - o.y0), v = Math.hypot(o.vx, o.vy) || 1, down = (o.vx + o.vy) / v, from = h.cls === 'rook' ? 52 + 14 * Math.max(0, Math.min(1, down)) : 32; if (far < .6) return;
+    const far = Math.hypot(p[0] - o.x0, p[1] - o.y0), v = Math.hypot(o.vx, o.vy) || 1, down = (o.vx + o.vy) / v, from = h.cls === 'rook' ? 52 + 14 * Math.max(0, Math.min(1, down)) : 50 + 10 * Math.max(0, Math.min(1, down)); if (far < .6) return;
     const sx = (o.vx - o.vy) / v * TW, sy = down * TH; c.save(); c.translate(x, y - aim(from, far / 4)); c.rotate(far < 4 ? Math.atan2(sy + (from - 26) / 4, sx) - Math.atan2(sy, sx) : 0); Next.arrow(c, o, 0, 0); c.restore();
   }
   // The short tail of a staff's bolt, which tells it from the round shots of enemies.
@@ -171,9 +179,16 @@ export function makeView(canvas) {
   // The named ones without a drawing are larger, tinted versions of their kind.
   const NAMEDYE = { 'harbourmaster-coyle': ['#3f6f8a', 'color'], 'barnacle-bess': ['#7a9a9a', 'color'], 'abbot-sear': ['#e8a23c', 'color'], 'brother-tinder': ['#8a8f9a', 'color'], 'the-quiet-one': ['#dfe6ee', 'color'] };
   const sheetOf = m => m.kind === 'founder' && ['cast', 'spent'].includes(m.act?.k) && sheet('founder-cast') ? 'founder-cast' : [(m.lead || m.named || '').split('-')[0], m.kind].find(n => n && sheet(n));
+  // Which of its pictures a hero's skill is played with. A sheet that lacks one falls back on the plain attack.
+  const SHOUT = ['roar', 'dread', 'banner', 'sear', 'stomp'], ROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // the four ways a spinning hero looks, one turn for every hit
+  function stance(m, own) {
+    const id = m.act.id, st = sheet(own)?.states || {}, want = id === 'spin' ? 'spin' : id === 'hurl' ? 'throw' : m.cls === 'reaver' ? SHOUT.includes(id) && 'cast' : id !== 'basic' && (m.cls === 'gale' || SKILLS[id]?.spell) && 'cast';
+    return st[want] ? want : 'attack';
+  }
   function actor(m, x, y, hero, g) {
     if (!hero && MONSTERS[m.kind].buried && !m.wake) { shade(x, y, 11); c.fillStyle = '#5b5446'; c.beginPath(); c.ellipse(x, y - 1, 11, 5 + Math.sin(time * 2 + (m.id || 0)) * .6, 0, 3.14, 6.283); c.fill(); return; }
     const way = hero && !m.dead ? poses.get(m) : null; if (way) { if (way.alpha <= 0) return; m = { ...m, key: m.key || 'hero', act: null, moving: way.walk ? 1 : 0, fx: way.dir, fy: -way.dir }; x += way.dx || 0; y += way.dy || 0; }
+    const round = hero && m.act?.id === 'spin' && !(m.roll > 0); if (round) { const [fx, fy] = ROUND[Math.floor(m.act.t / 1.5) % 4]; m = { ...m, key: m.key || 'hero', fx, fy, moving: 0 }; }
     const kind = hero ? 'hero' : MONSTERS[m.kind].art, flip = (m.fx - m.fy) < 0 ? -1 : 1;
     const held = hero && m.cls === 'reaver' && 'reaver-' + armFor(m), own = hero ? held && sheet(held) && sheet(held + '-back') ? held : Next.body(m, armFor(m), sheet) : MONSTERS[m.kind].art === 'archer' ? 'thorn' : MONSTERS[m.kind].art, mine = !hero && sheetOf(m), art = !!sheet(mine || own), rank = !hero && (NAMEDYE[m.lead || m.named] || m.nem) ? 1.3 : !hero && (m.mod || m.aura || m.named) && !['toll', 'founder'].includes(kind) ? 1.15 : 1;
     const big = kind === 'brute' ? 1.5 : ['toll', 'founder'].includes(kind) ? 2.5 : 1, id = m.id || 0, tall = art ? sheet(mine || own).height * rank : (kind === 'gnaw' ? 30 : 56) * big;
@@ -182,7 +197,7 @@ export function makeView(canvas) {
     if (m.nem) { const beat = (time * .7) % 1; c.strokeStyle = '#ff3a5c'; c.lineWidth = 3; c.globalAlpha = (1 - beat) * .8; c.beginPath(); c.ellipse(x, y, (18 + beat * 26) * big, (9 + beat * 13) * big, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
     if (m.aura) { const [, , col] = AURAS[m.aura], beat = (time * .6) % 1; c.strokeStyle = col; c.lineWidth = 3; for (const q of [beat, (beat + .5) % 1]) { c.globalAlpha = (1 - q) * .7; c.beginPath(); c.ellipse(x, y, 20 + q * 70, 10 + q * 35, 0, 0, 7); c.stroke(); } c.globalAlpha = 1; }
     const walk = m.moving ? (time * (hero ? 2.1 : 1.3 + (MONSTERS[m.kind]?.spd || 2) * .25) + id * .37) % 1 : null, hit = m.act ? Math.min(1, m.act.t / (hero ? m.act.len : m.act.at)) : null;
-    const swing = !m.act ? null : hero ? { state: sheet(own)?.states.cast && !['basic', 'heavy', 'arc', 'spin', 'lunge', 'hurl'].includes(m.act.id) ? 'cast' : 'attack', t: m.act.t, at: m.act.at < 1e8 ? m.act.at : 1e9, len: m.act.len } : { state: { slam: 'slam', ring: 'ring', bells: 'call', charge: 'charge', rush: 'charge', cast: 'cast', stuck: 'none' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
+    const swing = !m.act ? null : hero ? { state: stance(m, own), t: round ? 9 : m.act.t, at: round ? 9 : m.act.at < 1e8 ? m.act.at : 1e9, len: round ? 99 : m.act.len } : { state: { slam: 'slam', ring: 'ring', bells: 'call', charge: 'charge', rush: 'charge', cast: 'cast', stuck: 'none' }[m.act.k] || 'attack', t: m.act.t, at: m.act.at, len: m.act.at + 8 };
     const pose = !hero && m.act?.k === 'spent' ? { state: 'spent', t: m.act.t, at: 0, len: 12 } : !hero && m.kind === 'mould' && m.hatch != null ? { state: 'hatch', t: FOUNDER.hatch * TPS - m.hatch, at: FOUNDER.hatch * TPS / 2, len: FOUNDER.hatch * TPS } : swing;
     if (art) {
       const o = { scale: rank === 1 ? 1 : rank, pace: hero ? 1.15 : m.slow > 0 ? .6 : m.wake === false ? .5 : 1 };
@@ -428,8 +443,8 @@ export function makeView(canvas) {
         picture(c, art, x, y, null, '', o.side === 'w'); if (far < 13) text(name, x, y - 108, 18, open ? '#ffd98a' : '#a79fae');
       }
       else if (k === 13) {
-        const [x, y] = iso(o.x, o.y), s = sheet('waypoint'); shade(x, y, 14); if (run.fresh) run.woke ??= time; const q = run.fresh ? (time - run.woke) * 12 : 1e9, st = s && (q < s.states.wake.frames ? 'wake' : 'idle');
-        if (s) figure(c, x, y, { name: 'waypoint', state: st, frame: st === 'wake' ? Math.floor(q) : Math.floor(time * (s.states.idle.fps || 8)) }); if (Math.hypot(o.x - hx, o.y - hy) < 3.5) text(PLACES.way, x, y - 96, 17, '#ffd98a');
+        const [x, y] = iso(o.x, o.y), s = sheet('waypoint'); shade(x, y, 14); if (run.fresh) { if (trip) run.woke = time; run.woke ??= time; } const q = run.fresh ? (time - run.woke) * 12 : 1e9, own = s?.states['idle-' + g.hero.cls] ? '-' + g.hero.cls : '', st = s && (q < s.states.wake.frames ? 'wake' : 'idle');
+        if (s) figure(c, x, y, { name: 'waypoint', state: st + own, frame: st === 'wake' ? Math.floor(q) : Math.floor(time * (s.states.idle.fps || 8)) }); if (Math.hypot(o.x - hx, o.y - hy) < 3.5) text(PLACES.way, x, y - (s ? s.height + 8 : 96), 17, '#ffd98a');
       }
       else if (k === 11) {
         const [x, y] = iso(o.x, o.y), s = sheet(o.art); if (o.site != null) { if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); } if (Math.hypot(o.x - hx, o.y - hy) < 9) text(o.name || (o.site ? HOME_TEXT[o.id].name : `${HOME_TEXT[o.id].name}, in ruins`), x, y - (o.up || 96), 17, o.site ? '#f0dcae' : '#a79fae'); continue; } if (!s) continue; shade(x, y, o.who === 'portal' ? 24 : 13); if (g.input.target === o.id) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2; oval(x, y, .5); c.stroke(); }
@@ -478,7 +493,7 @@ export function makeView(canvas) {
   function under(g, px, py) { // the enemy whose body is under the pointer
     if (g.town?.place) { let who = null, near = 1e9; for (const o of g.town.place.people) { const [x, y] = iso(o.x, o.y), sx = (x - cam[0]) * Z + W / 2, sy = (y - cam[1]) * Z + H * .54, dx = Math.abs(px - sx), up = sy - py, big = o.who === 'portal'; if (dx < (big ? 40 : 22) * Z + 6 && up > -14 && up < (big ? 105 : 84) * Z && dx < near) { near = dx; who = o; } } const q = world(px, py), road = g.town.place.people.find(o => o.who === 'road'); return who || (Math.hypot(road.x - q.x, road.y - q.y) < 2.2 ? road : null); }
     let b = null, bd = 1e9; for (const m of g.run?.mons || []) if (m.hp > 0) { const [x, y] = iso(m.x, m.y), sx = (x - cam[0]) * Z + W / 2, sy = (y - cam[1]) * Z + H * .54, tall = (['toll', 'founder'].includes(m.kind) ? 105 : m.kind === 'gnaw' ? 20 : 50) * Z, dx = Math.abs(px - sx), up = sy - py; if (dx < (['toll', 'founder'].includes(m.kind) ? 40 : 20) * Z + 6 && up > -14 && up < tall + 8 && dx < bd) { bd = dx; b = m; } } if (b || !g.run) return b;
-    const q = world(px, py), way = g.run.way, sees = (o, r, up) => { const [x, y] = at(o.x, o.y); return Math.abs(px - x) < r * Z && y - py > -16 * Z && y - py < up * Z; }; if (way && sees(way, 20, 90)) return { id: 'way', who: 'way', ...way };
+    const q = world(px, py), way = g.run.way, sees = (o, r, up) => { const [x, y] = at(o.x, o.y); return Math.abs(px - x) < r * Z && y - py > -16 * Z && y - py < up * Z; }; if (way && sees(way, 20, 104)) return { id: 'way', who: 'way', ...way };
     const o = (g.run.gates || []).find(o => sees(o, 48, 95) || Math.hypot(o.x - q.x, o.y - q.y) < 1.2); return o ? { id: 'gate' + o.to, who: 'gate', to: o.to, x: o.x, y: o.y } : null;
   }
   // Where a spot on the ground is on the page, for labels that follow someone.

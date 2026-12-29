@@ -35,7 +35,7 @@ const AIM = { area: ['packed', 'near'], strike: ['near', 'soon'], chase: ['shoot
 const PAGES = {
   loot: { '': ['rarity', 'up', 'beat', 'grade', 'slot'], keep: ['up', 'beat', 'rarity', 'owned', 'grade', 'sock'], ask: ['up', 'beat', 'rarity', 'owned', 'grade'], always: ['beats', 'beat', 'owned', 'rarity', 'up'], sell: ['plain', 'low', 'rarity', 'slot'] },
   equip: { '': ['dps', 'tough', 'life'], keep: ['dps', 'tough', 'life'], ask: ['dps', 'tough', 'speed'], never: ['life', 'tough', 'res'] },
-  sets: { '': ['boss', 'element', 'zone'] },
+  sets: { '': ['boss', 'element', 'zone', 'route'] },
 };
 // Ways to handle a portal or a slow cast that damage breaks off.
 export const CUTS = [['Keep trying', { again: 9, rest: 0, life: 0 }], ['Wait until it is safe', { again: 0, rest: 'calm', life: 0 }], ['Give up when hurt', { again: 2, rest: 10, life: 40 }]];

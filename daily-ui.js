@@ -70,10 +70,10 @@ export function dailyScreens(u) {
     if (!here() && !dailyOpen(u.real())) return '<p>Opens when your hero has beaten a boss for the first time.</p>'; const day = today(), p = dayPlan(day), n = streak(log, day), d = mine();
     const head = `<div class="shhead"><span class="niche">${u.icon(u.face(p.cls))}</span><p><strong>${date(day)}</strong><br><span class="soft">${HERO_TEXT[p.cls].name}, level ${p.lvl}, with fixed gear</span></p></div>`;
     if (here()) { const h = u.g.hero, own = ownPlan(day); return `${head}<p class="soft">Set your talents and rules, then go in. Gear and attributes are the same for everyone.</p>
-      <div class="btns"><button class="btn go" data-do="dystart" data-v="rules">${d.rules ? 'Practise by rules' : 'Scored run by rules'}</button><button class="btn go" data-do="dystart" data-v="hand">${d.hand ? 'Practise by hand' : 'Scored run by hand'}</button></div>
+      <div class="btns"><button class="btn go" data-do="dystart" data-v="rules">${d.rules ? 'Practise by rules' : 'Scored run by rules'}</button><button class="btn go" data-do="dystart" data-v="hand">${d.hand ? 'Practise by hand' : 'Scored run by hand'}</button><button class="btn" data-do="dyleave">Back to my hero</button></div>
       <h3>Prepare</h3><div class="btns"><button class="btn" data-do="page" data-v="talents">Talents${h.skillPts ? ` (${h.skillPts} to spend)` : ''}</button><button class="btn" data-do="page" data-v="rules">Fight rules (${u.g.rules.length})</button></div>
       <p class="soft small">Or start from</p><div class="chips">${own ? '<button data-do="dyplan" data-v="own">My own hero</button>' : ''}<button data-do="dyplan" data-v="usual">The usual ${HERO_TEXT[p.cls].name}</button>${SHARE.on ? '<button data-do="dypaste">A build code</button>' : ''}${d.rules?.plan ? '<button data-do="dyplan" data-v="scored">My scored run</button>' : ''}</div>
-      <h3>Today's floors</h3>${floors(p)}<h3>Your results</h3>${scores()}${friends()}<div class="btns"><button class="btn" data-do="dyfriend">Add a friend's result</button><button class="btn" data-do="dyleave">Back to my hero</button></div>`; }
+      <h3>Today's floors</h3>${floors(p)}<h3>Your results</h3>${scores()}${friends()}<div class="btns"><button class="btn" data-do="dyfriend">Add a friend's result</button></div>`; }
     return `${head}<p>One dungeon a day, the same for everyone. You play a ready-made hero and bring only talents and rules. You have one scored run by rules and one by hand, and as much practice as you like after each.</p>
     ${log.owed ? `<div class="shtry"><p><strong>You finished the dungeon.</strong> ${DAILY.glass} riftglass and a rare item are waiting for your hero.</p><div class="btns"><button class="btn go" data-do="dyprize">Take the reward</button></div></div>` : ''}
     <div class="btns"><button class="btn go" data-do="dyenter">${d.rules || d.hand ? 'Go back in' : 'Get ready'}</button></div><p class="soft small">The next dungeon opens in ${until()}. ${n > 1 ? `<b class="up">${n} days in a row finished.</b>` : log.paid >= day ? "You have earned today's reward." : `Finishing it once, in practice too, earns ${DAILY.glass} riftglass and a rare item.`}</p>
@@ -84,7 +84,7 @@ export function dailyScreens(u) {
   const talents = () => `<h3>Daily dungeon</h3><p class="soft">These talents are only for this dungeon. You have ${many(u.g.hero.lvl, 'point')} in all.</p><div class="btns"><button class="btn go" data-do="page" data-v="daily">Done</button><button class="btn" data-do="dyclear">Take all points back</button></div>`;
   function strip() {
     const z = u.g.puzzle, d = dayLog(log, z.day), b = (how, t) => `<button class="btn ${how === 'rules' ? 'go' : ''}" data-do="dystart" data-v="${how}">${t}</button>`;
-    return `<div>${z.hold ? `${b('rules', d.rules ? 'Practise by rules' : 'Go in by rules')}${b('hand', d.hand ? 'By hand' : 'By hand')}<button class="btn" data-do="page" data-v="daily">Prepare</button>` : z.done ? '<button class="btn go" data-do="dyresult">See the result</button>' : z.hand ? '<button class="btn" data-do="dyquit">Give up</button>' : '<button class="btn" data-do="dyskip">Skip to the result</button><button class="btn" data-do="dyquit">Stop</button>'}</div>`;
+    return `<div>${z.hold ? `${b('rules', d.rules ? 'Practise by rules' : 'Go in by rules')}${b('hand', d.hand ? 'By hand' : 'By hand')}` : z.done ? '<button class="btn go" data-do="dyresult">See the result</button>' : z.hand ? '<button class="btn" data-do="dyquit">Give up</button>' : '<button class="btn" data-do="dyskip">Skip to the result</button><button class="btn" data-do="dyquit">Stop</button>'}<button class="btn" data-do="home">Leave</button></div>`;
   }
   const line = () => { const g = u.g, z = g.puzzle; return z.hold ? `Floor 1 of ${z.floors}` : z.over ? far(z.over) : `Floor ${z.floor + 1} of ${z.floors}, ${time(Math.floor(secsOf(g) * 10) / 10).replace(/0( s)?$/, '$1')}<span class="far">${g.run ? `${g.run.left} left` : ''}</span>`; };
 
@@ -92,7 +92,7 @@ export function dailyScreens(u) {
   function result() {
     const z = u.g.puzzle, o = z.over, n = noted || {}, how = z.hand ? 'hand' : 'rules', d = dayLog(log, z.day);
     u.ask(o.won ? 'Dungeon cleared' : o.why === 'time' ? 'The dungeon closed' : o.why === 'stuck' ? 'Your hero got stuck' : 'Your hero fell', `<p class="ptime">${far(o)}</p><p class="soft">${n.scored ? `Your scored run ${how === 'rules' ? 'by rules' : 'by hand'} for today.` : `Practice ${how === 'rules' ? 'by rules' : 'by hand'}.${n.up ? ' <b class="up">Your best so far.</b>' : n.was ? ` Your best is ${far(n.was)}.` : ''}`}</p>${o.won ? `<p>${o.life}% life left.</p>` : o.src ? `<p>The last hit came from: ${u.esc(o.src)}.</p>` : o.why === 'stuck' ? `<p>It made no headway for ${DAILY.idle} seconds.</p>` : ''}${log.owed ? '<p class="up">Your reward waits on the daily dungeon page when you are back with your own hero.</p>' : ''}
-    <div class="btns"><button class="btn go" data-do="dyback">Back to the dungeon page</button>${n.scored ? `<button class="btn" data-do="dycode" data-v="${how}">Copy result for a friend</button>` : ''}<button class="btn" data-do="dystart" data-v="${how}">${d[how] ? 'Practise again' : 'Start'}</button></div>`);
+    <div class="btns"><button class="btn go" data-do="dyback">Back to the dungeon page</button>${n.scored ? `<button class="btn" data-do="dycode" data-v="${how}">Copy result for a friend</button>` : ''}<button class="btn" data-do="dystart" data-v="${how}">${d[how] ? 'Practise again' : 'Start'}</button><button class="btn" data-do="home">Back to my hero</button></div>`);
   }
   async function code(how) {
     const day = today(), r = log.days[day]?.[how]; if (!r) return; const n = ++reading, text = `Dread Delvers daily dungeon, ${date(day)}, ${HOW[how].toLowerCase()}: ${far(r)}\n${await resultCode(day, how, r, u.name())}`; if (n !== reading) return;
@@ -112,17 +112,17 @@ export function dailyScreens(u) {
   return {
     get on() { return DAILY.on; }, get since() { return since; }, get log() { return log; }, get live() { return byHand(); },
     get key() { const z = u.g.puzzle; return DAILY.on && JSON.stringify([z?.day, z?.hold, !!z?.over, log.owed, log.days[today()], here() && u.g.hero.skills, Math.ceil(nextIn() / 6e5)]); },
-    page, bar, talents, strip, line, leave: () => here() && byHand() && u.g.puzzle.scored ? quit() : leave(), title: () => ZONES[u.g.run ? u.g.run.z : u.g.zone].name, frame,
+    page, bar, talents, strip, line, leave: () => here() && byHand() && u.g.puzzle.scored ? quit(true) : leave(), title: () => ZONES[u.g.run ? u.g.run.z : u.g.zone].name, frame,
     pack: () => DAILY.on ? { daily: log } : {}, load(o) { if (!DAILY.on) return; log = readLog(o); keep(); }, forget() { if (since) steady(false); since = 0; }, start: () => usualPlan(u.g.puzzle.day),
     DO: {
-      dyenter: enter, dyleave: () => { u.close(); leave(); }, dystart: how => { u.close(); ask(how); }, dygo: go, dyresult: result, dyback: () => { u.close(); again({}, true); u.show('daily'); }, dyquit: () => quit(), dyquit2: () => { u.close(); again({}, true); u.show('daily'); },
+      dyenter: enter, dyleave: () => { u.close(); leave(); }, dystart: how => { u.close(); ask(how); }, dygo: go, dyresult: result, dyback: () => { u.close(); again({}, true); u.show('daily'); }, dyquit: () => quit(), dyquit2: v => { u.close(); if (v) return leave(); again({}, true); u.show('daily'); },
       dyskip: () => { runOut(u.g); u.g.ev = []; }, dycode: code, dyfriend: () => { last = ''; pasteBox('friend'); }, dypaste: () => { last = ''; pasteBox('build'); }, dyread: read,
       dyplan: v => { const day = u.g.puzzle.day, p = v === 'own' ? ownPlan(day) : v === 'scored' ? mine().rules?.plan : v === 'friend' ? given?.plan : usualPlan(day); if (!p) return; u.close(); set(p); u.toast('Talents and rules loaded'); u.show('daily'); },
       dyclear: () => { const h = u.g.hero; h.skills = {}; h.skillPts = h.lvl; u.g.d = null; changed(); },
       dyprize: () => { const it = takeReward(u.g, log); if (!it) return u.toast('Make room in your bag first'); keep(); u.toast(`<span class="r2">${it.name}</span> and ${DAILY.glass} riftglass are yours`); u.store(); u.repaint(); },
     },
   };
-  function quit() { const z = u.g.puzzle; if (!z.scored || !z.hand) { again({}, true); return u.show('daily'); } u.ask('Give up this run?', '<p>It is your scored run for today. It ends where you are now.</p><div class="btns"><button class="btn" data-do="dyquit2">Give up</button><button class="btn go" data-do="close">Keep going</button></div>'); }
+  function quit(out) { const z = u.g.puzzle; if (!z.scored || !z.hand) { again({}, true); return u.show('daily'); } u.ask('Give up this run?', `<p>It is your scored run for today. It ends where you are now.</p><div class="btns"><button class="btn" data-do="dyquit2" data-v="${out ? 1 : ''}">${out ? 'Give up and leave' : 'Give up'}</button><button class="btn go" data-do="close">Keep going</button></div>`); }
 }
 
 // The puzzles and the daily dungeon behind one name. What belongs to a game in play goes to the one that is on; the rest to both.

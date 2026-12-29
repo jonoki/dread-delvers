@@ -52,10 +52,10 @@ function made(g, il) { const w = g.bounty.want, r = g.rng.loot, uniq = K.rnd(r) 
 // ---------- where the hero goes ----------
 // The zone of the first job that has one, for a hero that farms a route and follows its bounties. The one it is in comes first, so it doesn't walk back and forth.
 export function goal(g) {
-  const b = g.bounty; if (!b?.follow || !bountiesOpen(g) || g.policy !== 'route' || g.mates || g.guest) return null; const l = b.jobs.filter(j => j.zone != null && K.canReach(g, j.zone) && !(j.rest > g.hero.lvl)); return (l.find(j => j.zone === g.zone) || l[0])?.zone ?? null;
+  const b = g.bounty; if (!b?.follow || !bountiesOpen(g) || g.policy !== 'route' || g.mates || g.guest) return null; const l = b.jobs.filter(j => j.zone != null && K.canReach(g, j.zone) && !(j.rest > g.hero.lvl) && !(j.till > g.runs)); return (l.find(j => j.zone === g.zone) || l[0])?.zone ?? null;
 }
 // The hero lost twice where a job sent it.
-export function giveUp(g) { const b = g.bounty; if (!b?.follow || !bountiesOpen(g)) return; let n = 0; for (const j of b.jobs) if (j.zone === g.zone) { j.rest = g.hero.lvl + BOUNTY.rest; n++; } if (n && g.policy === 'route' && g.route.length && !g.route.includes(g.zone)) { g.zone = g.route[0]; g.losses = 0; } }
+export function giveUp(g) { const b = g.bounty; if (!b?.follow || !bountiesOpen(g)) return; let n = 0; for (const j of b.jobs) if (j.zone === g.zone) { if (g.hero.lvl >= HERO.maxLevel) j.till = g.runs + BOUNTY.pause; else j.rest = g.hero.lvl + BOUNTY.rest; n++; } if (n && g.policy === 'route' && g.route.length && !g.route.includes(g.zone)) { g.zone = g.route[0]; g.losses = 0; } }
 export const setFollow = (g, on) => { bountiesOf(g).follow = !!on; };
 
 // ---------- the one thing the player wants ----------

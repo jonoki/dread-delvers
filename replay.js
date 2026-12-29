@@ -30,10 +30,10 @@ export const draw = (r, list) => list[Math.floor(r() * list.length)];
 
 // Bounties: `most` jobs at a time. need: how many of each kind, from and to. weight: how often it is offered.
 // gold: what a job pays, in prices of a rare item of its level. item: how often it pays a rare item of the wanted kind as well.
-// reroll: the price of another job, in the same measure. rest: a job whose zone beat the hero twice waits for this many levels.
+// reroll: the price of another job, in the same measure. rest: a job whose zone beat the hero twice waits for this many levels, or at the highest level for `pause` visits.
 // old: a job can be swapped for nothing after this many minutes. stale: one without any progress for this long is replaced by itself.
 export const BOUNTY = {
-  from: 1, most: 3, gold: 1.35, item: .5, unique: .01, stone: .2, reroll: .95, rest: 1, old: 30, stale: 60,
+  from: 1, most: 3, gold: 1.35, item: .5, unique: .01, stone: .2, reroll: .95, rest: 1, pause: 10, old: 30, stale: 60,
   kinds: { kill: { need: [120, 200], weight: 4 }, elite: { need: [14, 20], weight: 2 }, leader: { need: [3, 5], weight: 2 }, clear: { need: [4, 6], weight: 3 }, open: { need: [8, 14], weight: 1 }, boss: { need: [1, 1], weight: 1 }, floors: { need: [8, 12], weight: 1 } },
   // Target farming. slot: how many percent of ordinary drops turn into the wanted kind. one: how many percent of uniques turn into the wanted one, where its level allows it.
   want: { slot: 30, one: 20 },

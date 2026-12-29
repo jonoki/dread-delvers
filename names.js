@@ -52,6 +52,7 @@ export const CONDITIONS = {
   weakto: { t: 'Target is weak to', el: 'fire' },
   tell: { t: 'An enemy is about to', el: 'brute-slam' },
   zone: { t: 'Zone is', el: '0' },
+  route: { t: 'Route is', st: 'push' },
   edge: { t: 'Unexplored ground is within', n: [1, 12, 1, 4, 'paces'] },
   exit: { t: 'A way out is within', n: [1, 40, 1, 10, 'paces'] },
 };

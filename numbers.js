@@ -34,8 +34,7 @@ export const F = {
 // `steps` levels above the one before it: the first number is for Peril 2, and past the list it is 1. `full` is the first peril with a zone past `cap`: there all zones stand at `cap`, and
 // from there every peril adds one level everywhere. content.js works `full` out from the number of zones, and holds perilLevel.
 // steep: after Peril `from`, each peril multiplies the life and the damage of all enemies by these, on top of the higher level.
-// wait: a hero that pushes on by itself stays and trains while the next zone is more than this many levels above its own.
-export const PERIL = { full: 10, steps: [2, 1.5], wait: 3, cap: 100, steep: { from: 100, life: 1.01, dmg: 1.01 } };
+export const PERIL = { full: 10, steps: [2, 1.5], cap: 100, steep: { from: 100, life: 1.01, dmg: 1.01 } };
 // From level `from` on, a level takes longer than the curve in xpNeed says: `most` times as long again at the highest one.
 // Up to level `to` a level needs only this share of the curve, so heroes keep up with the big steps of the first perils. From there it rises to the whole at `until`.
 export const QUICK = { least: .25, to: 20, until: 50 };
@@ -375,7 +374,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 31, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 32, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

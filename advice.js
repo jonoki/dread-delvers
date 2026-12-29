@@ -6,6 +6,7 @@ import * as S from './sim.js'; import * as G from './gear.js';
 import { HAZARDS, hazardName } from './avoid.js';
 import { KEPT, OTHER } from './tally.js';
 import { fightRule, itemRule, waits } from './share.js';
+import * as Road from './road.js';
 
 export const ADVICE = { on: true, longest: 60000, question: 400, why: 240 }; // on: the switch. longest: characters of a pasted answer
 export const ASK = 'Why does my hero keep dying, and which rules should I change?';
@@ -49,6 +50,33 @@ export function toRule(kind, x, cls) {
   const made = kind === 'fight' ? fightRule(r, cls) : itemRule(kind, r, cls); if (!made) throw `a choice this game doesn't have, in the rule for “${named(x.do)}”`; return made;
 }
 
+// ---------- route rules ----------
+// { "do", "when", "until": { "is", "n" } } and what the action needs. Another saved route is named by its number, never by the name the player typed. routes: the ids of all saved routes.
+const TURN = { '>': '<=', '<=': '>', '<': '>=', '>=': '<', '=': '!=', '!=': '=' }; // a "not" on a number becomes the opposite sign, because the Route page shows no "not" there
+const NEAR = [['under', 'below'], ['over', 'above']], FIXED = [['from', 'from'], ['to', 'to']];
+export function fromRoute(r, routes = []) {
+  const say = c => ({ if: c.c, ...(c.n === undefined ? {} : { op: c.op || Road.WHEN[c.c].op, n: c.n }), ...(c.not ? { not: true } : {}) }), out = { do: r.a };
+  if (r.a === 'near') { out.around = r.by; for (const [k, name] of r.by === 'fix' ? FIXED : NEAR) out[name] = r[k]; out.bosses = r.boss; } if (r.a === 'zones') { out.zones = [...r.list]; out.peril = r.p; } if (r.a === 'load') out.route = routes.indexOf(r.to) + 1;
+  out.when = [say(r), ...(r.more || []).map(m => ({ ...(m.j === 'or' ? { or: true } : {}), ...say(m) }))]; if (r.u) out.until = { is: r.u, ...(r.un === undefined ? {} : { n: r.un }) }; return out;
+}
+// Reads one route rule, or throws the words that say what is wrong. Road.tidyRule then builds it again. now: { route, routes, zones: the last zone reached }
+export function toRoute(x, now) {
+  if (!obj(x)) throw 'something that is no rule'; if (!own(Road.DO, x.do)) throw `the unknown action “${named(x.do)}”`; const list = x.when === undefined || x.when === null ? [{ if: 'always' }] : Array.isArray(x.when) ? x.when : [x.when]; if (!list.length) throw 'a rule without a condition'; if (list.length > Road.MOST.joined) throw `more than ${Road.MOST.joined} conditions in one rule`;
+  const whole = (v, what) => { const n = number(v); if (!Number.isFinite(n)) throw `${what} that is no number`; return n; }, flag = (v, what) => { if (v !== undefined && v !== null && typeof v !== 'boolean') throw `${what} that is neither true nor false`; return v; };
+  const when = w => { if (!obj(w)) throw 'a condition that can\'t be read'; if (!own(Road.WHEN, w.if)) throw `the unknown condition “${named(w.if)}”`; const d = Road.WHEN[w.if], c = { c: w.if }; if (d.n) { c.n = whole(w.n, `the condition “${w.if}” with a value`); c.op = d.op; if (w.op !== undefined && w.op !== null) { c.op = { '≥': '>=', '≤': '<=', '==': '=', '≠': '!=' }[String(w.op)] || w.op; if (!SIGNS.includes(c.op)) throw `the unknown comparison “${named(w.op)}”`; } } flag(w.or, 'an “or”'); if (flag(w.not, 'a “not”')) { if (w.if === 'always') throw '“not” with “always”, which can\'t be turned around'; if (d.n) c.op = TURN[c.op]; else c.not = true; } return c; };
+  const [first, ...more] = list.map(when), r = { ...first, a: x.do }; if (more.length) r.more = more.map((c, i) => ({ j: list[i + 1].or === true ? 'or' : 'and', ...c }));
+  if (r.a === 'near') { if (x.around !== undefined && !own(Road.BY, x.around)) throw `“around” with the unknown choice “${named(x.around)}”`; r.by = x.around ?? 'me'; for (const [k, name] of r.by === 'fix' ? FIXED : NEAR) if (x[name] !== undefined && x[name] !== null) r[k] = whole(x[name], `“${name}” with a value`); else if (r.by === 'fix') throw `fixed levels without “${name}”`; r.boss = flag(x.bosses, 'a “bosses”') ?? true; }
+  if (r.a === 'zones') { const l = Array.isArray(x.zones) ? x.zones.map(number) : []; if (!l.length) throw 'a rule for chosen zones without a zone'; if (!l.every(z => Number.isInteger(z) && z >= 0 && z <= now.zones)) throw 'a zone that doesn\'t exist or that you haven\'t reached yet'; r.list = l; r.p = x.peril === undefined || x.peril === null ? 0 : whole(x.peril, 'a peril'); }
+  if (r.a === 'load') { r.to = (now.routes || [])[number(x.route) - 1]; if (!r.to || !now.route.some(o => o.a === 'load' && o.to === r.to)) throw 'a change to another saved route that your own rules don\'t have'; }
+  else { const u = typeof x.until === 'string' ? { is: x.until } : x.until; if (!obj(u)) throw 'a rule without an “until”'; if (!own(Road.ENDS, u.is)) throw `the unknown ending “${named(u.is)}”`; if (!Road.DO[r.a].ends.includes(u.is)) throw `the ending “${u.is}”, which “${r.a}” doesn't have`; r.u = u.is; if (Road.ENDS[u.is].n) r.un = whole(u.n, `the ending “${u.is}” with a value`); }
+  const made = Road.tidyRule(r); if (!made || Road.missing(made).length) throw `a choice this game doesn't have, in the rule for “${named(x.do)}”`; return made;
+}
+// What a list of route rules does that the player may not expect, in words, or ''.
+export function routeWarning(list) {
+  const ever = list.findIndex(r => r.c === 'always' && !r.more && r.u === 'never'); if (!list.some(r => r.a === 'push' || r.a === 'load')) return 'No rule in this list pushes to new zones, so your hero stays with zones it has cleared.';
+  return ever >= 0 && ever < list.length - 1 ? `Rule ${ever + 1} always fits and never ends, so the rules below it won't have a turn.` : '';
+}
+
 // ---------- reading an answer ----------
 // The JSON in an answer, wherever it stands in the text. The last one counts, because a chat may hold several. The example of the copied text doesn't count.
 const SAMPLE = 'One or two sentences for the player.', TAG = 'dread_advice';
@@ -60,15 +88,15 @@ function dig(text) {
   }
   return { why: cut ? 'The suggestion in this answer is damaged or not complete. Copy the whole answer, or ask the AI to send the JSON block once more.' : /DREAD-[A-Z]/.test(text) ? 'This is a code from the game. Builds are pasted on the Builds page.' : 'There are no suggested rules in this text. Ask the AI to end its answer with the JSON block that your copied text describes.' };
 }
-const bare = ({ as, keep, later, ...r }) => JSON.stringify(fromRule('fight', r)), plain = kind => r => kind === 'fight' ? bare(r) : JSON.stringify(fromRule(kind, r));
-// Gives { why } or { note, fight, loot, equip, lost }. fight: { list, flaskAt, vialAt, restAt }, equip: { list }, loot: { list } with the player's own filter and the new rules in it.
+const bare = ({ as, keep, later, ...r }) => JSON.stringify(fromRule('fight', r)), plain = kind => r => kind === 'route' ? JSON.stringify(fromRoute(r)) + (r.to || '') : kind === 'fight' ? bare(r) : JSON.stringify(fromRule(kind, r));
+// Gives { why } or { note, fight, route, loot, equip, lost }. fight: { list, flaskAt, vialAt, restAt }, equip and route: { list }, loot: { list } with the player's own filter and the new rules in it.
 // Each part comes with `rows` for the preview: [{ r, how: 'new' | 'same' | 'moved' | 'changed' | 'gone', why, was }]. A part that changes nothing is null.
-// now: { rules, flaskAt, vialAt, restAt, loot, equip, hits }
+// now: { rules, flaskAt, vialAt, restAt, loot, equip, hits, route, routes, zones }. route is null while the hero has no route of its own.
 export function readAdvice(text, cls, now) {
   if (typeof text !== 'string' || !text.trim()) return { why: 'There is nothing in it.' }; if (text.length > ADVICE.longest) return { why: 'This text is too long. Paste only the last answer of the AI.' };
   const { o, why } = dig(text); if (!o) return { why }; if (o.class !== undefined && o.class !== cls) return { why: own(HEROES, o.class) ? `These rules are for ${HERO_TEXT[o.class].name}, and you are playing ${HERO_TEXT[cls].name}.` : 'These rules are for a class this game doesn\'t have.' };
-  const lost = [], read = (kind, l, most) => { if (l === undefined || l === null) return null; if (!Array.isArray(l)) { lost.push({ kind, n: 0, why: 'a list that can\'t be read' }); return null; } const out = []; l.slice(0, 40).forEach((x, i) => { try { if (kind === 'loot' && x?.do === 'sell') throw 'a rule that sells items, which advice may never add'; if (kind === 'loot' && x?.do === 'ask') throw 'a rule with “ask”, which could make the merchant buy things for you'; const r = toRule(kind, x, cls); if (out.length >= most) throw `more than ${most} rules`; out.push([r, plainText(x.why, ADVICE.why)]); } catch (e) { lost.push({ kind, n: i + 1, why: typeof e === 'string' ? e : 'something that can\'t be read' }); } }); if (l.length > 40) lost.push({ kind, n: 41, why: 'more than 40 rules' }); return out; };
-  const res = { note: plainText(o.summary, 600), lost, fight: null, loot: null, equip: null };
+  const lost = [], read = (kind, l, most) => { if (l === undefined || l === null) return null; if (!Array.isArray(l)) { lost.push({ kind, n: 0, why: 'a list that can\'t be read' }); return null; } const out = []; l.slice(0, 40).forEach((x, i) => { try { if (kind === 'loot' && x?.do === 'sell') throw 'a rule that sells items, which advice may never add'; if (kind === 'loot' && x?.do === 'ask') throw 'a rule with “ask”, which could make the merchant buy things for you'; const r = kind === 'route' ? toRoute(x, now) : toRule(kind, x, cls); if (out.length >= most) throw `more than ${most} rules`; out.push([r, plainText(x.why, ADVICE.why)]); } catch (e) { lost.push({ kind, n: i + 1, why: typeof e === 'string' ? e : 'something that can\'t be read' }); } }); if (l.length > 40) lost.push({ kind, n: 41, why: 'more than 40 rules' }); return out; };
+  const res = { note: plainText(o.summary, 600), lost, fight: null, route: null, loot: null, equip: null };
   const f = obj(o.fight) ? o.fight : Array.isArray(o.fight) ? { rules: o.fight } : {}, fight = read('fight', f.rules, MAX_RULES), set = (v, lo, hi, or) => { const n = number(v); return Number.isFinite(n) ? Math.round(Math.max(lo, Math.min(hi, n)) / 5) * 5 : or; };
   const at = { flaskAt: set(f.flask_below, 10, 90, now.flaskAt), vialAt: set(f.spirit_flask_below, 0, 90, now.vialAt), restAt: set(f.rest_until, 0, 95, now.restAt) }, sets = Object.keys(at).filter(k => at[k] !== now[k]);
   // An empty list would leave the hero without any rule, so it counts as no answer.
@@ -78,13 +106,17 @@ export function readAdvice(text, cls, now) {
     if (fight?.length) for (const [r] of list) { const i = now.hits.findIndex((k, i) => k === r.a && now.rules.some(x => x.as === i)); if (i >= 0) r.as = i; }
     const rows = compare('fight', now.rules, list); const always = l => l.some(r => r.c === 'always' && !r.not && !r.more && (r.a === 'attack' || SKILLS[r.a])), l = list.map(([r]) => r); if (sets.length || rows.some(x => x.how !== 'same')) res.fight = { list: l, ...at, sets, rows, idle: always(now.rules) && !always(l) };
   }
+  if (o.route !== undefined && o.route !== null) {
+    const l = now.route ? read('route', obj(o.route) ? o.route.rules : o.route, Road.MOST.rules) : (lost.push({ kind: 'route', n: 0, why: 'your hero has no route of its own right now' }), null);
+    if (l?.length) { const rows = compare('route', now.route, l), list = l.map(([r]) => r); if (rows.some(x => x.how !== 'same')) res.route = { list, rows, warn: routeWarning(list) }; }
+  }
   const equip = read('equip', o.equip, 12); if (equip?.length) { const rows = compare('equip', now.equip, equip); if (rows.some(x => x.how !== 'same')) res.equip = { list: equip.map(([r]) => r), rows }; }
   // Loot rules can sell, so the player's own filter stays as it is. New rules that keep something go in right above the first one that sells: whatever another rule keeps or protects stays that way. If a rule that keeps things comes after the first one that sells, they go to the end instead.
   const loot = read('loot', o.loot_add, 12); if (loot?.length) {
     const has = new Set(now.loot.map(plain('loot'))), fresh = loot.filter(([r]) => { const k = plain('loot')(r); return !has.has(k) && has.add(k); }), free = Math.max(0, 12 - now.loot.length); fresh.slice(free).forEach(() => lost.push({ kind: 'loot', n: 0, why: 'a rule your loot filter has no room for' }));
     const add = fresh.slice(0, free), sell = now.loot.findIndex(r => r.a === 'sell'), i = sell < 0 || now.loot.slice(sell).some(r => r.a !== 'sell') ? now.loot.length : sell; if (add.length) res.loot = { list: [...now.loot.slice(0, i), ...add.map(([r]) => r), ...now.loot.slice(i)].map(r => structuredClone(r)), rows: add.map(([r, why]) => ({ r, why, how: 'new' })) };
   }
-  if (!res.fight && !res.loot && !res.equip && !lost.length && !res.note) return { why: 'This answer suggests no changes to your rules.' }; return res;
+  if (!res.fight && !res.route && !res.loot && !res.equip && !lost.length && !res.note) return { why: 'This answer suggests no changes to your rules.' }; return res;
 }
 // What is new, what stays and what goes. Rules that stay but trade places are told apart by the longest run that keeps its order.
 export function compare(kind, old, list) {
@@ -117,20 +149,33 @@ function fallLine(g, o) {
 }
 const limits = d => d.n ? `, n from ${d.n[0]} to ${d.n[1]}${d.n[4] ? ` ${d.n[4]}` : ''}${d.flat ? ` (or "unit":"flat" with ${d.flat[0]} to ${d.flat[1]})` : ''}${d.r ? `, within from ${d.r[0]} to ${d.r[1]} paces` : ''}` : '';
 const picks = o => Object.entries(o).map(([k, t]) => `"${k}"${t && t.toLowerCase() !== k ? ` ${t.replace(/^% /, '')}` : ''}`).join(', ');
-const STATE = { sick: 'any, fire, blight, cold', ailing: 'any, fire, blight, cold, bleed, wet', style: 'melee, ranged, spell', speed: 'faster, slower (no n), over, under (with n)', doing: 'flee, aim' };
+const STATE = { sick: 'any, fire, blight, cold', ailing: 'any, fire, blight, cold, bleed, wet', style: 'melee, ranged, spell', speed: 'faster, slower (no n), over, under (with n)', doing: 'flee, aim', route: 'push, farm' };
 function fightWords(g) {
   const met = k => S.lore(g, k).met, el = Object.keys(ELEMENTS).join(', '), kinds = Object.keys(MONSTERS).filter(met), tells = Object.keys(TELLS).filter(k => S.mastered(g, TELLS[k].kind)), mods = S.modList().filter(k => S.traitKnown(g, k, 'rule')), way = g.way || {};
   return Object.entries(CONDITIONS).flatMap(([k, d]) => { const of = STATE[k] ?? ({ kind: kinds.map(x => `${x} (${kindName(x)})`).join(', '), tell: tells.map(x => `${x} (${kindName(TELLS[x].kind)} is about to ${TELLS[x].text})`).join(', '), modded: mods.map(x => `${x} (${MODS[x].name})`).join(', '), zone: ZONES.map((z, i) => i <= g.unlocked || way[i] ? `${i} (${z.name})` : '').filter(Boolean).join(', ') })[k] ?? (d.el !== undefined ? el : null);
-    return of === '' ? [] : [`- ${k}: ${d.t}${of ? `. "of": ${of}` : ''}${limits(d)}`]; });
+    return of === '' ? [] : [`- ${k}: ${k === 'fresh' ? 'The effect of this skill is not active, on me or on the target' : d.t}${of ? `. "of": ${of}` : ''}${limits(d)}`]; });
 }
 const itemWords = kind => Object.entries(G.COND[kind]).map(([k, d]) => `- ${k}: ${k === 'rarity' ? 'Rarity, this or better' : kind === 'equip' ? { res: 'Lowest resistance it would leave me with', grade: 'Roll quality of the item' }[k] || `Change in ${d.t.toLowerCase()} against what I wear` : d.t}${d.pick ? `. "of": ${picks(d.pick)}` : ''}${limits(d)}`);
-// ui: { rules words }: words(kind, rule) says a rule in plain words. hits: the three attacks. question: the player's own words.
-export function adviceText(g, { loot, equip, hits, question, words, version = '' }) {
+// The route rules as they stand, with what the one in use has done so far, and the words for new ones.
+function routeRules(g, words, routes) {
+  const at = Road.inUse(g), p = Road.progress(g, at); return g.road.rules.filter(r => !Road.missing(r).length).map((r, i) => `${i + 1}. ${words('route', r)}${r === at ? ` (in use now${p ? `, ${p.is} of ${p.of} so far` : ''})` : g.road.rest.includes(r.id) ? ' (has ended, waits for the next round)' : ''}\n   ${JSON.stringify(fromRoute(r, routes))}`).join('\n') || 'None, so the hero pushes to new zones.';
+}
+const DEEDS = { push: 'go to the next zone I have not cleared', near: `clear zones I have cleared before whose level fits, each once, up to ${Road.MOST.lap} in a round. "around": ${picks(Road.BY)}. With "fix" give "from" and "to", else "below" and "above" (0 to 50 levels). "bosses": true or false`, zones: 'clear the zones in "zones" (numbers from the list above), one after the other. "peril": a number, or 0 for my highest open one' };
+const routeWords = load => `Actions for route rules:
+${Object.entries(DEEDS).map(([k, t]) => `- ${k}: ${t}. Endings: ${Road.DO[k].ends.join(', ')}`).join('\n')}${load ? '\n- load: change to another of my saved routes. Repeat such a rule of mine as it is or leave it out. You can\'t add new ones' : ''}
+Conditions for route rules:
+${Object.entries(Road.WHEN).map(([k, d]) => `- ${k}: ${d.t}${d.n ? `, n from ${d.n[0]} to ${d.n[1]}${d.n[4] ? ` ${d.n[4]}` : ''}` : ''}`).join('\n')}
+Endings for "until": {"is": ending, "n": number}:
+${Object.entries(Road.ENDS).map(([k, d]) => `- ${k}: ${d.t}${d.n ? `, n from ${d.n[0]} to ${d.n[1]}` : ', no n'}`).join('\n')}`;
+// ui: { rules words }: words(kind, rule) says a rule in plain words. routes: the ids of the saved routes. hits: the three attacks. question: the player's own words.
+export function adviceText(g, { loot, equip, hits, question, words, routes = [], version = '' }) {
   const h = g.hero, s = S.stats(g), t = g.tally, lvl = S.here(g), mons = ZONES[g.run?.z ?? g.zone].mons, skills = Object.keys(SKILLS).filter(k => SKILLS[k].hero === h.cls), have = skills.filter(k => h.skills[k]), rest = skills.filter(k => !h.skills[k]), ready = r => r.a && r.c && (r.more || []).every(m => m.c);
   const rules = (kind, l) => l.filter(ready).map((r, i) => `${i + 1}. ${words(kind, r)}${kind === 'fight' && asleep(g, r) ? ` (not working yet: ${asleep(g, r).toLowerCase()})` : ''}\n   ${JSON.stringify(fromRule(kind, r))}`).join('\n') || 'None.', total = o => Object.values(o || {}).reduce((a, n) => a + n, 0), share = (o, name) => { const all = total(o); return line(Object.entries(o || {}).filter(([, n]) => n >= all / 100).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${name[k] || k} ${Math.round(100 * n / all)}%`)); };
   const did = t?.skills ? Object.entries(t.skills).filter(([, x]) => x.dmg > 0).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, 8) : [], dealt = did.reduce((n, [, x]) => n + x.dmg, 0), slots = S.rulePlaces(g), places = Object.keys(SLOTS), falls = [...(g.falls || [])].reverse(), m = g.merc;
   const foes = mons.map(k => { const x = S.lore(g, k); return `- ${k}: ${x.met ? line([x.name, x.life && `about ${x.life} life`, x.hit && `hits for ${x.hit.low} to ${x.hit.high} ${elName(x.hit.el)}`, x.weak?.weak && `weak to ${elName(x.weak.weak)}`, x.weak?.immune.length && `resists ${x.weak.immune.map(elName).join(' and ')} almost fully`, x.weak?.half.length && `takes half from ${x.weak.half.map(elName).join(' and ')}`, x.skills && x.skills.habits?.join('; ').toLowerCase()]) : 'not met yet'}`; });
-  const example = { dread_advice: 1, class: h.cls, summary: SAMPLE, fight: { rules: [{ do: 'flee', when: [{ if: 'life', op: '<', n: 30 }, { if: 'flasks', op: '<', n: 1 }], why: 'One sentence.' }, { do: 'attack', target: 'near', when: [{ if: 'always' }] }], flask_below: g.flaskAt, spirit_flask_below: g.vialAt, rest_until: g.restAt }, loot_add: [], equip: [] };
+  const zones = p => line(ZONES.map((z, i) => i <= g.unlocked ? `${i} ${z.name}: ${S.zoneLevel(i, p)}${z.boss ? ' (boss)' : ''}` : ''));
+  const led = Road.on(g), tour = led ? { route: [{ do: 'push', when: [{ if: 'always' }], until: { is: 'lost', n: 5 }, why: 'One sentence.' }, { do: 'near', around: 'me', below: 3, above: 3, bosses: true, when: [{ if: 'always' }], until: { is: 'round' } }] } : {};
+  const example = { dread_advice: 1, class: h.cls, summary: SAMPLE, fight: { rules: [{ do: 'flee', when: [{ if: 'life', op: '<', n: 30 }, { if: 'flasks', op: '<', n: 1 }, { or: true, if: 'life', op: '<', n: 15 }], why: 'One sentence.' }, { do: 'attack', target: 'near', when: [{ if: 'always' }] }], flask_below: g.flaskAt, spirit_flask_below: g.vialAt, rest_until: g.restAt }, ...tour, loot_add: [], equip: [] };
   return `# Help me with my hero in Dread Delvers
 
 Dread Delvers is an action RPG in which one hero fights by itself, following rules the player writes. You are my advisor. Everything you need is in this text.
@@ -146,25 +191,27 @@ My question: ${plainText(question, ADVICE.question) || ASK}
 ${JSON.stringify(example, null, 1)}
 \`\`\`
 
-- fight.rules replaces my whole list of fight rules, so repeat the ones I should keep, in order. Leave "fight", "loot_add" or "equip" out if nothing changes there. Give each new rule a short "why".
-- The hero reads fight rules from the top about 20 times a second and does the first one that fits and can be done now. End with a rule that always fits. I have ${slots} places for fight rules${slots < MAX_RULES ? `, and ${MAX_RULES} at higher levels` : ''}.
-- Conditions in "when" are joined by "and". A condition with "or": true starts a new group. "not": true turns a condition around, except always and dry. At most ${MAX_JOINED} in one rule.
-- loot_add adds rules that keep items. Advice can't sell, buy, trade or delete anything.
-- equip replaces my list of equip rules.
+- fight.rules replaces my whole list of fight rules, so repeat the ones I should keep, in order. Leave "fight", ${led ? '"route", ' : ''}"loot_add" or "equip" out if nothing changes there. Give each new rule a short "why".
+- The hero reads fight rules from the top about 20 times a second and does the first one that fits and can be done now. Melee attacks walk the hero up to the target; ranged and area skills are skipped while out of range. If no rule fits, the hero walks up and uses the plain attack. I have ${slots} places for fight rules${slots < MAX_RULES ? `, and ${MAX_RULES} at higher levels` : ''}.
+- Conditions in "when" are joined by "and". A condition with "or": true starts a new group, so the example means (life < 30 and no flasks) or (life < 15). "not": true turns a condition around, except always and dry. At most ${MAX_JOINED} in one rule.
+- loot_add adds rules that keep items. My own list may also use "ask" (keep and tell me) and "sell", but advice can't add those. Advice can't sell, buy, trade or delete anything.
+- equip replaces my list of equip rules.${led ? `
+- route replaces my list of route rules, which choose the next zone after every visit. The first rule that is not resting, whose "when" holds and that has somewhere to go is in use until its "until" is reached. Then it rests. When no rule is left, all wake and the list starts again. If none fits, the hero pushes on. At most ${Road.MOST.rules} rules with ${Road.MOST.joined} conditions each.` : ''}
 
 ## My hero
 - Class: ${HERO_TEXT[h.cls].name} (${h.cls}), level ${h.lvl}. ${HERO_TEXT[h.cls].role}
 - Attributes: ${line(Object.entries(h.attr).map(([k, n]) => `${ATTRS[k][0]} ${n}`))}. Unspent: ${h.attrPts} attribute points, ${h.skillPts} talent points.
 - Life ${round(s.maxHp)}, recovers ${round(s.hpRegen, 1)} a second. Spirit (mana) ${round(s.maxSp)}, recovers ${round(s.spRegen, 1)} a second.
 - Defense ${round(s.def)}, block ${round(s.block)}%, dodge ${round(s.dodge, 1)}%, speed ${round(s.speed, 1)} paces a second. Resistances: ${line(['fire', 'cold', 'storm', 'blight'].map(e => `${e} ${round(s['r' + e])}%`))}.
-- Critical hits ${round(s.crit)}% for ${round(100 + s.critd)}% damage. Life flasks ${h.flasks}, spirit flasks ${h.vials || 0}.
+- Critical hits ${round(s.crit)}% for ${round(100 + s.critd)}% damage. Life flasks ${h.flasks} of ${S.places(g)}, spirit flasks ${h.vials || 0} of ${g.vials || 0}. Flasks refill slowly by themselves and faster with kills, champions give one, and the town sells them for ${S.flaskPrice(g)} gold each. I have ${Math.round(g.gold)} gold.
 - Attacks: ${line(['primary', 'secondary', 'alternate'].map((n, i) => hits[i] ? `${n} ${hits[i] === 'attack' ? 'plain attack' : SKILLS[hits[i]].name}` : ''))|| 'none chosen'}.
 - Mercenary: ${m ? `${MERC_TEXT[m.id][0]}, ${MERC_TEXT[m.id][1].toLowerCase()}. ${MERC_TEXT[m.id][2]}` : 'none'}
 - ${g.kills} kills, ${g.runs} zones cleared, ${g.deaths} defeats.
 
 ## Where I am
-${g.run?.rift || g.run?.trial ? 'A special place outside my route' : ZONES[g.run?.z ?? g.zone].name}, Peril ${g.peril}, enemies level ${lvl}. ${g.policy === 'route' ? 'The hero farms chosen zones.' : 'The hero pushes on to new zones.'} What I know about the enemies here:
+${g.run?.rift || g.run?.trial ? 'A special place outside my route' : ZONES[g.run?.z ?? g.zone].name}, Peril ${g.peril}, enemies level ${lvl}. ${Road.mode(g) === 'farm' ? 'The hero farms chosen zones.' : 'The hero pushes on to new zones.'} What I know about the enemies here:
 ${foes.join('\n')}
+Zones open to me by number, with the level of their enemies at Peril ${g.peril}: ${zones(g.peril)}.${g.peril > 1 ? ` At Peril ${g.peril - 1}: ${zones(g.peril - 1)}.` : ''} ${led ? `My route rules choose the zone and the peril (1 to ${Math.max(g.peril, S.perilOpen(g))}). Other fight rules can't make up for enemies far above my level, so change the route if I should fight somewhere else first.` : `I choose the zone and the peril (1 to ${Math.max(g.peril, S.perilOpen(g))}) by hand. Rules can't make up for enemies far above my level, so say so if I should fight somewhere else first.`}
 
 ## Talents I have
 ${have.map(k => skillLine(g, k)).join('\n') || 'None.'}
@@ -179,7 +226,10 @@ ${places.filter(k => h.gear[k]).map(k => `- ${SLOTS[k]}: ${item(h.gear[k])}`).jo
 ${rules('fight', g.rules)}
 Always on: drink a life flask below ${g.flaskAt}% life, a spirit flask below ${g.vialAt}% spirit, and rest between fights until ${g.restAt}% life.
 
-## My loot filter
+${led ? `## My route rules
+${routeRules(g, words, routes)}
+
+` : ''}## My loot filter
 ${rules('loot', loot)}
 
 ## My equip rules
@@ -196,10 +246,11 @@ ${t && total(t.took) ? `- Taken: ${share(t.took, ELEMENTS)}.\n- Kept off by: ${s
 Actions for "do" in fight rules, besides the ids of my active talents above:
 ${Object.entries(ACTIONS).map(([k, n]) => `- ${k}: ${n}`).join('\n')}
 "target", for attacks: ${picks(TARGETS)}.
-Optional in a fight rule: "closest" and "farthest" (the target's distance, 1 to 12 paces), "step" (paces, for back), "dir" (for roll: ${picks(ROLLS)}), "known": true (only explored ground), "except" (for avoid, a list of hazards to ignore: ${Object.keys(HAZARDS).join(', ')}), "interrupted" (for town and slow casts: {"again": tries, "rest": seconds or "calm", "life": give up below this percent}).
+Optional in a fight rule: "closest" and "farthest" (the target's distance, 1 to 12 paces), "step" (paces, for back), "dir" (for roll: ${picks(ROLLS)}), "known": true (only explored ground), "except" (for avoid, a list of hazards to ignore: ${Object.keys(HAZARDS).map(k => `${k} (${hazardName(k)})`).join(', ')}), "interrupted" (for town and slow casts: {"again": tries, "rest": seconds or "calm", "life": give up below this percent}).
 Conditions for fight rules:
 ${fightWords(g).join('\n')}
-Actions for loot_add: "keep" (while useful), "always" (always keep the best). Conditions:
+${led ? `${routeWords(g.road.rules.some(r => r.a === 'load'))}
+` : ''}Actions for loot_add: "keep" (while it is the best I own for a goal I collect for, sold after that), "always" (the best of each kind is never sold), "hold" (every match is kept until I sell it myself; use it only for few items, since the stash is limited). Conditions:
 ${itemWords('loot').join('\n')}
 Actions for equip: ${picks(G.DEED.equip)}. Conditions:
 ${itemWords('equip').join('\n')}

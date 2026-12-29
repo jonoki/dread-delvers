@@ -7,6 +7,7 @@ import { WATCH } from './numbers.js';
 import { DEFAULTS } from './numbers.js';
 import { RANGED, perilLevel, baseOf, spanAt, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LUCK, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { ranged } from './ranged.js';
+import * as Road from './road.js'; const { mode } = Road; // whether the route pushes to new zones or farms
 import { TURNS } from './turns-data.js'; import { turns, turnsOf, formSays, worthOf as turnWorth, oddsOf, RULES as TURN_RULES } from './turns.js'; // uniques that change a skill
 import { bestow, rollFx, carried, special, mean, effectSays } from './effects.js'; export { special };
 import { hiredMean, hiredSpecial, hiredWorth } from './mercfx.js'; export { hiredSpecial };
@@ -63,7 +64,7 @@ export function newGame(seed, cls = 'reaver') {
     tick: 0, nextId: 1, gold: 0, kills: 0, runs: 0, uniques: {}, champs: 0, bossKills: 0, deaths: 0,
     hero: { cls, lvl: 1, xp: 0, attr: { ...HEROES[cls].attr }, attrPts: 0, skillPts: 1, skills: {}, gear: {}, hp: 1, sp: 1, flasks: HERO.flasks.usual, vials: HERO.vials[cls], refill: { life: 0, spirit: 0 }, wear: 0 },
     rules: [], route: [], restAt: 60, sellBelow: 2,
-    flaskAt: 45, vialAt: 20, vials: HERO.vials[cls], bag: [], filter: { min: 1, below: 0 }, peril: 1, perils: 1, zone: 0, unlocked: 0, policy: 'advance', retryAt: 0, losses: 0,
+    flaskAt: 45, vialAt: 20, vials: HERO.vials[cls], bag: [], filter: { min: 1, below: 0 }, peril: 1, perils: 1, zone: 0, unlocked: 0, policy: 'advance', losses: 0, road: null,
     manual: false, report: null, cleared: false, lastRun: null,
     freeReset: 0, shards: 0, shardLuck: 0, leaders: {}, lessons: {}, know: {}, book: {}, traits: {}, marks: {}, records: {}, way: {}, merc: null, mercs: {}, met: {}, detour: CHEST.detour,
     goals: {}, elites: {}, wait: {}, stash: newStash(), shop: null, called: false, auto: null, watch: freshWatch(), stops: null,
@@ -140,7 +141,7 @@ export function unpack(text) {
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
   const n = newGame(1, g.hero.cls);
-  const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); out.perils = Math.max(g.perils || 1, out.peril, g.perils == null && out.bossKills ? 2 : 1); /* perils used to be free to choose */ return out; // a save from an older build gets the newer fields
+  const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); out.perils = Math.max(g.perils || 1, out.peril, g.perils == null && out.bossKills ? 2 : 1); /* perils used to be free to choose */ if (out.road) Road.tidyRoad(out); return out; // a save from an older build gets the newer fields
 }
 const emit = (g, e) => { if (g.ev) g.ev.push(e); };
 
@@ -507,7 +508,9 @@ export function usePoints(g, p, yes = false) {
   for (const k in p.attr) addAttr(g, k, p.attr[k] - (h.attr[k] || 0)); g.rules = rules; return true;
 }
 // In somebody else's room the host's choice counts, so a guest's choice is only a suggestion that the others can see.
-export function travel(g, z) { if (Trial.inTrial(g)) { if (g.run?.over) { finish(g); return true; } if (!ZONES[z]) return false; Trial.leaveTrial(g); } if (g.chart && !g.guest) { if (g.run?.over) { finish(g); return true; } if (!ZONES[z]) return false; Chart.leaveChart(g); } if (Rift.inRift(g)) { if (g.run?.over) { finish(g); return true; } if (!ZONES[z]) return false; Rift.leaveRift(g); } if (!canReach(g, z)) return false; if (g.guest) { g.pick = z; return true; } leaveLoot(g); g.zone = z; g.retryAt = 0; g.losses = 0; g.run = null; g.town = null; return true; }
+export function travel(g, z) { if (Trial.inTrial(g)) { if (g.run?.over) { finish(g); return true; } if (!ZONES[z]) return false; Trial.leaveTrial(g); } if (g.chart && !g.guest) { if (g.run?.over) { finish(g); return true; } if (!ZONES[z]) return false; Chart.leaveChart(g); } if (Rift.inRift(g)) { if (g.run?.over) { finish(g); return true; } if (!ZONES[z]) return false; Rift.leaveRift(g); } if (!canReach(g, z)) return false; if (g.guest) { g.pick = z; return true; } leaveLoot(g); g.zone = z; g.losses = 0; g.run = null; g.town = null; return true; }
+// One visit to a zone at a peril of the player's choice. The route goes on after it.
+export function visit(g, z, p) { if (g.guest || !canReach(g, z) || !(p >= 1 && p <= perilOpen(g))) return false; if (p !== g.peril) { leaveLoot(g); const keep = g.policy; g.policy = 'route'; setPeril(g, p); g.policy = keep; } return travel(g, z); }
 // A waypoint wakes on the first visit. A zone can be reached by its waypoint, or on foot from a neighbour that has one.
 export const hasWaypoint = (g, z) => z < g.unlocked || !!g.way[z];
 export const canReach = (g, z) => Number.isInteger(z) && z >= 0 && z <= g.unlocked && (hasWaypoint(g, z) || ZONES[z].links.some(l => l.to >= 0 && hasWaypoint(g, l.to) && linkOpen(g, l)));
@@ -530,7 +533,7 @@ export function sawLost(g) { for (const l of g.lost || []) if (!l.seen) { l.seen
 // Lets teammates have it. Without teammates the find is simply dropped from the list.
 export function passLost(g, id) { const l = g.lost?.find(l => l.it.id === id); if (!l) return; if (g.mates || g.guest) l.open = true; else g.lost = g.lost.filter(x => x !== l); }
 // The route: only these zones, in this order of depth, round and round.
-export function setRoute(g, list) { if (Trial.inTrial(g)) return Trial.aside(g, () => setRoute(g, list)); if (g.chart && !g.guest) return Chart.aside(g, () => setRoute(g, list)); if (Rift.inRift(g)) return Rift.aside(g, () => setRoute(g, list)); g.stops = null; g.route = [...new Set(list)].filter(z => canReach(g, z)).sort((a, b) => a - b); if (g.guest) { g.policy = g.route.length ? 'route' : 'advance'; return; } if (g.route.length) { g.policy = 'route'; if (!g.route.includes(g.zone)) { if (g.run) leaveLoot(g); g.zone = g.route[0]; g.run = null; g.town = null; } } else g.policy = 'advance'; g.retryAt = 0; g.losses = 0; }
+export function setRoute(g, list) { if (Trial.inTrial(g)) return Trial.aside(g, () => setRoute(g, list)); if (g.chart && !g.guest) return Chart.aside(g, () => setRoute(g, list)); if (Rift.inRift(g)) return Rift.aside(g, () => setRoute(g, list)); if (!g.guest) g.road = null; g.stops = null; g.route = [...new Set(list)].filter(z => canReach(g, z)).sort((a, b) => a - b); if (g.guest) { g.policy = g.route.length ? 'route' : 'advance'; return; } if (g.route.length) { g.policy = 'route'; if (!g.route.includes(g.zone)) { if (g.run) leaveLoot(g); g.zone = g.route[0]; g.run = null; g.town = null; } } else g.policy = 'advance'; g.losses = 0; }
 export function addRule(g, r = { c: 'always', a: 'attack', t: 'near' }) { if (g.rules.length < rulePlaces(g)) g.rules.push({ ...r }); } // r can be unfinished: { c: '', a: '', t: 'near' }
 // Part 0 is the rule's own condition. Further parts sit in `more`, each joined by j: 'and' or 'or'.
 // How a condition compares: one of the five signs. Rules from before the player could choose have none, or 'over' and 'under', and keep their meaning.
@@ -680,7 +683,7 @@ export const zoneLevel = (z, peril = 1) => perilLevel(z, peril), peakPeril = Inf
 export const opensNext = (z, peril) => z === ZONES.length - 1 ? peril + 1 : peril;
 // The highest peril this player may choose: beating the last boss at the highest one opens the next.
 export const perilOpen = g => Math.max(1, g.perils || 1);
-export function setPeril(g, n) { if (g.guest || n > perilOpen(g)) return false; if (Trial.inTrial(g)) return Trial.aside(g, () => setPeril(g, n)); if (g.chart) return Chart.aside(g, () => setPeril(g, n)); if (Rift.inRift(g)) return Rift.aside(g, () => setPeril(g, n)); if (n > g.peril && g.policy === 'advance') { g.zone = 0; g.losses = 0; g.retryAt = 0; } /* the higher levels start from the first zone */ g.peril = Math.max(1, n); g.d = null; if (watching(g) && g.route.includes(g.zone) && !isOpen(g, g.zone)) g.zone = nextOnRoute(g); g.run = null; return true; }
+export function setPeril(g, n) { if (g.guest || n > perilOpen(g)) return false; if (Trial.inTrial(g)) return Trial.aside(g, () => setPeril(g, n)); if (g.chart) return Chart.aside(g, () => setPeril(g, n)); if (Rift.inRift(g)) return Rift.aside(g, () => setPeril(g, n)); if (n > g.peril && g.policy === 'advance') { g.zone = 0; g.losses = 0; } /* the higher levels start from the first zone */ g.peril = Math.max(1, n); g.d = null; if (watching(g) && g.route.includes(g.zone) && !isOpen(g, g.zone)) g.zone = nextOnRoute(g); g.run = null; return true; }
 // What the player asks for. `go` is a spot to walk to and `target` an enemy to attack. `cast` uses a skill once ('basic' is the plain attack),
 // `hold` keeps using one while a button is down. `aim` is where the pointer is, and `still` (Shift) keeps the hero in place.
 const freshInput = () => ({ vx: 0, vy: 0, go: null, target: 0, cast: null, aim: null, hold: null, still: false, drink: null, dodge: false, portal: false, aid: false });
@@ -1508,6 +1511,7 @@ function meets(g, r, rule, t, close) {
     case 'speed': { const v = paceOf(g, t), own = stats(g).speed * slowed(g); return r.st === 'faster' ? v > own + .05 : r.st === 'slower' ? v < own - .05 : past(v); }
     case 'doing': return r.st === 'flee' ? t.off > g.tick - 6 : ['ranged', 'pool'].includes(MONSTERS[t.kind].ai) && !!t.act;
     case 'zone': return g.run.z === +r.el;
+    case 'route': return r.st === mode(g);
     case 'edge': return past(edgeOf(g));
     case 'exit': return past(Math.min(...g.run.gates.filter(o => gateOpen(g, o)).map(o => steps(g.run, o)), 9999));
     case 'cornered': return cornered(g);
@@ -1779,18 +1783,19 @@ function afterFall(g) {
   if (g.guest) { g.hero.dead = TPS; return; } // the host starts the zone again
   leaveLoot(g); if (Rift.inRift(g)) { Rift.endDescent(g, 'fall'); return; } const had = g.run.pact; if (g.chart) { Chart.fail(g, 'fall'); return; } g.run = null;
   if (g.manual) { g.losses = 0; return; } // the player decides what to do next
-  fallBack(g, had);
+  fallBack(g, had, !!g.report?.nem); // the nemesis doesn't count against a zone
 }
-// Two losses in a row send the hero to the next zone of its route, or back one zone until it has gained a level.
-function fallBack(g, had) {
+// Where to go after a defeat. Route rules decide it. Without them two losses in a row send the hero to the next zone of its route, or back one zone for one win.
+function fallBack(g, had, free) {
   if (Trial.inTrial(g)) { Trial.endTrial(g, 'stuck'); return; }
   if (Rift.inRift(g)) { Rift.endDescent(g, 'stuck'); return; }
   if (Chart.fail(g, 'stuck')) return;
   if (Pact.easeOff(g, had)) return;
+  if (Road.on(g)) { if (!free) Road.note(g, false); else Road.turn(g); if (g.losses >= 2) Bounty.giveUp(g); else if (Bounty.goal(g) === g.zone) return; Road.go(g); return; } // a bounty gets its second try before the rules go on
   if (g.losses >= 2) Bounty.giveUp(g);
   if (watching(g) && g.route.includes(g.zone) && !isOpen(g, g.zone)) { g.losses = 0; g.zone = nextOnRoute(g); return; } // this defeat was one too many
   if (g.losses >= 2 && g.policy === 'route' && g.route.length > 1) { g.losses = 0; g.zone = nextOnRoute(g); return; }
-  if (g.losses >= 2 && g.policy === 'advance' && (g.zone > 0 || (g.peril > 1 && !g.guest))) { if (g.zone > 0) g.zone--; else { setPeril(g, g.peril - 1); g.zone = ZONES.length - 2; } g.retryAt = g.hero.lvl + 1; g.losses = 0; } // before the first zone of a peril comes the last ordinary one of the peril below
+  if (g.losses >= 2 && g.policy === 'advance' && (g.zone > 0 || (g.peril > 1 && !g.guest))) { if (g.zone > 0) g.zone--; else { setPeril(g, g.peril - 1); g.zone = ZONES.length - 2; } g.losses = 0; } // before the first zone of a peril comes the last ordinary one of the peril below
 }
 
 // ---------- monsters ----------
@@ -2334,7 +2339,7 @@ export const eliteKnown = (g, z) => !!g.elites[z] || (g.run?.z === z && g.run.mo
 function wayOn(g) {
   const run = g.run; if (run.exit !== undefined) return run.exit; const goal = g.goals[run.z]; run.exit = null;
   if (goal?.way !== 'advance' || run.rift || run.chart || run.trial || ZONES[run.z].boss || g.guest || g.mates) return null;
-  const n = { ...g }; nextZone(n); if (n.zone === g.zone || n.zone > g.unlocked) return null;
+  const n = Road.ahead(g); nextZone(n); if (n.zone === g.zone || n.zone > g.unlocked) return null;
   const open = run.gates.filter(o => o.to >= 0 && gateOpen(g, o)); return run.exit = open.find(o => o.to === n.zone) || open.find(o => o.to > run.z) || open[0] || null;
 }
 // Where an automatic hero goes when nobody is near and it isn't clearing the zone: known elites and shrines first, then the floor it
@@ -2350,7 +2355,7 @@ function pursue(g) {
   return walkTo(g, exit, .3);
 }
 // Leaves a zone that isn't cleared. It counts as a visit, opens nothing new and is no defeat.
-function passZone(g) { keepLost(g); g.runs++; g.losses = 0; g.run.log.passed = true; const r = record(g, false); emit(g, { k: 'cleared', zone: g.zone, r }); leaveLoot(g); g.run = null; nextZone(g); }
+function passZone(g) { keepLost(g); g.runs++; g.losses = 0; g.run.log.passed = true; const r = record(g, false); emit(g, { k: 'cleared', zone: g.zone, r }); leaveLoot(g); g.run = null; Road.note(g, true); nextZone(g); }
 
 // Attacks in flight, spells on the ground, loot, and the end of the zone.
 function aftermath(g, run) {
@@ -2364,7 +2369,7 @@ function aftermath(g, run) {
   if (daily(g)) return; // its floors end in daily.js
   if (!g.guest && !g.mates && run.left <= 0 && ++run.done > 20 && (!collecting(g) || run.done > PICK.wait * TPS)) {
     if (!run.over) settleZone(g); if (g.manual) return;
-    if (run.out === undefined) { const n = { ...g }; nextZone(n); run.out = run.gates.find(o => o.to === n.zone && gateOpen(g, o)) || null; run.done = 21; }
+    if (run.out === undefined) { const n = { ...g, run: null }; nextZone(n); run.out = run.gates.find(o => o.to === n.zone && gateOpen(g, o)) || null; run.done = 21; }
     if (!run.out || run.done > WALK.leave * TPS || dist(h, run.out) < WALK.gate + .3) finish(g);
   }
 }
@@ -2376,7 +2381,7 @@ export function openParty(g) { g.mates = []; g.run = null; g.town = null; }
 export function addGhost(g) { const p = { ghost: true, host: g, out: [], tick: g.tick, manual: true, rng: g.rng, hero: { x: 0, y: 0, px: 0, py: 0, hp: 1, dead: 0, chill: 0, roll: 0, fx: 1, fy: 0 }, town: null, run: null }; g.mates.push(p); g.run = null; g.town = null; return p; }
 export function dropGhost(g, p) { if (!g.mates) return; g.mates = g.mates.filter(o => o !== p); g.run = null; g.town = null; }
 // The zone after this one, and going there without waiting for the countdown.
-export function upNext(g) { const n = { ...g }; nextZone(n); return n.zone; }
+export function upNext(g) { const n = Road.ahead(g); nextZone(n); return n.zone; }
 export function hurry(g) { if (g.mates && g.run?.left <= 0) { g.run.done = COOP.wait * TPS; g.run.held = 1e9; } }
 export function closeParty(g) { delete g.mates; delete g.alone; g.run = null; g.town = null; }
 // Mercenaries only fill empty places: both players of two bring one, only the host of three, nobody of four.
@@ -2438,6 +2443,7 @@ function settleZone(g) {
   keepLost(g);
   g.runs++; g.losses = 0; const last0 = record(g, false); g.run.over = true; if (g.run.trial) { Trial.trialDone(g, last0); return; } if (g.run.rift) { Rift.floorDone(g, last0); Bounty.mark(g, 'floors'); Village.gather(g, true); return; } Bounty.mark(g, 'clear', g.zone); Village.gather(g); if (g.run.chart) { spoils(g); emit(g, { k: 'cleared', zone: g.zone, chart: 1, r: last0 }); return; } if (Pact.PACT.on) Pact.pactDone(g, here(g)); emit(g, { k: 'cleared', zone: g.zone, r: last0 });
   if (g.zone === g.unlocked && g.zone < ZONES.length - 1) { g.unlocked++; emit(g, { k: 'open', zone: g.unlocked }); }
+  Road.note(g, true);
 }
 // What waits at the end of a map. In a group everybody moves on soon, so it goes straight to the bag while there is room.
 function spoils(g) {
@@ -2446,11 +2452,10 @@ function spoils(g) {
 function nextZone(g) { if (!Chart.home(g)) onward(g); Chart.auto(g); }
 function onward(g) {
   const last = ZONES.length - 1; if (Trial.inTrial(g)) { g.zone = g.trial.back; g.trial = null; return; } if (Rift.inRift(g)) { Rift.goDeeper(g); return; } const job = Bounty.goal(g); if (job != null) { g.zone = job; return; }
+  if (Road.on(g)) { Road.go(g); return; }
   if (g.policy === 'route') { if (g.route.length) g.zone = nextOnRoute(g); return; }
-  if (g.retryAt && g.hero.lvl < Math.min(g.retryAt, HERO.maxLevel)) return; // training until the next level, or for one visit at the highest
-  const up = g.zone === last ? zoneLevel(0, g.peril + 1) : zoneLevel(g.zone + 1, g.peril); if (!g.manual && !g.guest && g.hero.lvl < Math.min(up - PERIL.wait, HERO.maxLevel)) { if (g.zone === last) g.zone--; return; } // too far below what comes next
   if (g.zone === last) { if (!setPeril(g, g.peril + 1)) { g.route = [last - 1]; g.policy = 'route'; g.zone = last - 1; } return; } // the last boss leads on to the next peril
-  g.retryAt = 0; g.zone++;
+  g.zone++;
 }
 
 // ---------- time away ----------
@@ -2466,6 +2471,7 @@ export function checkRule(g, r) { if (!g.run || g.hero.dead) return null; const 
 
 // What the replay features borrow from here.
 // A rift, a map and a trial each end the other two.
+Road.plug({ canReach, perilOpen, setPeril, emit, bagSize });
 Rift.plug({ leaveChart: g => { Trial.leaveTrial(g); Chart.leaveChart(g); }, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Corrupt.plug({ rnd, int, emit, itemOf, canWear, bagSize, seeItem, riftOf: Rift.riftOf, riftOpen: Rift.riftOpen, fresh: g => fresh(g), giveBack: (g, set) => { for (const id of set) give(g, id, 1); } }); Village.plug({ emit, pay, goods, stock, rolls, int, renewTown, wants: Bounty.wants }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Family.plug({ stats: g => stats(g), bagSize, stashNear, bestow, seeItem, seeAll, leaveLoot, canReach, perilOpen, inRift: Rift.inRift, riftOf: Rift.riftOf, chartRoom: g => Chart.CHART.on ? Chart.CHART.hold - (g.charts?.length || 0) : 0, classes: HEROES }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Trial.plug({ emit, leaveLoot, leaveRift: g => { Chart.leaveChart(g); return Rift.leaveRift(g); }, valuesOf, usual: (g, id) => stats(g).turn?.[id] && TURN_RULES[id] || SUGGESTED[id] }); Chart.plug({ rnd, int, emit, price, zoneLevel, perilOpen, canReach, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: g => { Trial.leaveTrial(g); return Rift.leaveRift(g); }, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Odd.plug({ rnd, emit, price, here, spawn, open, sees, stats, drop, makeItem, rareSlot, rollMods, legs, move, mark, shoot, chase, backOff, monHit, power: power1, improves, bagSize, seeItem, pay, asking: askingPrice, size: SIZE }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
 // An item of one kind: a slot, or a class of weapon.
 export function itemOf(g, il, rar, what) {

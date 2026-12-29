@@ -14,7 +14,7 @@ const own = (o, k) => (typeof k === 'string' || typeof k === 'number') && Object
 const num = (v, lo, hi, or) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or, whole = (v, lo, hi, or) => Math.round(num(v, lo, hi, or));
 export const plainName = (t, or = '') => (typeof t === 'string' ? t.replace(/[^\p{L}\p{N} .,'!?()+\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, SHARE.name) : '') || or;
 const SIGNS = ['>', '<', '=', '!=', '<=', '>=', 'over', 'under'];
-const STATE = { sick: ['any', 'fire', 'blight', 'cold'], ailing: ['any', 'fire', 'blight', 'cold', 'bleed', 'wet'], style: ['melee', 'ranged', 'spell'], speed: ['faster', 'slower', 'over', 'under'], doing: ['flee', 'aim'] };
+const STATE = { sick: ['any', 'fire', 'blight', 'cold'], ailing: ['any', 'fire', 'blight', 'cold', 'bleed', 'wet'], style: ['melee', 'ranged', 'spell'], speed: ['faster', 'slower', 'over', 'under'], doing: ['flee', 'aim'], route: ['push', 'farm'] };
 const about = { kind: k => own(MONSTERS, k), tell: k => own(TELLS, k), zone: k => own(ZONES, k) && /^\d+$/.test(k) };
 // One condition of a fight rule, or null.
 function when(c) {
@@ -47,7 +47,7 @@ export function fightRule(r, cls) {
   if (obj(r.cut)) out.cut = { again: whole(r.cut.again, 0, 9, 0), rest: r.cut.rest === 'calm' ? 'calm' : whole(r.cut.rest, 0, 120, 5), life: whole(r.cut.life, 0, 90, 0) };
   return out;
 }
-export function itemRule(kind, r, cls) { const out = obj(r) && own(G.DEED[kind], r.a) && joined(r, c => whenItem(kind, c, cls)); return out ? { ...out, a: r.a } : null; }
+export function itemRule(kind, r, cls) { const out = obj(r) && own(G.DEED[kind], r.a) && joined(r, c => whenItem(kind, c, cls)); return out ? { ...out, a: r.a, ...(kind === 'loot' && r.a === 'always' && Number.isInteger(r.top) && r.top > 0 && r.top < 11 ? { top: r.top } : {}) } : null; }
 const skillsOf = (o, cls) => obj(o) ? Object.fromEntries(Object.keys(SKILLS).filter(k => SKILLS[k].hero === cls && own(o, k)).map(k => [k, whole(o[k], 0, MAX_SKILL, 0)]).filter(([, n]) => n > 0)) : {};
 const attrsOf = (o, lvl) => { let left = attrPoints(lvl) + 100; return Object.fromEntries(Object.keys(ATTRS).map(k => { const n = Math.min(left, whole(obj(o) && own(o, k) ? o[k] : 0, 0, 999, 0)); left -= n; return [k, n]; }).filter(([, n]) => n > 0)); };
 const hit = (k, cls) => k === 'attack' || (own(SKILLS, k) && SKILLS[k].hero === cls && !SKILLS[k].passive) ? k : null;
