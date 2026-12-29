@@ -311,6 +311,7 @@ export function makeView(canvas) {
       if (e.k === 'dodge' && e.how === 'hop') fx.push(...Next.plumes(e));
       if (e.k === 'evade') fx.push({ ...p, t: 0, d: .7, k: 'num', s: 'dodged', col: '#9fe3d6', j: 0 });
       if (e.k === 'cripple') fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .7, col: '#d9b36a' });
+      if (e.k === 'broke') { fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .8, col: '#f2d58a' }); sparks(p, '#f2d58a', 10); }
       if (e.k === 'freeze') { fx.push({ ...p, t: 0, d: .4, k: 'ring', r: .9, col: '#dff6ff' }); sparks(p, '#dff6ff', 8); }
       if (e.k === 'blast') { fx.push({ ...p, t: 0, d: .4, k: 'ring', r: e.r, col: '#cdb8ff' }); sparks(p, '#e9dcff', 10); }
       if (e.k === 'sky') { fx.push({ ...p, t: 0, d: .45, k: 'sky', seed: Math.random() * 99 }, { ...p, t: 0, d: .5, k: 'ring', r: 2, col: '#fff' }); if (!calm) shake = Math.min(9, shake + 6); }

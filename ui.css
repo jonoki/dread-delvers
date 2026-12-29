@@ -758,3 +758,8 @@ svg.arrow{border:0;margin-top:0}
 @media(max-width:759px){#tcard{padding:12px 16px;font-size:16px}#tcard .btns{margin-top:8px}}
 /* the bin on every rule's row */
 .rule .sum{grid-template-columns:52px 40px minmax(0,1fr) 48px;padding-right:2px}.bin{width:48px;height:100%;min-height:52px;color:#a8978f;touch-action:manipulation}.bin svg{width:22px;height:22px}.bin:hover:not(:disabled),.bin:focus-visible{color:var(--bad)}.bin:active{background:#ffffff12}.dragging .bin{visibility:hidden}
+/* A learned rule at work: a page from a notebook, under the hero. */
+#taught{position:absolute;z-index:6;translate:-50% 0;display:flex;gap:9px;align-items:center;width:max-content;max-width:min(270px,92vw);min-height:44px;padding:6px 14px 6px 10px;border:2px solid #1d1720;border-left:6px solid #3f8f86;background:#e8dcc0;color:#2a2028;text-align:left;cursor:pointer;opacity:0}
+#taught[hidden]{display:none}#taught svg{width:24px;height:24px;flex:none;color:#2c6d66}#taught small{display:block;font-size:13px;line-height:1.2;font-weight:600;color:#5a4a50}#taught b{display:block;font-size:16px;line-height:1.2}
+#taught.go{animation:taught 4.2s ease-out forwards}@keyframes taught{0%{opacity:0;transform:translateY(10px)}6%{opacity:1;transform:none}90%{opacity:1}100%{opacity:0}}
+.intown #taught{display:none}@media(max-width:759px){.open #taught{display:none}}@media(prefers-reduced-motion:reduce){#taught.go{animation:none;opacity:1}}

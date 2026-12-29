@@ -17,7 +17,7 @@ import { TURNS } from './turns-data.js'; import { turns, turnNumbers, turnsOf, f
 import { bestow, rollFx, carried, special, mean, effectSays } from './effects.js'; export { special };
 import { hiredMean, hiredSpecial, hiredWorth } from './mercfx.js'; export { hiredSpecial };
 import { village, standing, SIZE, layout } from './maps.js';
-import { lessons, wide } from './lessons.js'; import { noteFall } from './falls.js';
+import { lessons, wide, LESSONS } from './lessons.js'; import { noteFall } from './falls.js';
 import { avoiding } from './avoid.js';
 import { count, closeTally, freshTally, used, did } from './tally.js';
 let by = null; // the skill whose hit lands right now, for the counts
@@ -1161,7 +1161,7 @@ function land(g, m, total, crit, el, ally = false, full = immune(m, el) ? total 
   if (immune(m, el)) g.run.log.wasted++; else if (el !== 'phys' && tough1(m, 'phys')) g.run.log.right++;
   const horn = taken(g, m, total); if (!horn) m.hp -= total; m.hitAt = g.tick; if (g.mates) scare(m, 0, total); if (!g.guest) wakePack(g, m);
   emit(g, { k: 'hit', x: m.x, y: m.y, n: Math.round(total), crit, id: m.id, im: immune(m, el), el, ...(horn ? { horn: 1 } : {}) });
-  if (m.hp <= 0) { die(g, m); if (!ally) spur(g, 'kill', m); }
+  if (m.hp <= 0) { die(g, m); if (!ally) spur(g, 'kill', m); } else if (!ally && m.aimed) taughtRules.struck(g, m, total);
 }
 function soak(g, m, sec) { if (!bossy(m)) m.slow = Math.max(m.slow, TPS); m.wet = Math.max(m.wet || 0, (sec + stats(g).drench.sec) * TPS); m.burn = 0; spur(g, 'wet', m); }
 // One enemy caught by a spell. Spells always arrive, so placing them is the skill.
@@ -1552,7 +1552,7 @@ function autoHero(g) {
     const t = nearest(g); if (t) walkTo(g, t, sees(run, h, t) ? 1.2 + t.r : .1); return;
   }
   const close = near(g, 3).filter(m => m.wake && sees(run, h, m)).length;
-  h.rule = -1; h.lesson = null; let asked = false;
+  h.rule = -1; h.lesson = h.trick = null; if (!saving(g, list, close) && taughtRules.act(g, list)) return;
   for (const r of g.run.trial ? Trial.rulesOf(g) : g.rules) {
     h.rule++;
     if (r.a === 'avoid') continue; // see dodging: it acts at once, wherever it stands in the list
@@ -1569,10 +1569,8 @@ function autoHero(g) {
       const more = run.mons.filter(m => m.hp > 0 && !m.wake && steps(run, m) < 26 && (!r.known || explored(run, m))), next = more.length && choose(g, 'near', more);
       if (next && h.hp > s.maxHp * .5) { walkTo(g, next, .6); return; } continue;
     }
-    // The learned rules come after every rule with a condition of its own, and before the attack for all other cases.
-    if (!asked && r.c === 'always' && (act === 'attack' || HARM.includes(SKILLS[act]?.aim))) { const at = h.rule; asked = true; if (taughtRules.follow(g, list)) return; h.rule = at; }
     if (r.keep && !r.min && !r.max && act !== 'chase' && holdOff(g, r, t, d)) return;
-    if (act === 'attack' && !Trial.plain(g)) continue; if (act === 'attack' || act === 'chase') { engage(g, t); return; }
+    if (act === 'attack' && !Trial.plain(g)) continue; if (act === 'attack' || act === 'chase') { const b = taughtRules.better(g, 'basic', t); if (b) begin(g, b, t); else engage(g, t); return; }
     if (!ready(g, act)) continue;
     // A skill the target shrugs off is passed over, down to the plain attack at worst. A rule of its own can still do better.
     if (SKILLS[act].el && immune(t, SKILLS[act].el)) continue;
@@ -1584,11 +1582,12 @@ function autoHero(g) {
     else if (aim === 'sparks') { const all = run.fields.filter(f => f.k === 'spark' && f.t > 5); if (all.length < 3 || !all.some(f => dist(f, t) < SKILLS[act].blast + t.r)) continue; }
     else if (aim === 'shot' || aim === 'point') { if (d > reachable || !(aim === 'shot' ? flies(run, h, t, SKILLS[act].speed) : sees(run, h, t)) || (act === 'seeds' && run.fields.filter(f => f.k === 'spark' && f.t < f.life * .7 && dist(f, t) < 1.6).length >= 3) || !worthIt(g, act, t)) continue; }
     else if (d > reachable || !sees(run, h, t)) { walkTo(g, t, sees(run, h, t) ? 1.2 + t.r : .1); return; }
-    begin(g, act, t); byRule(g, r); return;
+    const b = taughtRules.better(g, act, t); begin(g, b || act, t); if (!b) byRule(g, r); return;
   }
-  if (!asked && taughtRules.follow(g, list)) return;
-  h.rule = -1; engage(g, choose(g, 'near', list));
+  h.rule = -1; const t = choose(g, 'near', list), b = taughtRules.better(g, 'basic', t); if (b) begin(g, b, t); else engage(g, t);
 }
+// Whether a rule that saves somebody wants its turn now: run away, go to town, help the mercenary up. Learned rules never go before these.
+const SAVES = ['flee', 'town', 'aid'], saving = (g, list, close) => !g.run.trial && g.rules.some(r => SAVES.includes(r.a) && applies(g, r, choose(g, r.t, fits(g, r, list), r.a), close) && (r.a !== 'town' || useful(g, r)));
 // Whether something that lies on the ground, or stands there, would do any good now.
 const worthIt = (g, act, t) => (TURNS ? W.worth(g, act, t) : null) ?? (!RANGED || R.worth(g, act, t));
 const armsReach = (g, t) => thrown(g) ? thrown(g).range + t.r - .3 : 1.4 + stats(g).reach + t.r;
@@ -2057,7 +2056,7 @@ function hazards(g) {
     const d = dist(k, h), src = k.name || k.src; notice(g, src, k);
     if (k.kind === 'ring' ? k.t <= k.wait || k.hit || d < k.r : d > k.r + .2) continue;
     const left = k.kind === 'ring' ? (d - k.r) / (7 / TPS) : k.wait - k.t;
-    if (rollsOut(g, k, left) && autoRoll(g, h.x - k.x, h.y - k.y)) break;
+    if (rollsOut(g, k, left) && h.roll <= 0 && h.rollCd <= g.tick && autoRoll(g, ...taughtRules.roll(g, k, h.x - k.x, h.y - k.y))) break;
   }
   for (const s of run.shots) {
     if (TURNS && s.turn) W.fly(g, s); s.px = s.x; s.py = s.y; s.x += s.vx; s.y += s.vy; s.life--;
@@ -2074,7 +2073,8 @@ function hazards(g) {
   if (run.shots.some(s => s.life <= 0)) run.shots = run.shots.filter(s => s.life > 0);
 }
 // ---------- what the player knows about enemies ----------
-const loreSteps = kind => bossy({ kind }) ? LORE.few : LORE.steps;
+// Kinds that teach no rule have one step less.
+const dull = ({ teach, ...at }) => at, PLAIN = dull(LORE.steps), FEW = dull(LORE.few), loreSteps = kind => bossy({ kind }) ? LESSONS[kind] ? LORE.few : FEW : LESSONS[kind] ? LORE.steps : PLAIN;
 export const knows = (g, kind, fact) => (g.know[kind] || 0) >= loreSteps(kind)[fact];
 export const mastered = (g, kind) => knows(g, kind, 'tells');
 // Everybody's name leads to a kind, so blows and defeats can be counted by the name of what caused them.
@@ -2086,7 +2086,7 @@ const slayer = (g, m, el, n, full = m && immune(m, el) ? n / F.immuneLeft : n) =
 // Adds points and tells which levels they opened.
 function grow(g, store, id, n, at) { const was = store[id] || 0, now = store[id] = was + n; return Object.keys(at).filter(f => was < at[f] && now >= at[f]); }
 const PERKS = ['teach', 'guard', 'edge', 'tells'];
-const taughtRules = lessons({ knows, ready, reach, begin, near, dist, sees, flies, immune, skillDamage, duration, cooldown, stats });
+const taughtRules = lessons({ knows, ready, reach, begin, near, dist, sees, flies, clear, open, move, immune, skillDamage, duration, cooldown, cost, stats, worthIt: (g, id, t) => worthIt(g, id, t), notice, bossy, emit, rollOf: dodgeOf, pace: g => stats(g).speed * slowed(g) / TPS, walkTo, inReach: (g, t) => dist(g.hero, t) < armsReach(g, t) && (thrown(g) ? flies(g.run, g.hero, t, thrown(g).speed) : sees(g.run, g.hero, t)), plain: basic, shrugs: shakes, tells: m => TELLS[MONSTERS[m.kind].strong.id].src || m.name });
 export const learnedRules = taughtRules.list, setLearned = taughtRules.set;
 function study(g, kind, n) {
   if (g.puzzle) return;
@@ -2246,7 +2246,7 @@ function turn(g) {
   reflow(g);
   if (h.roll > 0) { h.roll--; move(run, h, h.fx * h.rollV, h.fy * h.rollV, .3); }
   if (g.manual) run.log.hand++;
-  if (g.manual) manualHero(g); else if (run.over && run.out) { h.act = null; walkTo(g, run.out, .2); } else if (!dodging(g) && !h.act) autoHero(g);
+  if (g.manual) manualHero(g); else if (run.over && run.out) { h.act = null; walkTo(g, run.out, .2); } else if (!dodging(g)) { if (h.act) taughtRules.hurry(g, () => foes(g)); else autoHero(g); }
   if (g.run !== run) return false; // it moved on to the next zone
   // Somebody woke up during a trip that should wait for a quiet moment: fight first and try again later.
   if (!g.manual && h.errand && h.act?.id === 'portal' && !(g.rules[h.rule] && applies(g, g.rules[h.rule], null, near(g, 3).filter(m => m.wake).length))) { h.act = null; h.errand = false; }
