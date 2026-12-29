@@ -64,9 +64,19 @@ export const PICK = { reach: 1.5, seek: 40, wait: 60 };
 export const MODS = {
   half: .3, swift: { speed: .5, from: 1 }, burning: { hit: .5, from: 1 }, stone: { cut: .4, from: 1 }, leech: { heal: .06, spirit: 4, from: 4 },
   bell: { every: 6, wait: 1.1, r: 1.5, dmg: 1.1, from: 1 }, frost: { chill: 2, from: 4 }, ward: { cut: .45, from: 4 }, grudge: { wait: 1.1, r: 1.4, dmg: 1, from: 1 },
-  never: [['stone', 'ward'], ['swift', 'frost'], ['swift', 'bell']], // together these would leave no answer
+  never: [['stone', 'ward'], ['swift', 'frost'], ['swift', 'bell'], ['swift', 'ward'], ['leech', 'stone'], ['leech', 'ward']], // together these would leave no answer: too little gets through, too fast to get away from, or healing faster than it can be hurt. Any choice still leaves room for four
   count: (rank, lvl) => (rank === 'champion' ? 1 : rank === 'leader' ? 1 : 2) + (lvl >= 9 && rank !== 'champion' ? 1 : 0),
 };
+// Further modifiers on top of `count`, for high levels. Each step is one more: its chance starts at the first number and climbs evenly, and from the second number on it always comes.
+// level: by the level of the enemy, for champions, pack leaders and uniques, never more than `most` in all. peril: the same for bosses, by peril, which have none before.
+// boss: what a boss can have. The others would heal it too much, or do nothing. not: what would undo a boss's own fight, here the bronze skin that already halves every hit, and more speed, which would leave her too few to reach three.
+// finds: percent added to an enemy's chance of a rare and of a unique for each further modifier. chosen: percent added to a boss's chance of a God-Chosen item for each of its modifiers.
+export const EXTRA = {
+  level: [[50, 75], [100, 150], [200, 250]], most: 4,
+  peril: [[100, 200], [200, 300], [300, 400]], boss: ['swift', 'burning', 'stone', 'bell', 'frost', 'ward'], not: { founder: ['stone', 'ward', 'swift'] },
+  finds: 50, chosen: 50,
+};
+export const stepChance = ([from, to], at) => at < from ? 0 : at >= to ? 1 : (at - from + 1) / (to - from + 1);
 // crowd: each enemy in reach, up to `most`, adds percent. calm: percent more spell damage while nobody is in reach.
 // likes: the weapon types that most weapon drops are picked from. basic: a plain attack thrown over a distance.
 export const HEROES = {
@@ -375,7 +385,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 36, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 37, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

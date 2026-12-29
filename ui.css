@@ -390,7 +390,10 @@ dialog[open]{display:flex;flex-direction:column}dialog:modal{overscroll-behavior
 @media(max-width:759px){#sheet[data-tab=talents] #foot{padding:9px 14px 0}#sheet[data-tab=talents] #foot .btn{min-height:40px;padding:4px 9px;font-size:17px}#sheet[data-tab=talents] #foot>.btns{flex-wrap:nowrap}.facts{margin:7px 0;gap:4px 14px}.facts b{font-size:22px}}
 
 .ails{display:flex;gap:4px;flex-wrap:wrap}.ails:empty{display:none}
-#merc .ails{margin-top:3px}#boss .ails{justify-content:center;margin-top:4px}#foe .ails{margin-top:5px}
+#merc .ails{margin-top:3px}#boss .ails{justify-content:center;margin-top:4px}
+#boss .traits{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;margin:2px 0 0}#boss .traits:empty{display:none}#boss .traits button{display:flex;align-items:center;gap:4px;min-height:28px;padding:0 5px;border:0;background:none;color:#ffb08a;cursor:pointer;font:500 15px/1 var(--title);text-shadow:0 1px 2px #000,0 0 4px #000}#boss .traits svg{width:16px;height:16px}
+@media(max-width:759px){#field~#boss:not([hidden]):has(.traits button)~#toasts{top:calc(var(--low,150px) + 104px)!important}#boss .traits{gap:0}#boss .traits button{font-size:14px;padding:0 3px;gap:3px}#boss .traits:has(button:nth-child(4)) button{font-size:0;gap:0;padding:0 8px}#boss .traits:has(button:nth-child(4)) svg{width:22px;height:22px}}
+#foe .ails{margin-top:5px}
 .open #bars>.ails{display:none}
 
 .rank{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;align-items:center;margin:12px 0 14px;padding:12px 14px;background:#2c2230;border:3px solid #78614f}.rank .lv{text-align:center;min-width:74px}.rank .lv small{display:block;font-size:15px;color:var(--soft,#cdbfae)}.rank .lv b{display:block;font:400 68px/.82 var(--title);color:#f2c14e}.rank h3{margin:0 0 6px;font-size:28px}.rank .bar{height:12px;width:100%;margin:0 0 5px}.rank .free{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.rank .free b{color:var(--go)}

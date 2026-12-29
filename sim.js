@@ -6,7 +6,7 @@ import { freshWatch, tidyWatch, watching, isOpen, judgeZone } from './routewatch
 import { WATCH } from './numbers.js';
 import { DEFAULTS } from './numbers.js';
 import * as Armour from './armour.js';
-import { RANGED, perilLevel, baseOf, spanAt, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LUCK, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
+import { EXTRA, stepChance, RANGED, perilLevel, baseOf, spanAt, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LUCK, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { seedRng, rnd, int, pick, clamp, dist, weighted, emit } from './dice.js';
 import { solid, open, move, sees, flies, clear, reflow, steps, stepDown, onFloor } from './ground.js';
 import { ranged, rangedNumbers } from './ranged.js';
@@ -817,7 +817,7 @@ function startRun(g) {
   const run = g.run = { z: g.zone, seed, ...(rift ? { rift } : {}), ...(trial ? { trial } : {}), ...(chart ? { chart } : {}), ...(pact ? { pact } : {}), road: made.road || null, gates: trial || daily(g) ? [] : chart ? Chart.wayBack(made.gates, chart.to) : rift ? Rift.riftGates(made.gates, rift, Rift.nextFloorZone(g)) : made.gates, way: made.way, things: (chart ? Chart.hoard(chart, made) : made.things || []).slice(rift ? -rift.things : trial ? 1e9 : 0).map(t => ({ ...t, kind: t.k === 'shrine' ? pick(r, Object.keys(SHRINES)) : null, used: false })), grid, rooms, mons: [], ...freshRun(g) };
   arrive(g);
   const camps = [];
-  if (z.boss) spawn(g, z.mons[0], rooms[1].x + .5, rooms[1].y + .5, lvl, 0);
+  if (z.boss) { const mods = bossMods(g, r, z.mons[0]), b = spawn(g, z.mons[0], rooms[1].x + .5, rooms[1].y + .5, lvl, 0, { mods }); if (mods.length) b.chosen = 1 + EXTRA.chosen / 100 * mods.length; }
   else for (const i of [z.packs - 3, ...Array(z.packs).keys()].filter((v, n, l) => l.indexOf(v) === n)) {
     const lead = i === z.packs - 3, o = lead ? pick(r, made.spots.filter(p => p.k === 'p' && p.room === made.exit).concat(rooms[made.exit]).slice(0, 3)) : roomy(run, r, camps);
     camps.push(o); const stood = [], put = (kind, n, how) => { for (let j = 0; j < n; j++) { const at = beside(run, r, o, stood); stood.push(at); spawn(g, kind, at.x, at.y, lvl, i + 1, how); } };
@@ -847,8 +847,19 @@ function arrive(g) {
 }
 // The modifiers of a special enemy, never two that would leave no answer.
 function rollMods(r, rank, lvl) {
-  const out = []; for (let left = MODS.count(rank, lvl); left > 0; left--) { const can = MOD_IDS.filter(k => MODS[k].from <= lvl && !out.includes(k) && !MODS.never.some(p => p.includes(k) && p.some(o => out.includes(o)))); if (can.length) out.push(pick(r, can)); } return out;
+  const at = lvl + (rank === 'unique' ? NAMED_RANK : RANK[rank]).lvl, more = steps1(r, EXTRA.level, at), n = Math.max(MODS.count(rank, lvl), Math.min(EXTRA.most, MODS.count(rank === 'unique' ? 'leader' : rank, lvl) + more));
+  return drawMods(r, n, MOD_IDS.filter(k => MODS[k].from <= lvl));
 }
+export const spawnFor = (...a) => spawn(...a); // for tools/mods-lab.mjs and the tests
+// How many of the steps are reached. Below the first one no luck is drawn, so those maps stay as they were.
+const steps1 = (r, steps, at) => steps.reduce((n, s) => { const c = stepChance(s, at); return n + (c >= 1 || (c > 0 && rnd(r) < c) ? 1 : 0); }, 0);
+function drawMods(r, n, from) { const out = []; for (; n > 0; n--) { const can = from.filter(k => !out.includes(k) && !MODS.never.some(p => p.includes(k) && p.some(o => out.includes(o)))); if (can.length) out.push(pick(r, can)); } return out; }
+// A boss gets them by peril, in the rift by the peril its floor counts as.
+const bossMods = (g, r, kind) => g.run?.trial ? [] : drawMods(r, steps1(r, EXTRA.peril, Rift.perilHere(g)), EXTRA.boss.filter(k => !EXTRA.not[kind]?.includes(k)));
+// The same on average, for an enemy of that rank and level that has not been met yet.
+export const usualFinds = (rank, at) => 1 + EXTRA.finds / 100 * Math.min(EXTRA.most - MODS.count(rank, at), EXTRA.level.reduce((n, s) => n + stepChance(s, at), 0));
+// How much better an enemy's finds are for the modifiers it has beyond the usual number.
+export const modFinds = m => { const rank = m.minion || m.nem ? null : m.named ? 'unique' : m.lead ? 'leader' : m.mod ? 'champion' : null; return rank ? 1 + EXTRA.finds / 100 * Math.max(0, (m.mods?.length || 0) - MODS.count(rank, m.lvl)) : 1; };
 // How strongly an enemy has a modifier: 1, less for a follower, 0 without it.
 const has = (m, k) => m?.mods?.includes(k) ? (m.minion ? MODS.half : 1) * (m.eased?.includes(k) ? 1 - TRAITS.ease / 100 : 1) : 0;
 // Shells that soften a hit. A slab cracks while its owner is soaked or stunned.
@@ -1818,7 +1829,10 @@ function chase(g, m, stop) {
   m.fx = dx / l; m.fy = dy / l; m.moving = 3; move(run, m, dx / l * v, dy / l * v, .28);
 }
 // A blow marked on the ground threatens both players, so each gets a copy. loose: no enemy is striking, such as a burst at death, so it is no charged attack.
-function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, ...o }; if (k.dmg > 0 && k.wait < LEAST) k.wait = LEAST; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else if (!p.town) p.run.marks.push({ ...k }); }
+// Bosses strike with marks and charges, never with a plain blow, so what their hits bring along goes with those.
+const touchOf = m => m.rank === 'boss' && m.mods?.length ? { burn: has(m, 'burning') * MODS.burning.hit * m.dmg, chill: has(m, 'frost') * MODS.frost.chill } : null;
+function touch(g, t, src) { if (!t || g.hero.roll > 0 || g.hero.safe > 0) return; if (t.burn) hurt(g, t.burn, 'fire', src); if (t.chill && !g.ghost) { const h = g.hero, s = stats(g); h.burn = 0; h.chill = Math.max(h.chill, t.chill * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); } }
+function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, ...o }, t = o.dmg > 0 && !o.stay && !o.src && !o.loose && touchOf(m); if (t && (t.burn || t.chill)) k.touch = t; if (k.dmg > 0 && k.wait < LEAST) k.wait = LEAST; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else if (!p.town) p.run.marks.push({ ...k }); }
 // Everyone playing in this zone, seen from either player's side.
 const party = g => { const o = g.host || g; return o.mates ? [o, ...o.mates] : [o]; };
 const tell = (g, e) => { for (const p of g.mates || []) p.out.push(e); };
@@ -1896,8 +1910,8 @@ export const findBonus = (find, kind) => { const { part, half } = LUCK.find[kind
 export const magicFind = g => stats(g).find + (lit(g, 'keen') ? LIGHTS.keen : 0) + blessed(g, 'magpie');
 export const dropLuck = (g, kind, peril = Rift.perilHere(g)) => perilBonus(peril) * findBonus(magicFind(g), kind) * (kind === 'unique' ? Rift.finds(g.run) : 1) * Pact.plenty(g, kind);
 // The rarity of one item from a source in DROPS. x: a roll from 0 to 1.
-export function rarityFrom(g, from, x, peril = Rift.perilHere(g)) {
-  const o = DROPS[from], unique = o.unique * dropLuck(g, 'unique', peril), rare = unique + o.rare * dropLuck(g, 'rare', peril); return x < unique ? 3 : x < rare ? 2 : x < 1 - o.plain ? 1 : 0;
+export function rarityFrom(g, from, x, peril = Rift.perilHere(g), more = 1) {
+  const o = DROPS[from], unique = o.unique * more * dropLuck(g, 'unique', peril), rare = unique + o.rare * more * dropLuck(g, 'rare', peril); return x < unique ? 3 : x < rare ? 2 : x < 1 - o.plain ? 1 : 0;
 }
 // Charms are always magic, so a drop that rolled rare is one of the other slots.
 const RARE_SLOTS = ['weapon', 'weapon', 'offhand', 'helm', 'body', 'hands', 'belt', 'feet', 'ring', 'ring', 'amulet'], rareSlot = (r, rar) => rar === 2 ? pick(r, RARE_SLOTS) : undefined;
@@ -2010,11 +2024,11 @@ function hazards(g) {
       if (k.t <= k.wait) continue;
       const was = k.r; k.r += 7 / TPS; const d = dist(k, h);
       if (al && !k.hitA && dist(k, al) < k.r + .25 && dist(k, al) >= was - .25) { k.hitA = 1; hurtAlly(g, k.dmg, k.el, null, 1); }
-      if (d >= was - .25 && d < k.r + .25 && !k.hit) { judge(g, src, h.roll <= 0, true, undefined, k.ace); if (h.roll <= 0) hurt(g, k.dmg, k.el, src, 2); k.hit = 1; }
+      if (d >= was - .25 && d < k.r + .25 && !k.hit) { judge(g, src, h.roll <= 0, true, undefined, k.ace); if (h.roll <= 0) { hurt(g, k.dmg, k.el, src, 2); touch(g, k.touch, src); } k.hit = 1; }
       if (k.r > k.max) k.gone = 1; continue;
     }
     if (k.t < k.wait && dist(k, h) < k.r + .2) k.near = 1;
-    if (k.t === k.wait) { emit(g, { k: 'land', x: k.x, y: k.y, r: k.r }); if (k.near && dist(k, h) >= k.r + .2) count(g, 'cut', 'roll', k.dmg); if (k.near || dist(k, h) < k.r + .2) judge(g, src, dist(k, h) < k.r + .2 && h.roll <= 0, !k.stay, undefined, k.ace); if (!k.stay && dist(k, h) < k.r + .2) hurt(g, k.dmg, k.el, src, k.loose ? 1 : 2); }
+    if (k.t === k.wait) { emit(g, { k: 'land', x: k.x, y: k.y, r: k.r }); if (k.near && dist(k, h) >= k.r + .2) count(g, 'cut', 'roll', k.dmg); if (k.near || dist(k, h) < k.r + .2) judge(g, src, dist(k, h) < k.r + .2 && h.roll <= 0, !k.stay, undefined, k.ace); if (!k.stay && dist(k, h) < k.r + .2) { hurt(g, k.dmg, k.el, src, k.loose ? 1 : 2); touch(g, k.touch, src); } }
     if (al && dist(k, al) < k.r + .2 && (k.stay ? k.t > k.wait && k.t % 10 === 0 : k.t === k.wait)) hurtAlly(g, k.dmg, k.el, null, 1);
     if (k.stay && k.t > k.wait && k.t % 10 === 0 && dist(k, h) < k.r) hurt(g, k.dmg, k.el, src, 1);
     if (k.t >= k.wait + (k.stay || 0)) k.gone = 1;
@@ -2116,12 +2130,12 @@ function die(g, m) {
   const D = DROPS, from = isBoss ? 'boss' : m.named ? 'named' : m.aura ? 'leader' : m.mod ? 'champion' : 'normal', { items } = D[from];
   const n = items >= 1 ? items : rnd(r) < items ? 1 : 0;
   for (let i = 0; i < n; i++) {
-    let rar = rarityFrom(g, from, rnd(r)); if (isBoss && i < D.boss.sure) rar = Math.max(rar, 2);
+    let rar = rarityFrom(g, from, rnd(r), undefined, modFinds(m)); if (isBoss && i < D.boss.sure) rar = Math.max(rar, 2);
     const arm = i ? null : outgrown(g, from, m.lvl); if (arm && rar < 3) { drop(g, m, makePlain(g, m.lvl, Math.max(1, rar), 'weapon', pick(r, arm))); continue; }
     const loves = m.named && rnd(r) < .7 ? pick(r, NAMED.find(n => n.id === m.named).loves) : rareSlot(r, rar);
     drop(g, m, Bounty.wish(g, m.lvl, rar, m.named && loves) || makeItem(g, m.lvl, rar, loves));
   }
-  const giver = (m.lead || m.named) && [...LEADERS, ...NAMED].find(n => n.id === (m.lead || m.named)); if (giver?.gives && rnd(r) < giver.odds * dropLuck(g, 'unique')) drop(g, m, makeItem(g, m.lvl, 3, null, null, giver.gives));
+  const giver = (m.lead || m.named) && [...LEADERS, ...NAMED].find(n => n.id === (m.lead || m.named)); if (giver?.gives && rnd(r) < giver.odds * modFinds(m) * dropLuck(g, 'unique')) drop(g, m, makeItem(g, m.lvl, 3, null, null, giver.gives));
   { const own = MONSTERS[m.kind]; if (own.gives && !giver && rnd(r) < own.odds * dropLuck(g, 'unique')) drop(g, m, makeItem(g, m.lvl, 3, null, null, own.gives)); }
   if (m.nem) Nemesis.slain(g, m); if (m.odd) Odd.slain(g, m);
   if (isBoss) shard(g, m, D.shard.boss, D.shard.bossWorth);
@@ -2325,7 +2339,7 @@ export function closeParty(g) { leaveLoot(g); delete g.mates; delete g.alone; g.
 const noRoom = (slot, players) => slot >= COOP.most - players;
 // A stand-in walks the same zone, with its own sense of the way to that guest.
 function lend(g, p) { const r = g.run, n = g.mates.length + 1; p.run = { grid: r.grid, rooms: r.rooms, mons: r.mons, z: r.z, flow: new Int16Array(N), queue: new Int32Array(N), at: -1, ally: null, marks: [], shots: [], get left() { return r.left; }, set left(n) { r.left = n; } }; Object.assign(p.hero, { x: r.rooms[0].x + .5, y: r.rooms[0].y + .5, dead: 0, chill: 0 }); p.town = null; reflow(p); p.out.push({ k: 'zone', ...zoneCard(g), alone: noRoom(g.mates.indexOf(p) + 1, n) }); }
-const STILL = ['id', 'kind', 'lvl', 'max', 'r', 'spd', 'dmg', 'grp', 'mod', 'mods', 'minion', 'rank', 'title', 'aura', 'lead', 'named', 'power', 'name', 'raised', 'odd', 'cls', 'look', 'sunk'];
+const STILL = ['id', 'kind', 'lvl', 'max', 'r', 'spd', 'dmg', 'grp', 'mod', 'mods', 'minion', 'rank', 'title', 'aura', 'lead', 'named', 'power', 'name', 'raised', 'odd', 'chosen', 'cls', 'look', 'sunk'];
 export const zoneCard = g => ({ z: g.run.z, seed: g.run.seed, peril: g.peril, ...(g.run.rift ? { rift: { ...g.run.rift, to: g.run.gates[0]?.to } } : {}), ...(g.run.pact ? { pact: g.run.pact } : {}), ...(g.run.chart ? { chart: g.run.chart } : {}), ...(g.run.odd ? { odd: { ...g.run.odd, seen: undefined, asked: undefined, used: ['merchant', 'grave'].includes(g.run.odd.k) && !g.run.odd.id ? undefined : g.run.odd.used, over: g.run.odd.over === 'bless' ? undefined : g.run.odd.over } } : {}), things: g.run.things, mons: g.run.mons.map(m => Object.fromEntries([...STILL.map(k => [k, m[k]]), ['x', m.x], ['y', m.y], ['hp', m.hp]])) });
 export const newcomer = m => Object.fromEntries([...STILL.map(k => [k, m[k]]), ['x', m.x], ['y', m.y], ['hp', m.hp]]);
 const alive = o => ({ px: o.x, py: o.y, home: { x: o.x, y: o.y }, wake: false, act: null, stun: 0, slow: 0, weak: 0, cd: 0, fx: 0, fy: 1, phase: 0, slips: 0, lost: 0, back: null, ...o });

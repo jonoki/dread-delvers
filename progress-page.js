@@ -33,8 +33,8 @@ export function oddsFor(g, aim, enough = 1000) {
     { k: 'normal', name: 'Normal enemy', from: 'normal', lvl }, { k: 'champion', name: 'Champion', from: 'champion', lvl: lvl + RANK.champion.lvl },
     { k: 'leader', name: zone.boss || !lead ? 'Zone leader' : lead.name, sub: 'Sub-boss', from: 'leader', lvl: lvl + RANK.leader.lvl, gives: !zone.boss && lead?.gives ? lead : null },
     { k: 'boss', name: MONSTERS[ZONES[reach].mons[0]].name, sub: 'Act boss', from: 'boss', lvl: S.zoneLevel(reach, peril), zone: reach, sure: DROPS.boss.sure },
-  ].map(o => { const own = o.k === 'boss' ? { ...q, run: null } : q, x = { ...DROPS[o.from] }, u = x.unique * S.dropLuck(own, 'unique', ...(o.k === 'boss' ? [peril] : [])), ra = x.rare * S.dropLuck(own, 'rare', ...(o.k === 'boss' ? [peril] : [])), share = [x.plain, Math.max(0, 1 - x.plain - u - ra), ra, u];
-    return { ...o, items: x.items, share, luck: S.dropLuck(own, 'unique', ...(o.k === 'boss' ? [peril] : [])), pools: share.map((s, rar) => s > 0 || (o.sure && rar === 2) ? pool(o.lvl, rar) : null), gift: o.gives ? pool(o.lvl, 3, o.gives.gives) : null }; });
+  ].map(o => { const own = o.k === 'boss' ? { ...q, run: null } : q, x = { ...DROPS[o.from] }, more = o.k === 'champion' || o.k === 'leader' ? S.usualFinds(o.k, o.lvl) : 1; x.unique *= more; x.rare *= more; const u = x.unique * S.dropLuck(own, 'unique', ...(o.k === 'boss' ? [peril] : [])), ra = x.rare * S.dropLuck(own, 'rare', ...(o.k === 'boss' ? [peril] : [])), share = [x.plain, Math.max(0, 1 - x.plain - u - ra), ra, u];
+    return { ...o, more, items: x.items, share, luck: S.dropLuck(own, 'unique', ...(o.k === 'boss' ? [peril] : [])), pools: share.map((s, rar) => s > 0 || (o.sure && rar === 2) ? pool(o.lvl, rar) : null), gift: o.gives ? pool(o.lvl, 3, o.gives.gives) : null }; });
   const all = Object.values(pools), full = p => p.n >= enough;
   const one = p => { const it = S.makeItem(q, p.l, p.rar, p.only ? null : p.rar === 2 ? RARE_SLOTS[Math.floor(p.n % RARE_SLOTS.length)] : undefined, null, p.only); p.n++; if (isBetter(q, aim, it)) { p.hit++; p.slots[it.slot] = (p.slots[it.slot] || 0) + 1; } };
   const chance = p => p && p.n ? p.hit / p.n : 0;
@@ -44,7 +44,7 @@ export function oddsFor(g, aim, enough = 1000) {
     // chance: that one kill brings at least one upgrade. slot: where it most likely is. few: too few hits to be sure, so `under` is what it surely stays below.
     rows: () => rows.map(o => {
       const each = share => share.reduce((n, s, rar) => n + s * chance(o.pools[rar]), 0), any = each(o.share), sure = o.sure ? each([0, 0, 1 - o.share[3], o.share[3]]) : any, n = o.items < 1 ? 1 : o.items, k = o.sure || 0;
-      let miss = o.items < 1 ? 1 - o.items * any : (1 - sure) ** k * (1 - any) ** (n - k); if (o.gift) miss *= 1 - Math.min(1, o.gives.odds * o.luck) * chance(o.gift);
+      let miss = o.items < 1 ? 1 - o.items * any : (1 - sure) ** k * (1 - any) ** (n - k); if (o.gift) miss *= 1 - Math.min(1, o.gives.odds * o.more * o.luck) * chance(o.gift);
       const by = {}; o.pools.forEach((p, rar) => { if (p?.n) for (const s in p.slots) by[s] = (by[s] || 0) + (o.sure && rar === 2 ? (o.share[2] + k / n * (o.share[0] + o.share[1])) : o.share[rar]) * p.slots[s] / p.n; }); const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0], total = Object.values(by).reduce((a, b) => a + b, 0);
       return { k: o.k, name: o.name, sub: o.sub, lvl: o.lvl, zone: o.zone, chance: 1 - miss, hits: o.pools.reduce((n, p) => n + (p?.hit || 0), 0), slot: top && [top[0], top[1] / total] };
     }),

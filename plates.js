@@ -35,12 +35,19 @@ export function drawPlate(c, m, x, y, wide = 900) {
   if (rank === 'minion') { c.globalAlpha *= .8; const s = 8, w = mods.length * (s + 3) - 3; mods.forEach((id, i) => badge(c, id, x - w / 2 + i * (s + 3), y - s, s, col)); c.restore(); return; }
   if (!name) { c.restore(); return; } let size = wide < 420 ? 15 : 18; const most = wide * .56; c.font = `${FONT[0]} ${size}px ${FONT[1]}`;
   while (size > 12 && c.measureText(name).width > most) c.font = `${FONT[0]} ${--size}px ${FONT[1]}`;
-  const s = wide < 420 ? 10 : 12, tw = Math.ceil(c.measureText(name).width), w = Math.max(tw + 32, mods.length * (s + 5) + 8), h = size + 6 + (mods.length ? s + 4 : 0), l = x - w / 2 | 0; let t = y - h;
+  // Three modifiers or more, or a name too long even in small print: the plain name with the modifiers on a small line above it. A narrow view has only their icons, larger.
+  let over = '', head = name; const tail = ' ' + m.name;
+  if (mods.length && m.name && name.endsWith(tail) && (mods.length > 2 || c.measureText(name).width > most)) {
+    head = m.name; over = name.slice(0, -tail.length); size = wide < 420 ? 14 : 17; c.font = `${FONT[0]} 12px ${FONT[1]}`; if (wide < 420 || c.measureText(over).width > most) over = '';
+  }
+  const small = 12, ow = over ? Math.ceil(c.measureText(over).width) + 14 : 0, up = over ? small + 3 : 0; c.font = `${FONT[0]} ${size}px ${FONT[1]}`;
+  const s = (wide < 420 ? 10 : 12) + (head !== name && !over ? 3 : 0), tw = Math.ceil(c.measureText(head).width), w = Math.max(tw + 32, ow, mods.length * (s + 5) + 8), h = up + size + 6 + (mods.length ? s + 4 : 0), l = x - w / 2 | 0; let t = y - h;
   // Plates that would cover each other move up, the one placed first stays.
   for (let i = 0; i < 6; i++) { const hit = taken.find(b => l < b.r + 3 && l + w > b.l - 3 && t < b.b + 3 && t + h > b.t - 3); if (!hit) break; t = hit.t - h - 4; }
   taken.push({ l, r: l + w, t, b: t + h });
   c.fillStyle = DARK + 'd9'; c.fillRect(l, t, w, h); c.strokeStyle = col; c.lineWidth = 1; c.strokeRect(l + .5, t + .5, w - 1, h - 1);
   if (['unique', 'boss', 'nemesis'].includes(rank)) { c.strokeRect(l + 3.5, t + 3.5, w - 7, h - 7); c.fillStyle = col; for (const [a, b] of [[l - 2, t - 2], [l + w - 3, t - 2], [l - 2, t + h - 3], [l + w - 3, t + h - 3]]) c.fillRect(a, b, 5, 5); }
-  symbol(c, rank, l + 14, t + 4 + size / 2, col); c.fillStyle = '#f3ead6'; c.textAlign = 'left'; c.font = `${FONT[0]} ${size}px ${FONT[1]}`; c.fillText(name, l + 24, t + size);
+  if (over) { c.fillStyle = col; c.textAlign = 'center'; c.font = `${FONT[0]} ${small}px ${FONT[1]}`; c.fillText(over, l + w / 2, t + small + 1); t += up; }
+  const nl = head === name ? l : l + Math.max(0, (w - tw - 32) / 2 | 0); symbol(c, rank, nl + 14, t + 4 + size / 2, col); c.fillStyle = '#f3ead6'; c.textAlign = 'left'; c.font = `${FONT[0]} ${size}px ${FONT[1]}`; c.fillText(head, nl + 24, t + size);
   const mw = mods.length * (s + 5) - 5; mods.forEach((id, i) => badge(c, id, x - mw / 2 + i * (s + 5), t + size + 4, s, col)); c.restore();
 }
