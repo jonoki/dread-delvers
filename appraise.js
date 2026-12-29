@@ -40,7 +40,7 @@ export function bare(k, il) {
 const mix = (a, b, x) => { const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = (a[k] || 0) * (1 - x) + (b[k] || 0) * x; return o; };
 export function worn(k, il) {
   const l = DATA.gear[k], i = Math.max(0, LEVELS.findLastIndex(x => x <= il)), j = Math.min(LEVELS.length - 1, i + 1), x = i === j ? 0 : Math.max(0, Math.min(1, (il - LEVELS[i]) / (LEVELS[j] - LEVELS[i]))), st = mix(l[i], l[j], x), arm = mix(DATA.arms[k][i], DATA.arms[k][j], x), up = beyond(il);
-  for (const o of [st, arm]) for (const s in o) if (BEYOND.grows.includes(s)) o[s] *= up; return { st, arm };
+  for (const o of [st, arm]) for (const s in o) if (BEYOND.grows.includes(s)) o[s] *= up; else if (s === 'acc' && il > LEVELS.at(-1)) o[s] *= il / LEVELS.at(-1); return { st, arm };
 }
 // How much this hero is worth with an item on, as a logarithm, or null when the build has no use for it. Weapon and shield exclude each other as in the game.
 const made = new Map();

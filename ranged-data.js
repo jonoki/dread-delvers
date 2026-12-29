@@ -25,7 +25,7 @@ export const CLASS = {
   far: { each: 3, most: 8, usual: 5 },
   life: (vigour, l) => 26 + vigour * 2.4 + l * 4.8, spirit: (focus, l) => 18 + focus * 1.5 + l * 1.5,
   lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .7 + focus * .02 + maxSpirit * .008,
-  rating: l => 50 + l * 7, defence: agility => agility * .4 + 5, spell: a => Math.max(0, a.agility * .7 - 15),
+  defence: agility => agility * .4 + 5, spell: a => Math.max(0, a.agility * .7 - 15),
 };
 // Skills with `spell` have damage of their own, never miss and take the casting time. Those with `arms` need one of these weapons.
 export const SKILLS = {

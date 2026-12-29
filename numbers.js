@@ -11,6 +11,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // l is a level, p is how many steps Peril is above 1.
 export const F = {
   hit: (rating, l, defence, dl) => clamp(2 * rating / (rating + defence) * l / (l + dl), .1, .95),
+  // Whether a weapon hit of a hero lands on an enemy of level dl, from 0 to 1. s.rating: all hit rating, s.armLvl: the item level of the weapon.
+  lands: (s, dl) => s.sure ? 1 : clamp(HIT.least + HIT.gives * Math.min(1, s.rating / (HIT.full * s.armLvl)) + HIT.level * (s.armLvl - dl) + (s.early || 0), HIT.least, 100) / 100,
   xpNeed: l => Math.round(150 * Math.pow(l, 1.55) * quick(l) * (1 + SLOWER.most * Math.pow(Math.max(0, l - SLOWER.from) / (HERO.maxLevel - SLOWER.from), SLOWER.curve))),
   // How much stronger all enemies of a peril are than their level says.
   perilMight: p => { const n = Math.max(0, p - PERIL.steep.from); return { life: Math.pow(PERIL.steep.life, n), dmg: Math.pow(PERIL.steep.dmg, n) }; },
@@ -85,13 +87,13 @@ export const HEROES = {
     dodge: { id: 'roll', ticks: 7, far: 3.36, every: 2.5 }, guard: 32, big: 30, res: { fire: 10, blight: 5 }, attr: { might: 20, agility: 15, vigour: 20, focus: 10 }, weapon: 0, likes: ['axe', 'thrust', 'great'], crowd: { reach: 2.5, dmg: 3, def: 4, most: 5 },
     life: (vigour, l) => 40 + vigour * 3 + l * 5, spirit: (focus, l) => 15 + focus * 1.5 + l,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .9 + focus * .02 + maxSpirit * .011,
-    rating: l => 40 + l * 6, defence: agility => agility * .4 + 5, spell: () => 0,
+    defence: agility => agility * .4 + 5, spell: () => 0,
   },
   gale: {
     dodge: { id: 'blink', ticks: 7, far: 4.2, every: 3, blink: 1 }, res: { storm: 10, cold: 5 }, attr: { might: 8, agility: 14, vigour: 15, focus: 28 }, weapon: 18, likes: ['staff', 'wand'], calm: { reach: 2.5, dmg: 20 }, basic: { range: 6.5, speed: 13, el: 'storm' },
     life: (vigour, l) => 14 + vigour * 2 + l * 4.6, spirit: (focus, l) => 20 + focus * 1.4 + l * 2,
     lifeRegen: maxLife => .4 + maxLife * .004, spiritRegen: (focus, maxSpirit) => .6 + focus * .015 + maxSpirit * .008,
-    rating: l => 50 + l * 9, defence: agility => agility * .4 + 5, spell: a => Math.max(0, a.focus * .95 - 31),
+    defence: agility => agility * .4 + 5, spell: a => Math.max(0, a.focus * .95 - 31),
   },
 };
 // The weapon classes. two: needs both hands. reach adds paces to weapon attacks. aps: the usual attacks a second, `steady` skills that keep their own time hit
@@ -106,10 +108,10 @@ export const WEAPONS = {
   staff: { two: 1 },
   wand: { cast: 8 },
 };
-// How much each class gains from an attribute, as shares of the numbers in SCALING, which are for one point: percent damage, hit rating, percent critical chance.
+// How much each class gains from an attribute, as shares of the numbers in SCALING, which are for one point: percent damage, percent critical chance.
 // GRADES are the letters for those shares, with the least share for each.
 export const SCALES = { axe: { might: 1 }, thrust: { agility: 1 }, great: { might: .8, agility: .2 }, staff: { focus: .8 }, wand: { focus: .8 } };
-export const SCALING = { dmg: 1, hit: 4, crit: .15 }, GRADES = [['S', .95], ['A', .75], ['B', .55], ['C', .35], ['D', .15], ['E', 0]];
+export const SCALING = { dmg: 1, crit: .15 }, GRADES = [['S', .95], ['A', .75], ['B', .55], ['C', .35], ['D', .15], ['E', 0]];
 // What attributes give besides. Each grows evenly up to this much, reached with `each` points for every level, and never with fewer than `least`. Starting points and gear count.
 // In percent: cripple and dodge chance, regen as life a second, ailment how much shorter and weaker statuses get, and the chance and damage of critical hits with spells.
 export const GAINS = { each: 4, least: 30, might: { cripple: 25 }, agility: { dodge: 25 }, vigour: { regen: .8, ailment: 33 }, focus: { spellcrit: 10, spellcritd: 50 } };
@@ -391,7 +393,12 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 43, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+// The hit chance of weapons (Oki, 29 Dec 2026), in percent: never below `least`. Hit rating adds up to `gives`, all of it with `full` points for each item level of the weapon, which gives `arm` of them itself. Each level between weapon and enemy changes it by `level`.
+export const HIT = { least: 67, gives: 43, full: 16, arm: 4, level: 1,
+  // PROVISIONAL (Oki, 29 Dec 2026: "it might be removed later"): heroes of a low level hit more often, by `by` percent at level 1, less with every level and nothing from level `until` on. To remove it, set early to null. The line on the Hero page goes with it.
+  early: { by: 15, until: 40 } };
+export const earlyHit = lvl => HIT.early ? Math.max(0, HIT.early.by * (HIT.early.until - lvl) / (HIT.early.until - 1)) : 0;
+export const COOP = { v: 44, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

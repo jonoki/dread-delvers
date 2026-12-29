@@ -7,7 +7,7 @@ import * as Rest from './rest.js';
 import { freshWatch, tidyWatch, watching, isOpen, judgeZone } from './routewatch.js';
 import { WATCH } from './numbers.js';
 import { DEFAULTS } from './numbers.js';
-import * as Armour from './armour.js'; import { RETIRED, fullName, dropRows } from './content.js'; import * as Own from './ownroll.js'; import { refitAll } from './ownfit.js'; import { mainOf, gradeSpecial, WEIGHT } from './itemscore.js'; export { mainOf };
+import * as Armour from './armour.js'; import { HIT, earlyHit, RETIRED, fullName, dropRows } from './content.js'; import * as Own from './ownroll.js'; import { refitAll } from './ownfit.js'; import { mainOf, gradeSpecial, WEIGHT } from './itemscore.js'; export { mainOf };
 import { EXTRA, stepChance, RANGED, perilLevel, baseOf, spanAt, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LUCK, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { seedRng, rnd, int, pick, clamp, dist, weighted, emit } from './dice.js';
 import { solid, open, move, sees, flies, clear, reflow, steps, stepDown, onFloor } from './ground.js';
@@ -164,7 +164,7 @@ export const twoHanded = it => !!it && it.slot === 'weapon' && !!WEAPONS[BASES.w
 const FLAT = ['fire', 'cold', 'storm'];
 // `plus` are stats that come from outside the gear for now, such as effects that are working.
 export function derive(g, gear, only = null, plus = null) {
-  const h = g.hero, K = kind(g), s = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, crit: HERO.crit, critd: HERO.critDmg, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, hit: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0 };
+  const h = g.hero, K = kind(g), s = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, crit: HERO.crit, critd: HERO.critDmg, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, acc: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0 };
   let min = 1, max = 3, aps = 1.2, def = 0;
   Object.assign(s, { holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0, capfire: 0, capcold: 0, capstorm: 0, capblight: 0, capphys: 0 });
   s.ownd = s.owna = s.alld = s.armp = s.twin = 0; s.pfire = s.pblight = s.dodge = s.cripple = 0; s.nerve = s.foot = 0; s.more = s.less = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = s.sunder = s.rend = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
@@ -192,7 +192,7 @@ export function derive(g, gear, only = null, plus = null) {
   if (RANGED) Rn.derive(s, on);
   s.min = min; s.max = max; s.aps = aps * tempo(s.ias - s.slow);
   s.def = (def + K.defence(a.agility)) * (1 + (s.defp + hide.def) / 100);
-  s.rating = K.rating(h.lvl) + up.hit + s.hit; s.block = Math.min(F.blockCap, s.block);
+  s.armLvl = Math.max(1, gear.weapon?.il || h.lvl); s.rating = HIT.arm * s.armLvl + s.acc; s.sure = h.sure || 0; s.early = earlyHit(h.lvl); s.block = Math.min(F.blockCap, s.block);
   s.maxHp = Math.round((K.life(a.vigour, h.lvl) + s.life) * (1 + s.lifep / 100) * (1 - (Pact.bound(g, 'thin')?.life || 0) / 100)); s.maxSp = Math.round(K.spirit(a.focus, h.lvl) + s.spirit);
   s.spRegen = K.spiritRegen(a.focus, s.maxSp) * (1 + s.spregen / 100); s.hpRegen = K.lifeRegen(s.maxHp) + s.regen + s.maxHp * (at.regen + s.renew) / 100;
   s.flask = HERO.flask + wind.flask; s.speed = HERO.speed * (1 + Math.min(F.speedCap, s.move) / 100);
@@ -203,7 +203,7 @@ export function derive(g, gear, only = null, plus = null) {
   for (const e of ['fire', 'cold', 'storm', 'blight']) { s['x' + e] = (K.res?.[e] || 0) + s['r' + e] + s.rall + hide.res - s.low.el; s['r' + e] = clamp(s['x' + e], 0, s.tops[e]); }
   return s;
 }
-const scaled = (a, arm) => { const n = Object.entries(SCALES[arm] || {}).reduce((n, [k, x]) => n + a[k] * x, 0); return { dmg: n * SCALING.dmg, hit: n * SCALING.hit, crit: n * SCALING.crit }; };
+const scaled = (a, arm) => { const n = Object.entries(SCALES[arm] || {}).reduce((n, [k, x]) => n + a[k] * x, 0); return { dmg: n * SCALING.dmg, crit: n * SCALING.crit }; };
 // The points that bring an attribute to its maximum at a level, and what the hero's points give now.
 export const fullAt = lvl => Math.max(GAINS.least, GAINS.each * lvl);
 const gains = (a, lvl) => { const o = {}; for (const k in a) for (const x in GAINS[k] || {}) o[x] = GAINS[k][x] * Math.min(1, a[k] / fullAt(lvl)); return o; };
@@ -259,6 +259,8 @@ export function power(g, gear = g.hero.gear) {
   return { dps: dps * more + s.blast, tough: tough + s.leech * dps * .15 };
 }
 const castRate = s => TPS / castTime(s), castTime = s => Math.max(4, Math.round(9 / (1 + s.cast / 100)));
+// Whether weapon hits land on an enemy of this level, and where the hit rating comes from.
+export const hitAt = (g, lvl) => F.lands(stats(g), lvl), hitParts = g => { const s = stats(g); return { all: s.rating, lvl: s.armLvl, weapon: s.rating - s.acc, rolls: s.acc, most: HIT.full * s.armLvl }; };
 const ARMOUR = Armour.ARMOUR, monRating = F.monRating, hitChance = F.hit;
 function fill(g) { g.d = null; const s = stats(g); g.hero.hp = s.maxHp; g.hero.sp = s.maxSp; }
 export const xpNeed = F.xpNeed;

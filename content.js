@@ -7,7 +7,7 @@ import * as T from './names.js';
 import { RANGED, BOWS, BOW_NAMES, FIRST_BOW } from './ranged-data.js'; export { RANGED };
 import { ARMOUR } from './armour.js'; export { ARMOUR };
 import { TURNS } from './turns-data.js'; export { TURNS };
-import * as Own from './ownroll.js'; export { Own }; Own.install(); // before the tables below are made
+import * as Own from './ownroll.js'; export { Own }; import * as Aim from './aimroll.js'; export { HIT, earlyHit } from './numbers.js'; Own.install(); Aim.install(); // before the tables below are made
 export { DEFAULTS } from './numbers.js';
 export { BEYOND, beyond, EXTRA, stepChance } from './numbers.js';
 export { AVOID, AUTOGAMBLE, BUYER, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, STAFF, CRIPPLE, STRONG, SOCKETS, PULSE, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, STATES, COST, RESPEC, REFILL, PICK, TPS, MAX_SKILL, MAX_RULES, MAX_JOINED, ruleSlots, SUGGESTED, F, PERIL, RANK, HERO, HEROES, TIERS, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, MAPS, CHEST, SHRINES, NAMED_RANK, WEAPONS, PACE, DROPS, LUCK, COOP, LOST, OPTIMIZE, ODDS, STASH, SHOP, CHASE, STUCK, DODGE, LORE, TRAITS, TOWN, WALK, SCENERY, LINKS } from './numbers.js';
@@ -62,7 +62,7 @@ export const rootName = it => BASES[it.slot][META[it.slot]?.roots[it.b] ?? it.b]
 // The rows an item of this level can come from: the three newest, or from the common tiers on every base there is.
 export const dropRows = (slot, il, fits = () => true, all = false) => { const m = META[slot], l = BASES[slot].map((b, i) => i).filter(i => BASES[slot][i][1] <= il + 1 && !m?.spare[i] && fits(BASES[slot][i])).sort((x, y) => BASES[slot][x][1] - BASES[slot][y][1]); if (all) return l; return m && il >= Own.TIERS.from ? l.filter(i => m.top[i]) : l.slice(-3); };
 // The least and most a modifier rolls in a tier at an item level.
-export const spanAt = (stat, t, il) => { const x = N.BEYOND.grows.includes(stat) ? N.beyond(il) : 1; return [Math.round(t[1] * x), Math.round(t[2] * x)]; };
+export const spanAt = (stat, t, il) => { const x = Aim.grown(stat, il); return Aim.least(stat, [Math.round(t[1] * x), Math.round(t[2] * x)]); };
 // What a staff adds by itself: its kind of damage, and the least and most of the bonus at an item level.
 export const staffEl = it => it?.own ? Object.keys(N.STAVES).find(e => N.STAVES[e] in it.own) || null : null;
 export const staffRange = il => { const [a, b] = N.STAFF.top; return [Math.min(a, Math.round(N.STAFF.lo(il))), Math.min(b, Math.round(N.STAFF.hi(il)))]; };
@@ -88,7 +88,7 @@ export const openTiers = (tiers, il) => tiers.map((t, i) => i).filter(i => tiers
 // The better makes of a unique: the row of its base, and the range of each stat.
 export const uniqueMake = (u, il) => Math.max(0, Math.min(H.at.length, Math.floor((il + 1 - u[3]) / N.MAKES.up)));
 export const uniqueBase = (u, k) => { if (k > N.MAKES.count) { const i = (META[u[1]]?.old || []).indexOf(`${T.MAKES[N.MAKES.last - 1]} ${BASES[u[1]][u[2]][0]}`); return i < 0 ? u[2] : i; } if (u[1] === 'weapon' && u[2] >= FIRST_BOW) return u[2] + BOWS.length * k; const n = N.BASES[u[1]].length; return u[2] + (BASES[u[1]].length > n ? n * k : 0); };
-export const uniqueStats = (u, k, il = 0) => map(u[4], ([lo, hi], s) => { const x = (N.BEYOND.grows.includes(s) ? N.beyond(il) : 1) * (k && N.GROWS.includes(s) ? H[sort(s) === 'step' ? 'some' : sort(s)][k - 1] : 1); return [Math.round(lo * x), Math.round(hi * x)]; });
+export const uniqueStats = (u, k, il = 0) => map(u[4], ([lo, hi], s) => { const x = Aim.grown(s, il) * (k && N.GROWS.includes(s) ? H[sort(s) === 'step' ? 'some' : sort(s)][k - 1] : 1); return [Math.round(lo * x), Math.round(hi * x)]; });
 export const UNIQUES = N.UNIQUES.map(([id, ...u]) => [T.UNIQUES[id][0], ...u, T.UNIQUES[id][1], id]);
 
 export const NAMED = N.NAMED.map(m => ({ ...m, zone: ZONES.findIndex(z => z.theme === m.zone), name: T.NAMED[m.id][0], tale: T.NAMED[m.id][1] })).filter(m => m.zone >= 0);

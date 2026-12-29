@@ -27,7 +27,7 @@ export const PUZZLES = [
     say: 'Sister Brine heals her drowned faster than you can hurt them.', hint: 'Her healing only stops when she does. Rules can prefer leaders.',
     hero: { cls: 'reaver', lvl: 11, attr: { might: 48, vigour: 38 }, skills: { heavy: 3, arc: 3, craft: 2, lunge: 1, roar: 1, brand: 2 }, gear: [['weapon', 5, 10], ['body', 1, 8], ['helm', 1, 8], ['feet', 1, 8]], flasks: 1 },
     map: ['##################', '#.......L........#', '#................#', '#.o............o.#', '#.....d....d.....#', '#........d.......#', '#......d...d.....#', '#................#', '#................#', '#................#', '#.......@........#', '##################'],
-    foes: { L: { kind: 'witch', lvl: 10, lead: 'sister-brine', life: 1.25, wake: 1, grp: 5 }, d: { kind: 'drowned', lvl: 10, life: 1.8, dmg: .6, wake: 1, grp: 5 } },
+    foes: { L: { kind: 'witch', lvl: 10, lead: 'sister-brine', life: 1.375, wake: 1, grp: 5 }, d: { kind: 'drowned', lvl: 10, life: 1.98, dmg: .6, wake: 1, grp: 5 } },
     start: [any] },
   { id: 'shells', name: 'Three Kinds of Trouble', zone: 0, seed: 15, places: 4, goal: 'all', limit: 45, times: [20, 12],
     say: 'Fire cannot touch the emberlings, and the frost of the drowned laughs at yours.', hint: 'Every skill has an element. Rules can ask what a target resists or is weak to, and what kind of monster it is.',

@@ -26,7 +26,7 @@ const make = (g, slot, b, il, st = {}, own) => { const it = K.makeItem(g, il, 0,
 // A new try with these rules. plan: { rules, flaskAt, vialAt, restAt, and for the screens hits and keep }, or nothing for the rules the puzzle starts with.
 export function puzzleGame(id, plan, seed = 0) {
   const p = puzzleOf(id), o = p.hero, g = K.newGame(p.seed + seed, o.cls), h = g.hero;
-  Object.assign(h, { lvl: o.lvl, xp: 0, attr: { ...h.attr, ...o.attr }, attrPts: 0, skillPts: 0, skills: { ...o.skills }, gear: {} });
+  Object.assign(h, { lvl: o.lvl, xp: 0, sure: 1, /* every hit lands here, so luck decides nothing */ attr: { ...h.attr, ...o.attr }, attrPts: 0, skillPts: 0, skills: { ...o.skills }, gear: {} });
   for (const [slot, b, il, st, own] of o.gear) h.gear[slot] = make(g, slot.replace(/\d/, ''), b, il, st, own);
   g.bag = []; g.gold = 0; g.fetch = 1; g.revival = { on: false, keep: 0 }; g.zone = p.zone; g.unlocked = 0; g.policy = 'route'; g.route = [p.zone]; g.detour = 0; g.auto = null; g.vials = o.vials || 0;
   for (const k in MONSTERS) g.know[k] = PUZZLE.know; for (const k in MODS) if (MODS[k]?.name) g.traits[k] = PUZZLE.know;
