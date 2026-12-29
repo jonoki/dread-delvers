@@ -47,6 +47,7 @@ export const CONDITIONS = {
   speed: { t: 'Target moves', st: 'faster', n: [1, 9, .5, 3, 'paces a second'] },
   doing: { t: 'Target is trying to', st: 'aim' },
   cornered: { t: 'I am cornered' },
+  spared: { t: 'Narrow Escape, the protection from one-hit deaths, is ready' },
   pinned: { t: 'Target is cornered' },
   kind: { t: 'Target is a', el: 'husk' },
   weakto: { t: 'Target is weak to', el: 'fire' },

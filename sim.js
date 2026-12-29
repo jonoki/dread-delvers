@@ -32,7 +32,7 @@ export { tripsOn, tripPlaces, tripOpen, canRepeat, trips, tripOf, tripHaul, trip
 import * as Rift from './rift.js'; import { dulled, shrugs, quickened } from './depths.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Nemesis from './nemesis.js'; import { RENOWN, renownStats, climb, atTop } from './renown.js'; import * as Pact from './pact.js'; import * as Odd from './odd.js'; import * as Chart from './charts.js'; export { inChart, openChart, leaveChart } from './charts.js'; export { resPeril, riftOpen, riftBoss, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js'; export { nemesisOpen, nemesisOf, nemesisFrom, titleOf, hunter, callOut } from './nemesis.js';
 import * as Favor from './favor.js'; import * as Prog from './progress.js'; import * as Family from './family.js'; import { tallyOf } from './known.js'; export { farewell, inherit, fallen as joinFallen, joinFolk, tidyFamily } from './family.js';
-import { ONEHIT, clean, escapeTimes, escapes, spared, unhurt } from './onehit.js';
+import { ONEHIT, clean, escapeReady, escapeTimes, escapes, spared, unhurt } from './onehit.js';
 import * as Puzzle from './puzzles.js'; // fixed fights that only rules decide. A game of its own has g.puzzle, and no other game is touched by it
 // How many rules this hero may have. A puzzle can allow fewer.
 export const rulePlaces = g => g.puzzle?.places || ruleSlots(g.hero.lvl);
@@ -1493,6 +1493,7 @@ function meets(g, r, rule, t, close) {
     case 'exit': return past(Math.min(...g.run.gates.filter(o => gateOpen(g, o)).map(o => steps(g.run, o)), 9999));
     case 'cornered': return cornered(g);
     case 'pinned': return cornered(g, t);
+    case 'spared': return escapeReady(g);
     case 'open': return soft(t);
     case 'antlers': return r.st === 'broken' ? broken(t) : whole(t);
     case 'kind': return t.kind === r.el;

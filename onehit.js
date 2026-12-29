@@ -15,6 +15,8 @@ export const escapes = g => ONEHIT.on && (!g.puzzle || (g.puzzle.day != null ? O
 export const unhurt = g => within(g, ONEHIT.unhurt), clean = g => within(g, ONEHIT.clean);
 // Seconds for the status bar: how long it still protects, and until it is ready again.
 export const escapeTimes = g => within(g, ONEHIT.rest) ? { left: Math.max(0, ONEHIT.clean - since(g) / TPS), cool: ONEHIT.rest - since(g) / TPS } : null;
+// Whether it can happen now, for the rules. How much life the hero has is a condition of its own.
+export const escapeReady = g => escapes(g) && !within(g, ONEHIT.rest);
 // What a hit of `n` really takes. `most`: full life. `way`: 'pulse' for a pool or an aura, which never trigger it, and 'again' for what comes with the hit just before, such as the fire of a Burning enemy. That is one hit, so it counts from the life before both.
 export function spared(g, n, most, way) {
   const h = g.hero; if (!escapes(g) || way === 'pulse') return n;
