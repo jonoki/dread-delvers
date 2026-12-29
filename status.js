@@ -10,7 +10,7 @@ import { FONT, ink } from './sprites.js';
 import { STATE, rankOf } from './plates.js';
 const HELP = '#7fd6bb', HARM = '#ff8a78', DARK = '#120e12';
 // icon and color. An effect without a line here uses its own `icon`, or a general one.
-const LOOKS = { ...STATE, wet: ['drench', '#8fd6ff'], roar: ['roar', '#ffb45e'], keen: ['dodge', HELP], coat: ['coat', '#cfe0ea'], net: ['mod-swift', '#c9b48a'], tag: ['near', '#f2c14e'], taunt: ['roar', '#f2c14e'], speed: ['mod-swift', HELP], haste: ['mod-swift', HELP], damage: ['attack', '#ffb45e'], guard: ['tough', HELP], heal: ['healer', HELP], spirit: ['spirit', '#8fb6ff'] };
+const LOOKS = { ...STATE, wet: ['drench', '#8fd6ff'], roar: ['roar', '#ffb45e'], keen: ['dodge', HELP], escape: ['tough', '#ffd98a'], coat: ['coat', '#cfe0ea'], net: ['mod-swift', '#c9b48a'], tag: ['near', '#f2c14e'], taunt: ['roar', '#f2c14e'], speed: ['mod-swift', HELP], haste: ['mod-swift', HELP], damage: ['attack', '#ffb45e'], guard: ['tough', HELP], heal: ['healer', HELP], spirit: ['spirit', '#8fb6ff'] };
 export const lookOf = e => LOOKS[e.id] || [e.icon && (INK[e.icon] || ICONS[e.icon]) ? e.icon : INK[e.id] || ICONS[e.id] ? e.id : 'always', e.good ? HELP : HARM];
 // The game's own list, or what can be read from a figure that has none.
 export function effectsOf(g, e) {

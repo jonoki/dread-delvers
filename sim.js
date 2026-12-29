@@ -32,6 +32,7 @@ export { tripsOn, tripPlaces, tripOpen, canRepeat, trips, tripOf, tripHaul, trip
 import * as Rift from './rift.js'; import { dulled, shrugs, quickened } from './depths.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Nemesis from './nemesis.js'; import { RENOWN, renownStats, climb, atTop } from './renown.js'; import * as Pact from './pact.js'; import * as Odd from './odd.js'; import * as Chart from './charts.js'; export { inChart, openChart, leaveChart } from './charts.js'; export { resPeril, riftOpen, riftBoss, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js'; export { nemesisOpen, nemesisOf, nemesisFrom, titleOf, hunter, callOut } from './nemesis.js';
 import * as Favor from './favor.js'; import * as Prog from './progress.js'; import * as Family from './family.js'; import { tallyOf } from './known.js'; export { farewell, inherit, fallen as joinFallen, joinFolk, tidyFamily } from './family.js';
+import { ONEHIT, clean, escapeTimes, escapes, spared, unhurt } from './onehit.js';
 import * as Puzzle from './puzzles.js'; // fixed fights that only rules decide. A game of its own has g.puzzle, and no other game is touched by it
 // How many rules this hero may have. A puzzle can allow fewer.
 export const rulePlaces = g => g.puzzle?.places || ruleSlots(g.hero.lvl);
@@ -850,7 +851,7 @@ function startRun(g) {
 // The hero steps into a zone, rested and supplied.
 function arrive(g) {
   const { rooms } = g.run;
-  const h = g.hero; Object.assign(h, { x: rooms[0].x + .5, y: rooms[0].y + .5, act: null, cd: {}, buff: 0, roll: 0, rollCd: 0, chill: 0, net: 0, burn: 0, burnN: 0, venom: 0, doses: 0, dose: 0, sickAt: 0, rule: -1, dead: 0, heal: 0, fx: 1, fy: 0, tgt: 0, rest: 0, fleeing: 0, fleeTo: null, flow: 0, coat: 0, coatT: 0, keen: 0, charges: 0, bless: null, backT: 0, backCd: 0, rollV: 0, boons: {}, stood: 0, span: null });
+  const h = g.hero; Object.assign(h, { x: rooms[0].x + .5, y: rooms[0].y + .5, act: null, cd: {}, buff: 0, roll: 0, rollCd: 0, chill: 0, net: 0, burn: 0, burnN: 0, venom: 0, doses: 0, dose: 0, sickAt: 0, rule: -1, dead: 0, heal: 0, fx: 1, fy: 0, tgt: 0, rest: 0, fleeing: 0, fleeTo: null, flow: 0, coat: 0, coatT: 0, keen: 0, charges: 0, bless: null, backT: 0, backCd: 0, rollV: 0, boons: {}, stood: 0, span: null, savedAt: null, hitFrom: null });
   h.px = h.x; h.py = h.y; g.d = null; h.hp = stats(g).maxHp; h.sp = stats(g).maxSp; 
   // On the way to a zone the hero passes through town. The well gives one flask, the rest cost gold.
   goods(g); for (const kind of ['life', 'spirit']) { const k = held(kind), most = places(g, kind); h[k] = Math.min(most, Math.max(h[k], HERO.flasks.least)); while (h[k] < Math.min(most, kind === 'life' ? HERO.flasks.usual : 2) && buyFlask(g, kind)); } repair(g); if (g.bag.length > BAG * .8) sellJunk(g);
@@ -900,6 +901,7 @@ export function cure(e, what) { if (!what || what === 'fire') e.burn = 0; if (!w
 function mend(g, e, most, pct) { const n = Math.min(most - e.hp, most * pct / 100); e.hp += n; if (n >= 1) emit(g, { k: 'mend', x: e.x, y: e.y, n: Math.round(n) }); }
 // Puts one on anybody. `n` is the damage of the hit behind it and `res` what its target resists.
 function put(g, e, el, n, res = 0, doses = 1) {
+  if (e === g.hero && clean(g)) return;
   const less = 1 - ward(g, e) / 100, d = STATES[el], t = d.secs * TPS * (1 - res / 100) * less; n *= less;
   if (el === 'fire') { if (e.wet > 0) return; e.chill = 0; e.burnN = Math.max(e.burn > 0 ? e.burnN : 0, n * d.part / (d.secs * 2)); e.burn = Math.max(e.burn || 0, t); }
   else if (el === 'blight') { e.doses = Math.min(d.most, (e.venom > 0 ? e.doses : 0) + doses); e.dose = Math.max(e.venom > 0 ? e.dose : 0, n * d.part / (d.secs * 2)); e.venom = t; }
@@ -1007,6 +1009,7 @@ export function effects(g, e) {
   if (e !== g.hero) { for (const id of ON_FOE) add(id, false); return out; }
   if (e.dead) return []; add('net', false); for (const id of ON_ME) if (id !== 'coat' || e.coat > 0) add(id, true);
   if (e.bless?.t > 0) out.push(line('shrine-' + e.bless.id, true, secs(e.bless.t), SHRINES[e.bless.id].sec));
+  const saved = escapes(g) && escapeTimes(g); if (saved) out.push(line('escape', true, secs(saved.left * TPS), ONEHIT.clean, 1, secs(saved.cool * TPS), ONEHIT.rest));
   const odd = Odd.blessingOf(g); if (odd) out.push(line('grave', true, odd.left, odd.of));
   const flying = (g.run?.fields || []).filter(f => f.k === 'kite'), flag = g.run?.fields.find(f => f.k === 'banner' && dist(f, e) < SKILLS.banner.range); if (flying.length) { const f = flying.at(-1); out.push(line('kite', true, secs(f.life - f.t), secs(f.life), flying.length)); } if (flag) out.push(line('banner', true, secs(flag.life - flag.t), secs(flag.life)));
   if (e.charges > 0 && stats(g).charge.each) out.push(line('charge', true, null, null, e.charges));
@@ -1021,7 +1024,7 @@ export function effectText(id, g, a = null) {
   if (EFFECTS[id]) { const e = EFFECTS[id], who = a?.s ? a : null, v = (who ? who.s : s).fx?.[id] ?? Math.round((e.v[0] + e.v[1]) / 2), pool = (who || h).boons?.[id]?.pool; return { name: e.name, text: effectSays(id, v) + (e.blast ? ` That is ${Math.round(F.monLife(h.lvl) * v / 100)} damage at your level.` : e.shield ? pool > 0 ? ` ${Math.ceil(pool)} left.` : ` That is ${Math.round((who ? who.max : s.maxHp) * v / 100)} damage.` : '') }; }
   if (STATE_TEXT[id]) return { name: STATE_TEXT[id][0], text: STATE_TEXT[id].slice(1).join(' ') };
   if (id.startsWith('shrine-')) { const k = id.slice(7); return { name: SHRINE_TEXT[k][0], text: SHRINE_TEXT[k][1](SHRINES[k].n) + '.' }; }
-  const roar = () => valuesOf(h, 'roar', skillLevel(g, 'roar') || 1), flag = () => valuesOf(h, 'banner', skillLevel(g, 'banner') || 1), v = { wet: () => ({ storm: s.drench.dmg }), mark: () => ({ dmg: HIRE.tag }), keen: () => ({ dmg: s.aceDmg }), roar: () => ({ dmg: r(roar().dmg), def: r(roar().def) }), coat: () => ({ left: Math.ceil(h.coat || 0) }), banner: () => ({ dmg: r(flag().dmg), heal: r(flag().heal) }), charge: () => ({ each: r(s.charge.each) }), weak: () => ({ dmg: r(weakest(g)) }) }[id]?.() || {};
+  const roar = () => valuesOf(h, 'roar', skillLevel(g, 'roar') || 1), flag = () => valuesOf(h, 'banner', skillLevel(g, 'banner') || 1), v = { wet: () => ({ storm: s.drench.dmg }), mark: () => ({ dmg: HIRE.tag }), keen: () => ({ dmg: s.aceDmg }), roar: () => ({ dmg: r(roar().dmg), def: r(roar().def) }), coat: () => ({ left: Math.ceil(h.coat || 0) }), banner: () => ({ dmg: r(flag().dmg), heal: r(flag().heal) }), charge: () => ({ each: r(s.charge.each) }), weak: () => ({ dmg: r(weakest(g)) }), escape: () => ONEHIT }[id]?.() || {};
   return { name: STATUS[id][0], text: STATUS[id][1](v) };
 }
 // How much less the weakened enemies around deal. 0 when they differ or there are none.
@@ -1701,11 +1704,11 @@ function manualHero(g) {
 // What is left of a hit after one of the sums that have a limit.
 const keeps = (s, k) => 1 - Math.min(F.cutMost[k], s[k]) / 100;
 // `ail`: the damage of an ailment itself, which can't cause another one. `marked`: 1 for what comes out of the ground, 2 for the direct hit of a charged attack. `cut`: what the caller already took off, as the share that is left. `foe`: the kind of enemy, when the hero may still dodge this by mastery.
-function hurt(g, n, el, src, marked, ail, land = 1, cut = 1, plate = 1, foe = null) {
+function hurt(g, n, el, src, marked, ail, land = 1, cut = 1, plate = 1, foe = null, way = null) {
   if (g.hero.safe > 0) return;
-  if (g.ghost) { g.out.push({ k: 'hurt', n, el, src, marked, ...(foe ? { foe } : {}) }); return; }
+  if (g.ghost) { g.out.push({ k: 'hurt', n, el, src, marked, ...(foe ? { foe } : {}), ...(way ? { way } : {}) }); return; }
   const h = g.hero, s = stats(g);
-  if (h.dead) return; if (h.roll > 0 && !ail) { count(g, 'cut', 'roll', n); return; }
+  if (h.dead) return; if (unhurt(g)) { count(g, 'cut', 'onehit', n); return; } if (h.roll > 0 && !ail) { count(g, 'cut', 'roll', n); return; }
   if (foe && ducks(g, foe, n, src)) return;
   const least = n * F.leastHit; n *= cut; let was = n; const off = why => { if (was > n) count(g, 'cut', why, was - n); was = n; }; // what each step below keeps off
   if (!ail) n = el === 'phys' ? n * armoured(s, land, n, plate) : n * (1 - s['r' + el] / 100); off(el === 'phys' ? 'armor' : 'res');
@@ -1718,7 +1721,9 @@ function hurt(g, n, el, src, marked, ail, land = 1, cut = 1, plate = 1, foe = nu
   off('less');
   if (h.coat > 0) { const c = Math.min(h.coat, n); h.coat -= c; n -= c; }
   if (s.fx) n = shielded(h, n);
-  off('soak'); count(g, 'took', el, n);
+  off('soak');
+  if (!ail) { const left = spared(g, n, s.maxHp, way); if (left < n) { n = left; cure(h); h.net = 0; emit(g, { k: 'onehit', x: h.x, y: h.y, src }); } off('onehit'); }
+  count(g, 'took', el, n);
   if (!ail && n > 0) { catchState(g, h, el, n, s['r' + el]); if (marked && el === 'cold') put(g, h, 'cold', 0, s.rcold); }
   if (KIND[src]) { const o = page(g, KIND[src]); o.taken += n; o.top = Math.max(o.top, n); }
   h.hp -= n; g.run.log.taken += n; g.run.hurt.push([g.tick, src, el, n, marked ? 1 : 0]); if (g.run.hurt.length > 200) g.run.hurt.splice(0, 80);
@@ -1783,8 +1788,8 @@ const AURA = 6;
 const under = (g, m, a) => g.run.mons.some(l => l.aura === a && l.grp === m.grp && l.hp > 0 && dist(l, m) < AURA);
 function auraStep(g, m) {
   const h = g.hero, d = dist(m, h);
-  if (m.aura === 'chill' && d < 5) { h.chill = 4; if (g.ghost && g.tick % 4 === 0) g.out.push({ k: 'chill', n: 6 }); }
-  if (m.aura === 'burn' && d < 2.8 && g.tick % 10 === 0) hurt(g, m.dmg * .22, 'fire', `${m.name}'s aura`);
+  if (m.aura === 'chill' && d < 5 && !clean(g)) { h.chill = 4; if (g.ghost && g.tick % 4 === 0) g.out.push({ k: 'chill', n: 6 }); }
+  if (m.aura === 'burn' && d < 2.8 && g.tick % 10 === 0) hurt(g, m.dmg * .22, 'fire', `${m.name}'s aura`, false, false, 1, 1, 1, null, 'pulse');
   if (m.aura === 'mend' && g.tick % 20 === 0) for (const o of g.run.mons) if (o !== m && o.hp > 0 && o.grp === m.grp && dist(o, m) < AURA) o.hp = Math.min(o.max, o.hp + o.max * .04);
 }
 function wakePack(g, m) { if (m.wake) return; m.back = null; if (isElite(m) && g.run.z != null) (g.host || g).elites[g.run.z] = 1; if (m.grp === 60) { const n = g.run.mons.find(o => o.named); if (n && !n.met) { n.met = 1; ((g.host || g).met[n.named] ||= [0, 0])[0]++; emit(g, { k: 'named', name: n.name }); } } for (const o of g.run.mons) if (o.grp === m.grp && dist(o, m) < 12) { o.wake = true; o.lost = 0; o.back = null; } }
@@ -1831,9 +1836,9 @@ function monHit(g, m, mult = 1) {
   const cut = grand(m) ? keeps(s, 'elite') * (1 - s.nerve / 100) : 1;
   if (h.coat > 0) { soak(g, m, 5); m.slow = Math.max(m.slow, 2 * TPS); }
   hurt(g, power1(g, m) * mult, MONSTERS[m.kind].el, m.name, false, false, land, cut, on ? plate : 1);
-  if (MONSTERS[m.kind].chill) { put(g, h, 'cold', 0, s.rcold); h.chill = Math.max(h.chill, MONSTERS[m.kind].chill * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); }
-  if (has(m, 'burning')) hurt(g, power1(g, m) * MODS.burning.hit * often() * has(m, 'burning'), 'fire', m.name);
-  if (has(m, 'frost')) { h.burn = 0; h.chill = Math.max(h.chill, MODS.frost.chill * has(m, 'frost') * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); }
+  if (MONSTERS[m.kind].chill && !clean(g)) { put(g, h, 'cold', 0, s.rcold); h.chill = Math.max(h.chill, MONSTERS[m.kind].chill * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); }
+  if (has(m, 'burning')) hurt(g, power1(g, m) * MODS.burning.hit * often() * has(m, 'burning'), 'fire', m.name, false, false, 1, 1, 1, null, 'again');
+  if (has(m, 'frost') && !clean(g)) { h.burn = 0; h.chill = Math.max(h.chill, MODS.frost.chill * has(m, 'frost') * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); }
   if (has(m, 'leech')) { m.hp = Math.min(m.max, m.hp + m.max * MODS.leech.heal * often() * has(m, 'leech')); h.sp = Math.max(0, h.sp - MODS.leech.spirit * often() * has(m, 'leech')); }
 }
 function evade(g, src) { const l = g.run.log; l.slipped = (l.slipped || 0) + 1; emit(g, { k: 'evade', x: g.hero.x, y: g.hero.y, src }); spur(g, 'evade'); }
@@ -1848,7 +1853,7 @@ function chase(g, m, stop) {
 // A blow marked on the ground threatens both players, so each gets a copy. loose: no enemy is striking, such as a burst at death, so it is no charged attack.
 // Bosses strike with marks and charges, never with a plain blow, so what their hits bring along goes with those.
 const touchOf = m => m.rank === 'boss' && m.mods?.length ? { burn: has(m, 'burning') * MODS.burning.hit * m.dmg, chill: has(m, 'frost') * MODS.frost.chill } : null;
-function touch(g, t, src) { if (!t || g.hero.roll > 0 || g.hero.safe > 0) return; if (t.burn) hurt(g, t.burn, 'fire', src); if (t.chill && !g.ghost) { const h = g.hero, s = stats(g); h.burn = 0; h.chill = Math.max(h.chill, t.chill * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); } }
+function touch(g, t, src) { if (!t || g.hero.roll > 0 || g.hero.safe > 0) return; if (t.burn) hurt(g, t.burn, 'fire', src, false, false, 1, 1, 1, null, 'again'); if (t.chill && !g.ghost && !clean(g)) { const h = g.hero, s = stats(g); h.burn = 0; h.chill = Math.max(h.chill, t.chill * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); } }
 function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, foe: m.kind, ...o }, t = o.dmg > 0 && !o.stay && !o.src && !o.loose && touchOf(m); if (t && (t.burn || t.chill)) k.touch = t; if (k.dmg > 0 && k.wait < LEAST) k.wait = LEAST; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else if (!p.town) p.run.marks.push({ ...k }); }
 // Everyone playing in this zone, seen from either player's side.
 const party = g => { const o = g.host || g; return o.mates ? [o, ...o.mates] : [o]; };
@@ -2041,7 +2046,7 @@ function hazards(g) {
   const al = run.ally && !run.ally.dead ? run.ally : null;
   for (const k of run.marks) {
     k.t++; const src = k.name || k.src, able = !!k.foe && h.roll <= 0 && !h.dead && !(h.safe > 0), out = able && k.t === k.wait && !k.stay && !k.calm && !['line', 'ring'].includes(k.kind) && (k.dmg > 0 || k.net) && dist(k, h) < k.r + .2 && ducks(g, k.foe, k.dmg, src); // out: mastery got the hero out of a blow that would have landed
-    if (k.net && !out && k.t === k.wait && dist(k, h) < k.r + .2 && h.roll <= 0 && !(h.safe > 0)) h.net = Math.max(h.net || 0, Math.round(k.net * TPS * (1 - ward(g, h) / 100)));
+    if (k.net && !out && k.t === k.wait && dist(k, h) < k.r + .2 && h.roll <= 0 && !(h.safe > 0) && !clean(g)) h.net = Math.max(h.net || 0, Math.round(k.net * TPS * (1 - ward(g, h) / 100)));
     if (k.own && k.t < k.wait) { const m = run.mons.find(x => x.id === k.own); if (!m || m.hp <= 0 || m.stun > 0) { k.gone = 1; continue; } }
     if (k.hour && k.t > 10 && k.t < k.wait) { const m = run.mons.find(x => x.id === k.hour); if (!m || m.hp <= 0 || !stopped(m)) { k.gone = 1; emit(g, { k: 'melt', x: k.x, y: k.y }); continue; } }
     if (k.kind === 'line' || k.calm) { if (k.t > k.wait) k.gone = 1; continue; }
@@ -2055,7 +2060,7 @@ function hazards(g) {
     if (k.t < k.wait && dist(k, h) < k.r + .2) k.near = 1;
     if (k.t === k.wait) { emit(g, { k: 'land', x: k.x, y: k.y, r: k.r }); if (k.near && dist(k, h) >= k.r + .2) count(g, 'cut', 'roll', k.dmg); if (k.near || dist(k, h) < k.r + .2) judge(g, src, dist(k, h) < k.r + .2 && h.roll <= 0 && !out, !k.stay && !out, undefined, k.ace); if (!k.stay && !out && dist(k, h) < k.r + .2) { hurt(g, k.dmg, k.el, src, k.loose ? 1 : 2); touch(g, k.touch, src); } }
     if (al && dist(k, al) < k.r + .2 && (k.stay ? k.t > k.wait && k.t % 10 === 0 : k.t === k.wait)) hurtAlly(g, k.dmg, k.el, null, 1);
-    if (k.stay && k.t > k.wait && k.t % 10 === 0 && dist(k, h) < k.r) hurt(g, k.dmg, k.el, src, 1, false, 1, 1, 1, k.foe);
+    if (k.stay && k.t > k.wait && k.t % 10 === 0 && dist(k, h) < k.r) hurt(g, k.dmg, k.el, src, 1, false, 1, 1, 1, k.foe, 'pulse');
     if (k.t >= k.wait + (k.stay || 0)) k.gone = 1;
   }
   if (run.marks.some(k => k.gone)) run.marks = run.marks.filter(k => !k.gone);
@@ -2395,7 +2400,7 @@ export const addMonster = (g, o) => { if (g.run && !g.run.mons.some(m => m.id ==
 export function hear(g, e) {
   const run = g.run; if (e.k === 'finish') { if (run) { const keep = [g.policy, g.route]; g.town = null; finish(g); [g.policy, g.route] = keep; g.run = null; } return; } if (e.k === 'zone') return enterZone(g, e); if (!run) return;
   if (e.k === 'die') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) die(g, m); return; } if (e.k === 'spawn') return addMonster(g, e.m); if (e.k === 'odd') return Odd.heard(g, e); if (g.town) return; if (e.k === 'mark') return void run.marks.push(e.m); if (e.k === 'shot') return void run.shots.push(e.s); if (g.hero.dead) return;
-  if (e.k === 'blow') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) { m.on = e.on; monHit(g, m, e.mult); } } else if (e.k === 'hurt') hurt(g, e.n, e.el, e.src, e.marked, false, 1, 1, 1, e.foe); else if (e.k === 'hurtAlly') hurtAlly(g, e.n, e.el, null, e.marked); else if (e.k === 'chill') g.hero.chill = Math.max(g.hero.chill, e.n);
+  if (e.k === 'blow') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) { m.on = e.on; monHit(g, m, e.mult); } } else if (e.k === 'hurt') hurt(g, e.n, e.el, e.src, e.marked, false, 1, 1, 1, e.foe, e.way); else if (e.k === 'hurtAlly') hurtAlly(g, e.n, e.el, null, e.marked); else if (e.k === 'chill' && !clean(g)) g.hero.chill = Math.max(g.hero.chill, e.n);
 }
 // Zones set aside for going badly are passed over.
 export const nextOnRoute = g => { const l = g.route.filter(z => isOpen(g, z)); return l.find(z => z > g.zone) ?? l[0]; };

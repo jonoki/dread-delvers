@@ -398,7 +398,7 @@ export const HIT = { least: 67, gives: 43, full: 16, arm: 4, level: 1,
   // PROVISIONAL (Oki, 29 Dec 2026: "it might be removed later"): heroes of a low level hit more often, by `by` percent at level 1, less with every level and nothing from level `until` on. To remove it, set early to null. The line on the Hero page goes with it.
   early: { by: 15, until: 40 } };
 export const earlyHit = lvl => HIT.early ? Math.max(0, HIT.early.by * (HIT.early.until - lvl) / (HIT.early.until - 1)) : 0;
-export const COOP = { v: 44, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 45, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

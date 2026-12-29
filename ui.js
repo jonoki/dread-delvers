@@ -1,4 +1,5 @@
 // The interface over the fight. sim.js runs the game, draw.js paints it, this file is everything you touch.
+import { ONEHIT } from './onehit.js';
 import { aFind, aFoe, counted, forMerc, loss, midName } from './words.js';
 import * as Suggest from './suggest.js';
 import * as Fx from './status.js';
@@ -144,6 +145,7 @@ function critTable(s) {
   return `<h3>Critical hits</h3><table class="rt crit"><thead><tr><th></th><th>Total</th>${Object.values(SOURCE).map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${[['Chance', c.crit, f(s.crit), 0], ['Damage', c.critd, f(100 + s.critd), 100], ...(c.spell ? [['Spell chance', c.spell.crit, f(c.spell.crit.reduce((a, x) => a + x[1], 0)), 0], ['Spell damage', c.spell.critd, f(100 + c.spell.critd.reduce((a, x) => a + x[1], 0)), 100]] : [])].map(([t, l, all, plus]) => `<tr><th>${t}</th><td><b>${all}%</b></td>${Object.keys(SOURCE).map(k => { const v = f(of(l, k)) + (k === 'base' ? plus : 0); return `<td class="${v ? '' : 'none'}">${v}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
 }
 const acePct = k => Math.max(0, Math.round(S.aceChance(g, k) * 10) / 10);
+const escapeBox = () => `<h3>${Content.STATUS.escape[0]}</h3><p>${Content.STATUS.escape[1](ONEHIT)}</p><p class="soft small">A blow and the fire that comes with it count as one hit. Poison, burning, pools and auras don't set it off. The daily dungeon and puzzles are played without it.</p>`;
 function aceBox(s) {
   if (!S.aceChance) return ''; const gain = ['aceDmg', 'aceLife', 'aceSp', 'aceCd'].filter(k => s[k] && STATS[k]), best = Math.max(0, ...Object.keys(g.lessons).map(acePct)), cd = Math.round(Math.min(100 * Content.DODGE.mostBack, 100 * Content.DODGE.back + (s.aceCd || 0)));
   return `<h3>Perfect dodges</h3><p>${cd}% of the wait for the next dodge is skipped after a perfect one.${gain.length ? '' : ' <span class="soft">Some gear adds more.</span>'}</p>${gain.length ? `<ul class="facts">${gain.map(k => `<li>${icon('dodge')}<span>${STATS[k](s[k])}</span></li>`).join('')}</ul>` : ''}
@@ -271,7 +273,7 @@ function happened(ev) {
     if (e.k === 'quest') toast(`${e.name} is dead. You earned ${e.n > 1 ? `${e.n} talent points` : 'a talent point'}`);
     if (e.k === 'shard' && S.resetBy(g) !== 'free') toast('Found a memory shard. It pays for one reset of your points');
     if (e.k === 'named') { const n = NAMED.find(x => x.name === e.name); toast(`<strong>${e.name}</strong> is here. ${n ? first(POWERS[n.power]) : ''}`); }
-    if (e.k === 'perfect') perfect(e); if (e.k === 'taught') taughtNote(e);
+    if (e.k === 'perfect') perfect(e); if (e.k === 'onehit') escaped(e); if (e.k === 'taught') taughtNote(e);
     if (e.k === 'lore') toast(`<strong>${e.name}</strong>: ${e.facts.map(f => FACTS[f]?.[0].toLowerCase()).filter(Boolean).join(' and ')} learned`, 'tap', 'tolore', e.kind);
     if (e.k === 'mastery') toast(`<strong>${e.kind ? beastName(e.kind) : S.modLore(g, e.mod).name}, mastery ${e.level}</strong>: ${e.text || e.name}`, 'tap', 'tolore', e.kind || 'mod:' + e.mod);
     if (e.k === 'slip') toast('Your enemy slipped away. It is still in this zone');
@@ -442,6 +444,11 @@ function foeCard() {
 // A clean dodge by hand teaches the hero. What it learned shows for a moment beside the hero.
 function perfect(e) {
   const n = $('perfect'), [x, y] = view.at(e.x, e.y), w = $('view').clientWidth; n.innerHTML = `<b>Perfect dodge</b><span>${esc(first(e.src))}: ${e.most ? 'fully practiced, <em>100%</em>' : `practiced <em>${e.now}%</em>, was ${e.was}%`}</span>${[e.back && `next dodge ${Math.round(e.back <= 1 ? e.back * 100 : e.back)}% sooner`, e.life && `+${Math.round(e.life)} life`, e.spirit && `+${Math.round(e.spirit)} spirit`, e.dmg && `+${e.dmg}% damage for ${Content.DODGE?.boost || 0} seconds`].filter(Boolean).map(t => `<span class="up">${first(t)}</span>`).join('')}`;
+  n.style.left = Math.max(130, Math.min(w - 130, x)) + 'px'; n.style.top = Math.max(100, y - 96) + 'px'; n.hidden = false; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go');
+}
+// The hero survived a hit that would have killed.
+function escaped(e) {
+  const n = $('escape'), [x, y] = view.at(e.x, e.y), w = $('view').clientWidth; n.innerHTML = `<b>${Content.STATUS.escape[0]}</b><span>${esc(first(aFoe(e.src)))} would have killed you</span><span class="up">Unhurt for ${ONEHIT.unhurt} second</span>`;
   n.style.left = Math.max(130, Math.min(w - 130, x)) + 'px'; n.style.top = Math.max(100, y - 96) + 'px'; n.hidden = false; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go');
 }
 // A learned rule at work. A tap opens its switch.
@@ -795,7 +802,7 @@ const PAGE = {
     <div class="head" id="attrs"><h3>Attributes</h3><span class="${h.attrPts ? 'up' : 'soft'}">${h.attrPts} to spend</span></div>
     ${attrBox()}
     ${Object.entries(ATTRS).map(([k, [n, d]]) => `<div class="row ${S.attrFacts ? 'attr' : ''}"><div><strong>${n} ${s.attr[k]}</strong>${S.attrFacts ? attrLines(k) : `<br><span class="soft small">${d}</span>`}</div><button class="btn" data-do="attr" data-v="${k},1" ${h.attrPts ? '' : 'disabled'} aria-label="Add one ${n}">+1</button><button class="btn" data-do="attr" data-v="${k},5" ${h.attrPts > 4 ? '' : 'disabled'} aria-label="Add five ${n}">+5</button></div>`).join('')}
-    <h3>Resistances</h3>${resTable()}${critTable(s)}${hitBox(s)}${dodgeBox(s)}${aceBox(s)}
+    <h3>Resistances</h3>${resTable()}${critTable(s)}${hitBox(s)}${dodgeBox(s)}${aceBox(s)}${ONEHIT.on ? escapeBox() : ''}
     <h3>In a fight</h3><p>${S.critParts ? '' : `${s.crit.toFixed(0)}% critical chance, `}${s.spellp ? `+${Math.round(s.spellp)}% spell damage, +${s.cast}% casting speed, ` : ''}${s.speed.toFixed(1)} paces a second, gear ${Math.round(h.wear)}% worn.</p><p class="soft small" style="margin-top:6px">The strong lines on the bars stand at 25%, 50% and 75%. The arrows show where one of your rules acts. Tap one to read it.</p>${lifeCounts(g)}`;
   },
   book: () => book1.page(),

@@ -329,6 +329,7 @@ export const HIRED_FX = {
 export const COOLDOWN = n => ` (${n} second cooldown)`;
 // Everything else the status bar can show. The numbers come from the hero, see effectText in sim.js.
 export const STATUS = {
+  escape: ['Narrow Escape', v => `A single hit that would kill you while you have more than ${v.above}% life leaves you with ${v.leave}%. Nothing can hurt you for ${v.unhurt} second, and no status can reach you for ${v.clean} seconds. It can happen again ${v.rest} seconds after the hit.`],
   wet: ['Soaked', v => `Takes ${v.storm}% more storm damage, and can't burn.`], weak: ['Weakened', v => v.dmg ? `Deals ${v.dmg}% less damage.` : 'Deals less damage.'], slow: ['Slowed', () => 'Walks at two thirds of its speed.'], stun: ['Stunned', () => 'Can\'t move or attack.'],
   taunt: ['Taunted', () => 'Goes for the mercenary.'], mark: ['Marked', v => `Takes ${v.dmg}% more damage from you.`], keen: ['Perfect dodge', v => `You deal ${v.dmg}% more damage.`], safe: ['Safe', () => 'Nothing can hurt you for a moment after you come back.'],
   roar: ['Rallying Roar', v => `+${v.dmg}% damage and +${v.def}% armor.`], coat: ['Cloudcoat', v => `Soaks up the next ${v.left} damage. Whoever strikes it is soaked and slowed.`], banner: ['Ash Banner', v => `Near the banner you deal ${v.dmg}% more damage and recover ${v.heal}% of your life a second.`],

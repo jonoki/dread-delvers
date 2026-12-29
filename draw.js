@@ -309,6 +309,7 @@ export function makeView(canvas) {
       if (e.k === 'gust') { fx.push({ ...p, t: 0, d: .6, k: 'ring', r: e.r, col: '#a9d65c' }); sparks(p, '#d8ff7a', 16); }
       if (e.k === 'dodge' && e.how === 'blink') { fx.push({ x: e.fx, y: e.fy, to: { x: e.x, y: e.y }, t: 0, d: .35, k: 'gust' }); sparks({ x: e.fx, y: e.fy }, '#cfe9f2', 10); }
       if (e.k === 'dodge' && e.how === 'hop') fx.push(...Next.plumes(e));
+      if (e.k === 'onehit') { fx.push({ ...p, t: 0, d: .7, k: 'ring', r: 2.4, col: '#ffd98a' }, { ...p, t: 0, d: 1, k: 'ring', r: 1.2, col: '#fff6e2' }); sparks(p, '#ffd98a', 22); }
       if (e.k === 'evade') fx.push({ ...p, t: 0, d: .7, k: 'num', s: 'dodged', col: '#9fe3d6', j: 0 });
       if (e.k === 'cripple') fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .7, col: '#d9b36a' });
       if (e.k === 'broke') { fx.push({ ...p, t: 0, d: .35, k: 'ring', r: .8, col: '#f2d58a' }); sparks(p, '#f2d58a', 10); }
