@@ -31,7 +31,7 @@ import { buyerPage } from './buyer-page.js';
 import * as Sound from './sound.js';
 import { jukebox } from './jukebox.js';
 import { minimap } from './minimap.js';
-import { puzzleScreens } from './puzzle-ui.js'; import { dailyScreens, pair } from './daily-ui.js'; import { rulesetScreens } from './rulesets-ui.js'; import { shareScreens } from './share-ui.js'; import { SHARE } from './share.js'; import { tutorScreens, newTutor, TUTOR } from './tutor.js'; import { owedRules } from './owed.js'; import { adviceScreens } from './advice-ui.js'; import { ADVICE } from './advice.js';
+import { puzzleScreens } from './puzzle-ui.js'; import { dailyScreens, pair } from './daily-ui.js'; import { rulesetScreens } from './rulesets-ui.js'; import { shareScreens } from './share-ui.js'; import { SHARE } from './share.js'; import { tutorScreens, newTutor, TUTOR } from './tutor.js'; import { owedRules as owedOnly } from './owed.js'; import * as Handover from './handover.js'; import { adviceScreens } from './advice-ui.js'; import { ADVICE } from './advice.js';
 import { SMALL } from './drops.js';
 import { MOD_ICON, RANKS, modsOf, rankOf } from './plates.js';
 import * as Content from './content.js';
@@ -672,7 +672,7 @@ const seenRest = new Map(), waiters = () => { const h = (home || g).hard ? 'hard
 const homely = villageScreens({ get g() { return g; }, icon: k => icon(k), chip: (...a) => chip(...a), toast: (...a) => toast(...a), esc: t => esc(t), nicheOf: (...a) => nicheOf(...a), get worse() { return WORSE; }, inTown: () => inTown(), gate: () => townGate(), worn: it => Object.values(g.hero.gear).includes(it), sound: k => Sound.play({ k }), fresh: () => { judged.own.sig = ''; }, get real() { return home || g; }, waiting: () => waiters(), face: k => FACE[k], done: () => store() });
 const altar = altarScreens({ get g() { return g; }, icon: k => icon(k), esc: t => esc(t), ask: (...a) => ask(...a), close: () => box.close(), toast: (...a) => toast(...a), nicheOf: (...a) => nicheOf(...a), traits: (...a) => traits(...a), gems: it => gems.row(it), worn: it => Object.values(g.hero.gear).includes(it), saved: it => !!spoken(it), gate: () => townGate(), sound: (k, rar) => Sound.play({ k, rar }), fresh: () => { judged.own.sig = ''; }, done: () => store(), top: () => { paint(true); $('body')?.querySelector('.corhere')?.scrollIntoView({ block: 'start' }); } });
 const trials = trialScreens({ get g() { return g; }, icon: k => icon(k), toast: (...a) => toast(...a), ask: (...a) => ask(...a), clock: s => clock(s), begun: () => { tab = null; } });
-const kinfolk = familyScreens({ get g() { return g; }, get real() { return home || g; }, icon: k => icon(k), chip: (...a) => chip(...a), toast: (...a) => toast(...a), ask: (...a) => ask(...a), esc: t => esc(t), nicheOf: (...a) => nicheOf(...a), traits: it => traits(it), face: k => FACE[k], waiting: () => waiters(), gate: () => townGate(), room: () => !!party?.room, text: () => backupText(), backup: () => saveFile(), retire: o => retire(o), restore: t => restore(t) });
+const kinfolk = familyScreens({ get g() { return g; }, get real() { return home || g; }, icon: k => icon(k), chip: (...a) => chip(...a), toast: (...a) => toast(...a), ask: (...a) => ask(...a), esc: t => esc(t), nicheOf: (...a) => nicheOf(...a), traits: it => traits(it), face: k => FACE[k], waiting: () => waiters(), gate: () => townGate(), room: () => !!party?.room, text: () => backupText(), backup: () => saveFile(), retire: o => retire(o), restore: t => restore(t), kept: k => Handover.keptFor(home || g, k) });
 const MENU = { hero: { hero: 'Stats', talents: 'Talents', trials: 'Trials', renown: 'Renown', family: 'Family', progress: 'Progress' }, gear: { gear: 'Worn', bag: 'Bag', gems: 'Gems', sets: 'Sets' }, merc: { merc: 'Stats', mercgear: 'Gear', mercarts: 'Skills', revive: 'Revive', hire: 'Hire' }, rules: { rules: 'Fight', loot: 'Loot', equip: 'Equip', builds: 'Builds', auto: 'Auto', advice: 'Ask an AI' }, world: { world: 'Route', zones: 'Zones', report: 'Last visit', rift: 'Rift', jobs: 'Bounties', pacts: 'Pacts', nemesis: 'Nemesis', odd: 'Surprises', maps: 'Maps', puzzles: 'Puzzles', daily: 'Daily', training: 'Roll training' }, town: { merchant: 'Shop', gamble: 'Gamble', sockets: 'Sockets', stash: 'Stash', lost: 'Lost loot', village: 'Village', altar: 'Altar' }, book: { book: 'Compendium' } };
 // Pages that open from another place: the Modes window, or as a part of a page of their group.
 const AWAY = ['trials', 'rift', 'maps', 'puzzles', 'daily'], FAMILY = { report: ['Last visit', 'report', 'training'], pacts: ['Dangers', 'pacts', 'nemesis', 'odd'], merchant: ['Shop', 'merchant', 'gamble', 'lost'] }, PARTNAME = { merchant: 'Buy and sell' }, headOf = id => Object.keys(FAMILY).find(k => FAMILY[k].includes(id)) || id;
@@ -1295,7 +1295,7 @@ const twin = x => JSON.parse(JSON.stringify(x)), newId = () => Math.random().toS
 const build = () => byId(mine.builds, mine.build), hits = () => build().hits, shelf = k => mine.shelves[k], inUse = k => byId(shelf(k).all, shelf(k).at);
 const holds = k => twin(k === 'rules' ? { list: g.rules, flaskAt: g.flaskAt, vialAt: g.vialAt, restAt: g.restAt } : k === 'route' ? { road: g.road?.rules || Road.usual(), watch: watchSettings(g), detour: g.detour, goals: g.goals || {} } : { list: mine[k] });
 function putOut(k, d) {
-  d = twin(d); if (k === 'rules') { g.rules = d.list; g.flaskAt = d.flaskAt; g.vialAt = d.vialAt; g.restAt = d.restAt; g.hero.rule = -1; follow(); }
+  d = twin(d); if (k === 'rules') { g.rules = d.list; if (g.heir) Handover.growInto(g); g.flaskAt = d.flaskAt; g.vialAt = d.vialAt; g.restAt = d.restAt; g.hero.rule = -1; follow(); }
   else if (k === 'route') { d = storedRoad(d); if (d.watch) setWatch(g, d.watch); if (d.detour != null) g.detour = d.detour; if (GOALS && d.goals) for (const z in ZONES) S.setGoal(g, +z, d.goals[z] || { way: 'full' }); road.start(d.road); } else mine[k] = d.list;
 }
 // The level of the monsters in a zone at a peril, and the choice of the peril with those levels beside it.
@@ -1715,7 +1715,7 @@ for (const k of ['pointerdown', 'keydown', 'wheel']) box.addEventListener(k, () 
 // The first screen, and later the way to change hero. The other hero waits with its own gear and progress.
 let opening = false; // the very first choice, before any hero has done anything
 function heroes(first) {
-  opening = !!first; ask(first ? TITLE : 'Choose a hero', `<p class="soft">${first ? 'Your hero fights by your rules, and you can take over whenever you like.' : Object.keys(HERO_TEXT).length > 2 ? 'One hero plays at a time. The others wait with their own gear and progress.' : 'One hero plays at a time. The other waits with its own gear and progress.'}</p><div class="cast">${Object.entries(HERO_TEXT).map(([k, t]) => { const on = !first && k === g.hero.cls && !g.hard, lvl = on ? g.hero.lvl : rest[k] ? JSON.parse(rest[k]).hero.lvl : 0, star = Object.keys(SKILLS).filter(s => SKILLS[s].hero === k && !SKILLS[s].passive && SKILLS[s].req > 5).slice(0, 4); return `<article class="${on ? 'on' : ''}"><span class="niche">${icon(FACE[k])}</span><div><h3>${t.name}</h3><p class="${on ? 'up' : 'soft'}">${on ? `Level ${lvl}, playing now` : lvl ? `Level ${lvl}, ${homely.outside(k) || 'waiting'}` : 'New hero'}</p></div><p>${t.role}</p><p class="soft">${t.trait(HEROES[k])}</p><div class="know">${star.map(s => `<span><span class="niche">${icon(s)}</span>${SKILLS[s].name}</span>`).join('')}</div><button class="btn go" data-do="play" data-v="${k}">${on ? 'Keep playing' : lvl ? 'Play' : 'Start'} </button></article>`; }).join('')}</div>${replay.hardHeroes(rest)}`, { shut: !first });
+  opening = !!first; ask(first ? TITLE : 'Choose a hero', `<p class="soft">${first ? 'Your hero fights by your rules, and you can take over whenever you like.' : Object.keys(HERO_TEXT).length > 2 ? 'One hero plays at a time. The others wait with their own gear and progress.' : 'One hero plays at a time. The other waits with its own gear and progress.'}</p><div class="cast">${Object.entries(HERO_TEXT).map(([k, t]) => { const on = !first && k === g.hero.cls && !g.hard, lvl = on ? g.hero.lvl : rest[k] ? JSON.parse(rest[k]).hero.lvl : 0, star = Object.keys(SKILLS).filter(s => SKILLS[s].hero === k && !SKILLS[s].passive && SKILLS[s].req > 5).slice(0, 4); return `<article class="${on ? 'on' : ''}"><span class="niche">${icon(FACE[k])}</span><div><h3>${t.name}</h3><p class="${on ? 'up' : 'soft'}">${on ? `Level ${lvl}, playing now` : lvl ? `Level ${lvl}, ${homely.outside(k) || 'waiting'}` : Handover.keptFor(home || g, k) ? `New hero, with the rules of ${esc(Handover.keptFor(home || g, k).name)}` : 'New hero'}</p></div><p>${t.role}</p><p class="soft">${t.trait(HEROES[k])}</p><div class="know">${star.map(s => `<span><span class="niche">${icon(s)}</span>${SKILLS[s].name}</span>`).join('')}</div><button class="btn go" data-do="play" data-v="${k}">${on ? 'Keep playing' : lvl ? 'Play' : 'Start'} </button></article>`; }).join('')}</div>${replay.hardHeroes(rest)}`, { shut: !first });
 }
 // Plays the missed time by the same rules, with the player's own settings at work, then shows what it brought.
 const CAP = 8 * 3600;
@@ -2200,6 +2200,8 @@ function takeBackup() {
 // ---------- start ----------
 // A new hero knows when to go shopping. Without such a rule it would fight on with no flasks and worn gear.
 const SUPPLY = { c: 'flasks', n: 1, more: [{ j: 'and', c: 'few', n: 2 }, { j: 'or', c: 'wear', n: 60 }], a: 'town', t: 'near' };
+// Everything that waits for the hero to learn something.
+function owedRules(g, S) { owedOnly(g, S); Handover.growInto(g); }
 function begin(cls) { const n = S.newGame(Math.floor(Math.random() * 4e9), cls); n.tutor = newTutor(); n.owed = [structuredClone(SUPPLY)]; if (n.rules.length < S.rulePlaces(n) - 1) owedRules(n, S); return n; }
 // A ready-made level 12 hero with things to look at in every menu.
 function prepare(cls) {
@@ -2223,23 +2225,14 @@ function settle() {
 // The heroes share one stash. It goes along to whoever plays.
 function swapHero(cls, gone) {
   if (home) { g = home; home = null; puz.forget(); shared.forget(); if (cls === (g.hard ? 'hard:' : '') + g.hero.cls) return settle(); }
-  const old = g, hard = cls.startsWith('hard:'), was = !!g.hard; if (was && g.codex) rest.$hardcodex = g.codex; if (was) rest.$hardknown = knownOf(g); let stash = g.stash, town = g.village; if (!g.hard?.over && !gone) rest[(was ? 'hard:' : '') + g.hero.cls] = S.pack(g); if (hard !== was) { rest[was ? '$hardstash' : '$stash'] = stash; stash = rest[hard ? '$hardstash' : '$stash'] || S.newStash(); if (S.villageOn()) { rest[was ? '$hardvillage' : '$village'] = town; town = rest[hard ? '$hardvillage' : '$village']; } }
-  if (rest[cls]) g = S.unpack(rest[cls]); else { g = begin(cls.replace('hard:', '')); if (hard) S.harden(g); } delete rest[cls]; S.adopt(g, stash); if (S.villageOn() && (town || g.village)) { g.village = town || S.newVillage(); g.d = null; } if (old.family) { g.family = old.family; g.d = null; } carry(g, old); if (gone) { S.inherit(g, old); if (!g.ui) g.ui = passedOn(old); } if (g.ui) g.ui.later = {}; settle(); homely.back();
+  const old = g, hard = cls.startsWith('hard:'), was = !!g.hard; if (g.hard?.over) Handover.keep(g, 'your fallen hero', Date.now()); if (was && g.codex) rest.$hardcodex = g.codex; if (was) rest.$hardknown = knownOf(g); let stash = g.stash, town = g.village; if (!g.hard?.over && !gone) rest[(was ? 'hard:' : '') + g.hero.cls] = S.pack(g); if (hard !== was) { rest[was ? '$hardstash' : '$stash'] = stash; stash = rest[hard ? '$hardstash' : '$stash'] || S.newStash(); if (S.villageOn()) { rest[was ? '$hardvillage' : '$village'] = town; town = rest[hard ? '$hardvillage' : '$village']; } }
+  if (rest[cls]) g = S.unpack(rest[cls]); else { g = begin(cls.replace('hard:', '')); if (hard) S.harden(g); } delete rest[cls]; S.adopt(g, stash); if (S.villageOn() && (town || g.village)) { g.village = town || S.newVillage(); g.d = null; } if (old.family) { g.family = old.family; g.d = null; } carry(g, old); if (gone) S.inherit(g, old); const way = g.ui || !g.family ? null : Handover.takeOver(g, gone && old, { ...fresh(G.MAIN[g.hero.cls]), bag: freshBag(true) }); if (g.ui) g.ui.later = {}; settle(); homely.back(); if (way) owedRules(g, S); return way;
 }
 // ---------- retiring a hero ----------
-// What a new hero of the same class takes over from the one that retired: how loot and the bag are handled. null for another class.
-function passedOn(old) {
-  if (old.hero.cls !== g.hero.cls || !old.ui) return undefined; const u = twin(old.ui), n = fresh(G.MAIN[g.hero.cls]), b = u.bag, own = k => typeof k === 'string' && k.startsWith('e:'); if (b) { if (own(b.main)) b.main = 'damage'; b.also = (b.also || []).filter(k => !own(k)); }
-  return { ...n, loot: u.loot || n.loot, bag: b || freshBag(true), ...Object.fromEntries(['keys', 'padmap', 'keymap', 'marks', 'win', 'glint'].filter(k => u[k]).map(k => [k, u[k]])) };
-}
-// Its other rules wait as rulesets beside those of the new hero, because most of them need talents it has yet to learn.
-function keepRules(old, name) {
-  const list = { rules: { list: old.rules, flaskAt: old.flaskAt, vialAt: old.vialAt, restAt: old.restAt }, equip: { list: old.ui?.equip }, sets: { list: old.ui?.sets } }, was = old.ui?.shelves || {};
-  for (const k in list) for (const [t, d] of [[name, list[k]], ...(was[k]?.all || []).filter(x => x.id !== was[k].at && x.d).map(x => [x.name, x.d])]) if (d.list?.length && shelf(k).all.length < MOST) shelf(k).all.push({ id: newId(), name: t, d: twin(d) });
-}
+// What becomes of its rules and settings is in handover.js.
 function retire({ name, gift, next }) {
-  if (home || party.room || !HERO_TEXT[next]) return null; const old = g, done = S.farewell(old, { name, gift }, Date.now()); if (!done) return null; const same = next === old.hero.cls;
-  swapHero(next, true); if (same) keepRules(old, done.a.name); tab = null; trail = []; takeOver(); store(); replaced(); paint(true); return done;
+  if (home || party.room || !HERO_TEXT[next]) return null; const old = g, was = Handover.snapshot(old), done = S.farewell(old, { name, gift }, Date.now()); if (!done) return null; Handover.keep(old, done.a.name, Date.now(), was);
+  done.way = swapHero(next, true); if (!done.way) Handover.addSets(g, old, done.a.name); tab = null; trail = []; takeOver(); store(); replaced(); paint(true); return done;
 }
 // The whole game as it was before, from the text of backupText().
 function restore(text) { const o = JSON.parse(text); quit(); home = null; g = S.unpack(o.g); rest = o.rest || {}; settle(); takeOver(); store(); replaced(); box.close(); tab = null; paint(true); }

@@ -8,10 +8,11 @@ import { tallyOf, takeKnown } from './known.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
 // on: the switch. Off, nothing of it shows, no number changes and nothing is saved.
-// from: the level a hero needs. up: how many gifts count at once.
+// from and floor: the level a hero needs to retire, and the floor of the rift it must have cleared without other players. show: the level that opens the page.
+// fall: the level from which a fallen hardcore hero joins. up: how many gifts count at once.
 // gifts: stat and how much. kind: a new ancestor is offered the best fit of each of the three kinds. most: how many of one gift count.
 export const FAMILY = {
-  on: true, from: 40, up: 5,
+  on: true, from: 100, floor: 150, show: 40, fall: 40, up: 5,
   gifts: {
     arm: { kind: 'attack', stat: 'more', n: 2 }, giant: { kind: 'attack', stat: 'big', n: 4 },
     blood: { kind: 'guard', stat: 'lifep', n: 2 }, steady: { kind: 'guard', stat: 'elite', n: 2.5 },
@@ -83,8 +84,9 @@ export const cleanName = t => String(t ?? '').replace(/[<>"&]/g, '').replace(/\s
 
 // ---------- retiring ----------
 // Why the hero can't retire now, or ''.
+export const deepest = g => g.rift?.deep || 0;
 export function retireNo(g) {
-  if (!FAMILY.on || g.puzzle) return 'Not here'; if (g.hard) return 'Hardcore heroes join the family when they fall'; if (g.hero.lvl < FAMILY.from) return `From level ${FAMILY.from}`; if (g.mates || g.guest) return 'Leave the room first';
+  if (!FAMILY.on || g.puzzle) return 'Not here'; if (g.hard) return 'Hardcore heroes join the family when they fall'; if (g.hero.lvl < FAMILY.from) return `Your hero has to reach level ${FAMILY.from}`; if (deepest(g) < FAMILY.floor) return `Your hero has to clear floor ${FAMILY.floor} of the rift`; if (g.mates || g.guest) return 'Leave the room first';
   if (Object.keys(g.held || {}).length) return 'A trade is not finished yet. Open that room once more first'; if (K.inRift(g)) return 'Leave the rift first'; if (g.trial) return 'End the trial first'; if (g.chart || g.run?.chart) return 'Leave the zone map first'; return g.town ? '' : 'Your hero has to be in town';
 }
 function add(g, a) { const f = familyOf(g); f.folk = [...f.folk.filter(x => x.id !== a.id), a]; for (const s of a.hard ? ['usual', 'hard'] : ['usual']) { const l = f.up[s].filter(id => f.folk.some(x => x.id === id)); f.up[s] = l; if (l.length < FAMILY.up && !l.includes(a.id)) l.push(a.id); } }
@@ -110,7 +112,7 @@ export function inherit(g, old) {
   takeKnown(g, old); g.seen = mergeMaps(g.seen, old.seen); g.family = old.family; g.d = null; return g;
 }
 // A hardcore hero fell. High enough, it joins as well, with the gift that fits it best until the player picks another.
-export function fallen(g, now) { if (!FAMILY.on || !g.hard || g.hero.lvl < FAMILY.from) return null; const can = offers(g), f = fits(g), best = [...can].sort((a, b) => f[b.k][0] - f[a.k][0])[0], a = ancestor(g, '', now, { hard: 1, gift: best.k, open: can }); add(g, a); return a; }
+export function fallen(g, now) { if (!FAMILY.on || !g.hard || g.hero.lvl < FAMILY.fall) return null; const can = offers(g), f = fits(g), best = [...can].sort((a, b) => f[b.k][0] - f[a.k][0])[0], a = ancestor(g, '', now, { hard: 1, gift: best.k, open: can }); add(g, a); return a; }
 export function pickGift(g, id, k) { const a = list(g.family?.folk).find(x => x.id === id); if (!FAMILY.on || !a?.open?.some(o => o.k === k)) return false; a.gift = k; delete a.open; fit(g); return true; }
 
 // ---------- the chest ----------
@@ -132,13 +134,15 @@ export function takeRest(g) {
 }
 
 // ---------- saves ----------
+// What is kept of the settings of retired heroes, by class. handover.js writes and reads it.
+function tidyWays(f) { const obj = o => !!o && typeof o === 'object' && !Array.isArray(o); if (f.ways) f.ways = Object.fromEntries(Object.entries(obj(f.ways) ? f.ways : {}).filter(([k, w]) => K.classes[k.replace('hard:', '')] && obj(w) && obj(w.ui) && obj(w.set) && Array.isArray(w.set.rules)).map(([k, w]) => [k, { ...w, name: cleanName(w.name) || 'Nameless' }])); }
 // Makes sure a family from a file has the shape everything here expects.
 export function tidyFamily(g) {
-  if (!g.family) return g; const f = g.family, n = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0, c = f.chest || {}, ids = v => list(v).filter(x => typeof x === 'string'), counted = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => n(v)).map(([k, v]) => [k, n(v)]));
+  if (!g.family) return g; const f = g.family; tidyWays(f); const n = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0, c = f.chest || {}, ids = v => list(v).filter(x => typeof x === 'string'), counted = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => n(v)).map(([k, v]) => [k, n(v)]));
   g.family = { ...f, folk: list(f.folk).filter(a => a && typeof a.id === 'string' && K.classes[a.cls]).map(a => ({ ...a, name: cleanName(a.name) || 'Nameless', did: a.did || {} })), up: { usual: ids(f.up?.usual), hard: ids(f.up?.hard) },
     chest: { ...c, items: apart(list(c.items).filter(i => i?.slot && i.st).map(K.bestow)), gold: n(c.gold), stones: counted(c.stones), glass: n(c.glass), shards: n(c.shards), holes: n(c.holes), charts: list(c.charts).filter(m => m && ZONES[m.z]) } }; return g;
 }
 // An older kind of save brings one hero and its stash. The ancestors of the game it joins stay, and so does the chest unless the save has its own.
 export function joinFolk(g, now) {
-  if (!FAMILY.on || !now?.family) return g; if (!g.family) { g.family = now.family; } else { const have = new Set(g.family.folk.map(a => a.id)); g.family.folk = [...g.family.folk, ...now.family.folk.filter(a => !have.has(a.id))]; } g.family.folk = g.family.folk.filter(a => a.id !== String(g.seed)); g.d = null; return g;
+  if (!FAMILY.on || !now?.family) return g; if (!g.family) { g.family = now.family; } else { const have = new Set(g.family.folk.map(a => a.id)); g.family.folk = [...g.family.folk, ...now.family.folk.filter(a => !have.has(a.id))]; if (now.family.ways) g.family.ways = { ...now.family.ways, ...g.family.ways }; } g.family.folk = g.family.folk.filter(a => a.id !== String(g.seed)); g.d = null; return g;
 }

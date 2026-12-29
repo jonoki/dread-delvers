@@ -83,7 +83,7 @@ export function shareScreens(x) {
       return `<h3 id="share">Share</h3><p class="soft">Send a build to a friend as a short code, or look at one you were given.</p><div class="btns"><button class="btn" data-do="shshare">Share this build</button><button class="btn" data-do="shpaste">Paste a build</button></div>${m.planWas ? `<p class="soft small">Your points follow the plan that came with ${x.esc(m.planWas.by)}. <button class="link" data-do="shplan">Put my own plan back</button></p>` : ''}`;
     },
     // The line under a rule that can't act yet, and the places of waiting rules as the level and the list change.
-    waits: r => SHARE.on ? waitLine(x.g, r) : '',
+    waits: r => r.early ? '<span class="waits1">Added for now. It goes away once an attack of your own rules works</span>' : SHARE.on ? waitLine(x.g, r) : '',
     refit() { const g = x.g, held = g.rules.filter(r => r.later); if (!held.length) return; let free = S.rulePlaces(g) - (g.rules.length - held.length); for (const r of held) if (r.later <= g.hero.lvl || free > 0) { delete r.later; free--; } },
     does: { shshare: () => shareBox(), shpaste: () => { last = ''; pasteBox(); }, shread: read, shuse: use, shtry: tryIt, shlook: () => { const t = trial; seen = { ...t }; preview(); },
       shcopy: async () => { const box = document.getElementById('shcode'), said = document.getElementById('shsaid'); try { await navigator.clipboard.writeText(box.value); said.textContent = 'Copied'; } catch { box.focus(); box.select(); said.textContent = 'Your browser did not allow it. The code is selected, so copy it from there'; } },
