@@ -1614,14 +1614,14 @@ function basic(g, t) { const h = g.hero; h.horn = aims(g, t); face(h, t); const 
 // ---------- hazards on the ground ----------
 // The rule "avoid hazards" acts at once, whatever its place among the rules, as long as its conditions hold. The hero sees a blow coming as often as for its rolls, up to the usual limit.
 const avoid = avoiding({ dist, open, move, stats, notice, pace: g => stats(g).speed * slowed(g) / TPS,
-  seen: (g, src, o) => o.luck * 100 < LORE.react + (100 * DODGE.most - LORE.react) * practice(g, src),
+  seen: (g, src, o) => o.luck * 100 < LORE.react + (100 * dodgeWays(g).most - LORE.react) * practice(g, src),
   blow: (g, k) => { const s = stats(g); return (k.el === 'phys' ? k.dmg * armoured(s, 1, k.dmg) : k.dmg * (1 - s['r' + k.el] / 100)) / s.maxHp; },
   wanted: g => { const t = g.run.mons.find(m => m.id === (g.hero.act?.tgt || g.hero.tgt) && m.hp > 0); return t && { x: t.x, y: t.y, reach: Math.max(armsReach(g, t), g.hero.act && SKILLS[g.hero.act.id]?.range || 0) - .2 }; },
   near: (g, p) => g.run.mons.reduce((n, m) => n + (m.hp > 0 && m.wake && dist(m, p) < .9 + m.r ? 1 : 0), 0) });
 function dodging(g) {
   const run = g.run; run.shun = null; if (!run.marks.length && !run.mons.some(m => ['charge', 'rush'].includes(m.act?.k))) return false;
   let list; const i = g.rules.findIndex(r => { if (r.a !== 'avoid' || !finished(r)) return false; list ||= foes(g); const t = choose(g, 'near', list); return applies(g, r, t, near(g, 3).filter(m => m.wake && sees(run, g.hero, m)).length); });
-  if (i < 0 || !avoid.step(g, g.rules[i])) return false; g.hero.rule = i; run.backTo = null; return true;
+  if (i < 0 || !avoid.step(g, g.rules[i])) return false; run.walks = g.tick; g.hero.rule = i; run.backTo = null; return true;
 }
 // A click on a wall or outside the map means the closest floor the hero can reach.
 function manualWalk(g) {
@@ -1714,7 +1714,7 @@ function hurt(g, n, el, src, marked, ail, land = 1, cut = 1, plate = 1, foe = nu
   if (KIND[src]) { const o = page(g, KIND[src]); o.taken += n; o.top = Math.max(o.top, n); }
   h.hp -= n; g.run.log.taken += n; g.run.hurt.push([g.tick, src, el, n, marked ? 1 : 0]); if (g.run.hurt.length > 200) g.run.hurt.splice(0, 80);
   emit(g, { k: 'ouch', x: h.x, y: h.y, n: Math.round(n), el });
-  if (marked) learnFrom(g, src, DODGE.byHand * DODGE.hit);
+  if (marked) learnFrom(g, src, DODGE.byHand * dodgeWays(g).hit);
   wear(g, TOWN.wear.taken * often());
   if (h.act?.id === 'portal') { const was = h.act.t; h.act.t = Math.max(0, h.act.t - h.act.len * TOWN.push * n / s.maxHp); emit(g, { k: 'pushed' });
     // With a choice of its own, a rule counts a blow that starts the portal over as broken off, and any blow once life is low.
@@ -1926,17 +1926,21 @@ const RARE_SLOTS = ['weapon', 'weapon', 'offhand', 'helm', 'body', 'hands', 'bel
 // The nearest unused one, no further than n steps.
 function sight(g, n, k) { let b = null, bd = n + 1; for (const t of g.run.things) if (!t.used && (!k || t.k === k)) { const d = steps(g.run, t); if (d < bd) { bd = d; b = t; } } return b; }
 // ---------- learning to dodge ----------
-// Every attack marked on the ground has its own lesson. Dying to it teaches most, then a perfect dodge by hand. Being hit hardly teaches anything.
-// The hero sees it coming 3 of 20 moments early at first and never more than 14, so some always land.
-export const practice = (g, src) => Math.min(1, DODGE.full * (1 - Math.exp(-(g.lessons[src] || 0) / DODGE.lessons)));
+// Every attack marked on the ground has its own lesson. Dying to it teaches most, then a perfect dodge by hand. Being hit teaches a little, getting clear in time less.
+// The first gains come quickly, the last ones take long.
+// The numbers that count for this fight.
+const dodgeWays = g => g.puzzle ? DODGE.fixed : DODGE;
+export const practice = (g, src) => { const n = g.lessons[src] || 0, d = dodgeWays(g); return Math.min(1, d.full * (d.share * (1 - Math.exp(-n / d.quick)) + (1 - d.share) * (1 - Math.exp(-n / d.slow)))); };
+// The share of such attacks the automatic hero notices in time, from 0 to 1. Never all of them.
+export const noticeChance = (g, src) => { const d = dodgeWays(g); return d.least + (d.most - d.least) * practice(g, src); };
 // How likely the automatic hero dodges an attack perfectly, in percent. Part of the dodges it makes anyway, never more than DODGE.ace.
 export const aceChance = (g, src) => DODGE.ace * practice(g, src);
 // One throw decides how early the hero sees a blow coming, and at its low end whether the dodge is perfect.
-function notice(g, src, o) { if (o.late != null) return; const n = o.luck = rnd(g.rng.fight); o.late = n < DODGE.most * practice(g, src) ? -4 : 99; o.ace = n * 100 < aceChance(g, src); }
+function notice(g, src, o) { if (o.late != null) return; const n = o.luck = rnd(g.rng.fight); o.late = n < noticeChance(g, src) ? -4 : 99; o.ace = n * 100 < aceChance(g, src); }
 export const rollTraining = (g, src) => Math.round(100 * practice(g, src)), dodgeChance = rollTraining;
 // Every attack that could be dodged counts, whoever is in control. A player's clean dodge teaches the automatic hero too.
 const late = g => g.tick - (g.hero.rollAt ?? -99) <= DODGE.window * TPS;
-function judge(g, src, hit, marked = true, tight, ace) { if (g.ghost || g.hero.dead) return; const l = g.run.log; l.faced++; if (KIND[src]) page(g, KIND[src]).faced++; if (!hit) { l.dodged++; if (KIND[src]) page(g, KIND[src]).dodged++; if (marked && !g.manual) { if (ace && late(g)) perfect(g, src); } else if (marked) { if (tight ?? late(g)) perfect(g, src); else teach(g, src, DODGE.byHand * DODGE.plain); } } }
+function judge(g, src, hit, marked = true, tight, ace) { if (g.ghost || g.hero.dead) return; const l = g.run.log; l.faced++; if (KIND[src]) page(g, KIND[src]).faced++; if (!hit) { l.dodged++; if (KIND[src]) page(g, KIND[src]).dodged++; if (marked && !g.manual) { if (ace && late(g)) perfect(g, src); else if (dodgeWays(g).clear) teach(g, src, DODGE.byHand * dodgeWays(g).clear); } else if (marked) { if (tight ?? late(g)) perfect(g, src); else teach(g, src, DODGE.byHand * DODGE.plain); } } }
 // A clean dodge, by hand or by a practised automatic hero. `was` and `now` are the hero's own chance to dodge this attack, in percent.
 function perfect(g, src) {
   const chance = () => Math.round(practice(g, src) * 1000) / 10, was = chance(), h = g.hero; teach(g, src, DODGE.byHand * (g.manual ? 1 : DODGE.byRules)); g.run.log.perfect = (g.run.log.perfect || 0) + 1; if (KIND[src]) page(g, KIND[src]).perfect++; const now = chance(), same = g.ev?.find(e => e.k === 'perfect' && e.src === src);
@@ -1980,6 +1984,9 @@ function resting(g, r) {
 }
 // Remembers which rule started a cast.
 const byRule = (g, r) => { if (r.cut && g.hero.act) g.hero.act.by = cutKey(r); return true; };
+// Whether the automatic hero rolls out of marked ground it has noticed, `left` moments before the blow. Standard: only when it isn't already walking out in time, since the rule "avoid hazards" walks no way that takes too long.
+// A perfect dodge is always taken, and puzzles keep the old way, as their fights are fixed. A setting for the roll (never, or always first) belongs here and nowhere else.
+const rollsOut = (g, k, left) => k.late <= 0 && left > 0 && (k.ace ? left <= DODGE.window * TPS - 1 : left <= 5 && (k.kind === 'ring' || g.puzzle || g.run.walks !== g.tick));
 function autoRoll(g, x, y, far) {
   const h = g.hero; if (h.roll > 0 || h.rollCd > g.tick) return false;
   const d = Math.sqrt(x * x + y * y) || 1; h.fx = x / d; h.fy = y / d; startDodge(g, far); return true;
@@ -1988,7 +1995,7 @@ function autoRoll(g, x, y, far) {
 const SHOTS = { ...SHOTS3, sexton: 'sexton-bone', marrow: 'marrow-arrow', emberwisp: 'emberwisp-spark', cinder: 'cinder-fire', thorn: 'thorn-arrow', wisp: 'wisp-spark', witch: 'witch-hex' }, CLAWS = { ...CLAWS3, hullback: 'hullback-pinch', netter: 'netter-hook', silt: 'silt-bite', bonehusk: 'bonehusk-claw', ladler: 'ladler-shove', brute: 'brute-cuff', husk: 'husk-claw', gnaw: 'gnaw-bite', drowned: 'drowned-claw', ember: 'ember-bite' };
 const tellOf = r => [r, ...(r.more || [])].find(c => c.c === 'tell' && !c.not);
 // One throw for each attack decides whether the hero sees it coming, so a rule never makes it safe. Practice in dodging that attack helps up to the usual limit.
-function noticed(g, id, o) { o.seen ??= rnd(g.rng.fight) * 100 < LORE.react + (100 * DODGE.most - LORE.react) * practice(g, TELLS[id].src || MONSTERS[TELLS[id].kind].name); return o.seen; }
+function noticed(g, id, o) { o.seen ??= rnd(g.rng.fight) * 100 < LORE.react + (100 * dodgeWays(g).most - LORE.react) * practice(g, TELLS[id].src || MONSTERS[TELLS[id].kind].name); return o.seen; }
 // The first attack of this sort that would reach the hero, where it comes from and how many moments are left. Only for kinds the player has mastered.
 function coming(g, id) {
   const def = TELLS[id], h = g.hero, run = g.run; if (!def || !mastered(g, def.kind)) return null;
@@ -2050,7 +2057,7 @@ function hazards(g) {
     const d = dist(k, h), src = k.name || k.src; notice(g, src, k);
     if (k.kind === 'ring' ? k.t <= k.wait || k.hit || d < k.r : d > k.r + .2) continue;
     const left = k.kind === 'ring' ? (d - k.r) / (7 / TPS) : k.wait - k.t;
-    if (k.late <= 0 && left <= (k.ace ? DODGE.window * TPS - 1 : Math.min(5, 1 - k.late)) && left > 0 && autoRoll(g, h.x - k.x, h.y - k.y)) break;
+    if (rollsOut(g, k, left) && autoRoll(g, h.x - k.x, h.y - k.y)) break;
   }
   for (const s of run.shots) {
     if (TURNS && s.turn) W.fly(g, s); s.px = s.x; s.py = s.y; s.x += s.vx; s.y += s.vy; s.life--;

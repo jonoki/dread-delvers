@@ -135,15 +135,18 @@ export const CHASE = { far: 16, sight: 11, patience: 3, back: 1.4, heal: .02, so
 // of the cast, 30% all of it. The automatic hero gives up after `patience` seconds and tries again later. Prices follow the hero's level.
 // wear: percent added by a hit taken, a hit dealt and a defeat. Past `tired` the gear works `weaker` percent worse until it is repaired.
 export const TOWN = { cast: 4, push: 3.5, patience: 12, retry: 4, trip: 2, walk: 4.6, near: 1.9, stay: 45, flask: l => 4 + 2 * l, repair: l => .1 + l * .09, wear: { taken: .12, dealt: .02, fall: 8 }, tired: 50, weaker: 20 };
-// The automatic hero's dodge: moments of 20 it is early at first, at most, and how many lessons that takes.
+// The automatic hero's dodge.
 // A dodge is perfect when the roll starts within `window` seconds before the blow lands. It teaches more than stepping out of the way in time.
 // fall and byHand are lessons: what a defeat and a perfect dodge by hand teach. hit, byRules (a perfect dodge by the automatic hero) and plain are shares of byHand.
-// The automatic hero practises each attack by itself, from 0 to 100%. most: the share of such attacks it notices in time when fully practised.
-// lessons: how slowly practice grows. full: a little over 1, so that 100% is really reached.
-export const DODGE = { most: 2 / 3, lessons: 5, full: 1.05, fall: 1, byHand: .24, hit: .05, byRules: .25, plain: .25, window: .2, every: 2.5,
+// The automatic hero practises each attack by itself, from 0 to 100%. It notices the share `least` of such attacks in time without practice and `most` with full practice.
+// Practice comes in two parts: `share` of it is learned quickly (`quick` lessons for the first two thirds), the rest slowly (`slow` lessons). full: a little over 1, so that 100% is really reached.
+// clear: like hit, for getting out of the marked ground in time while the rules fight, on foot or with a roll.
+export const DODGE = { least: .25, most: .8, share: .7, quick: 4, slow: 40, full: 1.01, fall: 1, byHand: .24, hit: .2, clear: .1, byRules: .25, plain: .25, window: .2, every: 2.5,
   // A perfect dodge finds `back` of the wait for the next roll already over, with gear never more than `mostBack`. `boost`: seconds that added damage lasts.
   // ace: the automatic hero's chance of a perfect dodge, in percent, against an attack it has fully learned. It grows from 0.
   back: .25, mostBack: .75, boost: 4, ace: 10 };
+// Puzzles and the daily dungeon keep their own numbers, so that a change above never changes their fights.
+DODGE.fixed = { ...DODGE, least: 0, most: 2 / 3, share: 1, quick: 5, full: 1.05, hit: .05, clear: 0 };
 // Kills teach what a kind of enemy is like: one level at so many points, facts first and perks at the end. A kill by hand counts `byHand` times.
 // The boss is rare, so its levels (`few`) come sooner, and losing to it counts too. Perks: `guard` percent less damage from it, `edge` percent more damage to it, and its attacks as triggers for rules (`tells`).
 // react: the lowest chance in percent that the hero notices such an attack in time. Practice in dodging it raises that to the usual limit.
@@ -386,7 +389,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 39, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 40, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
