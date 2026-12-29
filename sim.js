@@ -8,7 +8,7 @@ import { freshWatch, tidyWatch, watching, isOpen, judgeZone } from './routewatch
 import { WATCH } from './numbers.js';
 import { DEFAULTS } from './numbers.js';
 import * as Armour from './armour.js'; import { HIT, earlyHit, RETIRED, fullName, dropRows } from './content.js'; import * as Own from './ownroll.js'; import { refitAll } from './ownfit.js'; import { mainOf, gradeSpecial, WEIGHT } from './itemscore.js'; export { mainOf };
-import { EXTRA, stepChance, RANGED, perilLevel, baseOf, spanAt, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LUCK, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
+import { EXTRA, stepChance, RANGED, perilLevel, baseOf, spanAt, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, CASTER, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LUCK, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { seedRng, rnd, int, pick, clamp, dist, weighted, emit } from './dice.js';
 import { solid, open, move, sees, flies, clear, reflow, steps, stepDown, onFloor } from './ground.js';
 import { ranged, rangedNumbers } from './ranged.js';
@@ -128,7 +128,7 @@ export function unpack(text) {
   const id = Object.fromEntries([...UNIQUES.map(u => [u[0], u[6]]), ...LEADERS.map(l => [l.name, l.id])]), keys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [id[renamed(k)] || k, v]));
   g.uniques = keys(g.uniques); g.leaders = keys(g.leaders);
   for (const it of [...g.bag, ...Object.values(g.hero.gear)]) if (it.rar === 3 && !it.u) it.u = id[renamed(it.name)];
-  for (const it of [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items), ...Object.values(g.mercs || {}).flatMap(m => Object.values(m.gear || {})), ...(g.lost || []).map(l => l.it), ...(g.shop?.items || []), ...Object.values(g.held || {}).flatMap(h => [...(h.items || []), ...(h.get?.items || [])])].map(bestow)) if (it) { if (it.rar !== 2) it.name = renamed(it.name); if (it.slot === 'weapon' && armOf(it) === 'staff' && !it.own) typed(it, Object.keys(STAVES)[it.id % 4], .5); }
+  for (const it of [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items), ...Object.values(g.mercs || {}).flatMap(m => Object.values(m.gear || {})), ...(g.lost || []).map(l => l.it), ...(g.shop?.items || []), ...Object.values(g.held || {}).flatMap(h => [...(h.items || []), ...(h.get?.items || [])])].map(bestow)) if (it) { if (it.rar !== 2) it.name = renamed(it.name); if (it.slot === 'weapon' && CASTER.includes(armOf(it)) && !it.own) typed(it, armOf(it) === 'wand' ? 'storm' : Object.keys(STAVES)[it.id % 4], .5); }
   for (const it of [...(g.family?.chest?.items || []), ...(g.prog?.finds || []).map(f => f.it)]) if (it && it.rar !== 2) it.name = renamed(it.name);
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
@@ -155,7 +155,7 @@ export const armOf = it => it?.slot === 'weapon' ? BASES.weapon[it.b][5] : 'axe'
 // The weapon type a hero fights with. Without a weapon it is the usual one of the class.
 const armIn = (g, gear = g.hero.gear) => gear.weapon ? armOf(gear.weapon) : kind(g).bare || 'axe';
 // The attack thrown or shot over a distance, or null for one that strikes: { range, speed, el }. A bow turns the plain attack of every class into a shot.
-const thrown = (g, gear = g.hero.gear) => WEAPONS[armIn(g, gear)].shot || kind(g).basic || null;
+const thrown = (g, gear = g.hero.gear) => WEAPONS[armIn(g, gear)].shot || WEAPONS[armIn(g, gear)].bolt || kind(g).basic || null;
 // Whether a skill works with the weapon in hand, and the types it asks for.
 export const armed = (g, id, gear = g.hero.gear) => !SKILLS[id]?.arms || SKILLS[id].arms.includes(armIn(g, gear));
 // Whether a weapon is of a kind the class uses, or one the hero holds already. Always true until skills ask for certain weapons.
@@ -234,7 +234,7 @@ const slips = (g, k, lvl) => { const n = k ? dodgeAgainst(g, k, lvl).chance : 0;
 const tempo = pct => 1 + clamp(pct, PACE.least, PACE.most) / 100;
 // What a weapon's class does: the numbers for its card. Speed counts the modifiers on the weapon itself.
 export function weaponFacts(it) {
-  const b = BASES.weapon[it.b], w = WEAPONS[b[5]], [cls] = WEAPON_TEXT[b[5]], aps = b[4] * tempo((it.st.ias || 0) - (it.st.slow || 0)); if (!w.aps) return { cls, aps }; if (w.shot) return { cls, aps, reach: w.shot.range };
+  const b = BASES.weapon[it.b], w = WEAPONS[b[5]], [cls] = WEAPON_TEXT[b[5]], aps = b[4] * tempo((it.st.ias || 0) - (it.st.slow || 0)); if (w.bolt) return { cls, aps, reach: w.bolt.range, bolt: staffEl(it) }; if (!w.aps) return { cls, aps }; if (w.shot) return { cls, aps, reach: w.shot.range };
   const size = x => (SKILLS.arc.range + (x.reach || 0)) ** 2 * Math.acos(x.cone); return { cls, aps, reach: Math.round((1.7 + (w.reach || 0)) * 10) / 10, area: Math.round(20 * size(w) / size(WEAPONS.axe)) * 5 };
 }
 // The attribute a weapon asks for, or null: {might: 24}.
@@ -271,9 +271,11 @@ export const xpNext = g => RENOWN.on && atTop(g) ? RENOWN.cost(g.renown?.rank ||
 // ---------- items ----------
 // Which modifiers an item can roll: staves and wands have their own list.
 // Gives a staff its kind: at is where between the least and the most its bonus lies.
-function typed(it, el, at) { const was = fullName(it), [lo, hi] = staffRange(it.il); it.own = { [STAVES[el]]: Math.round(lo + (hi - lo) * at) }; if (it.rar < 2 && !it.word) it.name = it.name.replace(was, baseName(it)); return it; }
+function typed(it, el, at) { const was = fullName(it), [lo, hi] = staffRange(it.il, armOf(it)); it.own = { [STAVES[el]]: Math.round(lo + (hi - lo) * at) }; if (it.rar < 2 && !it.word) it.name = it.name.replace(was, baseName(it)); return it; }
+// A new staff rolls its kind and its bonus. A wand has no bonus to roll, so its kind comes from its number: no luck is used up, and all other loot stays the same.
+const kinded = (it, r) => armOf(it) === 'staff' ? typed(it, pick(r, Object.keys(STAVES)), rnd(r)) : armOf(it) === 'wand' && it.slot === 'weapon' ? typed(it, Object.keys(STAVES)[Math.imul(it.id + 1, 2654435761) >>> 30], 0) : it;
 export { staffEl };
-export const ownRoll = it => { const [lo, hi] = staffRange(it.il); return Object.entries(it.own || {}).map(([k, v]) => ({ k, v, lo, hi })); };
+export const ownRoll = it => { const [lo, hi] = staffRange(it.il, armOf(it)); return Object.entries(it.own || {}).filter(([, v]) => v || hi).map(([k, v]) => ({ k, v, lo, hi })); };
 export const itemTag = (slot, b) => slot === 'weapon' && ['staff', 'wand'].includes(BASES.weapon[b][5]) ? 'spell' : slot === 'weapon' && BASES.weapon[b][5] === 'bow' ? 'bow' : slot;
 export function makeItem(g, il, rar, slot, base, only) {
   const r = g.rng.loot;
@@ -286,7 +288,7 @@ export function makeItem(g, il, rar, slot, base, only) {
 }
 function makeUnique(g, il, u) {
       const r = g.rng.loot, rar = 3, make = uniqueMake(u, il), range = uniqueStats(u, make, il), st = {}; for (const k in range) st[k] = int(r, ...range[k]);
-      const it = { id: g.nextId++, slot: u[1], b: uniqueBase(u, make), rar, il, name: u[0], st, fx: rollFx(u[6], (lo, hi) => int(r, lo, hi)), gr: 50, hid: true, lore: u[5], u: u[6], ...(st.holes ? { holes: st.holes } : {}) }; rollBase(it, r); it.gr = gradeSpecial(it, range, st); return armOf(it) === 'staff' ? typed(it, pick(r, Object.keys(STAVES)), rnd(r)) : it;
+      const it = { id: g.nextId++, slot: u[1], b: uniqueBase(u, make), rar, il, name: u[0], st, fx: rollFx(u[6], (lo, hi) => int(r, lo, hi)), gr: 50, hid: true, lore: u[5], u: u[6], ...(st.holes ? { holes: st.holes } : {}) }; rollBase(it, r); it.gr = gradeSpecial(it, range, st); return kinded(it, r);
 }
 // Armor pieces roll their base too.
 const rollBase = (it, r) => { if (it.slot !== 'weapon' && BASES[it.slot][it.b][2]) it.br = Own.baseLuck(r); };
@@ -311,7 +313,7 @@ function makePlain(g, il, rar, slot, base) {
   if (rar === 2) name = `${pick(r, RARE_A)} ${pick(r, RARE_B[slot])}`;
   const it = { id: g.nextId++, slot, b, rar, il, name, st, ti: tier, gr: 0, hid: rar >= 2 }, most = maxHoles(it); rollBase(it, r); if (rar) it.gr = Village.gradeOf(it);
   if (st.holes) it.holes = st.holes; else if (!rar && most && base == null && rnd(r) < SOCKETS.plain) it.holes = int(r, 1, most); // sockets of its own
-  return slot === 'weapon' && BASES.weapon[b][5] === 'staff' ? typed(it, pick(r, Object.keys(STAVES)), rnd(r)) : it;
+  return kinded(it, r);
 }
 // Where each value sits: the least and most of the tier it was rolled from, the best this kind of item can have at its level,
 // and how much of the item's score it brings. least: the lowest it could have rolled at its level at all, part: how far from there to the best it got.
@@ -1080,7 +1082,7 @@ const overTime = (g, id, el, one) => id !== 'basic' && STATES[el]?.part ? one * 
 const sparked = (s, id) => id === 'seeds' ? 1 + s.live.dmg / 100 : 1;
 const lasts = (g, id, v) => id === 'seeds' ? v.sec + stats(g).live.sec : id === 'hail' ? v.sec * (1 + stats(g).hailLong / 100) : v.sec;
 // The element of a caster's plain attack: the staff's own, or else the class's.
-const plainEl = (g, gear = g.hero.gear) => staffEl(gear.weapon) || thrown(g, gear).el || 'phys';
+const plainEl = (g, gear = g.hero.gear) => staffEl(gear.weapon) || thrown(g, gear).el || (WEAPONS[armIn(g, gear)].bolt ? 'storm' : 'phys');
 // What the distance adds to an arrow, for classes that shoot better from afar. Without a distance, what is usual.
 const flown = (g, d) => { const o = kind(g).far; return o ? 1 + o.each * Math.min(o.most, d ?? o.usual) / 100 : 1; };
 // Nobody within reach: the caster's calling.
@@ -1280,7 +1282,7 @@ function actStep(g) {
   }
   if (a.t >= a.len) { if (a.by && g.run.cuts) delete g.run.cuts[a.by]; h.act = null; }
 }
-function throwBasic(g, t) { const h = g.hero, b = thrown(g); if (t) face(h, t); if (stats(g).arm.shot) return R.shoot(g, h.fx, h.fy, 100, 'basic', b); g.run.shots.push({ x: h.x, y: h.y, px: h.x, py: h.y, vx: h.fx * b.speed / TPS, vy: h.fy * b.speed / TPS, own: 100, how: 'basic', el: plainEl(g), life: Math.round((b.range + 1.5) / b.speed * TPS) }); }
+function throwBasic(g, t) { const h = g.hero, b = thrown(g); if (t) face(h, t); if (stats(g).arm.shot) return R.shoot(g, h.fx, h.fy, 100, 'basic', b); g.run.shots.push({ x: h.x, y: h.y, px: h.x, py: h.y, vx: h.fx * b.speed / TPS, vy: h.fy * b.speed / TPS, own: 100, how: 'basic', el: plainEl(g), ...(b.small ? { small: 1 } : {}), life: Math.round((b.range + 1.5) / b.speed * TPS) }); }
 // Where a spell lands: the player's spot, or the target, kept within range and in sight.
 function spotFor(g, a, t, range) {
   const h = g.hero, p = a.spot || t || { x: h.x + h.fx * 3, y: h.y + h.fy * 3 }, d = dist(h, p), q = d > range ? range / d : 1; let x = h.x + (p.x - h.x) * q, y = h.y + (p.y - h.y) * q;

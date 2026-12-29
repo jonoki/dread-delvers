@@ -100,13 +100,14 @@ export const HEROES = {
 // harder or softer by it, so no class gains from them. added: how much added fire, cold and storm damage counts for each hit, for the same reason.
 // Shape of the hit: cone is the cosine of half the angle of Cleaving Arc, spin the reach of Reaping Spin. A plain attack hits one enemy, unless the class has
 // `wide` (cosine of half the angle) or `line` (half its width in paces): then everyone in there is hit, all but the first for `rest` percent.
+// bolt: the plain attack flies, in the kind of damage of that staff or wand, and costs no spirit: how far, how fast in paces a second, and whether it is drawn small.
 // push: paces a hit moves an enemy back. needs: the attribute asked for, a start and so much for each level of the base.
 export const WEAPONS = {
   axe: { dmgp: 10, aps: 1.2, cone: .1, spin: 1.8 },
   thrust: { dmgp: 42, reach: .9, aps: 1.65, added: .73, cone: .85, spin: 1.7, line: .35, rest: 20, needs: ['agility', 14, .9] },
   great: { dmgp: 20, guard: 10, two: 1, reach: .6, aps: .95, added: 1.41, cone: -.1, spin: 2.1, wide: .26, rest: 40, push: .3, needs: ['might', 18, 1] },
-  staff: { two: 1 },
-  wand: { cast: 8 },
+  staff: { two: 1, bolt: { range: 6.5, speed: 13 } },
+  wand: { cast: 8, bolt: { range: 6.5, speed: 16, small: 1 } },
 };
 // How much each class gains from an attribute, as shares of the numbers in SCALING, which are for one point: percent damage, percent critical chance.
 // GRADES are the letters for those shares, with the least share for each.
@@ -118,8 +119,8 @@ export const GAINS = { each: 4, least: 30, might: { cripple: 25 }, agility: { do
 // The chance to dodge a blow or a shot: each level of difference changes it by `level` percent, `gap` at most. Then mastery over its kind adds up to `mastery` points, the same for every hero, which nothing lowers. Never above `cap`.
 // Those points alone also count against strong attacks marked on the ground.
 export const EVADE = { mastery: 10, level: 5, gap: 50, cap: 66 };
-// A staff has one bonus of its own, which also sets the element of its plain attack: percent more damage of that kind, from `lo` to `hi`, by item level, and never above `top`.
-export const STAVES = { fire: 'pfire', cold: 'pcold', storm: 'pstorm', blight: 'pblight' }, STAFF = { lo: l => 4 + .4 * l, hi: l => 8 + .9 * l, top: [24, 40] };
+// A wand has a kind of damage too, for its plain attack, but `wand` percent of a staff's bonus. A staff has one bonus of its own, which also sets the element of its plain attack: percent more damage of that kind, from `lo` to `hi`, by item level, and never above `top`.
+export const STAVES = { fire: 'pfire', cold: 'pcold', storm: 'pstorm', blight: 'pblight' }, STAFF = { lo: l => 4 + .4 * l, hi: l => 8 + .9 * l, top: [24, 40], wand: 0 };
 // The least and most that modifiers can change the speed of attacks, in percent.
 export const PACE = { least: -30, most: 90 };
 // Items. Each source drops `items`: a number, a chance, or [least, most]. rare and unique: the share of those items at peril 1 without magic find. plain: the share without modifiers. The rest is magic.
@@ -398,7 +399,7 @@ export const HIT = { least: 67, gives: 43, full: 16, arm: 4, level: 1,
   // PROVISIONAL (Oki, 29 Dec 2026: "it might be removed later"): heroes of a low level hit more often, by `by` percent at level 1, less with every level and nothing from level `until` on. To remove it, set early to null. The line on the Hero page goes with it.
   early: { by: 15, until: 40 } };
 export const earlyHit = lvl => HIT.early ? Math.max(0, HIT.early.by * (HIT.early.until - lvl) / (HIT.early.until - 1)) : 0;
-export const COOP = { v: 46, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 47, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

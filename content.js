@@ -65,7 +65,9 @@ export const dropRows = (slot, il, fits = () => true, all = false) => { const m 
 export const spanAt = (stat, t, il) => { const x = Aim.grown(stat, il); return Aim.least(stat, [Math.round(t[1] * x), Math.round(t[2] * x)]); };
 // What a staff adds by itself: its kind of damage, and the least and most of the bonus at an item level.
 export const staffEl = it => it?.own ? Object.keys(N.STAVES).find(e => N.STAVES[e] in it.own) || null : null;
-export const staffRange = il => { const [a, b] = N.STAFF.top; return [Math.min(a, Math.round(N.STAFF.lo(il))), Math.min(b, Math.round(N.STAFF.hi(il)))]; };
+export const staffRange = (il, arm = 'staff') => { const [a, b] = N.STAFF.top, part = arm === 'wand' ? N.STAFF.wand / 100 : 1; return [Math.min(a, Math.round(N.STAFF.lo(il))), Math.min(b, Math.round(N.STAFF.hi(il)))].map(n => Math.round(n * part)); };
+// The weapons whose plain attack is a bolt, each with a kind of damage of its own.
+export const CASTER = ['staff', 'wand'];
 // The name of the base, with the kind of staff in front.
 export const baseName = it => { const el = staffEl(it), n = fullName(it); return el ? `${T.STAVES[el]} ${n}` : n; };
 // What the player may know about an item before it is revealed: its rarity and its kind, such as "Unidentified rare two-handed staff".

@@ -2,7 +2,7 @@
 // Every function gives nothing while the switch is off, so the pages stay as they were.
 import { withA } from './words.js';
 import * as S from './sim.js';
-import { RANGED, SKILLS, HEROES, BASES, WEAPON_TEXT } from './content.js';
+import { RANGED, SKILLS, HEROES, BASES, WEAPONS, WEAPON_TEXT } from './content.js';
 import './ranged-art.js';
 
 const typeOf = g => g.hero.gear.weapon ? BASES.weapon[g.hero.gear.weapon.b][5] : HEROES[g.hero.cls].bare || null;
@@ -22,8 +22,9 @@ export function mark(n, g, id) { if (!RANGED) return; const w = wrong(g, id); if
 // Whether changing to this weapon would switch a skill off, and the words for the comparison.
 export const stops = (g, id, it) => RANGED && !!SKILLS[id]?.arms && it?.slot === 'weapon' && !S.armed(g, id, { ...g.hero.gear, weapon: it });
 export const stopNote = (g, id, it) => stops(g, id, it) ? `<p class="unarmed big"><strong>${SKILLS[id].name} won't work with it</strong>${needSay(SKILLS[id].arms)}.</p>` : wrong(g, id) && it?.slot === 'weapon' ? `<p class="armedok">${SKILLS[id].name} works with it. It doesn't with what you hold now.</p>` : '';
-// What the hero is heard doing: a plain attack with a bow sounds like a bow.
-export const heard = (g, e) => e.k === 'cast' && e.id === 'basic' && shoots(g) ? { ...e, id: 'bead' } : e;
+// What the hero is heard doing: a plain attack with a bow sounds like a bow, and the bolt of a staff or wand like a spell of its kind.
+const BOLT_SOUND = { fire: 'brand', cold: 'needle', storm: 'surge', blight: 'pitch' };
+export const heard = (g, e) => e.k === 'cast' && e.id === 'basic' && shoots(g) ? { ...e, id: 'bead' } : e.k === 'cast' && e.id === 'basic' && WEAPONS[typeOf(g)]?.bolt ? { ...e, id: BOLT_SOUND[S.skillFacts(g, 'basic').el] || 'surge' } : e;
 export const WORDS = RANGED ? { life: 'damage it can take', spirit: 'spirit for each kill', dodge: 'dodge chance %' } : {};
 export const FACES = { rook: 'rook' }, BUILD = { rook: 'quill' }; // the class's icon, and the practice hero it gets
 

@@ -1,7 +1,7 @@
 // Trading and sharing between players in a room. No screen code and no network code.
 import * as S from './sim.js';
 import { spanAt } from './content.js'; import * as Own from './ownroll.js'; import { gradeOf } from './village.js';
-import { STAVES, staffEl, staffRange, baseName, openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, STASH, OPTIMIZE_NAMES, COOP } from './content.js';
+import { STAVES, staffEl, staffRange, baseName, CASTER, openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, STASH, OPTIMIZE_NAMES, COOP } from './content.js';
 import { OPTIMIZE } from './numbers.js';
 import { checkSockets } from './sockets.js';
 import { checkFx } from './effects.js';
@@ -26,7 +26,7 @@ function made(o) {
     if (!o || typeof o !== 'object' || !own(BASES, o.slot) || !whole(o.b, 0, BASES[o.slot].length - 1) || !whole(o.rar, 0, 3) || !whole(o.il, 1, TOP) || !o.st || typeof o.st !== 'object') return null;
     const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1 };
     if (!MARK.test(o.mark)) return null; out.mark = o.mark; if (o.br != null) { if (!base[2] || o.slot === 'weapon' || !whole(o.br, 0, 100)) return null; out.br = o.br; }
-    if (o.slot === 'weapon' && base[5] === 'staff') { const el = staffEl(o), [lo, hi] = staffRange(o.il); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null) return null; else out.name = baseName(out);
+    if (o.slot === 'weapon' && CASTER.includes(base[5])) { const el = staffEl(o), [lo, hi] = staffRange(o.il, base[5]); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null) return null; else out.name = baseName(out);
     if (o.rar === 3) {
       const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make, o.il); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length < Object.keys(u[4]).filter(k => !/^cap./.test(k)).length) return null; /* items found before uniques could raise a cap lack that line */
       for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; }

@@ -52,7 +52,7 @@ export const COND = {
     beat: { t: 'Better than all I own', icon: 'grade', say: () => 'is a unique better than all I own', test: x => { if (!twin(x.it)) return false; const o = COPIES.of(x.it); return o.less === o.all; } },
     beats: { t: 'Better than some I own', icon: 'grade', n: [1, 99, 1, 1, ''], say: c => `is a unique better than ${than('loot', c, '')} I own`, test: (x, c) => twin(x.it) && meets(COPIES.of(x.it).less, c) },
     up: { t: 'Better than worn', icon: 'level', say: () => 'is better than what I wear', test: x => x.better() },
-    ...(S.staffEl ? { staff: { t: 'Staff for a damage type', icon: 'staff', pick: { fire: 'Fire', cold: 'Cold', storm: 'Storm', blight: 'Blight' }, say: c => `is a staff with built-in ${c.el} damage`, test: (x, c) => S.staffEl(x.it) === c.el } } : {}),
+    ...(S.staffEl ? { staff: { t: 'Staff or wand for a damage type', icon: 'staff', pick: { fire: 'Fire', cold: 'Cold', storm: 'Storm', blight: 'Blight' }, say: c => `is a staff or wand that fires ${c.el} bolts`, test: (x, c) => S.staffEl(x.it) === c.el } } : {}),
     ...(S.STONES ? { sock: { t: 'Socketed item', icon: 'trait', say: () => 'is a socketed item', test: x => x.it.rar === 0 && x.it.holes > 0 }, holes: { t: 'Number of sockets', icon: 'trait', n: [1, 6, 1, 2, ''], say: c => `sockets ${than('loot', c, '')}`, test: (x, c) => meets(x.it.holes || 0, c) } } : {}),
     any: { t: 'Anything', icon: 'always', say: () => 'any item', test: () => true },
   },
