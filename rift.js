@@ -35,6 +35,8 @@ export function riftGates(gates, rift, to) { const on = gates.find(l => l.on) ||
 export const finds = run => run?.rift ? RIFT.finds : 1;
 // The peril that a place counts as for drops. In the rift it is the one whose first zone has the level of the floor, in parts too.
 export const perilHere = g => { const l = g.run?.rift?.lvl; return l ? perilOf(l) : g.peril; };
+// The peril whose points the resistances lose: on a floor the one of its level, whatever the hero left above. Between two floors the next one counts. A daily dungeon has levels of its own and takes nothing.
+export const resPeril = g => { const l = g.puzzle ? 0 : g.run ? g.run.rift?.lvl : inRift(g) ? riftLevel(g.rift.depth) : 0; return l ? perilOf(l) : g.peril || 1; };
 export const nextFloorZone = g => floorZone(g.rift.seed, g.rift.depth + 1);
 
 // ---------- going down ----------
@@ -43,7 +45,7 @@ export function setRift(g, o) { const r = riftOf(g); if ('start' in o) r.start =
 export function enterRift(g) {
   if (!riftOpen(g) || g.guest || inRift(g)) return false; K.leaveChart(g); const r = riftOf(g); if (g.run) K.leaveLoot(g);
   Object.assign(r, { on: true, seed: K.int(g.rng.map, 1, 1e9), depth: startFloor(g), back: { zone: g.zone }, now: { from: startFloor(g), floors: 0, glass: 0, tick: g.tick, kills: g.kills, deep: r.deep } });
-  g.losses = 0; g.run = null; g.town = null; g.zone = floorZone(r.seed, r.depth); K.emit(g, { k: 'rift', d: r.depth }); return true;
+  g.losses = 0; g.run = null; g.town = null; g.d = null; g.zone = floorZone(r.seed, r.depth); K.emit(g, { k: 'rift', d: r.depth }); return true;
 }
 // Ends the descent. why: 'fall', 'stuck' or 'left'. What the floors paid is already the hero's.
 export function endDescent(g, why) {
@@ -51,7 +53,7 @@ export function endDescent(g, why) {
   const run = { from: n.from, to: was, floors: n.floors, glass: n.glass, secs: Math.round((g.tick - n.tick) / TPS), kills: g.kills - n.kills, why, by: why === 'fall' ? g.report?.src : null, hand: !!g.manual, best: r.deep > n.deep };
   // Leaving by choice says nothing about how deep the hero can go, so the next start stays near the last real end.
   if (why !== 'left') r.runs = [...r.runs, run].slice(-RIFT.keep);
-  r.last = run; r.on = false; r.now = null; g.zone = Math.min(r.back?.zone ?? 0, g.unlocked); r.back = null; g.losses = 0; g.run = null; K.emit(g, { k: 'riftend', r: run });
+  r.last = run; r.on = false; r.now = null; g.zone = Math.min(r.back?.zone ?? 0, g.unlocked); r.back = null; g.losses = 0; g.run = null; g.d = null; K.emit(g, { k: 'riftend', r: run });
   if (why !== 'left' && r.again && !g.manual) enterRift(g); return run;
 }
 // The player goes somewhere else.
@@ -62,7 +64,7 @@ export function aside(g, change) {
   g.rift.back = { zone: g.zone }; Object.assign(g, { run, town, zone, losses }); g.rift.on = true; return out;
 }
 // The floor after this one. The rift is replaced and not changed, because the game also asks a copy of itself where it would go next.
-export function goDeeper(g) { const d = g.rift.depth + 1; g.zone = nextFloorZone(g); g.rift = { ...g.rift, depth: d }; }
+export function goDeeper(g) { const d = g.rift.depth + 1; g.zone = nextFloorZone(g); g.rift = { ...g.rift, depth: d }; g.d = null; }
 
 // ---------- rewards ----------
 export const floorPay = d => (RIFT.glass.floor + Math.floor(d / RIFT.glass.per)) * (d % RIFT.boss === 0 ? RIFT.glass.bossTimes : 1);

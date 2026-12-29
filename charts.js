@@ -66,7 +66,7 @@ export function openChart(g, id) {
 export function home(g) { const c = g.chart; if (!c) return false; g.zone = c.back.zone; g.peril = c.back.peril; g.chart = null; g.d = null; return true; }
 // A defeat, a dead end or leaving early. The map comes back for another try, or is used up.
 export function fail(g, why) {
-  const c = g.chart; if (!c) return false; home(g); g.run = null; g.losses = 0; const { back, ...m } = c; if (m.tries > 0) put(g, { ...m, sore: g.hero.lvl }); K.emit(g, { k: 'chartend', why, z: c.z, left: m.tries }); return true;
+  const c = g.chart; if (!c) return false; home(g); g.run = null; g.losses = 0; const { back, ...m } = c; if (m.tries > 0) put(g, { ...m, sore: K.myLevel(g) }); K.emit(g, { k: 'chartend', why, z: c.z, left: m.tries }); return true;
 }
 export function leaveChart(g) { if (!g.chart || g.guest) return false; if (g.run) K.leaveLoot(g); g.town = null; return fail(g, 'left'); }
 // Changes to the route or the peril while the hero is in a map only count for later.
@@ -74,7 +74,8 @@ export function aside(g, change) {
   const { run, town, losses, chart } = g; home(g); const zone = g.zone, out = change(); g.chart = { ...chart, back: { zone: g.zone ?? zone, peril: g.peril } }; Object.assign(g, { run, town, losses, zone: chart.z, peril: chart.peril, d: null }); return out;
 }
 // A hero on rules opens maps by itself when the player wants that: the lowest first, none with a danger the player avoids, and one that beat it only after a level more.
-export const ready = g => { const a = autoOf(g); return chartsOf(g).filter(m => chartLevel(m) <= g.hero.lvl + a.over && !m.ids.some(k => a.shun.includes(k)) && !(m.sore >= g.hero.lvl)).sort((a, b) => chartLevel(a) - chartLevel(b))[0] || null; };
+// At the highest hero level the hardest zone it has cleared stands in for its level, as on the Route page.
+export const ready = g => { const a = autoOf(g), mine = K.myLevel(g); return chartsOf(g).filter(m => chartLevel(m) <= mine + a.over && !m.ids.some(k => a.shun.includes(k)) && !(m.sore >= mine)).sort((a, b) => chartLevel(a) - chartLevel(b))[0] || null; };
 export function auto(g) { if (!chartsOpen(g) || !g.chartAuto?.on || g.manual || g.guest || g.hard || K.inRift(g)) return; const m = ready(g); if (m) start(g, m); }
 
 // ---------- inside ----------

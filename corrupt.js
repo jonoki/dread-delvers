@@ -67,16 +67,16 @@ export function corruptWait(g, it) {
 // Changes an item for good. Gives { how, it, was } or null when it can't be done, and then nothing was paid.
 export function corrupt(g, id) {
   const at = altarOpen(g) && spot(g, id), it = at && at[0][at[1]]; if (!it || corruptNo(it) || corruptWait(g, it)) return null;
-  const r = g.rng.shop, odds = corruptOdds(it), was = structuredClone(it), roll = (lo, hi) => K.int(r, lo, hi); K.riftOf(g).glass -= corruptCost(it);
-  let x = K.rnd(r) * 100, how = Object.keys(odds).find(k => (x -= odds[k]) < 0) || 'none', now = it;
-  if (how === 'turn') { now = another(g, it); if (!now) { now = it; how = 'none'; } }
-  now.cor = { k: how };
-  if (how === 'gain') { const l = giftsFor(it.slot), gift = l[K.int(r, 0, l.length - 1)], x = GIFTS[gift]; it.cor.id = gift; it.cor.st = { [x.k]: roll(...x.on[it.slot]) }; }
-  if (how === 'roll') rollAgain(it, roll);
-  if (how === 'turn') {
-    if (!it.word) K.giveBack(g, it.set || []); const worn = at[0] === g.hero.gear; at[0][at[1]] = now; K.seeItem(g, now);
-    if (worn && K.canWear(g, now, at[1])) { delete g.hero.gear[at[1]]; g.bag.push(now); }
-  }
+  // First everything is worked out on a copy. Only then it is paid for and changed, so an error on the way costs nothing.
+  const r = g.rng.shop, odds = corruptOdds(it), was = structuredClone(it), roll = (lo, hi) => K.int(r, lo, hi), cost = corruptCost(it);
+  let x = K.rnd(r) * 100, how = Object.keys(odds).find(k => (x -= odds[k]) < 0) || 'none', now = it, next = structuredClone(it);
+  if (how === 'turn') { const o = another(g, it); if (o) now = next = o; else how = 'none'; }
+  next.cor = { k: how };
+  if (how === 'gain') { const l = giftsFor(it.slot), gift = l[K.int(r, 0, l.length - 1)], x = GIFTS[gift]; next.cor.id = gift; next.cor.st = { [x.k]: roll(...x.on[it.slot]) }; }
+  if (how === 'roll') rollAgain(next, roll);
+  // Judged beside the rest of the worn gear, in the place of the old item. It is of the same class, so it needs as many hands as that one.
+  const off = how === 'turn' && at[0] === g.hero.gear && !!K.canWear(g, now, { ...g.hero.gear, [at[1]]: now }); K.riftOf(g).glass -= cost;
+  if (how === 'turn') { if (!it.word) K.giveBack(g, it.set || []); if (off) { delete g.hero.gear[at[1]]; g.bag.push(now); } else at[0][at[1]] = now; K.seeItem(g, now); } else Object.assign(it, next);
   if (g.anvil?.id === id) g.anvil = null; if (now !== it) for (const s in g.wait) if (g.wait[s] === id) delete g.wait[s]; delete now.heat; K.fresh(g); K.emit(g, { k: 'corrupt', how, it: now, was }); return { how, it: now, was };
 }
 

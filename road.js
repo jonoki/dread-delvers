@@ -76,7 +76,7 @@ function frontOf(g) {
   const top = K.perilOpen(g), won = Object.values(g.records || {}).flat().filter(r => r.peril && !r.lost), p = Math.min(top, Math.max(1, ...won.map(r => r.peril), g.policy === 'advance' ? g.peril : 1)), done = new Set(won.filter(r => r.peril === p).map(r => r.z)); if (p === 1) for (let z = 0; z < g.unlocked; z++) done.add(z);
   if (g.policy === 'advance' && g.peril === p) for (let z = 0; z < g.zone; z++) done.add(z); return { p, done: [...done].sort((a, b) => a - b) };
 }
-const front = g => { let f = g.road.front, top = K.perilOpen(g); if (!f || f.p > top) f = frontOf(g); while (f.done.includes(LAST) && f.p < top) f = { p: f.p + 1, done: [] }; return g.road.front = f; };
+const front = g => { if (!g.road) return frontOf(g); let f = g.road.front, top = K.perilOpen(g); if (!f || f.p > top) f = frontOf(g); while (f.done.includes(LAST) && f.p < top) f = { p: f.p + 1, done: [] }; return g.road.front = f; };
 const keptFront = f => f && Array.isArray(f.done) ? { p: whole(f.p, [1, 1e6], 1), done: [...new Set(f.done.filter(z => Number.isInteger(z) && ZONES[z]))] } : null;
 export const on = g => !!g.road && !g.guest;
 // Gives a hero route rules, or other ones. The next visit goes by them, the one under way is finished first.

@@ -374,7 +374,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 32, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 33, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
@@ -550,6 +550,6 @@ export const NAMED = [
 export const NAMED_RANK = { life: 6.5, dmg: 1.3, xp: 9, lvl: 2 };
 // Leaving zones off the route. usual: the limits a new hero has, 0 is off: least gold an hour, longest average visit in seconds, defeats among the visits that count, visits before a zone is judged,
 // and after how many zones a dropped one is tried again (0: never). better: how much better a dropped zone must be to change places with the last one left. fits: the suggested limits, as a part of the middle zone.
-export const WATCH = { usual: { gold: 0, secs: 0, deaths: 0, visits: 3, again: 20 }, span: { gold: [0, 1e6], secs: [0, 720], deaths: [0, 5], visits: [1, 5], again: [0, 100] }, step: { secs: 15, deaths: 1, visits: 1, again: 5 }, gold: [[1000, 50], [5000, 250], [20000, 1000], [Infinity, 5000]], better: 1.1, fits: { gold: .7, secs: 1.5 }, keep: 5 };
+export const WATCH = { perils: 12,  usual: { gold: 0, secs: 0, deaths: 0, visits: 3, again: 20 }, span: { gold: [0, 1e6], secs: [0, 720], deaths: [0, 5], visits: [1, 5], again: [0, 100] }, step: { secs: 15, deaths: 1, visits: 1, again: 5 }, gold: [[1000, 50], [5000, 250], [20000, 1000], [Infinity, 5000]], better: 1.1, fits: { gold: .7, secs: 1.5 }, keep: 5 };
 // Gambling by itself: the gold it starts at, the most items on one visit, bag places it leaves free, and how many it remembers. GAMBLE.exact is how much dearer one exact slot is than its group.
 export const AUTOGAMBLE = { above: 10000, most: 10, free: 5, log: 10 };

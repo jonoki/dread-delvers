@@ -11,6 +11,9 @@ const me = g => ({ hero: hero(g), ally: ally(g), fields: spells(g), shots: flyin
 function follow(g, who, o) { let w = (g.with ||= []).find(w => w.who === who); if (!w) g.with.push(w = { who, hero: null, ally: null }); for (const k of ['hero', 'ally']) { const n = o[k], was = w[k]; if (n) { n.px = was && was.id === n.id ? was.x : n.x; n.py = was && was.id === n.id ? was.y : n.y; n.tx = n.x; n.ty = n.y; n.x = n.px; n.y = n.py; } w[k] = n; } w.fields = o.fields; w.shots = o.shots.map(s => ({ ...s, px: s.x, py: s.y })); w.dead = o.hero.dead; w.town = o.hero.town; w.name = o.name || w.name; }
 function glide(g) { for (const w of g.with || []) { for (const k of ['hero', 'ally']) { const n = w[k]; if (!n) continue; n.px = n.x; n.py = n.y; const far = Math.abs(n.tx - n.x) + Math.abs(n.ty - n.y) > 5; n.x += (n.tx - n.x) * (far ? 1 : .5); n.y += (n.ty - n.y) * (far ? 1 : .5); if (n.act && n.act.t < n.act.len) n.act.t++; } for (const s of w.shots) { s.px = s.x; s.py = s.y; s.x += s.vx; s.y += s.vy; } } }
 
+// What a guest says about itself, checked before the host and the others use it: places are numbers, and lists hold things.
+const thing = v => !!v && typeof v === 'object', placed = v => thing(v) && Number.isFinite(v.x) && Number.isFinite(v.y), sensible = o => placed(o.hero) && (o.ally == null || placed(o.ally)) && [o.fields, o.shots].every(l => Array.isArray(l) && l.every(thing));
+
 // ---------- the host ----------
 export function hosting(g, name = 'Host') {
   S.openParty(g); g.with = []; const guests = new Map(); let n = 0, zone = 0, next = 1;
@@ -33,8 +36,8 @@ export function hosting(g, name = 'Host') {
     },
     hear(who, o) {
       const q = guests.get(who); if (!q || !g.run) return;
-      if (o.k === 'state') { const { k, zone: z, ...at } = o; q.at = at; follow(g, who, { ...at, hero: { ...at.hero }, ally: at.ally && { ...at.ally }, name: q.name }); if (z === zone) S.moveGhost(q.ghost, o); }
-      if (o.k === 'hits' && o.zone === zone) { for (const [id, d] of o.hits) S.ghostHit(g, q.ghost, id, d); for (const i of o.used) if (g.run?.things[i]) g.run.things[i].used = true; }
+      if (o.k === 'state' && sensible(o)) { const { k, zone: z, ...at } = o; q.at = at; follow(g, who, { ...at, hero: { ...at.hero }, ally: at.ally && { ...at.ally }, name: q.name }); if (z === zone) S.moveGhost(q.ghost, o); }
+      if (o.k === 'hits' && o.zone === zone) { const had = new Set(); for (const h of Array.isArray(o.hits) ? o.hits : []) if (Array.isArray(h) && !had.has(h[0])) { had.add(h[0]); S.ghostHit(g, q.ghost, h[0], h[1]); } for (const i of Array.isArray(o.used) ? o.used : []) if (Number.isInteger(i) && g.run?.things[i]) g.run.things[i].used = true; }
     },
     stop() { S.closeParty(g); delete g.with; },
   };
@@ -42,7 +45,7 @@ export function hosting(g, name = 'Host') {
 // ---------- the guest ----------
 export function visiting(g, send) {
   S.leaveRift(g); // a descent of one's own ends at somebody else's door
-  const own = { zone: g.zone, route: [...g.route], policy: g.policy, peril: g.peril }; g.guest = true; g.run = null; g.town = null; g.with = []; let zone = -1, n = 0, hits = new Map(), used = new Set();
+  S.leaveLoot(g); const own = g.own = { zone: g.zone, route: [...g.route], policy: g.policy, peril: g.peril }; g.guest = true; g.run = null; g.town = null; g.with = []; let zone = -1, n = 0, hits = new Map(), used = new Set();
   const flush = () => { if (hits.size || used.size) send({ k: 'hits', zone, hits: [...hits], used: [...used] }); hits = new Map(); used = new Set(); };
   // News waits for the next step, so what it does to a monster (thorns, a cold cloud) is noticed and passed on too.
   let over = false, inbox = []; const drain = () => { for (const e of inbox.splice(0)) S.hear(g, e); };
@@ -68,6 +71,6 @@ export function visiting(g, send) {
         m.tx = x; m.ty = y; m.hp = Math.max(.1, hp - mine); m.max = a[15]; AILS.forEach((k, i) => { m[k] = a[16] ? a[16][i] : 0; }); CALLS.forEach((k, i) => { if (a[17]?.[i] > (m[k] || 0)) m[k] = a[17][i]; }); m.wake = !!wake; m.fx = fx; m.fy = fy; m.moving = moving ? 3 : 0; if (moving === 2) m.off = g.tick; /* backing off, which rules can ask about */ m.act = act ? { k: act[0], t: act[1], at: act[2], seen: m.act?.k === act[0] && m.act.t <= act[1] + 2 ? m.act.seen : undefined } : null; /* seen: whether this hero noticed the blow */ m.phase = phase; Object.assign(m, { slow, stun, weak, weakBy, wet }); }
     },
     // Back to this hero's own game, where it was before.
-    stop() { over = true; delete g.guest; delete g.with; delete g.alone; delete g.pick; g.run = null; g.town = null; g.zone = Math.min(own.zone, g.unlocked); g.route = own.route; g.policy = own.policy; g.peril = own.peril; },
+    stop() { over = true; S.leaveLoot(g); delete g.own; delete g.guest; delete g.with; delete g.alone; delete g.pick; g.run = null; g.town = null; g.zone = Math.min(own.zone, g.unlocked); g.route = own.route; g.policy = own.policy; g.peril = own.peril; },
   };
 }

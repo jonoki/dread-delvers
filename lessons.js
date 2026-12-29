@@ -19,7 +19,9 @@ export function lessonText(kind) {
   const l = LESSONS[kind], n = MONSTERS[kind].name; if (l.says) return l.says;
   return l.first ? [`${an(n)} is within ${l.first} paces`, 'Attack it first, with your strongest attack'] : l.crowd ? [`${l.crowd} or more of the kind ${n} stand close together`, 'Use your strongest attack that hits several'] : [`you fight ${l.alone ? n : an(n)}`, 'Use your strongest attack that is ready'];
 }
-const wide = id => id === 'arc' || ['around', 'point'].includes(SKILLS[id].aim), HITS = ['melee', 'around', 'shot', 'point'];
+// Whether an attack hits several enemies at once.
+export const wide = id => ['arc', 'fan', 'topple'].includes(id) || ['around', 'point', 'sparks'].includes(SKILLS[id].aim);
+const HITS = ['melee', 'around', 'shot', 'point'];
 // The rules of the fight lend their own functions, so there is one answer to what is ready, in reach and in sight.
 export function lessons({ knows, ready, reach, begin, near, dist, sees, flies, immune, skillDamage, duration, cooldown, stats }) {
   const taught = (g, kind) => !!LESSONS[kind] && !!MONSTERS[kind] && knows(g, kind, 'teach'), on = (g, kind) => taught(g, kind) && !g.unlearned?.[kind];

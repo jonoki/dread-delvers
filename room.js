@@ -61,7 +61,7 @@ export function pacer({ hand, late, tell }) {
 const SHOP = ['want', 'sold', 'gone'], LOOK = ['bag', 'ask', 'nope'], TRADE = ['open', 'offer', 'agree', 'close', 'gift', 'giftno', ...SHOP, ...LOOK];
 // What both sides share: teammates' cards, trades, and helping hands.
 function shared(g, { save, changed, host, post, accept }) {
-  const team = new Map(), lost = scavenger(g, { post, save, changed: why => changed('finds', why) }), deal = trader(g, { post, save, host, accept, changed: (why, gift) => gift ? changed('gift', { ...gift, done: why === 'done' }) : changed('trade', why) }); let sent = '', n = 0;
+  const team = new Map(), lost = scavenger(g, { post, save, host, changed: why => changed('finds', why) }), deal = trader(g, { post, save, host, accept, changed: (why, gift) => gift?.sale ? changed('finds', gift.sale) : gift ? changed('gift', { ...gift, done: why === 'done' }) : changed('trade', why) }); let sent = '', n = 0;
   const asks = asking(g, { post, changed }); let bagSent = '', b = 0;
   // Every player shows the others their bag, a moment after it changed. Everything that arrives is checked.
   const showing = fresh => { if (fresh != null) return post(fresh, { k: 'bag', items: showBag(g) }); if (++b % 60 || !team.size) return; asks.tidy(who => team.get(who)?.bag); const items = showBag(g), s = JSON.stringify(items); if (s === bagSent) return; bagSent = s; for (const who of team.keys()) post(who, { k: 'bag', items }); };
@@ -75,8 +75,8 @@ export async function openRoom(g, { name = 'Player', save, on = () => {}, late =
   await library(); if (!window.RTCPeerConnection) throw fail('old'); name = words(name) || 'Player'; let peer, code, over = false;
   for (let tries = 0; ; tries++) { code = newCode(); peer = new window.Peer(PREFIX + code, options()); const e = await new Promise(ok => { const t = setTimeout(() => ok('service'), WAIT); peer.once('open', () => { clearTimeout(t); ok(null); }); peer.once('error', e => { clearTimeout(t); ok(e.type); }); }); if (!e) break; peer.destroy(); if (e !== 'unavailable-id' || tries > 3) throw fail(e === 'browser-incompatible' ? 'old' : 'service'); }
   peer.on('error', () => {}); peer.on('disconnected', () => { if (!over) setTimeout(() => { if (!over && !peer.destroyed) peer.reconnect(); }, 3000); });
-  const H = hosting(g, name), lines = new Map(), law = judge(g, { save, tell: (who, o) => who === 0 ? x.deal.settle(o.id, o.done) : lines.get(who)?.send(o) });
-  const post = (to, o, from = 0) => { if (o.k === 'held') return law.held(from, o); if (o.k === 'drop') return law.drop(from, o); if (o.k === 'gift' && to !== 0 && !lines.has(to)) return law.drop(from, o); if (to === 0) x.hear(from, o); else lines.get(to)?.send({ ...o, from }); };
+  const H = hosting(g, name), lines = new Map(), law = judge(g, { save, pid: who => who === 0 ? selfId(g) : lines.get(who)?.pid, tell: (who, o) => who === 0 ? x.deal.settle(o.id, o.done) : lines.get(who)?.send(o) });
+  const post = (to, o, from = 0) => { if (o.k === 'held') return law.held(from, o); if (o.k === 'drop') return law.drop(from, o); if (o.k === 'got') return law.got(from, o); if (o.k === 'gift' && to !== 0 && !lines.has(to)) return law.drop(from, o); if (to === 0) x.hear(from, o); else lines.get(to)?.send({ ...o, from }); };
   const x = shared(g, { save, changed: on, host: () => selfId(g), post, accept });
   const talk = keeper(g, { name: () => name, save, send: (who, o) => lines.get(who)?.send(o), heard: l => on('chat', l) });
   const pace = pacer({ hand: () => !!g.manual, late, tell: o => { for (const l of lines.values()) l.send({ k: 'pace', ...o }); on('pace', o); } });
@@ -86,17 +86,17 @@ export async function openRoom(g, { name = 'Player', save, on = () => {}, late =
     const line = wire(conn, o => {
       if (!who) {
         if (o.k !== 'hello' || typeof o.pid !== 'string' || asked) return; asked = true; clearTimeout(slow); const no = why => { line.send({ k: 'no', why }); setTimeout(() => line.end('no'), 500); }; if (o.v !== COOP.v) return no('version'); if (!!o.hard !== !!g.hard) return no(g.hard ? 'hard' : 'soft');
-        if (o.pid === selfId(g)) return no('twin'); const old = [...lines.values()].find(l => l.pid === o.pid);
+        if (o.pid === selfId(g)) return no('twin'); const old = [...lines.values()].find(l => l.pid === o.pid.slice(0, 40));
         // The same player coming back, or somebody else with a copy of that save? A line that still sends has a player at its other end.
         if (old && old.visit !== o.visit) { const at = Date.now(); setTimeout(() => { if (lines.has(old.who) && old.heard > at) no('twin'); else { old.end('again'); admit(o, no); } }, PULSE); return; }
         old?.end('again'); return admit(o, no);
       }
       if (o.k === 'card') { x.meet(who, o); H.rename(who, words(o.name) || 'Player'); for (const [w, l] of lines) if (w !== who) l.send({ k: 'card', who, name: words(o.name), card: o.card }); }
-      else if (o.k === 'beat') pace.heard(who, o); else if (o.k === 'say') talk.hear(who, x.team.get(who)?.name, o); else if (o.k === 'held') law.held(who, o); else if (o.k === 'drop') law.drop(who, o); else if (TRADE.includes(o.k)) post(o.to, o, who); else H.hear(who, o);
+      else if (o.k === 'beat') pace.heard(who, o); else if (o.k === 'say') talk.hear(who, x.team.get(who)?.name, o); else if (o.k === 'held') law.held(who, o); else if (o.k === 'drop') law.drop(who, o); else if (o.k === 'got') law.got(who, o); else if (TRADE.includes(o.k)) post(o.to, o, who); else H.hear(who, o);
     }, () => { clearTimeout(slow); if (!who) return; lines.delete(who); pace.leave(who); talk.left(who); H.leave(who); law.left(who); x.leave(who); });
     function admit(o, no) {
       if (!conn.open) return;
-      who = H.join(m => line.send(m), words(o.name) || 'Player'); if (!who) return no('full'); Object.assign(line, { pid: o.pid, visit: o.visit, who }); lines.set(who, line);
+      who = H.join(m => line.send(m), words(o.name) || 'Player'); if (!who) return no('full'); Object.assign(line, { pid: o.pid.slice(0, 40), visit: o.visit, who }); lines.set(who, line);
       line.send({ k: 'welcome', who, pid: selfId(g) }); line.send({ k: 'card', who: 0, name, card: x.card(true) }); for (const m of x.team.values()) line.send({ k: 'card', who: m.who, name: m.name, card: card(m.g) });
       pace.join(who); line.send({ k: 'pace', ...pace.now }); talk.joined(who, o.pid.slice(0, 40)); if (Array.isArray(o.held)) law.answer(who, o.held.filter(h => h?.[1] === selfId(g)).map(h => h[0]));
     }
@@ -104,7 +104,7 @@ export async function openRoom(g, { name = 'Player', save, on = () => {}, late =
   // Another name during the room: the next card carries it to everyone.
   const rename = v => { v = words(v); if (!v || v === name) return; name = v; H.rename(0, v); for (const l of lines.values()) l.send({ k: 'card', who: 0, name, card: x.card(true) }); };
   return { ...common(x, 0), rename, host: true, code, chat: talk, pace, get hostId() { return selfId(g); }, get players() { return H.players; }, step() { H.step(); pace.step((who, n) => lines.get(who)?.send({ k: 'beat', n })); x.showing(); const c = x.card(); if (c) for (const l of lines.values()) l.send({ k: 'card', who: 0, name, card: c }); },
-    leave() { if (over) return; over = true; x.deal.close(); law.shut(); for (const l of lines.values()) l.send({ k: 'bye' }); H.stop(); const all = [...lines.values()]; setTimeout(() => { all.forEach(l => l.end('bye')); peer.destroy(); }, 400); } };
+    leave() { if (over) return; over = true; x.deal.close(); law.shut(); x.lost.shut(); for (const l of lines.values()) l.send({ k: 'bye' }); H.stop(); const all = [...lines.values()]; setTimeout(() => { all.forEach(l => l.end('bye')); peer.destroy(); }, 400); } };
 }
 export async function joinRoom(g, code, { name = 'Player', save, on = () => {}, late = () => 0, accept } = {}) {
   await library(); if (!window.RTCPeerConnection) throw fail('old'); code = readCode(code); if (code.length < 6) throw fail('code'); name = words(name) || 'Player';
@@ -129,7 +129,7 @@ export async function joinRoom(g, code, { name = 'Player', save, on = () => {}, 
   }
   // A dropped line is tried again before the player goes back to their own game.
   async function again() { line = null; on('wait'); for (const m of [...x.team.values()]) { x.team.delete(m.who); x.deal.gone(m.who); x.lost.gone(m.who); x.asks.gone(m.who); } g.with = []; for (let i = 0; i < 3 && !over; i++) { try { await connect(); on('back'); return; } catch (e) { if (e.why === 'full' || e.why === 'version') break; await new Promise(ok => setTimeout(ok, 1500 * (i + 1))); } } if (!over) { over = true; stop(); on('lost', 'lost'); } }
-  function stop() { V?.stop(); const l = line; line = null; if (l) setTimeout(() => l.end('bye'), 300); }
+  function stop() { V?.stop(); x.lost.shut(); const l = line; line = null; if (l) setTimeout(() => l.end('bye'), 300); }
   await connect();
   const rename = v => { v = words(v); if (!v || v === name) return; name = v; send({ k: 'card', name, card: x.card(true) }); };
   return { ...common(x, 0), rename, get you() { return you; }, host: false, code, chat: talk, get hostId() { return hostId; }, get players() { return x.team.size + 1; }, step() { V.step(); if (hand !== !!g.manual) { hand = !!g.manual; send({ k: 'beat', hand: hand ? 1 : 0 }); } if (line) x.showing(); const c = x.card(); if (c && line) send({ k: 'card', name, card: c }); }, leave() { if (over) return; x.deal.close(); over = true; stop(); } };

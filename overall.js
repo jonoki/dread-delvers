@@ -49,7 +49,7 @@ export function overall(u) {
       const a = S.derive({ ...g, hero: { ...h, attr: { ...h.attr, [k]: h.attr[k] - v } } }, gear), d = [['dmgp', 'damage', '%'], ['spellp', 'spell damage', '%'], ['rating', 'hit rating', ''], ['def', 'defense', ''], ['maxHp', 'life', ''], ['maxSp', 'spirit', '']].map(([f, t, x]) => [s[f] - a[f], t, x]).concat([[s.up.crit - a.up.crit, 'critical chance with weapons', '%']], Object.keys(s.at).map(f => [s.at[f] - a.at[f], { regen: 'of your life back each second' }[f] || low(GIVES[f]), '%'])).filter(x => Math.abs(x[0]) >= .05);
       return { text: `In all you have ${r1(s.attr[k])}. ${d.length ? `What gear adds here brings ${listed(d.map(([x, t, y]) => `${r1(x)}${y} ${t}`))}.` : 'What gear adds here changes nothing right now.'}` };
     }
-    if (RES.includes(e) && k[0] === 'r') { const o = all(s['x' + e], s.tops[e]), lost = F.perilRes(g.peril || 1).el; return { warn: '', text: [o.text, lost ? `Peril ${g.peril} has already taken ${r1(lost)} points.` : '', spare(s['x' + e], s.tops[e])].filter(Boolean).join(' ') }; }
+    if (RES.includes(e) && k[0] === 'r') { const o = all(s['x' + e], s.tops[e]), lost = F.perilRes(S.resPeril(g)).el; return { warn: '', text: [o.text, lost ? `${S.resPeril(g) === g.peril ? `Peril ${g.peril}` : 'This floor of the rift'} has already taken ${r1(lost)} points.` : '', spare(s['x' + e], s.tops[e])].filter(Boolean).join(' ') }; }
     if (TIED[k]) { const id = TIED[k], own = SKILLS[id]; return { warn: own.hero !== h.cls ? `Does nothing for a ${cls}.` : h.skills[id] ? '' : `Does nothing until you learn ${own.name}.` }; }
     const kind = s.arm.added || 1;
     switch (k) {
