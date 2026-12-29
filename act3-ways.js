@@ -1,4 +1,5 @@
 // How the third act's ordinary monsters fight, and what lies on the floor of its zones. sim.js hands over its helpers, so this file never imports it.
+import { strong } from './rest.js';
 import { MONSTERS } from './numbers.js';
 const TPS = 20;
 // What everybody in a room sees of them travels in `phase`.
@@ -20,7 +21,7 @@ export function hush({ mark, emit, power, rnd, dist, sees, move, chase, open, wi
   // The strong attacks, in the shape of those in act2-fight.js.
   const ways = {
     // Everybody in the row who isn't busy thrusts in the same moment. One blow, wider and harder the more there are.
-    row: { start(g, m, p, o, wait) { const l = g.run.mons.filter(q => q !== m && q.kind === m.kind && q.hp > 0 && q.wake && !q.act && !(q.stun > 0) && dist(q, m) < 3 && dist(q, p) < 4); for (const q of l) { const [x, y] = toward(q, p); q.act = { k: 'strong', how: 'row', t: 0, at: wait }; q.cd = wait + 26; q.turn = 0; q.fx = x; q.fy = y; } mark(g, m, { x: p.x, y: p.y, r: o.r + Math.min(3, l.length) * .12, ...own(m, o, wait), dmg: power(g, m) * (o.x + Math.min(3, l.length) * .2), name: 'Pike row' }); return {}; },
+    row: { start(g, m, p, o, wait) { const l = g.run.mons.filter(q => q !== m && q.kind === m.kind && q.hp > 0 && q.wake && !q.act && !(q.stun > 0) && dist(q, m) < 3 && dist(q, p) < 4); for (const q of l) { const [x, y] = toward(q, p); q.act = { k: 'strong', how: 'row', t: 0, at: wait }; q.cd = strong(q); q.turn = 0; q.fx = x; q.fy = y; } mark(g, m, { x: p.x, y: p.y, r: o.r + Math.min(3, l.length) * .12, ...own(m, o, wait), dmg: power(g, m) * (o.x + Math.min(3, l.length) * .2), name: 'Pike row' }); return {}; },
       end(g, m) { const x = m.fx * .45, y = m.fy * .45; move(g.run, m, x, y, .28); } },
     burst: { start(g, m, p, o, wait) { m.phase = UNDER; mark(g, m, { x: p.x, y: p.y, r: o.r, ...own(m, o, wait), dmg: power(g, m) * o.x, name: 'Snow burst' }); return { leap: { x: p.x, y: p.y } }; }, end(g, m) { m.phase = 0; m.stay = 24; } },
     // Chills everyone near, and hurries the others. It ends with the Piper: a stun or its death stops the tune.
@@ -31,7 +32,7 @@ export function hush({ mark, emit, power, rnd, dist, sees, move, chase, open, wi
   };
   // One moment of a monster before the usual rules get to it. True when nothing else happens now. p is who it is after, d how far away.
   function step(g, m, p, d) {
-    const t = MONSTERS[m.kind], run = g.run; if (m.brisk > 0) { m.brisk--; if (m.cd > 0) m.cd -= .5; }
+    const t = MONSTERS[m.kind], run = g.run; if (m.brisk > 0) { m.brisk--; }
     if (t.hangs && !m.up) {
       if (m.drop == null) { m.drop = Math.round(t.hangs * TPS); m.phase = HANGS; const s = [.6, -.6].find(v => open(run, p.x + v, p.y, .3)); if (d < 9 && s) { m.x = m.px = p.x + s; m.y = m.py = p.y; } mark(g, m, { x: m.x, y: m.y, r: 1.2, wait: m.drop, el: 'phys', dmg: power(g, m) * 1.2, tell: 'hangfrost-drop', name: 'Ceiling drop' }); return true; }
       if (--m.drop > 0) return true; m.up = 1; m.phase = 0; m.stun = 8; emit(g, { k: 'land', x: m.x, y: m.y, r: 1.2 }); return true;

@@ -1,5 +1,6 @@
 // The fights of the third act that need rules of their own: the Hollow Stag with his king, and the powers of Varrick, Whitemaw and Malgrave.
 // sim.js hands over the helpers it needs, so this file never imports it.
+import { REST, rest, strong } from './rest.js';
 import { HITS } from './act2-fight.js';
 const TPS = 20;
 // antlers: their life, in parts of his. worth: what a hit is worth once they are broken. faster: his speed from then on.
@@ -51,7 +52,7 @@ export function stagFights({ mark, chase, spawn, emit, power, rnd, wound, dist, 
   }
   function leap(g, m, h, left, first) {
     const wait = wound(m, first ? T['stag-leap'][1] : 14), d = dist(m, h) || 1, x = (h.x - m.x) / d, y = (h.y - m.y) / d; m.fx = x; m.fy = y;
-    const far = Math.min(d, 7), to = { x: m.x + x * far, y: m.y + y * far }; m.act = { k: 'leap', t: 0, at: wait, to, left }; m.cd = wait + 22; mark(g, m, { ...to, r: 1.6, dmg: power(g, m) * T['stag-leap'][0], ...blow('stag-leap', 'Leap', wait) });
+    const far = Math.min(d, 7), to = { x: m.x + x * far, y: m.y + y * far }; m.act = { k: 'leap', t: 0, at: wait, to, left }; m.cd = rest(m, REST.stag.leap); mark(g, m, { ...to, r: 1.6, dmg: power(g, m) * T['stag-leap'][0], ...blow('stag-leap', 'Leap', wait) });
   }
   return {
     stag(g, m, d) {
@@ -70,12 +71,12 @@ export function stagFights({ mark, chase, spawn, emit, power, rnd, wound, dist, 
       if (m.phase >= 10) {
         if (m.cd > 0) {
           // Whoever stands behind him gets both hooves.
-          if (d < 2.6 && !m.kicked && x * m.fx + y * m.fy < -.35) { const wait = wound(m, T['stag-kick'][1]); m.kicked = 1; m.act = { k: 'kick', t: 0, at: wait }; m.cd = wait + 16; mark(g, m, { x: m.x - m.fx * 1.7, y: m.y - m.fy * 1.7, r: 1.5, dmg: power(g, m) * T['stag-kick'][0], ...blow('stag-kick', 'Back kick', wait) }); return; }
+          if (d < 2.6 && !m.kicked && x * m.fx + y * m.fy < -.35) { const wait = wound(m, T['stag-kick'][1]); m.kicked = 1; m.act = { k: 'kick', t: 0, at: wait }; m.cd = rest(m, REST.stag.kick); mark(g, m, { x: m.x - m.fx * 1.7, y: m.y - m.fy * 1.7, r: 1.5, dmg: power(g, m) * T['stag-kick'][0], ...blow('stag-kick', 'Back kick', wait) }); return; }
           return void chase(g, m, 1.7);
         }
         m.kicked = 0;
         if (d < 3 && rnd(g.rng.fight) < .5) {
-          const wait = wound(m, T['stag-stamp'][1]); m.act = { k: 'stamp', t: 0, at: wait }; m.cd = wait + 22; m.fx = x; m.fy = y; mark(g, m, { x: m.x + x * .6, y: m.y + y * .6, r: 1.9, dmg: power(g, m) * T['stag-stamp'][0], ...blow('stag-stamp', 'Antler shards', wait) });
+          const wait = wound(m, T['stag-stamp'][1]); m.act = { k: 'stamp', t: 0, at: wait }; m.cd = rest(m, REST.stag.stamp); m.fx = x; m.fy = y; mark(g, m, { x: m.x + x * .6, y: m.y + y * .6, r: 1.9, dmg: power(g, m) * T['stag-stamp'][0], ...blow('stag-stamp', 'Antler shards', wait) });
           const at = rnd(g.rng.fight) * 6.283; for (let i = 0; i < 5; i++) { const q = at + i * 1.257; mark(g, m, { x: m.x + Math.cos(q) * 3.9, y: m.y + Math.sin(q) * 3.9, r: .9, dmg: power(g, m) * .55, rises: 'antlerspikes', ...blow('stag-stamp', 'Antler shards', wait + 6) }); }
         } else leap(g, m, h, 2, true);
         return;
@@ -84,10 +85,10 @@ export function stagFights({ mark, chase, spawn, emit, power, rnd, wound, dist, 
       if (m.cd > 0) return void chase(g, m, 1.9);
       if (d < 3.4 && rnd(g.rng.fight) < .7) {
         // He turns his flank to the hero and rakes both sides at once. In front of him and behind him is room.
-        const wait = wound(m, T['stag-rake'][1]), s = rnd(g.rng.fight) < .5 ? 1 : -1; m.fx = -y * s; m.fy = x * s; m.act = { k: 'rake', t: 0, at: wait }; m.cd = wait + 30;
+        const wait = wound(m, T['stag-rake'][1]), s = rnd(g.rng.fight) < .5 ? 1 : -1; m.fx = -y * s; m.fy = x * s; m.act = { k: 'rake', t: 0, at: wait }; m.cd = rest(m, REST.stag.rake);
         for (const q of [-1, 1]) mark(g, m, { x: m.x + x * q * 2.1, y: m.y + y * q * 2.1, r: 1.85, dmg: power(g, m) * T['stag-rake'][0], ...blow('stag-rake', 'Antler rake', wait) });
       } else {
-        const wait = wound(m, T['stag-icicle'][1]); m.fx = x; m.fy = y; m.act = { k: 'call', t: 0, at: wait }; m.cd = wait + 26;
+        const wait = wound(m, T['stag-icicle'][1]); m.fx = x; m.fy = y; m.act = { k: 'call', t: 0, at: wait }; m.cd = rest(m, REST.stag.icicle);
         for (let i = 0; i < 3; i++) mark(g, m, { x: h.x + (i ? rnd(g.rng.fight) * 5 - 2.5 : 0), y: h.y + (i ? rnd(g.rng.fight) * 5 - 2.5 : 0), r: 1.2, dmg: power(g, m) * T['stag-icicle'][0], hang: 'icicle', ...blow('stag-icicle', 'Falling icicle', wait + i * 5) });
       }
     },
@@ -108,7 +109,7 @@ export function stagTricks({ mark, emit, power, rnd, wound, dist, move, open, se
     if (!g.manual && !a.hit) { notice(g, src, a); const q = (h.x - m.x) * -a.y + (h.y - m.y) * a.x < 0 ? -1 : 1; if (a.late <= 0 && dist(m, h) < 2.4) autoRoll(g, -a.y * q, a.x * q); }
     if (al && !al.dead && !a.hitA && dist(m, al) < m.r + .5) { a.hitA = 1; hurtAlly(g, power(g, m) * SNOW.hit, 'cold', m, 1); }
     if (dist(m, h) < 2) a.near = 1; if (!a.hit && dist(m, h) < m.r + .5) { a.hit = 1; if (h.roll <= 0) a.struck = 1; hurt(g, power(g, m) * SNOW.hit, 'cold', src, 2); }
-    if (a.t < a.at) return; if (a.near) judge(g, src, !!a.struck, true, undefined, a.ace); m.phase = 0; m.act = null; m.cd = 12;
+    if (a.t < a.at) return; if (a.near) judge(g, src, !!a.struck, true, undefined, a.ace); m.phase = 0; m.act = null; m.cd = strong(m);
   }
   return {
     // Half of what hits Varrick goes to the Pikemen who still stand. Nothing of it is lost.

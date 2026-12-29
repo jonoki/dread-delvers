@@ -238,7 +238,7 @@ export const MONSTERS = {
   toll: { weak: 'storm', hp: 29, dmg: 3.1, spd: 1.9, r: 0.95, ai: 'boss', fight: 'sluice', el: 'phys', xp: 60, art: 'toll', cripple: 75 },
 };
 // Ordinary attacks do `usual` times a monster's damage, now that every few of them a stronger one comes. Two strong ones never start within `gap` seconds of each other, whoever makes them.
-// least: seconds of warning every strong attack gives, also from bosses, traits and the rift. Attack speed only shortens the pause between attacks.
+// least: seconds of warning every strong attack gives, also from bosses, traits and the rift. Attack speed never shortens it (rest.js).
 export const STRONG = { usual: .85, cuff: .55, gap: 1.2, least: .7 };
 // The attacks a rule can name, by kind. `src` is the lesson that practice in dodging it counts towards, where that isn't the monster's own name.
 export const TELLS = {
@@ -385,7 +385,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 37, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 38, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

@@ -1,13 +1,14 @@
 // The Sluicekeeper, boss of the first act. sim.js and draw.js hand over the few helpers this needs, so it never imports them.
 // His current pushes everybody but him across the floor. Coffins drift down it in marked lanes. He turns the water at his wheel now and then, and while he does it is still.
 // A coffin that runs into him stops there and hurts him, so whoever stands downstream of him is safe.
+import { REST, rest } from './rest.js';
 const TPS = 20;
 // push: paces a second in each stage. every: seconds of one current. turn: seconds at the wheel. walk: seconds he takes to get there at most. lanes: how many coffins at once.
 // pace: of a coffin, in paces a second. gap: between two marked circles. knock: part of his life a coffin costs him, if he stands within `wide` of the middle of its lane.
 export const SLUICE = { push: [.8, 1, 1.2], every: 10, turn: 1.5, walk: 3, lanes: [1, 2, 3], pace: 7, gap: 2.1, apart: 2.7, knock: .03, wide: 1.1, dazed: 1 };
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 // Damage and warning of his attacks, for the compendium.
-export const SLUICE_HITS = { 'toll-slam': [1.25, 20], 'toll-coffin': [1.1, 22], 'toll-burst': [1.05, 22, 'cold'] };
+export const SLUICE_HITS = { 'toll-slam': [1.3, 20], 'toll-coffin': [1.4, 22], 'toll-burst': [1.1, 22, 'cold'] };
 // What other players see travels in `phase`: the stage of the fight, and ten for each direction. No tens: the water is still.
 export const flowOf = m => { const d = m.fight === 'sluice' || m.kind === 'toll' ? DIRS[Math.floor(m.phase / 10) - 1] : null; return d && m.wake && m.hp > 0 ? { x: d[0], y: d[1], v: SLUICE.push[m.phase % 10] } : null; };
 export const current = run => { for (const m of run.mons) if (m.kind === 'toll') { const f = flowOf(m); if (f) return f; } return null; };
@@ -43,10 +44,10 @@ export function sluice({ mark, chase, spawn, emit, power, rnd, wound, open }) {
       m.walk = 0; m.still = 1; m.act = { k: 'wheel', t: 0, at: SLUICE.turn * TPS }; return;
     }
     if (m.cd > 0) return void chase(g, m, 1.7);
-    const roll = rnd(g.rng.fight), l = d || 1, x = (h.x - m.x) / l, y = (h.y - m.y) / l; m.fx = x; m.fy = y; m.cd = 34 - m.stage * 7;
-    if (d < 3 && roll < .42) { const [n, wait] = SLUICE_HITS['toll-slam']; m.act = { k: 'slam', t: 0, at: wound(m, wait + 2) }; mark(g, m, { x: m.x + x * 1.5, y: m.y + y * 1.5, r: 2, wait: wound(m, wait), dmg: power(g, m) * n, name: 'Gate slam', tell: 'toll-slam' }); }
-    else if (roll < .75) { m.act = { k: 'coffin', t: 0, at: 26 }; coffins(g, m, h); emit(g, { k: 'coffins' }); }
-    else { const [n, wait, el] = SLUICE_HITS['toll-burst']; m.act = { k: 'burst', t: 0, at: 18 }; for (let i = 0; i < 3 + m.stage; i++) mark(g, m, { x: h.x + (i ? rnd(g.rng.fight) * 6 - 3 : 0), y: h.y + (i ? rnd(g.rng.fight) * 6 - 3 : 0), r: 1.25, wait: wound(m, wait + i * 4), dmg: power(g, m) * n, el, name: 'Burst drain', tell: 'toll-burst' }); }
+    const roll = rnd(g.rng.fight), l = d || 1, x = (h.x - m.x) / l, y = (h.y - m.y) / l; m.fx = x; m.fy = y; 
+    if (d < 3 && roll < .42) { m.cd = rest(m, REST.toll[m.stage]); const [n, wait] = SLUICE_HITS['toll-slam']; m.act = { k: 'slam', t: 0, at: wound(m, wait + 2) }; mark(g, m, { x: m.x + x * 1.5, y: m.y + y * 1.5, r: 2, wait: wound(m, wait), dmg: power(g, m) * n, name: 'Gate slam', tell: 'toll-slam' }); }
+    else if (roll < .75) { m.cd = rest(m, REST.toll[m.stage]); m.act = { k: 'coffin', t: 0, at: 26 }; coffins(g, m, h); emit(g, { k: 'coffins' }); }
+    else { const [n, wait, el] = SLUICE_HITS['toll-burst']; m.act = { k: 'burst', t: 0, at: 18 }; m.cd = wound(m, wait + (2 + m.stage) * 4) - 18 + rest(m, REST.toll[m.stage]); for (let i = 0; i < 3 + m.stage; i++) mark(g, m, { x: h.x + (i ? rnd(g.rng.fight) * 6 - 3 : 0), y: h.y + (i ? rnd(g.rng.fight) * 6 - 3 : 0), r: 1.25, wait: wound(m, wait + i * 4), dmg: power(g, m) * n, el, name: 'Burst drain', tell: 'toll-burst' }); }
   }
   return (g, m, d) => { step(g, m, d); m.phase = m.stage + (m.still ? 0 : 10 * (m.dir + 1)); };
 }

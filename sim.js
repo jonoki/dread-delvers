@@ -2,6 +2,7 @@
 // live play, time away and the automated players in tools/. All chance comes from
 // the generators saved in the game, so one seed and one set of choices always
 // gives the same result.
+import * as Rest from './rest.js';
 import { freshWatch, tidyWatch, watching, isOpen, judgeZone } from './routewatch.js';
 import { WATCH } from './numbers.js';
 import { DEFAULTS } from './numbers.js';
@@ -1849,7 +1850,7 @@ function monster(g, m) {
   if (m.tag > 0) m.tag--;
   const p = RANGED && (m.lure = R.lure(g, m)) || prey(g, m);
   if (m.push) { move(run, m, m.push.x, m.push.y, .28); if (--m.push.t <= 0) m.push = null; return; }
-  if (m.slow > 0) m.slow--; if (m.weak > 0) m.weak--; if (m.cd > 0 && !(m.chill > 0 && g.tick % STATES.cold.beat === 0)) m.cd -= (1 - CRIPPLE.slower / 100 * lame(m)) * (1 + (m.sunk?.haste || 0) / 100);
+  if (m.slow > 0) m.slow--; if (m.weak > 0) m.weak--; if (m.cd > 0 && !m.act && !(m.chill > 0 && g.tick % STATES.cold.beat === 0)) m.cd -= 1 - CRIPPLE.slower / 100 * lame(m); // a rest starts after the attack, rest.js
   if (m.stun > 0) { m.stun--; return; }
   const d = dist(m, p);
   if (m.odd && Odd.acts(g, m, p, d)) return;
@@ -1872,18 +1873,18 @@ function monster(g, m) {
     else if (t.ai === 'ranged') { const a = Math.atan2(p.y - m.y, p.x - m.x), dmg = power1(g, m) * STRONG.usual; for (const q of m.aura ? [-.3, 0, .3] : [0]) shoot(g, m, Math.cos(a + q), Math.sin(a + q), t.shot, dmg, t.el, SHOTS[m.kind]); }
     m.act = null; return;
   }
-  if (t.ai === 'melee') { if (d < .85 + m.r + (t.reach || 0) && (!t.reach || sees(run, m, p))) { if (m.cd <= 0) { if (windUp(g, m, p, d)) return; m.act = { t: 0, at: wound(m, 8) }; m.cd = 26; m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } } else chase(g, m, .7 + m.r + (sees(run, m, p) && t.reach || 0)); }
-  else if (t.ai === 'ranged') { if (d < 6.5 && sees(run, m, p)) { if (m.cd <= 0) { if (windUp(g, m, p, d)) return; m.act = { t: 0, at: wound(m, 10) }; m.cd = 42; m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } else if (d < 3.2 && m.cd < 34) backOff(g, m); } else chase(g, m, 5); }
-  else if (t.ai === 'pool') { if (d < 6 && sees(run, m, p)) { if (m.cd <= 0) { if (windUp(g, m, p, d)) return; m.act = { t: 0, at: wound(m, 12) }; m.cd = 45; m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } else if (d < 3) backOff(g, m); } else chase(g, m, 5); }
-  else if (t.ai === 'slam') { if (d < 1.5) { if (m.cd <= 0) { if (windUp(g, m, p, d)) return; m.act = { t: 0, at: wound(m, 11) }; m.cd = 36; m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } } else chase(g, m, 1.3); }
+  if (t.ai === 'melee') { if (d < .85 + m.r + (t.reach || 0) && (!t.reach || sees(run, m, p))) { if (m.cd <= 0) { if (windUp(g, m, p, d)) return; m.act = { t: 0, at: wound(m, Rest.swing(m)) }; m.cd = Rest.usual(m); m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } } else chase(g, m, .7 + m.r + (sees(run, m, p) && t.reach || 0)); }
+  else if (t.ai === 'ranged') { if (d < 6.5 && sees(run, m, p)) { if (m.cd <= 0) { if (windUp(g, m, p, d)) return; m.act = { t: 0, at: wound(m, Rest.swing(m)) }; m.cd = Rest.usual(m); m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } else if (d < 3.2) backOff(g, m); } else chase(g, m, 5); }
+  else if (t.ai === 'pool') { if (d < 6 && sees(run, m, p)) { if (m.cd <= 0) { if (windUp(g, m, p, d)) return; m.act = { t: 0, at: wound(m, Rest.swing(m)) }; m.cd = Rest.usual(m); m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } else if (d < 3) backOff(g, m); } else chase(g, m, 5); }
+  else if (t.ai === 'slam') { if (d < 1.5) { if (m.cd <= 0) { if (windUp(g, m, p, d)) return; m.act = { t: 0, at: wound(m, Rest.swing(m)) }; m.cd = Rest.usual(m); m.fx = (p.x - m.x) / d; m.fy = (p.y - m.y) / d; } } else chase(g, m, 1.3); }
 }
 // Every few attacks a stronger one, marked on the ground first. Two of them never start at once, so each can be seen and answered. False when it isn't time yet.
 function windUp(g, m, p, d) {
   const o = MONSTERS[m.kind].strong, all = g.host || g; m.turn = (m.turn ?? m.id % o.every) + 1; if (m.turn < o.every || all.strongAt > all.tick) return false;
-  if (o.how) { const a = WAYS.begin(g, m, p, o, slowUp(m, o.wait)); if (!a) return false; m.turn = 0; all.strongAt = all.tick + Math.round(STRONG.gap * TPS); m.act = a; m.cd = a.at + 24; m.fx = (p.x - m.x) / (d || 1); m.fy = (p.y - m.y) / (d || 1); emit(g, { k: 'windup', id: m.id, x: m.x, y: m.y }); return true; }
+  if (o.how) { const a = WAYS.begin(g, m, p, o, slowUp(m, o.wait)); if (!a) return false; m.turn = 0; all.strongAt = all.tick + Math.round(STRONG.gap * TPS); m.act = a; m.cd = Rest.strong(m); m.fx = (p.x - m.x) / (d || 1); m.fy = (p.y - m.y) / (d || 1); emit(g, { k: 'windup', id: m.id, x: m.x, y: m.y }); return true; }
   m.turn = 0; all.strongAt = all.tick + Math.round(STRONG.gap * TPS); const x = (p.x - m.x) / (d || 1), y = (p.y - m.y) / (d || 1), front = o.at === 'front', at = front ? { x: m.x + x * (m.r + .7), y: m.y + y * (m.r + .7) } : { x: p.x, y: p.y }, wait = slowUp(m, o.wait), el = MONSTERS[m.kind].el, blow = { r: o.r, wait, el, dmg: power1(g, m) * o.x, own: m.id, tell: o.id, ...(TELLS[o.id].src ? { name: TELLS[o.id].src } : {}), ...(o.stay ? { stay: o.stay, own: undefined } : {}), ...(o.net ? { net: o.net } : {}) };
   mark(g, m, { ...at, ...blow }); if (['pools', 'nets', 'triple'].includes(m.power)) for (const q of [2.1, 4.2]) mark(g, m, { ...blow, x: p.x + Math.cos(q + g.tick) * 2, y: p.y + Math.sin(q + g.tick) * 2, wait: wait + 6 });
-  m.act = { k: 'strong', t: 0, at: wait, ...(o.leap ? { leap: at } : {}) }; m.cd = wait + ({ melee: 16, ranged: 30, pool: 40, slam: 24 }[MONSTERS[m.kind].ai]); m.fx = x; m.fy = y; emit(g, { k: 'windup', id: m.id, x: m.x, y: m.y }); return true;
+  m.act = { k: 'strong', t: 0, at: wait, ...(o.leap ? { leap: at } : {}) }; m.cd = Rest.strong(m); m.fx = x; m.fy = y; emit(g, { k: 'windup', id: m.id, x: m.x, y: m.y }); return true;
 }
 // What the named ones can do besides fighting.
 function trick(g, m, d) {

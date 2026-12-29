@@ -1,4 +1,5 @@
 // How the second act's monsters fight. sim.js hands over the few helpers they need, so this file never imports it.
+import { REST, rest, usual } from './rest.js';
 import { MONSTERS } from './numbers.js';
 const TPS = 20;
 // The Bellfounder's bronze skin halves every hit. Her great casting spends her: for a while she stands still, the skin glows, and she takes more than usual.
@@ -27,11 +28,11 @@ export function fights({ mark, chase, spawn, emit, power, rnd, wound }) {
       if (m.cd > 0) return void chase(g, m, 1.8);
       const l = d || 1, x = (h.x - m.x) / l, y = (h.y - m.y) / l; m.fx = x; m.fy = y;
       if (m.cast <= 0 && m.open <= 0) {
-        const wait = Math.round(FOUNDER.cast * TPS); m.act = { k: 'cast', t: 0, at: wait }; m.cd = wait + 20;
+        const wait = Math.round(FOUNDER.cast * TPS); m.act = { k: 'cast', t: 0, at: wait }; m.cd = rest(m, REST.founder.cast);
         mark(g, m, { x: m.x, y: m.y, r: 4.4, wait, dmg: power(g, m) * HITS['founder-cast'][0], el: 'fire', name: 'Great casting', tell: 'founder-cast' }); emit(g, { k: 'bell' }); return;
       }
-      if (d < 3 && rnd(g.rng.fight) < .65) { const wait = wound(m, 18); m.act = { k: 'slam', t: 0, at: wait + 2 }; m.cd = 40 - m.stage * 5; mark(g, m, { x: m.x + x * 1.5, y: m.y + y * 1.5, r: 2.1, wait, dmg: power(g, m) * HITS['founder-sweep'][0], name: 'Ladle sweep', tell: 'founder-sweep' }); }
-      else { const wait = wound(m, 18), n = Math.max(3, Math.min(6, Math.round(d / 1.7) + 1)); m.act = { k: 'ring', t: 0, at: wait + 6 }; m.cd = 52 - m.stage * 6; mark(g, m, { x: h.x, y: h.y, r: 1.3, wait, dmg: power(g, m) * HITS['founder-pour'][0], el: 'fire', name: 'Bronze pour', tell: 'founder-pour' }); for (let i = 1; i <= n; i++) pool(g, m, m.x + x * (1 + i * 1.6), m.y + y * (1 + i * 1.6), wait + i * 2); }
+      if (d < 3 && rnd(g.rng.fight) < .65) { const wait = wound(m, 18); m.act = { k: 'slam', t: 0, at: wait + 2 }; m.cd = rest(m, REST.founder.sweep[m.stage]); mark(g, m, { x: m.x + x * 1.5, y: m.y + y * 1.5, r: 2.1, wait, dmg: power(g, m) * HITS['founder-sweep'][0], name: 'Ladle sweep', tell: 'founder-sweep' }); }
+      else { const wait = wound(m, 18), n = Math.max(3, Math.min(6, Math.round(d / 1.7) + 1)); m.act = { k: 'ring', t: 0, at: wait + 6 }; m.cd = rest(m, REST.founder.pour[m.stage]); mark(g, m, { x: h.x, y: h.y, r: 1.3, wait, dmg: power(g, m) * HITS['founder-pour'][0], el: 'fire', name: 'Bronze pour', tell: 'founder-pour' }); for (let i = 1; i <= n; i++) pool(g, m, m.x + x * (1 + i * 1.6), m.y + y * (1 + i * 1.6), wait + i * 2); }
     },
   };
 }
@@ -73,7 +74,7 @@ export function ways({ mark, spawn, emit, shoot, power, rnd, wound, dist, sees, 
     if (a.near) judge(g, src, !!a.struck, true, undefined, a.ace);
     const p = m.on && al ? al : h;
     if (a.left > 0) { m.act = { k: 'strong', how: 'rush', t: 0, at: wound(m, RUSH.again), ...aim(g, m, p, o, wound(m, RUSH.again)), left: 0 }; return; }
-    m.open = Math.round(o.stuck * TPS); m.phase = 10; m.act = { k: 'stuck', t: 0, at: m.open }; m.cd = m.open + 16;
+    m.open = Math.round(o.stuck * TPS); m.phase = 10; m.act = { k: 'stuck', t: 0, at: m.open }; m.cd = usual(m);
   }
   return {
     begin(g, m, p, o, wait) { const a = WAYS[o.how].start(g, m, p, o, wait); return a && { k: 'strong', how: o.how, t: 0, at: wait, ...a }; },

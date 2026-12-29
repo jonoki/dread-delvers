@@ -169,7 +169,7 @@ function duel(g, m, p, d) {
       K.mark(g, m, { ...at, r: R, wait: c.wait, el: e, dmg: K.power(g, m) * c.blow, own: m.id, name: `${s.name} of ${m.name}` }); m.act = { k: 'strong', t: 0, at: c.wait, ...(s.aim === 'leap' ? { leap: at } : {}) }; K.emit(a, { k: 'windup', id: m.id, x: m.x, y: m.y }); return true;
     }
   }
-  if (far ? d < 6.5 && see : d < 1.05 + m.r) { if (m.cd <= 0) { m.act = { t: 0, at: 9, el }; m.cd = far ? 30 : 22; face(); } else if (far && d < 3) K.backOff(g, m); } else K.chase(g, m, far ? 5 : .7 + m.r);
+  if (far ? d < 6.5 && see : d < 1.05 + m.r) { if (m.cd <= 0) { m.act = { t: 0, at: 9, el }; m.cd = far ? 21 : 13; face(); } else if (far && d < 3) K.backOff(g, m); } else K.chase(g, m, far ? 5 : .7 + m.r);
   return true;
 }
 
