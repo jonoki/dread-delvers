@@ -144,9 +144,11 @@ export const TOWN = { cast: 4, push: 3.5, patience: 12, retry: 4, trip: 2, walk:
 export const DODGE = { least: .25, most: .8, share: .7, quick: 4, slow: 40, full: 1.01, fall: 1, byHand: .24, hit: .2, clear: .1, byRules: .25, plain: .25, window: .2, every: 2.5,
   // A perfect dodge finds `back` of the wait for the next roll already over, with gear never more than `mostBack`. `boost`: seconds that added damage lasts.
   // ace: the automatic hero's chance of a perfect dodge, in percent, against an attack it has fully learned. It grows from 0.
-  back: .25, mostBack: .75, boost: 4, ace: 10 };
+  back: .25, mostBack: .75, boost: 4, ace: 10,
+  // least of a hit, in percent of the hero's life, that is worth a roll. A rule "avoid hazards" can set its own, one of `sizes`.
+  size: 0, sizes: [0, 5, 10, 15, 20, 30] };
 // Puzzles and the daily dungeon keep their own numbers, so that a change above never changes their fights.
-DODGE.fixed = { ...DODGE, least: 0, most: 2 / 3, share: 1, quick: 5, full: 1.05, hit: .05, clear: 0 };
+DODGE.fixed = { ...DODGE, least: 0, most: 2 / 3, share: 1, quick: 5, full: 1.05, hit: .05, clear: 0, size: 0 };
 // Kills teach what a kind of enemy is like: one level at so many points, facts first and perks at the end. A kill by hand counts `byHand` times.
 // The boss is rare, so its levels (`few`) come sooner, and losing to it counts too. Perks: `guard` percent less damage from it, `edge` percent more damage to it, and its attacks as triggers for rules (`tells`).
 // react: the lowest chance in percent that the hero notices such an attack in time. Practice in dodging it raises that to the usual limit.
@@ -389,7 +391,7 @@ export const OPTIMIZE = { damage: [1, .15], survival: [.15, 1], balanced: [1, 1]
 // Up to `most` players. Each one after the first adds this share to the monsters' life and damage. Everyone finds their own loot.
 // Loot left on the ground: how many finds the scavenger holds, for how many cleared zones, the price against the sell value, and the extra a teammate pays.
 export const LOST = { most: 30, zones: 3, price: .4, mate: 1.5 };
-export const COOP = { v: 41, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 42, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most

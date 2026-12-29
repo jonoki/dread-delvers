@@ -28,7 +28,7 @@ export const hazardOf = k => Object.keys(HAZARDS).find(id => (HAZARDS[id].by || 
 const met = kind => !!MONSTERS[kind] && ZONES.some(z => z.mons.includes(kind));
 export const hazardList = () => Object.entries(HAZARDS).filter(([, o]) => !o.from || met(o.from)).map(([id, o]) => ({ id, group: o.group, name: hazardName(id), from: o.from ? MONSTERS[o.from].name : '' }));
 
-export function avoiding({ dist, open, move, stats, pace, notice, seen, blow, wanted, near }) {
+export function avoiding({ dist, open, move, stats, pace, notice, seen, blow, wanted, near, waits = () => false }) {
   const inside = (p, o, more = 0) => o.line ? Math.abs((p.x - o.x) * o.dy - (p.y - o.y) * o.dx) < o.r + more && (p.x - o.x) * o.dx + (p.y - o.y) * o.dy > 0 : dist(p, o) < o.r + more;
   // What the hero has noticed around it. Whether it notices a blow in time is one throw, shared with the roll. Ground that stays is plain to see after a moment.
   function dangers(g, r) {
@@ -39,7 +39,7 @@ export function avoiding({ dist, open, move, stats, pace, notice, seen, blow, wa
       if (k.kind === 'ring') { spot(k, src); continue; } // a wave can't be outwalked
       if (lies ? k.t < k.wait + AVOID.blink && !spot(k, src) : k.t >= k.wait || k.t < AVOID.blink || !spot(k, src)) continue;
       if (blow(g, k) < AVOID.least * (k.stay ? .5 : 1)) continue;
-      if (dist(k, h) < k.r + 6) out.push({ x: k.x, y: k.y, r: k.r + .25, left: lies ? 0 : k.wait - k.t, stay: !!k.stay, hit: blow(g, k) });
+      if (dist(k, h) < k.r + 6) out.push({ x: k.x, y: k.y, r: k.r + .25, left: lies ? 0 : k.wait - k.t, stay: !!k.stay, hit: blow(g, k), roll: !k.stay && waits(g, k) });
     }
     for (const m of run.mons) if (m.hp > 0 && !m.act?.hit && (m.act?.k === 'rush' || m.act?.how === 'rush') && !skip.includes('hull-rush') && spot(m.act, 'Hull rush')) { const along = (h.x - m.x) * m.act.x + (h.y - m.y) * m.act.y; if (along < 9) out.push({ line: 1, x: m.x, y: m.y, dx: m.act.x, dy: m.act.y, r: 1.25, left: (m.act.k === 'strong' ? m.act.at - m.act.t : 0) + Math.max(0, (along - 1) / (11 / TPS)), hit: 1 }); }
     return out;
@@ -58,7 +58,7 @@ export function avoiding({ dist, open, move, stats, pace, notice, seen, blow, wa
   function step(g, r) {
     const h = g.hero, run = g.run; run.shun = null; if (!r || h.roll > 0 || h.dead || h.act?.id === 'portal' || (!run.marks.length && !run.mons.some(m => m.act?.k === 'rush'))) return false;
     let all = dangers(g, r); if (run.brave > g.tick) all = all.filter(o => !o.stay); if (!all.length) return false;
-    run.shun = all; const on = all.filter(o => inside(h, o)); if (!on.length) return false;
+    run.shun = all; const on = all.filter(o => inside(h, o) && !o.roll); if (!on.length) return false; // what the hero will roll out of doesn't make it walk
     const v = pace(g), way = exit(g, all, v); if (!way) return false; const need = Math.ceil(way.far / v) + 1, left = Math.min(...on.map(o => o.left)), a = h.act;
     if (left > 0 && need > left && !on.every(o => o.stay)) return false; // too late to walk: the roll takes it from here
     // A blow or spell under way is finished if there is time. One that has already landed can be cut short, one that hasn't only for something that hurts more.

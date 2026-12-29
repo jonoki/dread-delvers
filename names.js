@@ -65,6 +65,8 @@ export const STATES = {
   bleed: ['Bleeding', 'Loses life twice a second. Every new wound adds to it.'],
 };
 export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first', soon: 'dies soonest', late: 'takes longest to kill' };
+// How the rule "avoid hazards" uses the dodge. The usual way, walk or roll, has no entry.
+export const ROLL_USE = { walk: ['Walk only', 'Never dodges by itself, so it keeps attacking more. Waves and quick blows hit'], first: ['Dodge first', 'Keeps attacking and dodges at the last moment. Walks while the dodge is not ready'] };
 export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge', avoid: 'Avoid hazards and area attacks' };
 // How each class dodges.
 export const DODGES = { roll: ['Roll', 'Rolls out of the way.'], blink: ['Gust Step', 'Vanishes into the wind and lands a little farther away. It takes slightly longer to come back.'] };

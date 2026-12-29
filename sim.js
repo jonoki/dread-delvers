@@ -1612,15 +1612,21 @@ function waitFor(g, t) { const h = g.hero, d = dist(h, t); h.tgt = t.id; const f
 function basic(g, t) { const h = g.hero; h.horn = aims(g, t); face(h, t); const len = duration(g, 'basic'); h.act = { id: 'basic', t: 0, len, at: Math.floor(len * .5), tgt: t.id }; if (RANGED) h.nock = 0; used(g, 'basic'); emit(g, { k: 'cast', id: 'basic' }); }
 // ---------- hazards on the ground ----------
 // The rule "avoid hazards" acts at once, whatever its place among the rules, as long as its conditions hold. The hero sees a blow coming as often as for its rolls, up to the usual limit.
-const avoid = avoiding({ dist, open, move, stats, notice, pace: g => stats(g).speed * slowed(g) / TPS,
+// What a marked blow would cost the hero, as a share of its life.
+const blowShare = (g, k) => { const s = stats(g); return (k.el === 'phys' ? k.dmg * armoured(s, 1, k.dmg) : k.dmg * (1 - s['r' + k.el] / 100)) / s.maxHp; };
+// How the hero uses its dodge by itself: the setting of the rule "avoid hazards" that holds now, or else of the first one. way: walk (never rolls), first (rolls before it walks), or neither. size: the least share of life a hit must cost.
+const rollSet = (g, i) => { const r = g.rules[i] || g.rules.find(r => r.a === 'avoid') || {}; return { way: r.way, size: (r.size ?? dodgeWays(g).size) / 100 }; };
+const worthRoll = (g, k) => { const o = g.run.rolls || rollSet(g, -1); return o.way !== 'walk' && (!o.size || !!k.net || blowShare(g, k) >= o.size); };
+const avoid = avoiding({ dist, open, move, stats, notice,
+  waits: (g, k) => g.run.rolls?.way === 'first' && g.hero.rollCd <= g.tick && worthRoll(g, k), pace: g => stats(g).speed * slowed(g) / TPS,
   seen: (g, src, o) => o.luck * 100 < LORE.react + (100 * dodgeWays(g).most - LORE.react) * practice(g, src),
-  blow: (g, k) => { const s = stats(g); return (k.el === 'phys' ? k.dmg * armoured(s, 1, k.dmg) : k.dmg * (1 - s['r' + k.el] / 100)) / s.maxHp; },
+  blow: blowShare,
   wanted: g => { const t = g.run.mons.find(m => m.id === (g.hero.act?.tgt || g.hero.tgt) && m.hp > 0); return t && { x: t.x, y: t.y, reach: Math.max(armsReach(g, t), g.hero.act && SKILLS[g.hero.act.id]?.range || 0) - .2 }; },
   near: (g, p) => g.run.mons.reduce((n, m) => n + (m.hp > 0 && m.wake && dist(m, p) < .9 + m.r ? 1 : 0), 0) });
 function dodging(g) {
   const run = g.run; run.shun = null; if (!run.marks.length && !run.mons.some(m => ['charge', 'rush'].includes(m.act?.k))) return false;
   let list; const i = g.rules.findIndex(r => { if (r.a !== 'avoid' || !finished(r)) return false; list ||= foes(g); const t = choose(g, 'near', list); return applies(g, r, t, near(g, 3).filter(m => m.wake && sees(run, g.hero, m)).length); });
-  if (i < 0 || !avoid.step(g, g.rules[i])) return false; run.walks = g.tick; g.hero.rule = i; run.backTo = null; return true;
+  run.rolls = rollSet(g, i); if (i < 0 || !avoid.step(g, g.rules[i])) return false; run.walks = g.tick; g.hero.rule = i; run.backTo = null; return true;
 }
 // A click on a wall or outside the map means the closest floor the hero can reach.
 function manualWalk(g) {
@@ -1984,8 +1990,8 @@ function resting(g, r) {
 // Remembers which rule started a cast.
 const byRule = (g, r) => { if (r.cut && g.hero.act) g.hero.act.by = cutKey(r); return true; };
 // Whether the automatic hero rolls out of marked ground it has noticed, `left` moments before the blow. Standard: only when it isn't already walking out in time, since the rule "avoid hazards" walks no way that takes too long.
-// A perfect dodge is always taken, and puzzles keep the old way, as their fights are fixed. A setting for the roll (never, or always first) belongs here and nowhere else.
-const rollsOut = (g, k, left) => k.late <= 0 && left > 0 && (k.ace ? left <= DODGE.window * TPS - 1 : left <= 5 && (k.kind === 'ring' || g.puzzle || g.run.walks !== g.tick));
+// The rule can also say never, always first, or only for big hits: see rollSet. Puzzles roll while walking too, as their fights are fixed.
+const rollsOut = (g, k, left) => k.late <= 0 && left > 0 && (k.ace ? left <= DODGE.window * TPS - 1 : left <= 5 && (k.kind === 'ring' || g.puzzle || g.run.walks !== g.tick)) && worthRoll(g, k);
 function autoRoll(g, x, y, far) {
   const h = g.hero; if (h.roll > 0 || h.rollCd > g.tick) return false;
   const d = Math.sqrt(x * x + y * y) || 1; h.fx = x / d; h.fy = y / d; startDodge(g, far); return true;

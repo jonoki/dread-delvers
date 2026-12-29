@@ -2,7 +2,7 @@
 // Whatever comes out of a pasted text was written by a stranger. So nothing of it is used as it stands: every rule, number and name is put together
 // anew from the lists of the game, and what they don't know is left out and counted. A name is the only free text, and it carries no markup.
 import { oldTells } from './sluice.js';
-import { SKILLS, HEROES, HERO, CONDITIONS, TARGETS, ELEMENTS, MONSTERS, MODS, TELLS, ZONES, ATTRS, SLOTS, BASES, STATS, UNIQUES, MAX_RULES, MAX_JOINED, MAX_SKILL, ACTIONS, ROLLS, ruleSlots } from './content.js';
+import { SKILLS, HEROES, HERO, CONDITIONS, TARGETS, ELEMENTS, MONSTERS, MODS, TELLS, ZONES, ATTRS, SLOTS, BASES, STATS, UNIQUES, MAX_RULES, MAX_JOINED, MAX_SKILL, ACTIONS, ROLLS, ROLL_USE, DODGE, ruleSlots } from './content.js';
 import * as S from './sim.js'; import * as G from './gear.js';
 import { HAZARDS } from './avoid.js';
 import { attrPoints, orderOf, attrOrder } from './ready.js';
@@ -44,7 +44,7 @@ export function fightRule(r, cls) {
   out.a = r.a; out.t = own(TARGETS, r.t) ? r.t : 'near'; if ([0, 1, 2].includes(r.as)) out.as = r.as;
   for (const [k, hi] of [['min', 12], ['max', 12], ['step', 12]]) if (r[k] !== undefined) { const n = num(r[k], 0, hi, 0); if (n > 0) out[k] = n; }
   if (r.known === true) out.known = true; if (own(ROLLS, r.dir)) out.dir = r.dir;
-  const skip = list(r.skip, 60).filter((k, i, l) => own(HAZARDS, k) && l.indexOf(k) === i); if (skip.length) out.skip = skip;
+  const skip = list(r.skip, 60).filter((k, i, l) => own(HAZARDS, k) && l.indexOf(k) === i); if (skip.length) out.skip = skip; if (out.a === 'avoid') { if (own(ROLL_USE, r.way)) out.way = r.way; if (DODGE.sizes.includes(r.size)) out.size = r.size; }
   if (obj(r.cut)) out.cut = { again: whole(r.cut.again, 0, 9, 0), rest: r.cut.rest === 'calm' ? 'calm' : whole(r.cut.rest, 0, 120, 5), life: whole(r.cut.life, 0, 90, 0) };
   return out;
 }

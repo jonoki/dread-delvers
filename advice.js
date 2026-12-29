@@ -1,7 +1,7 @@
 // "Ask an AI": the hero, its gear, rules and last defeats as a text that any AI can read, and the rules an AI suggests, read back. No screen code.
 // What comes back is a stranger's text. No rule of it is used as it stands: each is put together anew from the lists of the game (see share.js), and one that
 // asks for something unknown is left out and named. Advice only ever holds rules. It can't sell, trade, give, buy or throw away anything, and nothing happens before the player says so.
-import { SKILLS, HEROES, HERO, HERO_TEXT, CONDITIONS, TARGETS, ACTIONS, ROLLS, ELEMENTS, MONSTERS, MODS, TELLS, ZONES, ATTRS, SLOTS, STATS, RARITY, TREES, MERC_TEXT, LEADERS, NAMED, MAX_RULES, MAX_JOINED } from './content.js';
+import { SKILLS, HEROES, HERO, HERO_TEXT, CONDITIONS, TARGETS, ACTIONS, ROLLS, ROLL_USE, DODGE, ELEMENTS, MONSTERS, MODS, TELLS, ZONES, ATTRS, SLOTS, STATS, RARITY, TREES, MERC_TEXT, LEADERS, NAMED, MAX_RULES, MAX_JOINED } from './content.js';
 import * as S from './sim.js'; import * as G from './gear.js';
 import { HAZARDS, hazardName } from './avoid.js';
 import { KEPT, OTHER } from './tally.js';
@@ -16,7 +16,7 @@ export const plainText = (t, most) => typeof t === 'string' ? t.slice(0, most * 
 
 // ---------- rules in the words of the exchange ----------
 // { "do", "target", "when": [{ "if", "of", "op", "n", "within", "unit", "not", "or" }] } and a few settings. toRule reads it, fromRule writes it.
-const PAIRS = [['min', 'closest'], ['max', 'farthest'], ['step', 'step'], ['dir', 'dir'], ['known', 'known'], ['skip', 'except'], ['cut', 'interrupted']];
+const PAIRS = [['min', 'closest'], ['max', 'farthest'], ['step', 'step'], ['dir', 'dir'], ['known', 'known'], ['skip', 'except'], ['way', 'rolls'], ['size', 'rollFor'], ['cut', 'interrupted']];
 const fromWhen = (c, op) => ({ if: c.c, ...((c.mod ?? c.st ?? c.el) === undefined ? {} : { of: String(c.mod ?? c.st ?? c.el) }), ...(op ? { op } : {}), ...(c.n === undefined ? {} : { n: c.n }), ...(c.r === undefined ? {} : { within: c.r }), ...(c.u === 'flat' ? { unit: 'flat' } : {}), ...(c.not ? { not: true } : {}) });
 export function fromRule(kind, r) {
   const say = c => fromWhen(c, c.n === undefined || (c.c === 'speed' && !['over', 'under'].includes(c.st)) ? undefined : kind === 'fight' ? S.signOf(c) : G.signOf(kind, c)); // the sign is always written out, so a rule without one and the same rule with it count as equal
@@ -45,7 +45,7 @@ export function toRule(kind, x, cls) {
     r.t = 'near'; if (x.target !== undefined && x.target !== null) { if (!own(TARGETS, x.target)) throw `the unknown target “${named(x.target)}”`; r.t = x.target; }
     for (const [k, name] of PAIRS) if (x[name] !== undefined && x[name] !== null) r[k] = ['min', 'max', 'step'].includes(k) ? number(x[name]) : x[name];
     for (const k of ['min', 'max', 'step']) if (k in r && !Number.isFinite(r[k])) throw 'a distance that is no number'; if (r.min > r.max && r.max > 0) throw 'a closest distance beyond the farthest one'; if ('dir' in r && !own(ROLLS, r.dir)) throw 'an unknown direction for the dodge';
-    if (r.skip !== undefined && !(Array.isArray(r.skip) && r.skip.every(k => own(HAZARDS, k)))) throw 'an unknown hazard';
+    if (r.skip !== undefined && !(Array.isArray(r.skip) && r.skip.every(k => own(HAZARDS, k)))) throw 'an unknown hazard'; if (r.way !== undefined && !own(ROLL_USE, r.way)) throw 'an unknown way to use the dodge'; if (r.size !== undefined && !DODGE.sizes.includes(r.size)) throw 'a hit size for the dodge that the game does not offer';
   }
   const made = kind === 'fight' ? fightRule(r, cls) : itemRule(kind, r, cls); if (!made) throw `a choice this game doesn't have, in the rule for “${named(x.do)}”`; return made;
 }
@@ -246,7 +246,7 @@ ${t && total(t.took) ? `- Taken: ${share(t.took, ELEMENTS)}.\n- Kept off by: ${s
 Actions for "do" in fight rules, besides the ids of my active talents above:
 ${Object.entries(ACTIONS).map(([k, n]) => `- ${k}: ${n}`).join('\n')}
 "target", for attacks: ${picks(TARGETS)}.
-Optional in a fight rule: "closest" and "farthest" (the target's distance, 1 to 12 paces), "step" (paces, for back), "dir" (for roll: ${picks(ROLLS)}), "known": true (only explored ground), "except" (for avoid, a list of hazards to ignore: ${Object.keys(HAZARDS).map(k => `${k} (${hazardName(k)})`).join(', ')}), "interrupted" (for town and slow casts: {"again": tries, "rest": seconds or "calm", "life": give up below this percent}).
+Optional in a fight rule: "closest" and "farthest" (the target's distance, 1 to 12 paces), "step" (paces, for back), "dir" (for roll: ${picks(ROLLS)}), "known": true (only explored ground), "except" (for avoid, a list of hazards to ignore: ${Object.keys(HAZARDS).map(k => `${k} (${hazardName(k)})`).join(', ')}), "rolls" (for avoid: ${Object.entries(ROLL_USE).map(([k, t]) => `${k} (${t[0]})`).join(' or ')}, left out: walks when there is time and rolls when there isn't), "rollFor" (for avoid: rolls only out of a hit that costs at least this percent of life, one of ${DODGE.sizes.join(', ')}, left out: ${DODGE.size}), "interrupted" (for town and slow casts: {"again": tries, "rest": seconds or "calm", "life": give up below this percent}).
 Conditions for fight rules:
 ${fightWords(g).join('\n')}
 ${led ? `${routeWords(g.road.rules.some(r => r.a === 'load'))}
