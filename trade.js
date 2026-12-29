@@ -1,6 +1,6 @@
 // Trading and sharing between players in a room. No screen code and no network code.
 import * as S from './sim.js';
-import { spanAt } from './content.js';
+import { spanAt } from './content.js'; import * as Own from './ownroll.js'; import { gradeOf } from './village.js';
 import { STAVES, staffEl, staffRange, baseName, openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, STASH, OPTIMIZE_NAMES, COOP } from './content.js';
 import { OPTIMIZE } from './numbers.js';
 import { checkSockets } from './sockets.js';
@@ -17,7 +17,7 @@ export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007
 
 // ---------- items from another player ----------
 // What is sent of an item. The mark stays with it for good, so the same item can never be in one save twice.
-export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, rar, il, name, st, ti, u, hid, mark, holes, set, word, wordSt, fx, cor, heat, own: extra } = it; return { ...(heat && !cor ? { heat } : {}), ...(cor ? { cor: structuredClone(cor) } : {}), ...(fx ? { fx: { ...fx } } : {}), ...(extra ? { own: { ...extra } } : {}), ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
+export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, br, rar, il, name, st, ti, u, hid, mark, holes, set, word, wordSt, fx, cor, heat, own: extra } = it; return { ...(br == null ? {} : { br }), ...(heat && !cor ? { heat } : {}), ...(cor ? { cor: structuredClone(cor) } : {}), ...(fx ? { fx: { ...fx } } : {}), ...(extra ? { own: { ...extra } } : {}), ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
 // Builds the item again from what arrived, and only if this game could have made it. Anything else gives null.
 // heat: how often it was tempered, which sets the next price. Every temper adds one, only rolled items can have it, and corrupting ends it.
 export function sound(o) { const it = made(o); try { if (!it || !checkCor(o, it)) return null; if (o.heat != null && !o.cor) { if (!it.rar || !whole(o.heat, 0, TOP)) return null; if (o.heat) it.heat = o.heat; } return it; } catch { return null; } }
@@ -25,25 +25,26 @@ function made(o) {
   try {
     if (!o || typeof o !== 'object' || !own(BASES, o.slot) || !whole(o.b, 0, BASES[o.slot].length - 1) || !whole(o.rar, 0, 3) || !whole(o.il, 1, TOP) || !o.st || typeof o.st !== 'object') return null;
     const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1 };
-    if (!MARK.test(o.mark)) return null; out.mark = o.mark;
-    if (o.slot === 'weapon' && base[5] === 'staff') { const el = staffEl(o), [lo, hi] = staffRange(o.il); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null) return null;
+    if (!MARK.test(o.mark)) return null; out.mark = o.mark; if (o.br != null) { if (!base[2] || o.slot === 'weapon' || !whole(o.br, 0, 100)) return null; out.br = o.br; }
+    if (o.slot === 'weapon' && base[5] === 'staff') { const el = staffEl(o), [lo, hi] = staffRange(o.il); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null) return null; else out.name = baseName(out);
     if (o.rar === 3) {
       const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make, o.il); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length < Object.keys(u[4]).filter(k => !/^cap./.test(k)).length) return null; /* items found before uniques could raise a cap lack that line */
-      let sum = 0, n = 0; for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; if (hi > lo) { sum += (o.st[k] - lo) / (hi - lo); n++; } }
+      for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; }
       if (!checkFx(o.fx, u[6]) || !checkSockets(o, out)) return null; if (o.fx) out.fx = { ...o.fx };
-      return { ...out, name: u[0], lore: u[5], u: u[6], gr: Math.round(50 + 50 * sum / (n || 1)) };
+      Object.assign(out, { name: u[0], lore: u[5], u: u[6] }); return { ...out, gr: gradeOf(out) };
     }
     if (base[1] > o.il + 1) return null;
-    const places = [0, 2, 5][o.rar], cap = o.rar === 1 ? 1 : 3, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; let sum = 0; const slow = o.ti?.slow; if (slow != null && (!own(o.st, slow) || !own(o.st, 'slow') || slow === 'slow')) return null; if (keys.length - (slow ? 1 : 0) > places || (o.rar && !keys.length)) return null;
+    const places = [0, 2, 5][o.rar], cap = o.rar === 1 ? 1 : 3, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; const slow = o.ti?.slow; if (slow != null && (!own(o.st, slow) || !own(o.st, 'slow') || slow === 'slow')) return null; if (keys.length - (slow ? 1 : 0) > places || (o.rar && !keys.length)) return null;
+    if (keys.filter(k => Own.ONE.includes(k)).length > 1) return null;
     for (const k of keys) {
       if (k === 'slow' && slow) continue; // checked with the modifier it belongs to
       const a = affixOf(o, k, tag), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !openTiers(a[4], o.il).includes(t) || !whole(o.st[k], ...spanAt(k, a[4][t], o.il)) || ++count[a[2]] > cap) return null;
-      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; if (a[5]) { if (!whole(o.st.slow, ...a[5][t])) return null; out.st.slow = o.st.slow; ti.slow = k; } sum += worthOf(a, t, o.st[k], spanAt(k, a[4][openTiers(a[4], o.il).at(-1)], o.il)[1], o.st.slow);
+      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; if (a[5]) { if (!whole(o.st.slow, ...a[5][t])) return null; out.st.slow = o.st.slow; ti.slow = k; }
     }
     if (o.rar === 1) out.name = `${named.p ? named.p + ' ' : ''}${baseName(out)}${named.s ? ' ' + named.s : ''}`;
     if (o.rar === 2) { const list = RARE_A.flatMap(a => RARE_B[o.slot].map(b => `${a} ${b}`)); out.name = list.includes(o.name) ? o.name : list[0]; }
     if (!checkSockets(o, out) || (o.fx != null && !out.fx)) return null;
-    return { gr: places ? Math.round(100 * sum / places) : 0, ...out, ti };
+    return { ...out, ti, gr: gradeOf({ ...out, ti }) };
   } catch { return null; }
 }
 const owned = g => [...g.bag, ...Object.values(g.hero.gear), ...g.stash.flatMap(t => t.items)].filter(Boolean);

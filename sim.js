@@ -7,7 +7,7 @@ import * as Rest from './rest.js';
 import { freshWatch, tidyWatch, watching, isOpen, judgeZone } from './routewatch.js';
 import { WATCH } from './numbers.js';
 import { DEFAULTS } from './numbers.js';
-import * as Armour from './armour.js';
+import * as Armour from './armour.js'; import { RETIRED, fullName, dropRows } from './content.js'; import * as Own from './ownroll.js'; import { refitAll } from './ownfit.js'; import { mainOf, gradeSpecial, WEIGHT } from './itemscore.js'; export { mainOf };
 import { EXTRA, stepChance, RANGED, perilLevel, baseOf, spanAt, AVOID, SCALES, SCALING, GRADES, GAINS, EVADE, STAVES, CRIPPLE, STRONG, staffEl, staffRange, baseName, GIVES, MOVING, ROAM, ROLL, CUT, GEAR, PRICES, GAMBLE, CORNER, SOCKETS, COST, STATES, RESPEC, MAPS, F, RANK, HERO, HEROES, WET, QUEST, MERCS, LIGHTS, HIRE, HIRED, WEAPONS, WEAPON_TEXT, ATTRS, PACE, DROPS, LUCK, LOST, CHASE, STUCK, DODGE, LORE, TRAITS, TELLS, LEVELS, HABITS, TOWN, MAX_JOINED, PERIL, openTiers, affixOf, worthOf, renamed, uniqueMake, uniqueBase, uniqueStats, TPS, SKILLS, MAX_SKILL, CONDITIONS, ruleSlots, SUGGESTED, MONSTERS, MODS, MOD_IDS, REFILL, PICK, LEADERS, ZONES, BASES, AFFIXES, UNIQUES, EFFECTS, STATUS, STATE_TEXT, SHRINE_TEXT, RARE_A, RARE_B, ELEMENTS, bossy, COOP, WALK, OPTIMIZE, ODDS, STASH, SHOP, CHEST, SHRINES, NAMED, NAMED_RANK } from './content.js';
 import { seedRng, rnd, int, pick, clamp, dist, weighted, emit } from './dice.js';
 import { solid, open, move, sees, flies, clear, reflow, steps, stepDown, onFloor } from './ground.js';
@@ -58,7 +58,7 @@ export function newGame(seed, cls = 'reaver') {
     freeReset: 0, shards: 0, shardLuck: 0, leaders: {}, lessons: {}, know: {}, book: {}, traits: {}, marks: {}, records: {}, way: {}, merc: null, mercs: {}, met: {}, detour: CHEST.detour,
     goals: {}, elites: {}, wait: {}, stash: newStash(), shop: null, called: false, auto: null, watch: freshWatch(), stops: null, ...(ACT3.on ? { acts: 3 } : {}),
   };
-  const first = makeItem(g, 1, 0, 'weapon', HEROES[cls].weapon); g.bag.push(first); if (first.own) { first.name = BASES.weapon[first.b][0]; typed(first, 'cold', .5); } // the first spell is a cold one
+  const first = makeItem(g, 1, 0, 'weapon', HEROES[cls].weapon); delete first.br; g.bag.push(first); if (first.own) { first.name = BASES.weapon[first.b][0]; typed(first, 'cold', .5); } // the first spell is a cold one
   g.rules = startRules(g);
   equip(g, g.bag[0].id);
   fill(g);
@@ -131,7 +131,7 @@ export function unpack(text) {
   for (const it of [...(g.family?.chest?.items || []), ...(g.prog?.finds || []).map(f => f.it)]) if (it && it.rar !== 2) it.name = renamed(it.name);
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
-  const n = newGame(1, g.hero.cls);
+  refitAll(g); const n = newGame(1, g.hero.cls);
   const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); out.perils = Math.max(g.perils || 1, out.peril, g.perils == null && out.bossKills ? 2 : 1); /* perils used to be free to choose */ out.acts = g.acts; moveIn(out, zoneLevel); if (out.road) Road.tidyRoad(out); return out; // a save from an older build gets the newer fields
 }
 
@@ -167,7 +167,7 @@ export function derive(g, gear, only = null, plus = null) {
   const h = g.hero, K = kind(g), s = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, crit: HERO.crit, critd: HERO.critDmg, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, hit: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0 };
   let min = 1, max = 3, aps = 1.2, def = 0;
   Object.assign(s, { holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0, capfire: 0, capcold: 0, capstorm: 0, capblight: 0, capphys: 0 });
-  s.pfire = s.pblight = s.dodge = s.cripple = 0; s.nerve = s.foot = 0; s.more = s.less = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = s.sunder = s.rend = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
+  s.ownd = s.owna = s.alld = s.armp = s.twin = 0; s.pfire = s.pblight = s.dodge = s.cripple = 0; s.nerve = s.foot = 0; s.more = s.less = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = s.sunder = s.rend = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
   if (RENOWN.on && h.attr !== K.attr) { const { def: hard = 0, ...r } = renownStats(g.renown); def += hard; for (const x in r) s[x] += r[x]; }
   if (Family.FAMILY.on && g.family && h.attr !== K.attr) { const r = Family.kinStats(g); for (const x in r) s[x] += r[x]; }
   const both = twoHanded(gear.weapon);
@@ -176,10 +176,10 @@ export function derive(g, gear, only = null, plus = null) {
     const it = gear[k]; if (!it || (both && k === 'offhand')) continue; // no hand left for a shield
     const st = given(it); for (const x in st) if (!only || FLAT.includes(x) || (only === 'plus' && x === 'skills')) s[x] += st[x];
     const b = baseOf(it);
-    if (it.slot === 'weapon') { min = b[2]; max = b[3]; aps = b[4]; if (!only) { const w = WEAPONS[b[5]]; for (const x in w) if (x in s) s[x] += w[x]; s.spellp += b[6] || 0; } } else def += b[2];
+    if (it.slot === 'weapon') { [min, max] = only ? [b[2], b[3]] : Own.edge(b, st); aps = b[4]; if (!only) { const w = WEAPONS[b[5]]; for (const x in w) if (x in s) s[x] += w[x]; s.spellp += b[6] || 0; } } else if (b[2]) def += Own.plate(b, st);
     if (it.slot === 'offhand') s.block += b[3];
   }
-  if (!only) Village.honours(g, s);
+  if (!only) Village.honours(g, s); Own.pooled(s);
   s.fx = only ? null : carried(gear, both); if (TURNS) s.turn = turnsOf(s.fx, h.forms); for (const x in plus) s[x] += plus[x];
   const lv = id => h.skills[id] ? h.skills[id] + s.skills : 0, a = {};
   for (const k in h.attr) a[k] = h.attr[k] + s[k];
@@ -268,7 +268,7 @@ export const xpNext = g => RENOWN.on && atTop(g) ? RENOWN.cost(g.renown?.rank ||
 // ---------- items ----------
 // Which modifiers an item can roll: staves and wands have their own list.
 // Gives a staff its kind: at is where between the least and the most its bonus lies.
-function typed(it, el, at) { const was = BASES.weapon[it.b][0], [lo, hi] = staffRange(it.il); it.own = { [STAVES[el]]: Math.round(lo + (hi - lo) * at) }; if (it.rar < 2 && !it.word) it.name = it.name.replace(was, baseName(it)); return it; }
+function typed(it, el, at) { const was = fullName(it), [lo, hi] = staffRange(it.il); it.own = { [STAVES[el]]: Math.round(lo + (hi - lo) * at) }; if (it.rar < 2 && !it.word) it.name = it.name.replace(was, baseName(it)); return it; }
 export { staffEl };
 export const ownRoll = it => { const [lo, hi] = staffRange(it.il); return Object.entries(it.own || {}).map(([k, v]) => ({ k, v, lo, hi })); };
 export const itemTag = (slot, b) => slot === 'weapon' && ['staff', 'wand'].includes(BASES.weapon[b][5]) ? 'spell' : slot === 'weapon' && BASES.weapon[b][5] === 'bow' ? 'bow' : slot;
@@ -282,48 +282,50 @@ export function makeItem(g, il, rar, slot, base, only) {
   return makePlain(g, il, rar, slot, base);
 }
 function makeUnique(g, il, u) {
-      const r = g.rng.loot, rar = 3, make = uniqueMake(u, il), range = uniqueStats(u, make, il), st = {}; let sum = 0, n = 0;
-      for (const k in range) { const [a, b] = range[k]; st[k] = int(r, a, b); if (b > a) { sum += (st[k] - a) / (b - a); n++; } }
-      const it = { id: g.nextId++, slot: u[1], b: uniqueBase(u, make), rar, il, name: u[0], st, fx: rollFx(u[6], (lo, hi) => int(r, lo, hi)), gr: Math.round(50 + 50 * sum / (n || 1)), hid: true, lore: u[5], u: u[6], ...(st.holes ? { holes: st.holes } : {}) }; return armOf(it) === 'staff' ? typed(it, pick(r, Object.keys(STAVES)), rnd(r)) : it;
+      const r = g.rng.loot, rar = 3, make = uniqueMake(u, il), range = uniqueStats(u, make, il), st = {}; for (const k in range) st[k] = int(r, ...range[k]);
+      const it = { id: g.nextId++, slot: u[1], b: uniqueBase(u, make), rar, il, name: u[0], st, fx: rollFx(u[6], (lo, hi) => int(r, lo, hi)), gr: 50, hid: true, lore: u[5], u: u[6], ...(st.holes ? { holes: st.holes } : {}) }; rollBase(it, r); it.gr = gradeSpecial(it, range, st); return armOf(it) === 'staff' ? typed(it, pick(r, Object.keys(STAVES)), rnd(r)) : it;
 }
+// Armor pieces roll their base too.
+const rollBase = (it, r) => { if (it.slot !== 'weapon' && BASES[it.slot][it.b][2]) it.br = Own.baseLuck(r); };
 function makePlain(g, il, rar, slot, base) {
   const r = g.rng.loot;
   slot = slot || pick(r, ['weapon', 'weapon', 'offhand', 'helm', 'body', 'hands', 'belt', 'feet', 'ring', 'ring', 'amulet', 'charm', 'charm']);
   if (slot === 'charm') rar = 1;
   if (!rar && (slot === 'ring' || slot === 'amulet')) rar = 1;
-  const bases = BASES[slot].map((b, i) => i).filter(i => BASES[slot][i][1] <= il + 1).sort((x, y) => BASES[slot][x][1] - BASES[slot][y][1]);
+  const bases = dropRows(slot, il, () => true, slot === 'weapon');
   let mine = slot === 'weapon' && base == null && rnd(r) < DROPS.fits ? bases.filter(i => kind(g).likes.includes(BASES.weapon[i][5])) : bases;
   if (slot === 'weapon' && base == null) { const arm = pick(r, [...new Set(mine.map(i => BASES.weapon[i][5]))]); mine = mine.filter(i => BASES.weapon[i][5] === arm); } // first the class, so a class with many bases isn't found more often
-  const b = base ?? pick(r, mine.slice(-3)), tag = itemTag(slot, b), st = {}, tier = {}, used = [];
-  const want = rar === 1 ? int(r, 1, 2) : rar === 2 ? int(r, 3, 5) : 0, slots = rar === 1 ? 2 : 5;
-  const count = { p: 0, s: 0 }, cap = rar === 1 ? 1 : 3; let sum = 0;
+  const b = base ?? pick(r, slot === 'weapon' ? dropRows(slot, il, x => x[5] === BASES.weapon[mine[0]][5]) : mine), tag = itemTag(slot, b), st = {}, tier = {}, used = [];
+  const want = rar === 1 ? int(r, 1, 2) : rar === 2 ? int(r, 3, 5) : 0;
+  const count = { p: 0, s: 0 }, cap = rar === 1 ? 1 : 3;
   while (used.length < want) {
-    const can = AFFIXES.filter(a => (a[0] !== 'holes' || rar === 2) && a[1].includes(tag) && !(a[0] in st) && !(a[5] && 'slow' in st) && count[a[2]] < cap && a[4][0][0] <= il); if (!can.length) break;
+    const can = AFFIXES.filter((a, i) => !RETIRED[i] && !Own.clash(a[0], st) && (a[0] !== 'holes' || rar === 2) && a[1].includes(tag) && !(a[0] in st) && !(a[5] && 'slow' in st) && count[a[2]] < cap && a[4][0][0] <= il); if (!can.length) break;
     const a = weighted(r, can, a => (ODDS.rare[a[0]] || ODDS.usual) * (a[5] ? ODDS.slowing : 1)), open = openTiers(a[4], il), ti = weighted(r, open, i => Math.pow(ODDS.tier, i - open[0])), v = int(r, ...spanAt(a[0], a[4][ti], il));
-    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); if (a[5]) { st.slow = int(r, ...a[5][ti]); tier.slow = a[0]; } sum += worthOf(a, ti, v, spanAt(a[0], a[4][open.at(-1)], il)[1], st.slow);
+    st[a[0]] = v; tier[a[0]] = ti; count[a[2]]++; used.push([a, ti]); if (a[5]) { st.slow = int(r, ...a[5][ti]); tier.slow = a[0]; }
   }
-  const bn = BASES[slot][b][0]; let name = bn;
+  const bn = fullName({ slot, b, il }); let name = bn;
   if (rar === 1) { const p = used.find(u => u[0][2] === 'p'), s = used.find(u => u[0][2] === 's'); name = `${p ? p[0][3][p[1]] + ' ' : ''}${bn}${s ? ' ' + s[0][3][s[1]] : ''}`; }
   if (rar === 2) name = `${pick(r, RARE_A)} ${pick(r, RARE_B[slot])}`;
-  const it = { id: g.nextId++, slot, b, rar, il, name, st, ti: tier, gr: Math.round(100 * sum / slots), hid: rar >= 2 }, most = maxHoles(it);
+  const it = { id: g.nextId++, slot, b, rar, il, name, st, ti: tier, gr: 0, hid: rar >= 2 }, most = maxHoles(it); rollBase(it, r); if (rar) it.gr = Village.gradeOf(it);
   if (st.holes) it.holes = st.holes; else if (!rar && most && base == null && rnd(r) < SOCKETS.plain) it.holes = int(r, 1, most); // sockets of its own
   return slot === 'weapon' && BASES.weapon[b][5] === 'staff' ? typed(it, pick(r, Object.keys(STAVES)), rnd(r)) : it;
 }
 // Where each value sits: the least and most of the tier it was rolled from, the best this kind of item can have at its level,
-// and how much of the item's score it brings.
+// and how much of the item's score it brings. least: the lowest it could have rolled at its level at all, part: how far from there to the best it got.
+// main: the armor or damage, scored by the final number (itemscore.js). It holds the item's own percent, whose line then adds nothing.
 export function rolls(it) {
-  const list = Object.entries(it.st);
+  const list = Object.entries(it.st), main = mainOf(it), W = main?.weight || 0, inMain = k => main?.own && k === main.k, far = (v, a, b) => b > a ? clamp((v - a) / (b - a), 0, 1) : 1;
   if (it.rar === 3) {
-    const w = UNIQUES.find(x => x[0] === it.name), u = uniqueStats(w, uniqueMake(w, it.il), it.il), n = Object.values(u).filter(([a, b]) => b > a).length || 1;
-    return { base: 50, open: 0, lines: list.map(([k, v]) => { const [lo, hi] = u[k] || [v, v], can = hi > lo ? 50 / n : 0; return { k, v, lo, hi, best: hi, can, adds: can && can * (v - lo) / (hi - lo) }; }) };
+    const w = UNIQUES.find(x => x[6] === it.u || x[0] === it.name), u = uniqueStats(w, uniqueMake(w, it.il), it.il), n = Object.entries(u).filter(([k, [a, b]]) => b > a && k in it.st && !inMain(k)).length + W || 1; if (main) { main.can = 50 * W / n; main.adds = main.can * main.score; }
+    return { base: 50, open: 0, main, lines: list.map(([k, v]) => { const [lo, hi] = u[k] || [v, v], can = hi > lo && !inMain(k) ? 50 / n : 0; return { k, v, lo, hi, least: lo, best: hi, part: far(v, lo, hi), can, adds: can && can * (v - lo) / (hi - lo), ...(inMain(k) ? { inMain: true } : {}) }; }) };
   }
-  const places = it.rar === 1 ? 2 : 5, can = 100 / places, tag = itemTag(it.slot, it.b);
+  const places = it.rar === 1 ? 2 : 5, can = 100 / (places + (main && it.slot !== 'weapon' ? WEIGHT.base : 0)), tag = itemTag(it.slot, it.b); if (main) { main.can = can * W; main.adds = main.can * main.score; }
   const lines = list.filter(([k]) => !(k === 'slow' && it.ti?.slow)).map(([k, v]) => {
-    const a = affixOf(it, k, tag); if (!a) return { k, v, lo: v, hi: v, best: v, tier: 1, of: 1, can: 0, adds: 0 };
-    const open = openTiers(a[4], it.il), top = open.at(-1), i = Math.min(top, it.ti?.[k] ?? Math.max(0, a[4].findLastIndex((t, j) => j <= top && v >= t[1]))), [lo, hi] = spanAt(k, a[4][i], it.il), best = spanAt(k, a[4][top], it.il)[1];
-    return { k, v, lo, hi, best, tier: top - i + 1, of: Math.max(open.length, top - i + 1), title: a[3][i], can, adds: can * worthOf(a, i, v, best, it.st.slow), ...(a[5] ? { with: [{ k: 'slow', v: it.st.slow, lo: a[5][i][0], hi: a[5][i][1] }] } : {}) };
+    const a = affixOf(it, k, tag); if (!a) return { k, v, lo: v, hi: v, least: v, best: v, part: 1, tier: 1, of: 1, can: 0, adds: 0 };
+    const open = openTiers(a[4], it.il), top = open.at(-1), i = Math.min(top, it.ti?.[k] ?? Math.max(0, a[4].findLastIndex((t, j) => j <= top && v >= t[1]))), [lo, hi] = spanAt(k, a[4][i], it.il), best = spanAt(k, a[4][top], it.il)[1], least = Math.min(lo, spanAt(k, a[4][open[0]], it.il)[0]), own = inMain(k), all = a[5] && [Math.min(...open.map(j => a[5][j][0])), Math.max(...open.map(j => a[5][j][1]))];
+    return { k, v, lo, hi, least, best, part: far(v, least, best), ...(own ? { inMain: true } : {}), tier: top - i + 1, of: Math.max(open.length, top - i + 1), title: a[3][i], can: own ? 0 : can, adds: own ? 0 : can * worthOf(a, i, v, best, it.st.slow), ...(a[5] ? { with: [{ k: 'slow', v: it.st.slow, lo: a[5][i][0], hi: a[5][i][1], least: all[0], best: all[1], part: 1 - far(it.st.slow, ...all) }] } : {}) };
   });
-  return { base: 0, open: it.rar ? places - lines.length : 0, can, lines };
+  return { base: 0, open: it.rar ? places - lines.length : 0, can, main, lines };
 }
 export const needsLevel = it => Math.max(Math.min(HERO.maxLevel, BASES[it.slot][it.b][1]), ...(it.set || []).map(id => stoneOf(id).need));
 // What an item sells for, and what it is worth to somebody who buys it: by its level, its rarity and how well it rolled. An unidentified one counts as average.
@@ -724,9 +726,9 @@ export function revive(g) { const m = g.merc, p = revivePrice(g); if (!m?.down |
 // What a mercenary is worth: its own growth with the hero's level, plus what it wears.
 // `plus` are stats from effects that are working. more, less, renew and blast come only from there.
 export function mercStats(g, id = g.merc.id, gear = g.mercs[id]?.gear || {}, plus = null) {
-  const k = MERCS[id], l = g.hero.lvl, s = { life: 0, dmgp: 0, crit: HERO.crit, critd: HERO.critDmg, ias: 0, slow: 0, defp: 0, rall: 0, leech: 0, fire: 0, cold: 0, storm: 0, spellp: 0, vigour: 0, might: 0, regen: 0, sunder: 0, rend: 0, pfire: 0, pcold: 0, pstorm: 0, pblight: 0, block: 0, move: 0, more: 0, less: 0, renew: 0, blast: 0 }; let def = 0, arm = 0;
-  for (const it of Object.values(gear)) { if (!it) continue; const st = given(it); for (const x in st) if (x in s) s[x] += st[x]; const b = baseOf(it); if (it.slot === 'weapon') { const w = WEAPONS[b[5]]; arm = (b[2] + b[3]) / 2 * (w.aps ? b[4] / 1.2 : 1) * (w.two && w.aps ? 1.2 : 1); } else { def += b[2]; if (it.slot === 'offhand') s.block += b[3]; } }
-  s.move = 0; /* boots and charms have never made one faster, effects do */ for (const x in plus) if (x in s) s[x] += plus[x];
+  const k = MERCS[id], l = g.hero.lvl, s = { life: 0, dmgp: 0, crit: HERO.crit, critd: HERO.critDmg, ias: 0, slow: 0, defp: 0, rall: 0, leech: 0, fire: 0, cold: 0, storm: 0, spellp: 0, vigour: 0, might: 0, regen: 0, sunder: 0, rend: 0, pfire: 0, pcold: 0, pstorm: 0, pblight: 0, block: 0, move: 0, more: 0, less: 0, renew: 0, blast: 0, alld: 0, armp: 0, twin: 0 }; let def = 0, arm = 0;
+  for (const it of Object.values(gear)) { if (!it) continue; const st = given(it); for (const x in st) if (x in s) s[x] += st[x]; const b = baseOf(it); if (it.slot === 'weapon') { const w = WEAPONS[b[5]]; arm = Own.edge(b, st).reduce((x, y) => x + y) / 2 * (w.aps ? b[4] / 1.2 : 1) * (w.two && w.aps ? 1.2 : 1); } else { if (b[2]) def += Own.plate(b, st) / Own.lift(it.il > 100 ? it.il : b[1]); if (it.slot === 'offhand') s.block += b[3]; } }
+  Own.pooled(s); s.move = 0; /* boots and charms have never made one faster, effects do */ for (const x in plus) if (x in s) s[x] += plus[x];
   const max = Math.round(k.life(l) + s.life + s.vigour * 3), low = F.perilRes(Rift.resPeril(g));
   return { fx: carried(gear, twoHanded(gear.weapon)), block: k.shield ? Math.min(F.blockCap, s.block) : 0, move: s.move, more: s.more, less: s.less, sunder: s.sunder, rend: s.rend, blast: s.blast, max, dmg: (k.dmg(l) + arm * .35) * (1 + (s.dmgp + s.might + s.spellp * .5) / 100) * (1 + (k.el ? s['p' + k.el] || 0 : 0) / 100) + s.fire + s.cold + s.storm, crit: s.crit, critd: s.critd, every: k.every / tempo(s.ias - s.slow), cut: clamp(k.sturdy + def * (1 + s.defp / 100) / (6 + l) * 5 - low.phys, 0, F.physCap), res: clamp(k.sturdy + s.rall - low.el, 0, F.resistCap), leech: s.leech, regen: s.regen + max * s.renew / 100 };
 }
@@ -2459,7 +2461,7 @@ Rift.plug({ leaveChart: g => { Trial.leaveTrial(g); Chart.leaveChart(g); }, bagS
 export function itemOf(g, il, rar, what) {
   if (!WEAPONS[what]) return makeItem(g, il, rar, what); const arm = i => BASES.weapon[i][5] === what, r = g.rng.loot;
   if (rar === 3) { const can = UNIQUES.filter(u => u[1] === 'weapon' && u[3] <= il + 1 && arm(uniqueBase(u, uniqueMake(u, il)))); if (can.length) return makeUnique(g, il, TURNS ? weighted(r, can, oddsOf) : pick(r, can)); rar = 2; }
-  return makeItem(g, il, rar, 'weapon', pick(r, BASES.weapon.map((b, i) => i).filter(i => arm(i) && BASES.weapon[i][1] <= il + 1).sort((x, y) => BASES.weapon[x][1] - BASES.weapon[y][1]).slice(-3)));
+  return makeItem(g, il, rar, 'weapon', pick(r, dropRows('weapon', il, b => b[5] === what)));
 }
 
 // ---------- gems, runes and sockets ----------

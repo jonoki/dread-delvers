@@ -22,7 +22,7 @@ export function floorOf(p) {
   }));
   return { grid, rooms: [start, ...rooms], foes };
 }
-const make = (g, slot, b, il, st = {}, own) => { const it = K.makeItem(g, il, 0, slot, b); delete it.holes; it.st = { ...st }; if (own) it.own = { ...own }; else if (it.own) it.own = { pstorm: 5 }; it.hid = false; it.lock = true; return it; };
+const make = (g, slot, b, il, st = {}, own) => { const it = K.makeItem(g, il, 0, slot, b); delete it.holes; delete it.br; it.st = { ...st }; if (own) it.own = { ...own }; else if (it.own) it.own = { pstorm: 5 }; it.hid = false; it.lock = true; return it; };
 // A new try with these rules. plan: { rules, flaskAt, vialAt, restAt, and for the screens hits and keep }, or nothing for the rules the puzzle starts with.
 export function puzzleGame(id, plan, seed = 0) {
   const p = puzzleOf(id), o = p.hero, g = K.newGame(p.seed + seed, o.cls), h = g.hero;

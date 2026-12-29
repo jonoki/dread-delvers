@@ -24,7 +24,7 @@ export const MEASURES = {
 export const naming = m => m.k === 'dps' ? `${m.el === 'basic' ? 'plain attack' : SKILLS[m.el].name} damage a second` : MEASURES[m.k].t.toLowerCase();
 
 // ---------- conditions ----------
-export const TRAITS = { find: 'magic find', life: 'life', dmgp: '% damage', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', ...(STATS.pierce ? { pierce: '% chance for arrows to fly on' } : {}), move: 'movement speed', spellp: '% spell damage', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
+export const TRAITS = { find: 'magic find', life: 'life', ownd: '% damage of the weapon', owna: '% armor of the item', alld: '% total damage', armp: '% total armor', twin: '% total damage, with total armor', dmgp: '% weapon damage from other items', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', ...(STATS.pierce ? { pierce: '% chance for arrows to fly on' } : {}), move: 'movement speed', spellp: '% spell damage', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
 // The signs a condition can use. A condition without one means what it meant before signs could be chosen.
 export const SIGNS = { '>': '&gt;', '<': '&lt;', '=': '=', '>=': '≥', '<=': '≤', '!=': '≠' }, SAID = { '>': 'more than', '<': 'less than', '=': 'exactly', '>=': 'at least', '<=': 'at most', '!=': 'anything but' };
 export const signOf = (kind, c) => c.op || COND[kind][c.c].sign || '>=';
@@ -93,8 +93,8 @@ export function about(g, it, slot = S.bestSlot(g, it)) {
 
 // Why a skill does more or less with other gear. The hero's numbers are swapped one group at a time, so the parts add up to the whole change.
 // { now, then: { cast, every, crit, critd, land, dps }, parts: [{ k, a, b, d }], idle: [stats on the changed items that this skill does not use] }
-const CAUSES = [['skills'], ['weapon', 'min', 'max'], ['dmgp'], ['spellp'], ['pcold'], ['pstorm'], ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating'], ['sunder'], ['rend'], ['ias', 'aps'], ['cast']];
-const POWERS = ['dmgp', 'spellp', 'pcold', 'pstorm', 'fire', 'cold', 'storm', 'crit', 'critd', 'hit', 'sunder', 'rend', 'ias', 'cast', 'might', 'agility', 'focus'];
+const CAUSES = [['skills'], ['weapon', 'min', 'max'], ['more'], ['dmgp'], ['spellp'], ['pcold'], ['pstorm'], ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating'], ['sunder'], ['rend'], ['ias', 'aps'], ['cast']];
+const POWERS = ['ownd', 'dmgp', 'spellp', 'pcold', 'pstorm', 'fire', 'cold', 'storm', 'crit', 'critd', 'hit', 'sunder', 'rend', 'ias', 'cast', 'might', 'agility', 'focus'];
 export function why(g, gear, id) {
   const base = measured(g, gear), a = { ...S.stats(measured(g, g.hero.gear)) }, b = { ...S.stats(base) }, at = d => S.skillDamage({ ...base, d: { ...d } }, id);
   const face = d => { const q = { ...base, d: { ...d } }, x = S.skillDamage(q, id), f = SKILLS[id] ? S.skillFacts(q, id) : { cast: Math.max(5, Math.round(20 / d.aps)) / 20, cooldown: 0 }, every = Math.max(f.cast, f.cooldown); return { cast: x.dps * every, every, crit: Math.min(100, d.crit), critd: 100 + d.critd, land: 100 * x.land, dps: x.dps }; };
@@ -104,8 +104,8 @@ export function why(g, gear, id) {
   Object.assign(mix, b); add('other');
   const changed = Object.keys(gear).concat(Object.keys(g.hero.gear)).filter((k, i, l) => l.indexOf(k) === i && gear[k] !== g.hero.gear[k]), its = changed.flatMap(k => [gear[k], g.hero.gear[k]]).filter(i => i && !i.hid);
   // An attribute works through the numbers above, so only its own kind of hero can be told that it does nothing.
-  const used = k => { const d = { ...b }, f = k === 'hit' ? 'rating' : k === 'ias' ? 'aps' : k; if (!(f in d)) return true; d[f] = d[f] * 2 + 50; return Math.abs(at(d).dps - then.dps) > .005; };
-  return { now, then, parts: parts.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)), idle: POWERS.slice(0, 14).filter(k => its.some(i => i.st[k]) && !used(k)), spell: !!SKILLS[id]?.v(1).hit };
+  const used = k => { const d = { ...b }; if (k === 'ownd') { d.min *= 3; d.max *= 3; return Math.abs(at(d).dps - then.dps) > .005; } const f = k === 'hit' ? 'rating' : k === 'ias' ? 'aps' : k; if (!(f in d)) return true; d[f] = d[f] * 2 + 50; return Math.abs(at(d).dps - then.dps) > .005; };
+  return { now, then, parts: parts.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)), idle: POWERS.slice(0, 15).filter(k => its.some(i => i.st[k]) && !used(k)), spell: !!SKILLS[id]?.v(1).hit };
 }
 
 // ---------- gear sets chosen by rule ----------

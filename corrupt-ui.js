@@ -14,10 +14,10 @@ export const scar = it => it.cor ? '<svg class="scar" viewBox="0 0 20 20" role="
 export function corLine(it, old) {
   const x = giftOf(it), was = giftOf(old), lost = was && was.k !== x?.k ? `<li class="lost"><span class="down">${loss(was.k, was.v)}</span></li>` : ''; if (!it.cor && !lost) return '';
   const d = x && old ? x.v - (was?.k === x.k ? was.v : 0) : 0;
-  return `<h4 class="sub cor">Corrupted</h4><ul class="traits own">${x ? `<li><span>${STATS[x.k](x.v)}</span><em>${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</em><span class="rolls"><span class="roll"><small>${x.lo}</small><i><u style="width:${x.hi > x.lo ? 100 * (x.v - x.lo) / (x.hi - x.lo) : 100}%"></u></i><small>${x.hi}</small></span></span></li>` : ''}${lost}</ul>${it.cor ? `<p class="soft small">${x ? `${x.name}. ` : ''}Its sockets and numbers can't be changed any more.</p>` : ''}`;
+  return `<h4 class="sub cor">Corrupted</h4><ul class="traits own">${x ? `<li><span>${STATS[x.k](x.v)}</span><em>${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</em><span class="rolls"><span class="roll far"><small>${x.lo}</small><i><u style="width:${x.hi > x.lo ? 100 * (x.v - x.lo) / (x.hi - x.lo) : 100}%"></u></i><small>${x.hi}</small><b>${x.hi > x.lo ? `${Math.round(100 * (x.v - x.lo) / (x.hi - x.lo))}%` : ''}</b></span></span></li>` : ''}${lost}</ul>${it.cor ? `<p class="soft small">${x ? `${x.name}. ` : ''}Its sockets and numbers can't be changed any more.</p>` : ''}`;
 }
 // The short form, for two items side by side.
-export const corShort = it => { const x = giftOf(it); return it.cor ? `<p class="cor small"><strong>Corrupted</strong>${x ? `. ${STATS[x.k](x.v)}` : ''}</p>` : ''; };
+export const corShort = it => { const x = giftOf(it); return it.cor ? `<p class="cor small"><strong>Corrupted</strong>${x ? `. ${STATS[x.k](x.v)}${x.hi > x.lo ? ` <small class="rng">(${x.lo} to ${x.hi}, <b>${Math.round(100 * (x.v - x.lo) / (x.hi - x.lo))}%</b>)</small>` : ''}` : ''}</p>` : ''; };
 // What an item gives by its modifiers and its corruption, for tables that compare lines.
 export const withGift = it => { const x = giftOf(it); return x ? { ...it.st, [x.k]: (it.st[x.k] || 0) + x.v } : it.st; };
 

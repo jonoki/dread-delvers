@@ -1,6 +1,6 @@
 // The village: materials, buildings and what they offer. It belongs to all heroes, so ui.js hands `g.village` on like the stash. The lamps burn in the chapel for whoever is out fighting. A tempered item still to decide on stays with its hero.
 // sim.js asks here at a few places. While the switch is off nothing is made and every answer is the one that changes nothing.
-import { ZONES, LEADERS, NAMED, MONSTERS, TPS } from './content.js';
+import { gradeSpecial, wordRanges } from './itemscore.js'; import { ZONES, LEADERS, NAMED, MONSTERS, TPS } from './content.js';
 import { HOME, tripsOn, MATS, GATHER, LEVELS, BUILDINGS, MARKET, TEMPER, LAMPS, TROPHIES, RANKS } from './home.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
@@ -70,7 +70,7 @@ export function temper(g, id, held = null) {
   if (g.gold < c.gold || v.mats.iron < c.iron) return null; K.pay(g, c.gold); v.mats.iron -= c.iron; it.heat = (it.heat || 0) + 1;
   const st = { ...it.st }; for (const l of can) if (l.k !== kept) st[l.k] = K.int(g.rng.shop, l.lo, l.hi); g.anvil = { id, st, gr: gradeOf({ ...it, st }) }; return g.anvil;
 }
-export const gradeOf = it => { const r = K.rolls(it); return Math.round(r.base + r.lines.reduce((n, l) => n + l.adds, 0)); };
+export const gradeOf = it => { if (it.word) return gradeSpecial(it, wordRanges(it), it.wordSt); if (!it.rar) return 0; const r = K.rolls(it); return Math.round(r.base + (r.main?.adds || 0) + r.lines.reduce((n, l) => n + l.adds, 0)); };
 export function anvil(g) { const a = g.anvil, it = a && holder(g, a.id); if (a && !it) g.anvil = null; return it ? { it, ...a } : null; }
 export function takeTemper(g, yes) { const a = anvil(g); if (!a) return false; g.anvil = null; if (yes) { a.it.st = a.st; a.it.gr = a.gr; g.d = null; } return true; }
 

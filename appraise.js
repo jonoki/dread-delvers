@@ -46,8 +46,9 @@ export function worn(k, il) {
 const made = new Map();
 function trier(k, il) {
   const key = `${k}:${il}`, had = made.get(key); if (had) return had; const p = PROFILES[k], g = bare(k, il), { st, arm } = worn(k, il), at = Math.min(il, 101);
-  const gear = { charm: { id: -1, slot: 'charm', b: 0, rar: 1, il, st }, weapon: { id: -2, slot: 'weapon', b: newest('weapon', at, p.arm), rar: 2, il, st: arm } }; for (const s of ARMOR) gear[s] = { id: -3, slot: s, b: newest(s, at), rar: 2, il, st: {} };
-  if (!S.twoHanded(gear.weapon)) gear.offhand = { id: -4, slot: 'offhand', b: newest('offhand', at), rar: 2, il, st: {} };
+  const plates = { owna: (st.owna || 0) / (S.twoHanded({ slot: 'weapon', b: newest('weapon', at, p.arm) }) ? 5 : 6) }; delete st.owna; // the pool of all pieces, shared out again
+  const gear = { charm: { id: -1, slot: 'charm', b: 0, rar: 1, il, st }, weapon: { id: -2, slot: 'weapon', b: newest('weapon', at, p.arm), rar: 2, il, st: arm } }; for (const s of ARMOR) gear[s] = { id: -3, slot: s, b: newest(s, at), rar: 2, il, st: { ...plates } };
+  if (!S.twoHanded(gear.weapon)) gear.offhand = { id: -4, slot: 'offhand', b: newest('offhand', at), rar: 2, il, st: { ...plates } };
   const two = { ...gear }; delete two.offhand; const f = it => {
     if (it.slot === 'offhand' && !gear.offhand) return null; if (it.slot === 'weapon' && (!HEROES[p.cls].likes.includes(S.armOf(it)) || !S.armed(g, p.main, { weapon: it }))) return null;
     const own = { ...(it.slot === 'weapon' && S.twoHanded(it) ? two : gear), [it.slot === 'charm' ? 'charm2' : it.slot]: it }, w = S.judged(g, own, p.main); return p.tank ? Math.log(w.tough) + .25 * Math.log(Math.max(w.dps, .01)) : Math.log(Math.max(w.dps, .01)) + .5 * Math.log(w.tough);

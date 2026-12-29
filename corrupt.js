@@ -32,6 +32,8 @@ export const GIFTS = {
   haste: { name: 'Hurried Dead', k: 'move', on: { feet: [4, 6], charm: [1, 2] } },
 };
 export const giftsFor = slot => Object.keys(GIFTS).filter(id => GIFTS[id].on[slot]);
+// Without total damage for an item that raises total armor.
+export const giftsOf = it => giftsFor(it.slot).filter(id => GIFTS[id].k !== 'more' || !('armp' in it.st || 'twin' in it.st));
 // The gift an item has, as { id, name, k, v, lo, hi }, or null.
 export function giftOf(it) { const id = it?.cor?.id, x = GIFTS[id]; if (!x) return null; const [lo, hi] = x.on[it.slot]; return { id, name: x.name, k: x.k, v: it.cor.st[x.k], lo, hi }; }
 
@@ -49,8 +51,8 @@ function numbers(it) {
 export function corruptOdds(it) { const o = { ...CORRUPT.odds }; if (!numbers(it).length) { o.none += o.roll; o.roll = 0; } return o; }
 
 function rollAgain(it, roll) {
-  let sum = 0, n = 0; for (const [lo, hi, set] of numbers(it)) { const v = roll(lo, hi); set(v); sum += (v - lo) / (hi - lo); n++; }
-  if (it.fx) it.fx = rollFx(it.word || it.u, roll); it.gr = it.word ? Math.round(50 + 50 * sum / (n || 1)) : gradeOf(it);
+  for (const [lo, hi, set] of numbers(it)) set(roll(lo, hi));
+  if (it.fx) it.fx = rollFx(it.word || it.u, roll); it.gr = gradeOf(it);
 }
 // Another item of the same kind at the same level: rare, or magic for a charm, because there are no rare ones. Without sockets, which nothing could go into any more.
 function another(g, it) {
@@ -72,7 +74,7 @@ export function corrupt(g, id) {
   let x = K.rnd(r) * 100, how = Object.keys(odds).find(k => (x -= odds[k]) < 0) || 'none', now = it, next = structuredClone(it);
   if (how === 'turn') { const o = another(g, it); if (o) now = next = o; else how = 'none'; }
   next.cor = { k: how };
-  if (how === 'gain') { const l = giftsFor(it.slot), gift = l[K.int(r, 0, l.length - 1)], x = GIFTS[gift]; next.cor.id = gift; next.cor.st = { [x.k]: roll(...x.on[it.slot]) }; }
+  if (how === 'gain') { const l = giftsOf(it), gift = l[K.int(r, 0, l.length - 1)], x = GIFTS[gift]; next.cor.id = gift; next.cor.st = { [x.k]: roll(...x.on[it.slot]) }; }
   if (how === 'roll') rollAgain(next, roll);
   // Judged beside the rest of the worn gear, in the place of the old item. It is of the same class, so it needs as many hands as that one.
   const off = how === 'turn' && at[0] === g.hero.gear && !!K.canWear(g, now, { ...g.hero.gear, [at[1]]: now }); K.riftOf(g).glass -= cost;
