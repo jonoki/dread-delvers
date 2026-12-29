@@ -1,5 +1,6 @@
 // The Share part of the Builds page: the code of a build, a place to paste one, what it would change, and a hero to try it on. ui.js makes one of these with what it shares, as for pact-ui.js.
 // Every name from a pasted code goes through x.esc, and everything else in a shared build comes from the lists of the game (see share.js).
+import { traitName as nameOfTrait } from './words.js';
 import * as S from './sim.js'; import * as G from './gear.js';
 import { SKILLS, HEROES, ATTRS, ZONES, SLOTS, BASES, UNIQUES, RARITY, STATS, HERO_TEXT } from './content.js';
 import { SHARE, PARTS, plainName, buildOf, buildCode, readBuild, fitRules, waits, pointsFor, plansFor } from './share.js';
@@ -8,7 +9,7 @@ import { madeHero, sendOut, bringHelp } from './ready.js';
 export function shareScreens(x) {
   let seen = null, trial = null, last = '', code = '', reading = 0; // the build being looked at { b, lost, parts }, the one being tried { b, lost, parts, since }, the pasted text, the code shown, and which reading counts
   const mine = b => b.cls === x.g.hero.cls, lvls = n => `level ${n}`, plural = (n, t) => `${n} ${t}${n === 1 ? '' : 's'}`, sum = o => Object.values(o).reduce((a, n) => a + n, 0);
-  const traitName = k => G.COND.loot.trait.pick[k] || STATS[k](1).replace(/^[+\d.%\s]+/, '');
+  const traitName = k => G.COND.loot.trait.pick[k] || nameOfTrait(k);
   // What this hero would have with the parts that are switched on.
   const after = s => { const p = pointsFor(x.g, s.b); return { ...p, hero: { ...x.g, hero: { ...x.g.hero, skills: s.parts.points ? p.skills : x.g.hero.skills } } }; };
   const holdsPart = (b, k) => ({ points: sum(b.skills) + sum(b.attr) > 0, plan: b.lvl > 1, rules: b.fight.list.length > 0, loot: b.loot.length > 0, equip: b.equip.length > 0, goals: Object.keys(b.goals).length > 0 })[k];

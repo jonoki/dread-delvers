@@ -1,8 +1,9 @@
 // The Pacts page of the Route tab and the line on the main screen. ui.js makes one of these with what it shares, as for replay-ui.js.
+import { midName } from './words.js';
 import { ZONES, MONSTERS } from './content.js'; import { PACT, PACTS, PACT_TEXT, pactOf, pactsOpen, setPact, setEase, wake, worth, nextPact } from './pact.js';
 const names = ids => ids.map(k => PACT_TEXT[k][0]).join(', '), pct = n => +(n * PACT.half).toFixed(1);
 export function pactScreens(u) {
-  const { icon, toast, tag } = u, boss = () => MONSTERS[ZONES.find(z => z.boss).mons[0]].name;
+  const { icon, toast, tag } = u, boss = () => midName(MONSTERS[ZONES.find(z => z.boss).mons[0]].name);
   const same = (a, b) => (a?.ids || []).join() === (b?.ids || []).join();
   function page() {
     const g = u.g, p = pactOf(g), now = g.run?.pact, n = worth(p.ids), guest = !!g.guest;

@@ -1,5 +1,6 @@
 // The Village page of the town: what stands there, what the next level costs, and the page of each building.
 // ui.js makes one of these with what it shares, asks it for its page, and passes events and buttons on. The rules are in village.js.
+import { counted } from './words.js';
 import * as S from './sim.js'; import { STATS, SLOTS, ZONES, WEAPON_TEXT, HERO_TEXT as HEROES_TEXT } from './content.js'; import { prop } from './sprites.js';
 import { HOME, BUILDINGS, LEVELS, MATS, MAT_TEXT, HOME_TEXT, LAMPS, TEMPER, MARKET, RANKS, TRIPS, TRIP_TEXT, tripsOn } from './home.js';
 const LAMP = { ember: ['Ember lamp', n => `${n}% more damage`, 'brand'], salt: ['Salt lamp', n => `${n}% less damage taken`, 'defence'], magpie: ['Magpie lamp', n => `${n}% magic find`, 'find'], post: ['Road lamp', n => `Move, attack and cast ${n}% faster`, 'move'], candle: ['Study lamp', n => `${n}% more experience`, 'learn'] };
@@ -29,10 +30,10 @@ export function villageScreens(u) {
   // ---------- the buildings ----------
   function market() {
     const g = u.g, p = S.restockPrice(g), can = S.canOrder(g), kinds = S.wants(g), off = !u.inTown() || g.gold < p;
-    return `<section class="opt"><h4>New goods now</h4><p class="soft">Replaces everything on Odo Pell's shelves. More of it is rare than usual, but never unique. The price doubles each time, until his own new goods arrive in about ${Math.max(1, Math.ceil(((g.shop?.until || g.tick) - g.tick) / 1200))} minutes of play.</p>
+    return `<section class="opt"><h4>New goods now</h4><p class="soft">Replaces everything on Odo Pell's shelves. More of it is rare than usual, but never unique. The price doubles each time, until his own new goods arrive in about ${counted(Math.max(1, Math.ceil(((g.shop?.until || g.tick) - g.tick) / 1200)), 'minute')} of play.</p>
       ${can ? `<label for="vorder"><strong>Half of it should be</strong></label><select id="vorder" data-village="order"><option value="">Anything</option>${kinds.map(k => `<option value="${k}" ${of === k ? 'selected' : ''}>${kindName(k)}</option>`).join('')}</select>` : ''}
-      <div class="btns">${button('vstock', '', `Bring them in for ${num(p)} gold`, true, off)}${button('page', 'merchant', 'See the shop')}</div>${g.gold < p ? `<p class="soft small">${num(p - g.gold)} gold too little.</p>` : ''}</section>
-      ${S.shelves(g) ? `<p class="soft">The merchant shows ${S.shelves(g)} more goods.</p>` : ''}`;
+      <div class="btns">${button('vstock', '', `Bring them in for ${num(p)} gold`, true, off)}${button('page', 'merchant', 'See the shop')}</div>${g.gold < p ? `<p class="soft small">You need ${num(p - g.gold)} more gold.</p>` : ''}</section>
+      ${S.shelves(g) ? `<p class="soft">The merchant offers ${counted(S.shelves(g), 'more item')}.</p>` : ''}`;
   }
   function smithy() {
     const g = u.g, a = S.anvil(g), list = S.temperable(g), v = S.villageOf(g); if (a) work = a.it.id; const it = list.find(i => i.id === work), full = S.levelOf(g, 'smithy');
@@ -47,8 +48,8 @@ export function villageScreens(u) {
   }
   function chapel() {
     const g = u.g, l = S.lamps(g), p = S.lampPrice(g);
-    return `<p class="soft">A lamp blesses your hero for ${l.mins} minutes of fighting. It does not burn while your hero is in town. ${l.places > 1 ? 'Two can burn at once.' : 'One burns at a time, and a new one takes its place.'} Shrines you find add to it.</p>
-    <div class="vlamps">${Object.entries(LAMPS.kinds).map(([k, x]) => { const [n, t, i] = LAMP[k], on = l.on.find(o => o.id === k), open = S.lampOpen(g, k); return `<article class="${on ? 'on' : ''}"><span class="niche">${icon(i)}</span><div><h4>${n}</h4><span class="soft">${t(x.n)}</span>${on ? `<br><span class="up">Burning, ${Math.max(1, Math.ceil(on.t / 1200))} minutes left</span>` : ''}</div>${open ? button('vlamp', k, on ? `Refill for ${num(p)} gold` : `Light for ${num(p)} gold`, !on, !u.inTown() || g.gold < p) : `<span class="soft">From chapel level ${x.at}</span>`}</article>`; }).join('')}</div>
+    return `<p class="soft">A lamp blesses all your heroes for ${l.mins} minutes of fighting. It burns only while the hero you play is out of town, and keeps burning when you change heroes. ${l.places > 1 ? 'Two can burn at once.' : 'One burns at a time, and a new one takes its place.'} Shrines you find add to it.</p>
+    <div class="vlamps">${Object.entries(LAMPS.kinds).map(([k, x]) => { const [n, t, i] = LAMP[k], on = l.on.find(o => o.id === k), open = S.lampOpen(g, k); return `<article class="${on ? 'on' : ''}"><span class="niche">${icon(i)}</span><div><h4>${n}</h4><span class="soft">${t(x.n)}</span>${on ? `<br><span class="up">Burning, ${counted(Math.max(1, Math.ceil(on.t / 1200)), 'minute')} left</span>` : ''}</div>${open ? button('vlamp', k, on ? `Refill for ${num(p)} gold` : `Light for ${num(p)} gold`, !on, !u.inTown() || g.gold < p) : `<span class="soft">From chapel level ${x.at}</span>`}</article>`; }).join('')}</div>
     ${flip('vauto', 'Light them again by itself', 'When your hero comes to town by its rules and a lamp is nearly out', l.auto, 'auto')}
     ${l.auto ? `<p><strong>Only while this much gold is left</strong></p><div class="chips">${LAMPS.keep.map(n => chip('vkeep', n, l.keep === n, num(n))).join('')}</div>` : ''}`;
   }
@@ -88,7 +89,7 @@ export function villageScreens(u) {
     return `${u.gate()}${tabs}<div class="folk vfolk">${face(t.pic)}<div><h3>${t.folk}</h3>${pips(l)}<p class="soft">${t.job}</p><q>${t.say}</q></div></div>${INSIDE[at]()}${next(at)}`;
   }
   return {
-    page, get key() { const g = u.g; return HOME.village ? JSON.stringify([at, work, held, of, g.village, tripsOn() && at === 'wayhouse' && [plan, Math.floor(Date.now() / 6e4), u.waiting()], g.anvil, g.lamps && [g.lamps.on.map(l => [l.id, Math.ceil(l.t / 1200)]), g.lamps.want, g.lamps.auto, g.lamps.keep], g.shop?.paid]) : ''; },
+    page, get key() { const g = u.g; return HOME.village ? JSON.stringify([at, work, held, of, { ...g.village, lamps: 0 }, tripsOn() && at === 'wayhouse' && [plan, Math.floor(Date.now() / 6e4), u.waiting()], g.anvil, g.village?.lamps && [g.village.lamps.on.map(l => [l.id, Math.ceil(l.t / 1200)]), g.village.lamps.want, g.village.lamps.auto, g.village.lamps.keep], g.shop?.paid]) : ''; },
     // How many buildings could be raised right now, for the mark on the Town button.
     get ready() { const g = u.g; return S.villageOpen(g) && g.village ? S.buildings().filter(k => S.canBuild(g, k)).length : 0; },
     enter: id => { if (!S.buildings().includes(id)) return false; at = id; return true; },

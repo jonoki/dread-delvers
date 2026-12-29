@@ -1,5 +1,6 @@
 // Gems and runes: the pouch, sockets on items, putting a stone in with a preview, combining, and the loot settings for them.
 // The rules are in sim.js: STONES, stoneGives, canSet, withStone, setStone, pryPrice, pryStone, MERGE, merge, mergeAll, and g.stones, g.stoneMin, it.holes, it.set.
+import { counted } from './words.js';
 import { specialBox } from './status.js';
 import * as S from './sim.js';
 import { picUrl } from './sprites.js';
@@ -156,7 +157,7 @@ export function stones(u) {
 
   // ---------- finding them ----------
   const told = () => u.mine.stoneSay !== false;
-  const gift = e => u.toast(`<strong>Reward: ${e.n} items with sockets</strong><br>Odo Pell in town makes them for free`, 'tap', 'tosockets');
+  const gift = e => u.toast(`<strong>Reward: ${counted(e.n, 'item')} with sockets</strong><br>Odo Pell in town makes them for free`, 'tap', 'tosockets');
   function notice(e) { const s = byId[e.id]; if (!s || !told()) return false; u.toast(`<span class="found" style="--c:${s.col}">${face(s)}<span>${s.kind === 'gem' ? 'Gem' : 'Rune'} found<br><strong>${u.esc(s.name)}</strong></span></span>`, 'tap', 'pouch', s.id); return true; }
   const lowest = k => u.g.stoneMin?.[k] ?? 1;
   const loot = () => !HAS ? '' : `<h3>Gems and runes</h3><p class="soft small">The rules above are for items only. Gems and runes are never sold by themselves.</p>${Object.keys(KIND).map(k => `<div class="mini"><span>${KIND[k]} to pick up</span><button class="btn" data-do="stmin" data-v="${k},-1" aria-label="Lower" ${lowest(k) <= 1 ? 'disabled' : ''}>−</button><b>${lowest(k) <= 1 ? 'All' : lowest(k) > TOP[k] ? 'None' : lowest(k) === TOP[k] ? `Level ${TOP[k]}` : `Level ${lowest(k)}+`}</b><button class="btn" data-do="stmin" data-v="${k},1" aria-label="Higher" ${lowest(k) > TOP[k] ? 'disabled' : ''}>+</button></div>`).join('')}<div class="row"><div><strong>Tell me when one drops</strong><br><span class="soft">A message on the fight screen</span></div><div class="chips">${u.chip('stsay', '1', told(), 'Yes')}${u.chip('stsay', '', !told(), 'No')}</div></div>`;

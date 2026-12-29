@@ -1,4 +1,5 @@
 // The altar page of the town, the mark on corrupted items, and the corruption page of the compendium. The rules are in corrupt.js.
+import { loss } from './words.js';
 import * as S from './sim.js'; import { STATS, SLOTS } from './content.js'; import { prop } from './sprites.js';
 import { CORRUPT, GIFTS, giftsFor, giftOf, altarOpen, corruptCost, corruptNo, corruptWait, corruptOdds, corruptible, corrupt } from './corrupt.js';
 const HOW = {
@@ -11,7 +12,7 @@ const says = { gain: 'It gained a modifier', roll: 'Its numbers rolled again', n
 export const scar = it => it.cor ? '<svg class="scar" viewBox="0 0 20 20" role="img" aria-label="Corrupted"><path d="M20 0H4l5 5-3 3 6 3-2 4 10 5z" fill="#150f18"/><path d="M20 2 9 2l4 3.6-3 2.2 5.4 3-1.7 3L20 17z" fill="#e0342f"/></svg>' : '';
 // What corruption did to an item, under its modifiers. `old` is the item it is compared with.
 export function corLine(it, old) {
-  const x = giftOf(it), was = giftOf(old), lost = was && was.k !== x?.k ? `<li class="lost"><span class="down">Lose ${STATS[was.k](was.v).replace(/^\+/, '')}</span></li>` : ''; if (!it.cor && !lost) return '';
+  const x = giftOf(it), was = giftOf(old), lost = was && was.k !== x?.k ? `<li class="lost"><span class="down">${loss(was.k, was.v)}</span></li>` : ''; if (!it.cor && !lost) return '';
   const d = x && old ? x.v - (was?.k === x.k ? was.v : 0) : 0;
   return `<h4 class="sub cor">Corrupted</h4><ul class="traits own">${x ? `<li><span>${STATS[x.k](x.v)}</span><em>${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</em><span class="rolls"><span class="roll"><small>${x.lo}</small><i><u style="width:${x.hi > x.lo ? 100 * (x.v - x.lo) / (x.hi - x.lo) : 100}%"></u></i><small>${x.hi}</small></span></span></li>` : ''}${lost}</ul>${it.cor ? `<p class="soft small">${x ? `${x.name}. ` : ''}Its sockets and numbers can't be changed any more.</p>` : ''}`;
 }

@@ -1,5 +1,6 @@
 // Bounties and target farming. Jobs are made from the zones and monsters the game has, so new ones join in by themselves.
 // sim.js reports what happened through mark(), and asks wish() what a drop should become. Nothing here runs while the switch is off.
+import { manyOf, midName } from './words.js';
 import { ZONES, MONSTERS, LEADERS, NAMED, UNIQUES, HEROES, HERO, BASES, TPS } from './content.js';
 import { REPLAY, RIFT, BOUNTY, JOB_TEXT, PLURAL, dice, draw } from './replay.js';
 import { riftOpen } from './rift.js';
@@ -9,7 +10,7 @@ const fresh = () => ({ jobs: [], made: 0, done: 0, want: null, follow: false, la
 export const bountiesOpen = g => REPLAY.bounties && g.unlocked >= BOUNTY.from;
 export const bountiesOf = g => { const b = g.bounty ||= fresh(); if (bountiesOpen(g)) while (b.jobs.length < BOUNTY.most) b.jobs.push(newJob(g, b)); return b; };
 const kindsIn = z => ZONES[z].mons.filter(k => !MONSTERS[k].boss && ZONES[z].boss !== true);
-const plural = k => PLURAL[k] || `${MONSTERS[k].name}s`;
+const plural = k => PLURAL[k] || manyOf(MONSTERS[k].name);
 
 function newJob(g, b) {
   const r = dice(g.seed, 77, b.made++), n = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1)), zones = ZONES.map((_, i) => i).filter(i => !ZONES[i].boss && K.canReach(g, i)), boss = ZONES.map((_, i) => i).filter(i => ZONES[i].boss && g.bossKills > 0 && K.canReach(g, i));
@@ -25,7 +26,7 @@ function newJob(g, b) {
     const y = r(); j.pay = y < BOUNTY.item ? 'item' : y < BOUNTY.item + BOUNTY.stone ? 'stone' : 'gold'; return j;
   }
 }
-export const jobText = j => JOB_TEXT[j.kind](j.need, j.kind === 'kill' ? plural(j.of) : j.kind === 'leader' ? LEADERS.find(l => l.id === j.of)?.name : j.kind === 'boss' ? MONSTERS[ZONES[j.of].mons[0]].name : j.of != null ? ZONES[j.of].name : '');
+export const jobText = j => JOB_TEXT[j.kind](j.need, j.kind === 'kill' ? plural(j.of) : j.kind === 'leader' ? midName(LEADERS.find(l => l.id === j.of)?.name || '') : j.kind === 'boss' ? midName(MONSTERS[ZONES[j.of].mons[0]].name) : j.of != null ? ZONES[j.of].name : '');
 const worth = g => K.price({ il: K.here(g), rar: 2 });
 export const jobGold = (g, j) => Math.round(worth(g) * BOUNTY.gold * (j.pay === 'gold' ? 2 : 1));
 const MIN = 60 * TPS; export const rerollPrice = (g, j) => j && g.tick - j.at > BOUNTY.old * MIN ? 0 : Math.round(worth(g) * BOUNTY.reroll);

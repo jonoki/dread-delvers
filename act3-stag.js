@@ -108,7 +108,7 @@ export function stagTricks({ mark, emit, power, rnd, wound, dist, move, open, se
     if (!move(run, m, a.x * v, a.y * v, .3)) a.t = a.at; const left = a.t - a.from; if (left > 5) m.phase = 0;
     if (!g.manual && !a.hit) { notice(g, src, a); const q = (h.x - m.x) * -a.y + (h.y - m.y) * a.x < 0 ? -1 : 1; if (a.late <= 0 && dist(m, h) < 2.4) autoRoll(g, -a.y * q, a.x * q); }
     if (al && !al.dead && !a.hitA && dist(m, al) < m.r + .5) { a.hitA = 1; hurtAlly(g, power(g, m) * SNOW.hit, 'cold', m, 1); }
-    if (dist(m, h) < 2) a.near = 1; if (!a.hit && dist(m, h) < m.r + .5) { a.hit = 1; if (h.roll <= 0) a.struck = 1; hurt(g, power(g, m) * SNOW.hit, 'cold', src, 2); }
+    if (dist(m, h) < 2) a.near = 1; if (!a.hit && dist(m, h) < m.r + .5) { a.hit = 1; if (h.roll <= 0) a.struck = 1; hurt(g, power(g, m) * SNOW.hit, 'cold', src, 2, false, 1, 1, 1, m.kind); }
     if (a.t < a.at) return; if (a.near) judge(g, src, !!a.struck, true, undefined, a.ace); m.phase = 0; m.act = null; m.cd = strong(m);
   }
   return {

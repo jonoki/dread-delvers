@@ -128,7 +128,7 @@ export function compare(kind, old, list) {
 }
 // What keeps a suggested rule from working yet because the hero doesn't know the enemy well enough, in words, or ''.
 export function locked(g, r) {
-  for (const c of [r, ...(r.more || [])]) { if (c.c === 'tell' && !S.mastered(g, TELLS[c.el].kind)) return `Waits until you know the ${MONSTERS[TELLS[c.el].kind].name} better`; if (c.c === 'modded' && !S.traitKnown(g, c.mod, 'rule')) return `Waits until you have beaten more enemies that are ${MODS[c.mod].name}`; } return '';
+  for (const c of [r, ...(r.more || [])]) { if (c.c === 'tell' && !S.mastered(g, TELLS[c.el].kind)) return `Waits until you know the ${MONSTERS[TELLS[c.el].kind].name.replace(/^The /, '')} better`; if (c.c === 'modded' && !S.traitKnown(g, c.mod, 'rule')) return `Waits until you have beaten more enemies that are ${MODS[c.mod].name}`; } return '';
 }
 
 // The same for a talent not learned yet and a place not open yet.

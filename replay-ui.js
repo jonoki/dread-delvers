@@ -1,5 +1,6 @@
 // The screens of the replay features: the Rift and Bounties pages of the Route tab, and what hardcore adds to choosing a hero.
 // ui.js makes one of these with what it shares, asks it for its pages, and passes events and buttons on.
+import { aFoe, counted, withA } from './words.js';
 import * as S from './sim.js'; import { ZONES, HERO, UNIQUES, MONSTERS, MERC_TEXT, HERO_TEXT, SLOTS, WEAPON_TEXT, MODS } from './content.js';
 import { REPLAY, RIFT, RIFT_TEXT, BOUNTY, HARD, NEMESIS } from './replay.js'; import { floorPlan, riftOf, riftBoss } from './rift.js'; import { DEPTHS, lookOf } from './depths.js';
 const first = t => t.charAt(0).toUpperCase() + t.slice(1), many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
@@ -29,11 +30,11 @@ export function replayScreens(u) {
     <h3>Riftglass <span class="soft">${r.glass}</span></h3><p class="soft">Shape a rare item of the kind you choose, level ${lvl}. ${Math.round(RIFT.shape.unique * 100)} in 100 come out unique. The level follows your deepest floor${u.g.hero.lvl >= HERO.maxLevel ? '' : `, up to ${RIFT.shape.above} above your own`}.</p>
     ${shaped && g.bag.includes(shaped) ? `<div class="stop">${nicheOf(shaped, `data-do="riftsee" data-v="${shaped.id}"`)}<div><strong class="r${shaped.rar}">${esc(shaped.name)}</strong><br><span class="soft">Just shaped. It is in your bag</span></div></div>` : ''}${full ? '<p class="down">Your bag is full.</p>' : ''}
     <div class="pick">${S.shapes(g).map(k => { const c = S.shapeCost(g, k); return `<button data-do="riftshape" data-v="${k}" ${full || r.glass < c ? 'disabled' : ''}>${icon(slotIcon(k))}<span>${kindName(k)}<br><span class="soft small">${c} riftglass</span></span></button>`; }).join('')}</div>
-    ${r.runs.length ? `<h3>Last descents</h3>${[...r.runs].reverse().map(x => row(`Floor ${x.from} to ${x.to}`, `${ends(x)}, after ${clock(x.secs)}`, `<span class="soft">+${x.glass}</span>`)).join('')}` : ''}`;
+    ${r.runs.length ? `<h3>Last descents</h3>${[...r.runs].reverse().map(x => row(x.from === x.to ? `Floor ${x.to}` : `Floor ${x.from} to ${x.to}`, `${ends(x)}, after ${clock(x.secs)}`, `<span class="soft">+${x.glass}</span>`)).join('')}` : ''}`;
   }
 
   // ---------- bounties ----------
-  const PAY = { item: w => `${/s$/.test(w) ? '' : 'a '}rare ${w}`, stone: () => 'a gem or rune', gold: () => '' };
+  const PAY = { item: w => withA(`rare ${w}`), stone: () => 'a gem or rune', gold: () => '' };
   const pays = (g, j) => { const w = g.bounty.want, n = !w ? 'item' : w.kind === 'unique' ? SLOTS[S.wantFrom(w).slot].toLowerCase() : kindName(w.id).toLowerCase(), more = PAY[j.pay](n); return `${S.jobGold(g, j)} gold${more ? ` and ${more}` : ''}`; };
   function jobs() {
     const g = u.g; if (!S.bountiesOpen(g)) return `<p class="soft">The board in the village is still empty.</p>${row('Closed for now', `Clear ${ZONES[0].name} and the first jobs go up.`, '')}`;
@@ -49,14 +50,14 @@ export function replayScreens(u) {
   const wantBox = kind => { const g = u.g, w = g.bounty?.want, l = kind === 'slot' ? S.wants(g).map(k => [k, kindName(k), slotIcon(k), '']) : UNIQUES.filter(x => g.seen?.unique?.[x[6]]).map(x => [x[6], x[0], slotIcon(x[1]), SLOTS[x[1]]]).sort((a, b) => a[1].localeCompare(b[1])); ask(kind === 'slot' ? 'Look for a kind of item' : 'Look for a unique', `<div class="pick">${l.map(([id, n, i, more]) => `<button data-do="want" data-v="${kind},${id}" aria-pressed="${w?.kind === kind && w.id === id}">${icon(i)}<span class="${kind === 'unique' ? 'r3' : ''}">${esc(n)}${more ? `<br><span class="soft small">${more}</span>` : ''}</span></button>`).join('')}</div>`, { stop: false }); };
 
   // ---------- hardcore ----------
-  const lived = s => s > 5400 ? `${(s / 3600).toFixed(1)} hours` : `${Math.max(1, Math.round(s / 60))} minutes`, hardKey = cls => 'hard:' + cls;
-  const story = o => `Level ${o.lvl} ${HERO_TEXT[o.cls].name}. ${o.src ? `Fell to ${esc(o.src)}` : 'Fell'} in ${esc(placeOf(o))}${o.rift ? '' : `, Peril ${o.peril}`}, after ${lived(o.secs)} and ${o.kills} kills.`;
+  const lived = s => s > 5400 ? `${(s / 3600).toFixed(1)} hours` : counted(Math.max(1, Math.round(s / 60)), 'minute'), hardKey = cls => 'hard:' + cls;
+  const story = o => `Level ${o.lvl} ${HERO_TEXT[o.cls].name}. ${o.src ? `Fell to ${esc(aFoe(o.src))}` : 'Fell'} in ${esc(placeOf(o))}${o.rift ? '' : `, Peril ${o.peril}`}, after ${lived(o.secs)} and ${counted(o.kills, 'kill')}.`;
   // Under the usual heroes on the page where one is chosen.
   function hardHeroes(rest) {
     if (!REPLAY.hard) return ''; const g = u.g, fallen = rest.$fallen || [], lvl = k => g.hard && !g.hard.over && g.hero.cls === k ? g.hero.lvl : rest[hardKey(k)] ? JSON.parse(rest[hardKey(k)]).hero.lvl : 0;
     return `<h3>Hardcore</h3><p class="soft">One life. When a hardcore hero falls it is gone, with all it wore and carried. They learn ${HARD.xp}% faster, share a stash of their own, and play only with other hardcore heroes.</p><div class="pick">${Object.entries(HERO_TEXT).map(([k, t]) => { const n = lvl(k), on = g.hard && !g.hard.over && g.hero.cls === k; return `<button data-do="playhard" data-v="${k}" aria-pressed="${!!on}">${icon(u.face(k))}<span>${t.name}<br><span class="soft small">${on ? `Level ${n}, playing now` : n ? `Level ${n}, waiting` : 'Start a hardcore hero'}</span></span></button>`; }).join('')}</div>${fallen.length ? `<h3>The fallen</h3>${fallen.slice(0, 5).map(o => `<p class="soft">${story(o)}</p>`).join('')}` : ''}`;
   }
-  const careful = () => u.g.hard ? flip('careful', 'Careful hero', `Your rules move on only after a visit that never took your hero below ${HARD.safe}% life, and wait until it is strong enough for the boss. After a close call it goes somewhere easier for a level. This makes time away much safer, but no promise`, u.g.hard.careful, 'careful') : '';
+  const careful = () => u.g.hard ? flip('careful', 'Careful hero', `Your rules move on only after a visit that never took your hero below ${HARD.safe}% life, and wait until it is strong enough for the boss. After a close call it goes somewhere easier for a level. This makes time away much safer, but it is no guarantee`, u.g.hard.careful, 'careful') : '';
   function dead(o, rest, quiet) { rest.$fallen = [o, ...(rest.$fallen || [])].slice(0, HARD.keep); delete rest[hardKey(o.cls)]; if (!quiet) gone(); }
   // Shown when it happens, after time away, and when the page is opened on a hero that fell.
   function gone() { const o = u.g.hard?.over; if (!o) return false; ask('Your hero is gone', `<p>${story(o)}</p><p class="soft">Its name stays among the fallen. The hardcore stash stays too, for the next one.</p><div class="btns">${button('playhard', o.cls, 'Start another', true)}${button('heroes', '', 'Choose a hero')}</div>`, { shut: false }); return true; }

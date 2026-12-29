@@ -2,7 +2,9 @@
 // It is one family for the whole game, so ui.js hands `g.family` on like the stash. Retiring is final, but nothing the hero owned is ever lost:
 // what it wore goes to the stash, and everything else waits in the family chest. Things only come out of that chest, so it is no extra stash.
 // sim.js imports this file, so it never imports sim.js.
+import { counted } from './words.js';
 import { TPS, ZONES, STASH, LOST, HERO, SKILLS, MONSTERS } from './content.js';
+import { tallyOf, takeKnown } from './known.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
 // on: the switch. Off, nothing of it shows, no number changes and nothing is saved.
@@ -56,19 +58,19 @@ function fit(g) { g.d = null; const most = HERO.flasks.most + kinFlasks(g), h = 
 // ---------- the story of a hero ----------
 const top = (o, by) => Object.entries(o || {}).map(([k, x]) => [k, by(x)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 export function story(g) {
-  const t = g.tally || {}, worn = Object.values(g.hero.gear).filter(Boolean), best = worn.filter(i => !i.hid && i.rar).sort((a, b) => (b.rar === 3) - (a.rar === 3) || !!b.word - !!a.word || b.rar - a.rar || b.il - a.il || b.gr - a.gr)[0], hand = Object.values(g.book || {}).reduce((n, b) => n + (b.hand || 0), 0);
+  const t = g.tally || {}, worn = Object.values(g.hero.gear).filter(Boolean), best = worn.filter(i => !i.hid && i.rar).sort((a, b) => (b.rar === 3) - (a.rar === 3) || !!b.word - !!a.word || b.rar - a.rar || b.il - a.il || b.gr - a.gr)[0], { hand, falls } = tallyOf(g);
   return { hours: round(g.tick / TPS / 3600), kills: g.kills, champs: g.champs, boss: g.bossKills, deaths: g.deaths, peril: Math.max(g.perils || 1, g.peril), zone: g.unlocked, deep: g.rift?.deep || 0, renown: g.renown?.rank || 0, nemesis: g.nemesis?.beaten || 0, uniques: Object.keys(g.uniques || {}).length,
-    hand: g.kills ? Math.min(100, Math.round(100 * hand / g.kills)) : 0, skill: top(Object.fromEntries(Object.entries(t.skills || {}).filter(([k]) => SKILLS[k])), x => x.dmg), foe: top(Object.fromEntries(Object.entries(g.book || {}).filter(([k]) => MONSTERS[k])), b => b.deaths), ...(best ? { item: best.name, rar: best.word ? 'w' : best.rar } : {}) };
+    hand: g.kills ? Math.min(100, Math.round(100 * hand / g.kills)) : 0, skill: top(Object.fromEntries(Object.entries(t.skills || {}).filter(([k]) => SKILLS[k])), x => x.dmg), foe: top(Object.fromEntries(Object.entries(falls).filter(([k]) => MONSTERS[k])), n => n), ...(best ? { item: best.name, rar: best.word ? 'w' : best.rar } : {}) };
 }
 // How well each gift fits, 1 for a hero that played about like the simulated ones of level 40, and what that is based on: { k: [fit, fact] }.
 export function fits(g) {
   const t = g.tally || {}, cut = t.cut || {}, h = Math.max(.5, g.tick / TPS / 3600), s = K.stats(g), kept = sum(cut) + sum(t.took) || 1, part = (...l) => 100 * l.reduce((n, k) => n + (cut[k] || 0), 0) / kept, used = k => (t.used?.[k] || 0) / h, perils = Math.max(g.perils || 1, g.peril);
   const n = v => Math.round(v).toLocaleString('en');
   return {
-    arm: [g.kills / h / 2300, `${n(g.kills / h)} kills an hour`], giant: [g.champs / h / 170 + g.bossKills / h / 2, `${n(g.champs)} champions and ${n(g.bossKills)} boss${g.bossKills === 1 ? '' : 'es'} beaten`],
-    blood: [1.5 / (1 + g.deaths / h), g.deaths ? `Fell ${n(g.deaths)} time${g.deaths === 1 ? '' : 's'} in ${n(h)} hours` : 'Never fell'], steady: [part('res', 'less', 'soak') / 26, `${n(part('res', 'less', 'soak'))}% of all damage shrugged off`],
+    arm: [g.kills / h / 2300, `${n(g.kills / h)} kills an hour`], giant: [g.champs / h / 170 + g.bossKills / h / 2, `${counted(g.champs, 'champion', 'champions', n(g.champs))} and ${n(g.bossKills)} boss${g.bossKills === 1 ? '' : 'es'} beaten`],
+    blood: [1.5 / (1 + g.deaths / h), g.deaths ? `Fell ${n(g.deaths)} time${g.deaths === 1 ? '' : 's'} in ${counted(Math.round(h), 'hour', 'hours', n(h))}` : 'Never fell'], steady: [part('res', 'less', 'soak') / 26, `${n(part('res', 'less', 'soak'))}% of all damage shrugged off`],
     foot: [part('roll', 'dodge') / 63, `${n(part('roll', 'dodge'))}% of all damage dodged`], eye: [s.find / 36 + Object.keys(g.uniques || {}).length / 44, `${n(Object.keys(g.uniques || {}).length)} different uniques found`], purse: [s.gold / 9, `Gear with ${n(s.gold)}% more gold`],
-    mind: [perils / (2 + g.hero.lvl / 40), `Opened Peril ${perils}`], well: [used('spirit') / 6, `${n(t.used?.spirit || 0)} spirit flasks drunk`], belt: [used('life') / 6, `${n(t.used?.life || 0)} life flasks drunk`],
+    mind: [perils / (2 + g.hero.lvl / 40), `Opened Peril ${perils}`], well: [used('spirit') / 6, `${counted(t.used?.spirit || 0, 'spirit flask', 'spirit flasks', n(t.used?.spirit || 0))} drunk`], belt: [used('life') / 6, `${counted(t.used?.life || 0, 'life flask', 'life flasks', n(t.used?.life || 0))} drunk`],
   };
 }
 // The three gifts a hero can leave: the best fit of each kind, as [{ k, n, why }].
@@ -105,7 +107,7 @@ export function farewell(g, { name, gift }, now) {
 export function inherit(g, old) {
   g.lost = [...list(g.lost), ...list(old.lost).map(l => ({ ...l, it: { ...l.it, id: g.nextId++ }, till: g.runs + Math.max(1, Math.min(LOST.zones, l.till - old.runs)) }))];
   if (old.codex) { const c = g.codex ||= {}; for (const id in old.codex) c[id] = Math.max(c[id] || 0, old.codex[id]); }
-  g.seen = mergeMaps(g.seen, old.seen); g.family = old.family; g.d = null; return g;
+  takeKnown(g, old); g.seen = mergeMaps(g.seen, old.seen); g.family = old.family; g.d = null; return g;
 }
 // A hardcore hero fell. High enough, it joins as well, with the gift that fits it best until the player picks another.
 export function fallen(g, now) { if (!FAMILY.on || !g.hard || g.hero.lvl < FAMILY.from) return null; const can = offers(g), f = fits(g), best = [...can].sort((a, b) => f[b.k][0] - f[a.k][0])[0], a = ancestor(g, '', now, { hard: 1, gift: best.k, open: can }); add(g, a); return a; }

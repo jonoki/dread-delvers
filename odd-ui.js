@@ -1,4 +1,5 @@
 // The page of the rare surprises, with what happened, the merchant's offer and what a hero on rules does. Also their messages. The rules are in odd.js.
+import { counted } from './words.js';
 import { SLOTS, ZONES, SHRINE_TEXT } from './content.js'; import { prop } from './sprites.js';
 import { ODD, KINDS, ANSWERS, answer, setAnswer, oddOf, oddHere, oddFoe, offerOf, offerPrice, canDeal, buyOdd, betterOdd, canPray, canWake, pray, wake, blessingOf } from './odd.js';
 const TEXT = {
@@ -22,9 +23,9 @@ export function oddScreens(u) {
   }
   function offer(boxed) {
     const g = u.g, f = offerOf(g); if (!f) return boxed ? '<p>You bought everything he had.</p>' : ''; const it = f.items.find(i => i.id === at), full = g.bag.length >= u.room(), deal = canDeal(g);
-    return `${boxed ? '' : `<h3>The lost merchant's offer</h3>`}<p class="soft">${deal ? '' : 'Buy it here once you are in the village. '}${Math.max(1, Math.round((f.till - g.tick) / 1200))} minutes of play left.${f.quick ? ' You reached him quickly, so it costs a little less.' : ''}</p>
+    return `${boxed ? '' : `<h3>The lost merchant's offer</h3>`}<p class="soft">${deal ? '' : 'Buy it here once you are in the village. '}${counted(Math.max(1, Math.round((f.till - g.tick) / 1200)), 'minute')} of play left.${f.quick ? ' You reached him quickly, so it costs a little less.' : ''}</p>
       <div class="goods">${f.items.map(i => `<div class="${betterOdd(g, i) ? 'gain' : ''}">${u.nicheOf(i, `data-do="oddpick" data-v="${i.id}"`, i.id === at)}<span class="${g.gold >= offerPrice(g, i) ? '' : 'down'}">${num(offerPrice(g, i))}</span></div>`).join('')}</div>
-      ${it ? `<section class="opt"><p class="name r${it.rar}">${esc(it.name)}</p><p class="soft">${SLOTS[it.slot]}, item level ${it.il}${betterOdd(g, it) ? '. <span class="up">Better for your hero</span>' : ''}</p>${u.traits(it)}<div class="btns">${button('oddbuy', it.id, `Buy for ${num(offerPrice(g, it))} gold`, true, !deal || full || g.gold < offerPrice(g, it))}</div>${full ? '<p class="soft small">Your bag is full.</p>' : g.gold < offerPrice(g, it) ? `<p class="soft small">${num(offerPrice(g, it) - g.gold)} gold too little.</p>` : ''}</section>` : ''}`;
+      ${it ? `<section class="opt"><p class="name r${it.rar}">${esc(it.name)}</p><p class="soft">${SLOTS[it.slot]}, item level ${it.il}${betterOdd(g, it) ? '. <span class="up">Better for your hero</span>' : ''}</p>${u.traits(it)}<div class="btns">${button('oddbuy', it.id, `Buy for ${num(offerPrice(g, it))} gold`, true, !deal || full || g.gold < offerPrice(g, it))}</div>${full ? '<p class="soft small">Your bag is full.</p>' : g.gold < offerPrice(g, it) ? `<p class="soft small">You need ${num(offerPrice(g, it) - g.gold)} more gold.</p>` : ''}</section>` : ''}`;
   }
   // By hand the choice comes up in a box, which stops the game while the player thinks.
   const deal = () => u.ask('The lost merchant', `<div class="oddbox">${offer(true)}<p class="soft small">You can also buy later, in the village: Route, Surprises.</p><div class="btns"><button class="btn" data-do="close">Done</button></div></div>`);

@@ -1,5 +1,6 @@
 // The words and signs of the next update for the menus: which weapon a skill needs, and whether it works with the one in hand.
 // Every function gives nothing while the switch is off, so the pages stay as they were.
+import { withA } from './words.js';
 import * as S from './sim.js';
 import { RANGED, SKILLS, HEROES, BASES, WEAPON_TEXT } from './content.js';
 import './ranged-art.js';
@@ -8,8 +9,8 @@ const typeOf = g => g.hero.gear.weapon ? BASES.weapon[g.hero.gear.weapon.b][5] :
 // Whether the plain attack is a shot from a bow.
 export const shoots = g => RANGED && typeOf(g) === 'bow';
 const SAID = { axe: 'greataxe', thrust: 'thrusting sword', great: 'greatsword', bow: 'bow', staff: 'staff', wand: 'wand' };
-export const needSay = l => l.length > 2 ? 'Needs a melee weapon' : `Needs a ${l.map(k => SAID[k]).join(' or ')}`;
-const inHand = g => g.hero.gear.weapon ? `you hold a ${(SAID[typeOf(g)] || WEAPON_TEXT[typeOf(g)][0]).toLowerCase()}` : 'your hands are empty';
+export const needSay = l => l.length > 2 ? 'Needs a melee weapon' : `Needs ${withA(l.map(k => SAID[k]).join(' or '))}`;
+const inHand = g => g.hero.gear.weapon ? `you hold ${withA((SAID[typeOf(g)] || WEAPON_TEXT[typeOf(g)][0]).toLowerCase())}` : 'your hands are empty';
 // A skill that does not work with the weapon in hand.
 export const wrong = (g, id) => RANGED && !!SKILLS[id]?.arms && !S.armed(g, id);
 // The short sign, for lists and buttons.

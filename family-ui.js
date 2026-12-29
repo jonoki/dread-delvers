@@ -1,5 +1,6 @@
 // The Family page of the Hero tab: the tree with the gifts at work, every ancestor and their story, the family chest, and the way to retire a hero.
 // ui.js makes one of these with what it shares, asks it for its page, and passes buttons on. The rules are in family.js.
+import { aFoe, counted } from './words.js';
 import { ZONES, SKILLS, HERO_TEXT, MONSTERS, SLOTS, LOST } from './content.js';
 import { STONES } from './sim.js';
 import { FAMILY, GIFT_TEXT, KINDS, active, counts, kinSum, setGift, offers, suggestName, retireNo, estate, pickGift, chestOf, chestFull, takeHeirloom, takeRest, mapsFor, cleanName } from './family.js';
@@ -14,12 +15,12 @@ export function familyScreens(u) {
   const { icon, chip, esc } = u; let sel = 0, who = '', plan = null, before = null, clock = 0;
   const button = (d, v, t, go, off) => `<button class="btn ${go ? 'go' : ''}" data-do="${d}" data-v="${v}" ${off ? 'disabled' : ''}>${t}</button>`;
   const kin = () => u.g.family?.folk || [], has = () => FAMILY.on && u.real === u.g && !u.g.puzzle && (kin().length > 0 || chestFull(u.g) || u.g.hero.lvl >= FAMILY.from || u.waiting().some(w => w.lvl >= FAMILY.from));
-  const day = at => new Date(at).toLocaleDateString([], { dateStyle: 'medium' }), said = (k, n = FAMILY.gifts[k].n) => gift(k)[1](n), hours = h => h >= 1.5 ? `${num(h)} hours` : `${Math.max(1, Math.round(h * 60))} minutes`;
+  const day = at => new Date(at).toLocaleDateString([], { dateStyle: 'medium' }), said = (k, n = FAMILY.gifts[k].n) => gift(k)[1](n), hours = h => h >= 1.5 ? `${num(h)} hours` : counted(Math.max(1, Math.round(h * 60)), 'minute');
   // An ancestor's life in a few sentences.
   function tale(a) {
     const d = a.did, out = [`${a.hard ? 'Fell' : 'Retired'} on ${day(a.at)} after ${hours(d.hours || 0)} and ${many(d.kills || 0, 'kill')}${d.hand >= 50 ? `, most of them by your own hand` : ''}.`], went = [ZONES[d.zone] && `went as far as ${ZONES[d.zone].name}`, d.peril > 1 && `opened Peril ${d.peril}`, d.deep && `reached floor ${d.deep} of the rift`, d.boss && `won ${many(d.boss, 'boss fight')}`, d.nemesis && `settled ${many(d.nemesis, 'old grudge')}`, d.renown && `earned Renown ${d.renown}`].filter(Boolean);
     if (went.length) out.push(`${esc(a.name)} ${and(went)}.`); if (SKILLS[d.skill]) out.push(`Trusted ${SKILLS[d.skill].name} above all${d.item ? `, and wore <span class="r${/^[0-3w]$/.test(d.rar) ? d.rar : 1}">${esc(d.item)}</span> to the end` : ''}.`);
-    out.push(d.deaths ? `Went down ${many(d.deaths, 'time')}${MONSTERS[d.foe] ? `, most often to the ${MONSTERS[d.foe].name}` : ''}.` : 'Never went down once.'); return out.join(' ');
+    out.push(d.deaths ? `Went down ${many(d.deaths, 'time')}${MONSTERS[d.foe] ? `, most often to ${aFoe(MONSTERS[d.foe].name)}` : ''}.` : 'Never went down once.'); return out.join(' ');
   }
   function tree() {
     const l = active(u.g), sum = kinSum(u.g);
@@ -43,7 +44,7 @@ export function familyScreens(u) {
   const undoable = () => before && !u.room() && Date.now() - before.at < BACK;
   function leave() {
     const g = u.g, no = retireNo(g), name = HERO_TEXT[g.hero.cls].name, high = g.hero.lvl >= FAMILY.from;
-    return `${undoable() ? `<section class="opt"><h3>Changed your mind?</h3><p>You can still take back that ${esc(before.name)} retired, for ${Math.max(1, Math.ceil((BACK - Date.now() + before.at) / 60e3))} more minutes and while this page stays open. Everything since then is undone as well.</p><div class="btns">${button('kinback', '', `Bring ${esc(before.name)} back`)}</div></section>` : ''}
+    return `${undoable() ? `<section class="opt"><h3>Changed your mind?</h3><p>You can still take back that ${esc(before.name)} retired, for ${counted(Math.max(1, Math.ceil((BACK - Date.now() + before.at) / 60e3)), 'more minute')} and while this page stays open. Everything since then is undone as well.</p><div class="btns">${button('kinback', '', `Bring ${esc(before.name)} back`)}</div></section>` : ''}
     ${g.hard ? '' : `<h3>Retire this hero</h3><p class="soft">${high ? `Your ${name} is level ${g.hero.lvl}. A hero that retires is gone for good, but leaves a gift to all your heroes, and everything it owned stays with you. There is no hurry: no gift gets better or worse by waiting.` : `Possible from level ${FAMILY.from}. Your ${name} is level ${g.hero.lvl}.`}</p>${high ? `${no && no.includes('town') ? u.gate() : no ? `<p class="soft">${no}.</p>` : ''}<div class="btns">${button('kinask', '', 'Retire…', false, no)}</div>` : ''}`}`;
   }
   // ---------- the farewell ----------
@@ -82,7 +83,7 @@ export function familyScreens(u) {
         if (!done) return u.toast('That did not work. Your hero stays'); before = { text, at: Date.now(), name: done.a.name }; who = done.a.id; sel = 0;
         u.ask(`${esc(done.a.name)} joins the family`, `<p>${tale(done.a)}</p><p class="up">${said(done.a.gift)}, for every hero you play.</p><p class="soft">${many(done.stowed, 'item')} went to the stash${done.kept ? ` and ${num(done.kept)} wait${done.kept === 1 ? 's' : ''} in the family chest` : ''}.</p><div class="btns">${button('tokin', '', 'See the family tree', true)}${button('close', '', `Play your ${HERO_TEXT[p.next].name}`)}</div>`);
       },
-      kinback: () => { if (undoable()) u.ask(`Bring ${esc(before.name)} back?`, `<p>The game goes back to the moment before ${esc(before.name)} retired. What your heroes did in the ${Math.max(1, Math.round((Date.now() - before.at) / 60e3))} minutes since then is lost.</p><div class="btns">${button('kinback1', '', `Bring ${esc(before.name)} back`)}${button('close', '', 'Leave it as it is', true)}</div>`); },
+      kinback: () => { if (undoable()) u.ask(`Bring ${esc(before.name)} back?`, `<p>The game goes back to the moment before ${esc(before.name)} retired. What your heroes did in the ${counted(Math.max(1, Math.round((Date.now() - before.at) / 60e3)), 'minute')} since then is lost.</p><div class="btns">${button('kinback1', '', `Bring ${esc(before.name)} back`)}${button('close', '', 'Leave it as it is', true)}</div>`); },
       kinback1: () => { if (!undoable()) return u.toast('It is too late for that'); const b = before; before = null; u.restore(b.text); u.toast(`${esc(b.name)} is back`); },
     },
   };

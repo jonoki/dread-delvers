@@ -3,6 +3,7 @@
 //   first: an enemy of this kind within so many paces is attacked before the others.
 //   crowd: with so many of the kind close together, the strongest attack that hits several is used on them.
 //   strong: the strongest attack that is ready is used on it.
+import { aFoe, manyOf } from './words.js';
 import { SKILLS, MONSTERS, TPS } from './content.js';
 export const LESSONS = {
   husk: { crowd: 3 }, gnaw: { crowd: 3 }, drowned: { crowd: 3 }, ember: { crowd: 3 },
@@ -15,10 +16,9 @@ export const LESSONS = {
   } : {}),
   ...(MONSTERS.pikeman ? { pikeman: { crowd: 3 }, drifthound: { strong: 1, when: m => m.phase !== 1, says: ['a Drift Hound is out of the snow', 'Use your strongest attack that is ready'] }, hangfrost: { strong: 1 }, piper: { first: 9 }, snowgnaw: { crowd: 3 }, palehusk: { crowd: 3 }, rimearcher: { first: 7 }, gravebound: { strong: 1 } } : {}),
 };
-const an = n => `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`;
 export function lessonText(kind) {
   const l = LESSONS[kind], n = MONSTERS[kind].name; if (l.says) return l.says;
-  return l.first ? [`${an(n)} is within ${l.first} paces`, 'Attack it first, with your strongest attack'] : l.crowd ? [`${l.crowd} or more of the kind ${n} stand close together`, 'Use your strongest attack that hits several'] : [`you fight ${l.alone ? n : an(n)}`, 'Use your strongest attack that is ready'];
+  return l.first ? [`${aFoe(n)} is within ${l.first} paces`, 'Attack it first, with your strongest attack'] : l.crowd ? [`${l.crowd} or more ${manyOf(n)} stand close together`, 'Use your strongest attack that hits several'] : [`you fight ${aFoe(n)}`, 'Use your strongest attack that is ready'];
 }
 // Whether an attack hits several enemies at once.
 export const wide = id => ['arc', 'fan', 'topple'].includes(id) || ['around', 'point', 'sparks'].includes(SKILLS[id].aim);

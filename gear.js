@@ -1,5 +1,6 @@
 // Items and gear without any screen code: how a score is made, the shared conditions of the filters and gear sets,
 // choosing a set by rule and the optimize buttons.
+import { withA } from './words.js';
 import * as S from './sim.js';
 import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS, HEROES, BASES, RANGED } from './content.js';
 
@@ -42,7 +43,7 @@ export const COND = {
   loot: {
     rarity: { t: 'Rarity', icon: 'rarity', pick: { 1: 'Magic', 2: 'Rare', 3: 'Unique' }, say: c => c.el === '3' ? 'is unique' : `is ${RARITY[c.el].toLowerCase()} or better`, test: (x, c) => x.it.rar >= +c.el },
     plain: { t: 'Common or magic', icon: 'trait', ...(S.STONES ? { pick: { no: 'Without socketed items', yes: 'Socketed items too' } } : {}), say: c => c.el === 'yes' ? 'is common, magic or socketed' : 'is common or magic', test: (x, c) => x.it.rar < 2 && (c.el === 'yes' || !(x.it.rar === 0 && x.it.holes)) },
-    slot: { t: 'Type of item', icon: 'slot', pick: Object.fromEntries(Object.entries(SLOTS).filter(([k]) => !/\d/.test(k))), say: c => `is ${SLOTS[c.el].toLowerCase().replace(/^(?!gloves|boots|armou?r)/, m => 'a ' + m).replace('a amulet', 'an amulet')}`, test: (x, c) => x.it.slot === c.el },
+    slot: { t: 'Type of item', icon: 'slot', pick: Object.fromEntries(Object.entries(SLOTS).filter(([k]) => !/\d/.test(k))), say: c => `is ${withA(SLOTS[c.el].toLowerCase())}`, test: (x, c) => x.it.slot === c.el },
     grade: { t: 'Roll quality', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `roll quality ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c) },
     low: { t: 'Roll quality under', icon: 'weak', sign: '<', n: [5, 100, 5, 40, '%'], say: c => `roll quality ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c, '<') },
     trait: { t: 'Has a trait', icon: 'trait', pick: TRAITS, n: [1, 100, 1, 10, ''], say: c => `${TRAITS[c.el].replace(/^% /, '')} ${than('loot', c, TRAITS[c.el][0] === '%' ? '%' : '')}`, test: (x, c) => !x.it.hid && meets(x.it.st[c.el] || 0, c) },

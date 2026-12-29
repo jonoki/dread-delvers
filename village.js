@@ -1,4 +1,4 @@
-// The village: materials, buildings and what they offer. It belongs to all heroes, so ui.js hands `g.village` on like the stash. What one hero has (its lamps, a tempered item it still has to decide on) stays with that hero.
+// The village: materials, buildings and what they offer. It belongs to all heroes, so ui.js hands `g.village` on like the stash. The lamps burn in the chapel for whoever is out fighting. A tempered item still to decide on stays with its hero.
 // sim.js asks here at a few places. While the switch is off nothing is made and every answer is the one that changes nothing.
 import { ZONES, LEADERS, NAMED, MONSTERS, TPS } from './content.js';
 import { HOME, tripsOn, MATS, GATHER, LEVELS, BUILDINGS, MARKET, TEMPER, LAMPS, TROPHIES, RANKS } from './home.js';
@@ -75,19 +75,26 @@ export function anvil(g) { const a = g.anvil, it = a && holder(g, a.id); if (a &
 export function takeTemper(g, yes) { const a = anvil(g); if (!a) return false; g.anvil = null; if (yes) { a.it.st = a.st; a.it.gr = a.gr; g.d = null; } return true; }
 
 // ---------- the chapel ----------
-const MIN = 60 * TPS, lampsOf = g => g.lamps ||= { on: [], want: [], auto: true, keep: LAMPS.usual };
-export const lamps = g => ({ ...(g.lamps || lampsOf(g)), places: LAMPS.places[levelOf(g, 'chapel')], mins: LAMPS.mins[levelOf(g, 'chapel')] });
+const MIN = 60 * TPS;
+// All heroes share the lamps. What a hero from before had lit joins them once, and the longest ones stay.
+function lampsOf(g) {
+  const v = villageOf(g), old = g.lamps, l = v.lamps ||= { on: [], want: [], auto: old?.auto ?? true, keep: old?.keep ?? LAMPS.usual }; if (!old) return l; delete g.lamps;
+  for (const x of old.on || []) { const was = l.on.find(o => o.id === x.id); if (was) was.t = Math.max(was.t, x.t); else l.on.push({ ...x }); } l.on = l.on.sort((a, b) => b.t - a.t).slice(0, Math.max(1, LAMPS.places[levelOf(g, 'chapel')]));
+  if (!l.want.length) l.want = [...(old.want || [])]; return l;
+}
+const burning = g => g.lamps ? lampsOf(g) : g.village?.lamps;
+export const lamps = g => ({ ...lampsOf(g), places: LAMPS.places[levelOf(g, 'chapel')], mins: LAMPS.mins[levelOf(g, 'chapel')] });
 export const lampPrice = g => LAMPS.price * g.hero.lvl;
 export const lampOpen = (g, id) => levelOf(g, 'chapel') >= LAMPS.kinds[id].at;
 // Percent a lamp adds to what a shrine of the same kind does.
-export const glow = (g, id) => HOME.village && g.lamps?.on.some(l => l.id === id && l.t > 0) ? LAMPS.kinds[id].n : 0;
+export const glow = (g, id) => HOME.village && burning(g)?.on.some(l => l.id === id && l.t > 0) ? LAMPS.kinds[id].n : 0;
 function light(g, id) { const l = lampsOf(g), s = lamps(g), p = lampPrice(g); if (g.gold < p) return false; K.pay(g, p); const was = l.on.find(x => x.id === id); if (was) was.t = s.mins * MIN; else { l.on.push({ id, t: s.mins * MIN }); while (l.on.length > s.places) l.on.shift(); } K.emit(g, { k: 'lamp', id }); return true; }
-export function lightLamp(g, id) { if (!g.town || !LAMPS.kinds[id] || !lampOpen(g, id)) return false; if (!light(g, id)) return false; const l = g.lamps; l.want = [...l.want.filter(x => x !== id), id].slice(-lamps(g).places); return true; }
+export function lightLamp(g, id) { if (!g.town || !LAMPS.kinds[id] || !lampOpen(g, id)) return false; if (!light(g, id)) return false; const l = lampsOf(g); l.want = [...l.want.filter(x => x !== id), id].slice(-lamps(g).places); return true; }
 export function setLamps(g, o) { const l = lampsOf(g); if ('auto' in o) l.auto = !!o.auto; if (LAMPS.keep.includes(o.keep)) l.keep = o.keep; }
 // On an automatic visit: the lamps the player chose are lit again when they are nearly out.
-export function renewLamps(g) { const l = g.lamps; if (!HOME.village || !l?.auto || !levelOf(g, 'chapel')) return; for (const id of l.want) if (!((l.on.find(x => x.id === id)?.t || 0) > LAMPS.early * MIN) && g.gold - lampPrice(g) >= l.keep) light(g, id); }
+export function renewLamps(g) { const l = burning(g); if (!HOME.village || !l?.auto || !levelOf(g, 'chapel')) return; for (const id of l.want) if (!((l.on.find(x => x.id === id)?.t || 0) > LAMPS.early * MIN) && g.gold - lampPrice(g) >= l.keep) light(g, id); }
 // They burn down only while the hero is out fighting.
-export function burn(g) { const l = g.lamps; if (!l?.on.length || !HOME.village) return; for (const x of l.on) x.t--; if (l.on.some(x => x.t <= 0)) l.on = l.on.filter(x => x.t > 0); }
+export function burn(g) { const l = burning(g); if (!l?.on.length || !HOME.village) return; for (const x of l.on) x.t--; if (l.on.some(x => x.t <= 0)) l.on = l.on.filter(x => x.t > 0); }
 
 // ---------- the trophy hall ----------
 const nameOf = id => (LEADERS.find(l => l.id === id) || NAMED.find(n => n.id === id) || MONSTERS[id])?.name;

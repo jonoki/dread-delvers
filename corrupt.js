@@ -62,7 +62,7 @@ function spot(g, id) { const i = g.bag.findIndex(x => x.id === id); if (i >= 0) 
 export const corruptible = g => [...Object.values(g.hero.gear).filter(Boolean), ...g.bag].filter(it => !it.hid && !it.cor && (it.rar || it.word));
 // What is missing right now, or ''. Worn gear needs a free place in the bag, because what it turns into may not fit the hero.
 export function corruptWait(g, it) {
-  return !g.town ? 'Your hero has to be in town' : K.riftOf(g).glass < corruptCost(it) ? `${corruptCost(it) - K.riftOf(g).glass} riftglass too little` : spot(g, it.id)?.[0] === g.hero.gear && g.bag.length >= K.bagSize(g) ? 'Worn gear needs one free place in your bag' : '';
+  return !g.town ? 'Your hero has to be in town' : K.riftOf(g).glass < corruptCost(it) ? `You need ${corruptCost(it) - K.riftOf(g).glass} more riftglass` : spot(g, it.id)?.[0] === g.hero.gear && g.bag.length >= K.bagSize(g) ? 'Worn gear needs one free place in your bag' : '';
 }
 // Changes an item for good. Gives { how, it, was } or null when it can't be done, and then nothing was paid.
 export function corrupt(g, id) {

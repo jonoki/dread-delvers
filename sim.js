@@ -2,6 +2,7 @@
 // live play, time away and the automated players in tools/. All chance comes from
 // the generators saved in the game, so one seed and one set of choices always
 // gives the same result.
+import { manyOf } from './words.js';
 import * as Rest from './rest.js';
 import { freshWatch, tidyWatch, watching, isOpen, judgeZone } from './routewatch.js';
 import { WATCH } from './numbers.js';
@@ -30,7 +31,7 @@ export { newVillage, villageOn, villageOpen, villageOf, buildings, levelOf, matO
 export { tripsOn, tripPlaces, tripOpen, canRepeat, trips, tripOf, tripHaul, tripAt, sendTrip, setRepeat, recallTrip, landTrips } from './trips.js';
 import * as Rift from './rift.js'; import { dulled, shrugs, quickened } from './depths.js'; import { CODEX, codexStats } from './codex.js'; import * as Bounty from './bounty.js'; import * as Hard from './hard.js'; import * as Nemesis from './nemesis.js'; import { RENOWN, renownStats, climb, atTop } from './renown.js'; import * as Pact from './pact.js'; import * as Odd from './odd.js'; import * as Chart from './charts.js'; export { inChart, openChart, leaveChart } from './charts.js'; export { resPeril, riftOpen, riftBoss, riftOf, inRift, setRift, enterRift, leaveRift, startFloor, riftLevel, floorPay, shapes, shapeCost, shapeLevel, shape } from './rift.js';
 export { bountiesOpen, bountiesOf, jobText, jobGold, reroll, rerollPrice, setFollow, wants, setWant, wantFrom, wantPlace } from './bounty.js'; export { harden, setCareful, isHard, isOver } from './hard.js'; export { nemesisOpen, nemesisOf, nemesisFrom, titleOf, hunter, callOut } from './nemesis.js';
-import * as Prog from './progress.js'; import * as Family from './family.js'; export { farewell, inherit, fallen as joinFallen, joinFolk, tidyFamily } from './family.js';
+import * as Prog from './progress.js'; import * as Family from './family.js'; import { tallyOf } from './known.js'; export { farewell, inherit, fallen as joinFallen, joinFolk, tidyFamily } from './family.js';
 import * as Puzzle from './puzzles.js'; // fixed fights that only rules decide. A game of its own has g.puzzle, and no other game is touched by it
 // How many rules this hero may have. A puzzle can allow fewer.
 export const rulePlaces = g => g.puzzle?.places || ruleSlots(g.hero.lvl);
@@ -218,11 +219,16 @@ export function scaling(g, it, gear = g.hero.gear) {
 }
 // The chance to dodge ordinary blows and shots, by source, and against one kind of enemy at a level.
 export const dodgeParts = (g, gear = g.hero.gear) => { const s = derive(g, gear); return [['attributes', s.at.dodge], ['gear', s.dodge - s.at.dodge]].filter(([, n]) => n > .004); };
+// `mastery` is what knowing the kind adds, in points.
+// Puzzles and the daily dungeon do without it, so that they are the same for everybody.
+export const masteryDodge = (g, k) => g.puzzle ? 0 : EVADE.mastery * Math.min(1, (g.know[k] || 0) / loreSteps(k).tells);
 export function dodgeAgainst(g, k, lvl) {
-  const s = stats(g), base = s.dodge + (RANGED ? Rn.guarded(g) : 0), mastery = EVADE.mastery * Math.min(1, (g.know[k] || 0) / loreSteps(k).tells), level = clamp((g.hero.lvl - lvl) * EVADE.level, -EVADE.gap, EVADE.gap), all = base * (1 + mastery / 100) * (1 + level / 100);
+  const s = stats(g), base = s.dodge + (RANGED ? Rn.guarded(g) : 0), mastery = masteryDodge(g, k), level = clamp((g.hero.lvl - lvl) * EVADE.level, -EVADE.gap, EVADE.gap), all = base * (1 + level / 100) + mastery;
   return { chance: Math.min(EVADE.cap, all), base, mastery, level, cap: all > EVADE.cap ? EVADE.cap : null };
 }
-const slips = (g, k, lvl) => { const n = k && (stats(g).dodge || RANGED) ? dodgeAgainst(g, k, lvl).chance : 0; return n > 0 && rnd(g.rng.fight) * 100 < n; };
+// A strong attack on the ground or a charge: only what mastery adds counts. True when the hero gets out of it unharmed.
+const ducks = (g, k, n, src) => { const p = masteryDodge(g, k); if (!(p > 0) || rnd(g.rng.fight) * 100 >= p) return false; count(g, 'cut', 'dodge', n); evade(g, src); return true; };
+const slips = (g, k, lvl) => { const n = k ? dodgeAgainst(g, k, lvl).chance : 0; return n > 0 && rnd(g.rng.fight) * 100 < n; };
 // How much faster or slower attacks get from the modifiers, within limits.
 const tempo = pct => 1 + clamp(pct, PACE.least, PACE.most) / 100;
 // What a weapon's class does: the numbers for its card. Speed counts the modifiers on the weapon itself.
@@ -1685,12 +1691,13 @@ function manualHero(g) {
 }
 // What is left of a hit after one of the sums that have a limit.
 const keeps = (s, k) => 1 - Math.min(F.cutMost[k], s[k]) / 100;
-// `ail`: the damage of an ailment itself, which can't cause another one. `marked`: 1 for what comes out of the ground, 2 for the direct hit of a charged attack. `cut`: what the caller already took off, as the share that is left.
-function hurt(g, n, el, src, marked, ail, land = 1, cut = 1, plate = 1) {
+// `ail`: the damage of an ailment itself, which can't cause another one. `marked`: 1 for what comes out of the ground, 2 for the direct hit of a charged attack. `cut`: what the caller already took off, as the share that is left. `foe`: the kind of enemy, when the hero may still dodge this by mastery.
+function hurt(g, n, el, src, marked, ail, land = 1, cut = 1, plate = 1, foe = null) {
   if (g.hero.safe > 0) return;
-  if (g.ghost) { g.out.push({ k: 'hurt', n, el, src, marked }); return; }
+  if (g.ghost) { g.out.push({ k: 'hurt', n, el, src, marked, ...(foe ? { foe } : {}) }); return; }
   const h = g.hero, s = stats(g);
   if (h.dead) return; if (h.roll > 0 && !ail) { count(g, 'cut', 'roll', n); return; }
+  if (foe && ducks(g, foe, n, src)) return;
   const least = n * F.leastHit; n *= cut; let was = n; const off = why => { if (was > n) count(g, 'cut', why, was - n); was = n; }; // what each step below keeps off
   if (!ail) n = el === 'phys' ? n * armoured(s, land, n, plate) : n * (1 - s['r' + el] / 100); off(el === 'phys' ? 'armor' : 'res');
   if (marked) n *= keeps(s, 'slamRes'); if (marked === 2) n *= 1 - s.foot / 100;
@@ -1727,13 +1734,13 @@ function fall(g, src, marked0) {
   if (top && top[0] !== 'phys' && top[1] > sum * .3) tips.push(`${Math.round(100 * top[1] / sum)}% of the damage was ${ELEMENTS[top[0]].toLowerCase()}. Your resistance is ${stats(g)['r' + top[0]]}%.`);
   if (top && top[0] === 'phys' && marked <= sum * .35) tips.push('Most of the damage was physical. More armor or life would help, and so would ' + (h.cls === 'gale' ? 'Cloudcoat.' : 'Dread Shout.'));
   const tough = [...new Set(run.mons.filter(m => m.hp > 0 && m.wake && tough1(m, 'phys')).map(m => MONSTERS[m.kind].name))];
-  if (tough.length && h.cls === 'reaver' && !h.skills.brand && !h.skills.stomp) tips.unshift(`${tough[0]}s take little physical damage. Learn Ember Brand or Thunder Stomp and give it a rule.`);
+  if (tough.length && h.cls === 'reaver' && !h.skills.brand && !h.skills.stomp) tips.unshift(`${/^The /.test(tough[0]) ? `${tough[0]} takes` : `${manyOf(tough[0])} take`} little physical damage. Learn Ember Brand or Thunder Stomp and give it a rule.`);
   if (h.lvl < here(g) + 1) tips.push(`Enemies here are level ${here(g)}. Gain a level or two in an easier zone.`);
   g.report = { zone: run.z, ...(run.chart ? { chart: 1 } : {}), ...(run.rift ? { rift: run.rift.d } : {}), ...(run.trial ? { trial: run.trial.id } : {}), src, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => [k, Math.round(100 * n / sum)]), tips: tips.slice(0, 3), boss: boss ? Math.max(1, Math.round(100 * boss.hp / boss.max)) : 0, tick: g.tick, manual: g.manual, rule: ran };
   const nem = Nemesis.robbed(g, src, by); if (nem) { g.report.src = nem; g.report.nem = true; } // the nemesis is no fault of the zone, so this defeat doesn't count against it
   noteFall(g, { el, sum, marked, at: here(g), sp: stats(g).maxSp });
   if (marked0 && !g.manual) { const was = dodgeChance(g, src); learnFrom(g, src, DODGE.fall); g.report.lesson = [src, was, dodgeChance(g, src)]; }
-  if (KIND[src]) { page(g, KIND[src]).deaths++; for (const k of run.mons.filter(m => m.name === src && m.hp > 0 && m.mods?.length).sort((a, b) => dist(a, h) - dist(b, h))[0]?.mods || []) (g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }).falls++; } if (boss) study(g, boss.kind, LORE.fall);
+  if (KIND[src]) { const own = tallyOf(g).falls; own[KIND[src]] = (own[KIND[src]] || 0) + 1; page(g, KIND[src]).deaths++; for (const k of run.mons.filter(m => m.name === src && m.hp > 0 && m.mods?.length).sort((a, b) => dist(a, h) - dist(b, h))[0]?.mods || []) (g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }).falls++; } if (boss) study(g, boss.kind, LORE.fall);
   wear(g, TOWN.wear.fall); record(g, true);
   h.dead = 3 * TPS; h.act = null; h.hp = 0; g.deaths++; if (!g.report.nem) g.losses++;
   emit(g, { k: 'fall' });
@@ -1833,7 +1840,7 @@ function chase(g, m, stop) {
 // Bosses strike with marks and charges, never with a plain blow, so what their hits bring along goes with those.
 const touchOf = m => m.rank === 'boss' && m.mods?.length ? { burn: has(m, 'burning') * MODS.burning.hit * m.dmg, chill: has(m, 'frost') * MODS.frost.chill } : null;
 function touch(g, t, src) { if (!t || g.hero.roll > 0 || g.hero.safe > 0) return; if (t.burn) hurt(g, t.burn, 'fire', src); if (t.chill && !g.ghost) { const h = g.hero, s = stats(g); h.burn = 0; h.chill = Math.max(h.chill, t.chill * TPS * (1 - s.rcold / 100) * (1 - s.at.ailment / 100)); } }
-function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, ...o }, t = o.dmg > 0 && !o.stay && !o.src && !o.loose && touchOf(m); if (t && (t.burn || t.chill)) k.touch = t; if (k.dmg > 0 && k.wait < LEAST) k.wait = LEAST; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else if (!p.town) p.run.marks.push({ ...k }); }
+function mark(g, m, o) { const k = { t: 0, el: 'phys', src: m.name, foe: m.kind, ...o }, t = o.dmg > 0 && !o.stay && !o.src && !o.loose && touchOf(m); if (t && (t.burn || t.chill)) k.touch = t; if (k.dmg > 0 && k.wait < LEAST) k.wait = LEAST; for (const p of party(g)) if (p.ghost) p.out.push({ k: 'mark', m: k }); else if (!p.town) p.run.marks.push({ ...k }); }
 // Everyone playing in this zone, seen from either player's side.
 const party = g => { const o = g.host || g; return o.mates ? [o, ...o.mates] : [o]; };
 const tell = (g, e) => { for (const p of g.mates || []) p.out.push(e); };
@@ -2017,7 +2024,8 @@ function hazards(g) {
   const run = g.run, h = g.hero;
   const al = run.ally && !run.ally.dead ? run.ally : null;
   for (const k of run.marks) {
-    k.t++; const src = k.name || k.src; if (k.net && k.t === k.wait && dist(k, h) < k.r + .2 && h.roll <= 0 && !(h.safe > 0)) h.net = Math.max(h.net || 0, Math.round(k.net * TPS * (1 - ward(g, h) / 100)));
+    k.t++; const src = k.name || k.src, able = !!k.foe && h.roll <= 0 && !h.dead && !(h.safe > 0), out = able && k.t === k.wait && !k.stay && !k.calm && !['line', 'ring'].includes(k.kind) && (k.dmg > 0 || k.net) && dist(k, h) < k.r + .2 && ducks(g, k.foe, k.dmg, src); // out: mastery got the hero out of a blow that would have landed
+    if (k.net && !out && k.t === k.wait && dist(k, h) < k.r + .2 && h.roll <= 0 && !(h.safe > 0)) h.net = Math.max(h.net || 0, Math.round(k.net * TPS * (1 - ward(g, h) / 100)));
     if (k.own && k.t < k.wait) { const m = run.mons.find(x => x.id === k.own); if (!m || m.hp <= 0 || m.stun > 0) { k.gone = 1; continue; } }
     if (k.hour && k.t > 10 && k.t < k.wait) { const m = run.mons.find(x => x.id === k.hour); if (!m || m.hp <= 0 || !stopped(m)) { k.gone = 1; emit(g, { k: 'melt', x: k.x, y: k.y }); continue; } }
     if (k.kind === 'line' || k.calm) { if (k.t > k.wait) k.gone = 1; continue; }
@@ -2025,13 +2033,13 @@ function hazards(g) {
       if (k.t <= k.wait) continue;
       const was = k.r; k.r += 7 / TPS; const d = dist(k, h);
       if (al && !k.hitA && dist(k, al) < k.r + .25 && dist(k, al) >= was - .25) { k.hitA = 1; hurtAlly(g, k.dmg, k.el, null, 1); }
-      if (d >= was - .25 && d < k.r + .25 && !k.hit) { judge(g, src, h.roll <= 0, true, undefined, k.ace); if (h.roll <= 0) { hurt(g, k.dmg, k.el, src, 2); touch(g, k.touch, src); } k.hit = 1; }
+      if (d >= was - .25 && d < k.r + .25 && !k.hit) { const past = able && ducks(g, k.foe, k.dmg, src); judge(g, src, h.roll <= 0 && !past, !past, undefined, k.ace); if (h.roll <= 0 && !past) { hurt(g, k.dmg, k.el, src, 2); touch(g, k.touch, src); } k.hit = 1; }
       if (k.r > k.max) k.gone = 1; continue;
     }
     if (k.t < k.wait && dist(k, h) < k.r + .2) k.near = 1;
-    if (k.t === k.wait) { emit(g, { k: 'land', x: k.x, y: k.y, r: k.r }); if (k.near && dist(k, h) >= k.r + .2) count(g, 'cut', 'roll', k.dmg); if (k.near || dist(k, h) < k.r + .2) judge(g, src, dist(k, h) < k.r + .2 && h.roll <= 0, !k.stay, undefined, k.ace); if (!k.stay && dist(k, h) < k.r + .2) { hurt(g, k.dmg, k.el, src, k.loose ? 1 : 2); touch(g, k.touch, src); } }
+    if (k.t === k.wait) { emit(g, { k: 'land', x: k.x, y: k.y, r: k.r }); if (k.near && dist(k, h) >= k.r + .2) count(g, 'cut', 'roll', k.dmg); if (k.near || dist(k, h) < k.r + .2) judge(g, src, dist(k, h) < k.r + .2 && h.roll <= 0 && !out, !k.stay && !out, undefined, k.ace); if (!k.stay && !out && dist(k, h) < k.r + .2) { hurt(g, k.dmg, k.el, src, k.loose ? 1 : 2); touch(g, k.touch, src); } }
     if (al && dist(k, al) < k.r + .2 && (k.stay ? k.t > k.wait && k.t % 10 === 0 : k.t === k.wait)) hurtAlly(g, k.dmg, k.el, null, 1);
-    if (k.stay && k.t > k.wait && k.t % 10 === 0 && dist(k, h) < k.r) hurt(g, k.dmg, k.el, src, 1);
+    if (k.stay && k.t > k.wait && k.t % 10 === 0 && dist(k, h) < k.r) hurt(g, k.dmg, k.el, src, 1, false, 1, 1, 1, k.foe);
     if (k.t >= k.wait + (k.stay || 0)) k.gone = 1;
   }
   if (run.marks.some(k => k.gone)) run.marks = run.marks.filter(k => !k.gone);
@@ -2116,7 +2124,7 @@ function die(g, m) {
   if (has(m, 'grudge') && !g.guest) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * (m.minion ? .65 : 1), wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * has(m, 'grudge'), el: 'fire', src: MODS.grudge.name, loose: 1 });
   const pyre = Pact.bound(g, 'burst'); if (pyre && !g.guest && !isBoss && !has(m, 'grudge')) mark(g, m, { x: m.x, y: m.y, r: MODS.grudge.r * pyre.r, wait: Math.round(MODS.grudge.wait * TPS), dmg: power1(g, m) * MODS.grudge.dmg * pyre.dmg, el: 'fire', src: MODS.grudge.name, loose: 1 });
   if (m.lead && !run.trial) leaderFell(g, m);
-  const hand = g.manual ? 1 : 0, by = hand ? LORE.byHand : 1, book = page(g, m.kind); book.kills++; book.hand += hand; if (m.met != null) { const t = Math.max(.1, Math.round((g.tick - m.met) / TPS * 10) / 10); if (!book.fastest || t < book.fastest) book.fastest = t; } if (m.lead || m.named) book.leaders++; else if (m.mod && !m.minion) book.champs++;
+  const hand = g.manual ? 1 : 0, by = hand ? LORE.byHand : 1; tallyOf(g).hand += hand; const book = page(g, m.kind); book.kills++; book.hand += hand; if (m.met != null) { const t = Math.max(.1, Math.round((g.tick - m.met) / TPS * 10) / 10); if (!book.fastest || t < book.fastest) book.fastest = t; } if (m.lead || m.named) book.leaders++; else if (m.mod && !m.minion) book.champs++;
   if (m.mods?.length && !m.minion) for (const k of m.mods) { const o = g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }; o.kills++; o.hand += hand; studyMod(g, k, by * (m.lead || m.named ? TRAITS.leader : TRAITS.champion)); }
   if (!run.trial) { Bounty.mark(g, 'kill', m); Village.slain(g, m, isBoss); } study(g, m.kind, (isBoss ? LORE.boss : m.lead || m.named ? LORE.leader : m.mod && !m.minion ? LORE.champion : LORE.kill) * by);
   if (m.named) { (g.met[m.named] ||= [0, 0])[1]++; shard(g, m, DROPS.shard.leader, 1); }
@@ -2370,7 +2378,7 @@ export const addMonster = (g, o) => { if (g.run && !g.run.mons.some(m => m.id ==
 export function hear(g, e) {
   const run = g.run; if (e.k === 'finish') { if (run) { const keep = [g.policy, g.route]; g.town = null; finish(g); [g.policy, g.route] = keep; g.run = null; } return; } if (e.k === 'zone') return enterZone(g, e); if (!run) return;
   if (e.k === 'die') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) die(g, m); return; } if (e.k === 'spawn') return addMonster(g, e.m); if (e.k === 'odd') return Odd.heard(g, e); if (g.town) return; if (e.k === 'mark') return void run.marks.push(e.m); if (e.k === 'shot') return void run.shots.push(e.s); if (g.hero.dead) return;
-  if (e.k === 'blow') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) { m.on = e.on; monHit(g, m, e.mult); } } else if (e.k === 'hurt') hurt(g, e.n, e.el, e.src, e.marked); else if (e.k === 'hurtAlly') hurtAlly(g, e.n, e.el, null, e.marked); else if (e.k === 'chill') g.hero.chill = Math.max(g.hero.chill, e.n);
+  if (e.k === 'blow') { const m = run.mons.find(m => m.id === e.id); if (m && !m.dead) { m.on = e.on; monHit(g, m, e.mult); } } else if (e.k === 'hurt') hurt(g, e.n, e.el, e.src, e.marked, false, 1, 1, 1, e.foe); else if (e.k === 'hurtAlly') hurtAlly(g, e.n, e.el, null, e.marked); else if (e.k === 'chill') g.hero.chill = Math.max(g.hero.chill, e.n);
 }
 // Zones set aside for going badly are passed over.
 export const nextOnRoute = g => { const l = g.route.filter(z => isOpen(g, z)); return l.find(z => z > g.zone) ?? l[0]; };

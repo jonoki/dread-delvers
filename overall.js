@@ -1,5 +1,6 @@
 // The Overall view of the gear pages: everything the worn gear gives, added up, with the share of each item, and the effects of uniques and rune words.
 // The rules are in sim.js: derive and mercStats add gear up from given(it) and the bases, and the limits here are read from what they return.
+import { counted } from './words.js';
 import * as S from './sim.js';
 import { carried, effectSays } from './effects.js';
 import { ARMOUR, baseOf, SLOTS, STATS, ATTRS, WEAPONS, WEAPON_TEXT, ELEMENTS, SKILLS, EFFECTS, GIVES, HERO_TEXT, MERC_TEXT, F, EVADE, PACE, DODGE, TOWN } from './content.js';
@@ -42,14 +43,14 @@ export function overall(u) {
   const isOn = () => shown && !u.item, name = id => MERC_TEXT[id][0].replace('Old ', '').split(' ')[0];
 
   // ---------- what a total means, in words ----------
-  const spare = (v, most) => v > most + .004 ? `Your ${r1(v - most)} points over the most are spare: they make up for what higher perils take away.` : '', over = (v, most, what) => v > most + .004 ? `${what} stops at ${r1(most)}%, so the extra ${r1(v - most)}% does nothing.` : '';
+  const spare = (v, most) => v > most + .004 ? `You are ${counted(r1(v - most), 'point')} above the limit. That makes up for what higher perils take away.` : '', over = (v, most, what) => v > most + .004 ? `${what} stops at ${r1(most)}%, so the extra ${r1(v - most)}% does nothing.` : '';
   function heroSays(k, v, gear) {
     const g = u.g, h = g.hero, s = S.derive(g, gear), cls = HERO_TEXT[h.cls].name, e = k.slice(1), all = (x, most, what) => ({ warn: over(x, most, what), text: x >= most ? `In all you have ${r1(most)}%, which is the most that counts.` : `In all you have ${r1(x)}%, and ${r1(most)}% is the most that counts.` });
     if (k in ATTRS) {
       const a = S.derive({ ...g, hero: { ...h, attr: { ...h.attr, [k]: h.attr[k] - v } } }, gear), d = [['dmgp', 'damage', '%'], ['spellp', 'spell damage', '%'], ['rating', 'hit rating', ''], ['def', 'armor', ''], ['maxHp', 'life', ''], ['maxSp', 'spirit', '']].map(([f, t, x]) => [s[f] - a[f], t, x]).concat([[s.up.crit - a.up.crit, 'critical chance with weapons', '%']], Object.keys(s.at).map(f => [s.at[f] - a.at[f], { regen: 'of your life back each second' }[f] || low(GIVES[f]), '%'])).filter(x => Math.abs(x[0]) >= .05);
       return { text: `In all you have ${r1(s.attr[k])}. ${d.length ? `What gear adds here brings ${listed(d.map(([x, t, y]) => `${r1(x)}${y} ${t}`))}.` : 'What gear adds here changes nothing right now.'}` };
     }
-    if (RES.includes(e) && k[0] === 'r') { const o = all(s['x' + e], s.tops[e]), lost = F.perilRes(S.resPeril(g)).el; return { warn: '', text: [o.text, lost ? `${S.resPeril(g) === g.peril ? `Peril ${g.peril}` : 'This floor of the rift'} has already taken ${r1(lost)} points.` : '', spare(s['x' + e], s.tops[e])].filter(Boolean).join(' ') }; }
+    if (RES.includes(e) && k[0] === 'r') { const o = all(s['x' + e], s.tops[e]), lost = F.perilRes(S.resPeril(g)).el; return { warn: '', text: [o.text, lost ? `${S.resPeril(g) === g.peril ? `Peril ${g.peril}` : 'This floor of the rift'} has already taken ${counted(r1(lost), 'point')}.` : '', spare(s['x' + e], s.tops[e])].filter(Boolean).join(' ') }; }
     if (TIED[k]) { const id = TIED[k], own = SKILLS[id]; return { warn: own.hero !== h.cls ? `Does nothing for a ${cls}.` : h.skills[id] ? '' : `Does nothing until you learn ${own.name}.` }; }
     const kind = s.arm.added || 1;
     switch (k) {

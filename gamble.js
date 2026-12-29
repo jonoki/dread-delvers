@@ -20,7 +20,7 @@ export function gambling(u) {
   const say = x => ({ worn: 'You wear it', bag: 'In your bag', stash: 'In your stash', merc: 'Your mercenary wears it', sold: `Sold for ${x.sold} gold`, gone: 'No longer with you' })[where(x)];
   // A new visit, or another hero, starts with an empty list. After leaving town the last one stays to look at.
   function fresh() { const g = u.g; if (whose !== g || (g.town && g.town !== visit)) { if (whose !== g || visit) list = [], shown = null; whose = g; visit = g.town || visit; } }
-  const short = k => { const g = u.g, p = S.gamblePrice(g, k); return !u.inTown() ? 'Only in town' : g.bag.length >= S.bagSize(g) ? 'Your bag is full' : g.gold < p ? `${p - g.gold} gold too little` : ''; };
+  const short = k => { const g = u.g, p = S.gamblePrice(g, k); return !u.inTown() ? 'Only in town' : g.bag.length >= S.bagSize(g) ? 'Your bag is full' : g.gold < p ? `You need ${p - g.gold} more gold` : ''; };
   // Kinds with the same odds share a line.
   function odds() {
     const l = Object.entries(Object.groupBy(S.GAMBLES, k => { const o = S.gambleOdds(k); return `${o.unique},${o.rare}`; })), [lo, hi] = S.gambleLevels(u.g);

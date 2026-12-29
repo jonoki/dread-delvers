@@ -1,4 +1,5 @@
 // The Maps page of the Route tab and the line on the main screen. ui.js makes one of these with what it shares, as for replay-ui.js.
+import { midName } from './words.js';
 import * as S from './sim.js'; import { ZONES, MONSTERS, HERO } from './content.js'; import { PACT_TEXT } from './pact.js';
 import { CHART, BOON_TEXT, CHART_RAR, chartsOpen, chartsOf, chartAuto, chartName, chartLevel, chartMore, chartCost, chartSale, workChart, sellChart, mergeable, mergeCharts, ready } from './charts.js';
 const half = n => +(n / 2).toFixed(1);
@@ -10,7 +11,7 @@ export function chartScreens(u) {
   const work = (g, m, how, text) => { const n = chartCost(m, how); return n == null ? '' : `<button class="btn" data-do="chartwork" data-v="${m.id},${how}" ${g.gold < n ? 'disabled' : ''}>${text}, ${n} gold</button>`; };
   function page() {
     const g = u.g, now = g.run?.chart, guest = !!g.guest;
-    if (!chartsOpen(g) && !guest) return `<p class="soft">Enemies drop maps of zones, with dangers and rewards of their own.</p><div class="row"><div><strong>Closed for now</strong><br><span class="soft">Beat ${MONSTERS[ZONES.find(z => z.boss).mons[0]].name} once, and maps start to drop.</span></div></div>`;
+    if (!chartsOpen(g) && !guest) return `<p class="soft">Enemies drop maps of zones, with dangers and rewards of their own.</p><div class="row"><div><strong>Closed for now</strong><br><span class="soft">Beat ${midName(MONSTERS[ZONES.find(z => z.boss).mons[0]].name)} once, and maps start to drop.</span></div></div>`;
     const l = [...chartsOf(g)].sort((a, b) => b.rar - a.rar || chartLevel(b) - chartLevel(a)), a = chartAuto(g), next = ready(g);
     return `<p class="soft">A map is one visit to a zone, with dangers and rewards of its own. Extra items wait for you when it is cleared. A defeat costs a try, and every map has ${CHART.tries}.</p>
     ${now ? `<h3>You are in this map</h3>${look(now, guest ? '' : '<button class="btn" data-do="chartleave">Leave</button>')}` : ''}

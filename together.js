@@ -237,12 +237,12 @@ export function together(u) {
     trade: v => { start(+v); if (room.trade?.who !== +v) { if (room.trade) link.cancel(); link.trade(+v); } table(); },
     offer: v => { const [who, id] = v.split(',').map(Number), it = u.g.bag.find(i => i.id === id); if (!it || !person(who)) return toast('That item is no longer in your bag'); if (room.state !== 'open') return toast('Wait until the connection is back'); DO.trade(who); if (!room.trade.mine.includes(it)) link.offer([...room.trade.mine, it]); look = id; table(); },
     tlook: v => { look = look === +v ? 0 : +v; table(); }, tonly: v => { only = v; table(); }, tadd: v => { const it = u.g.bag.find(i => i.id === +v); if (it && !it.lock && room.trade.mine.length < MOST) { link.offer([...room.trade.mine, it]); look = 0; } table(); }, tdrop: v => { link.offer(room.trade.mine.filter(i => i.id !== +v)); look = 0; table(); },
-    tyes: () => { link.agree(!room.trade.meYes); table(); }, tcancel: () => { link.cancel(); trade = ''; u.close(); toast('Trade cancelled. You keep everything'); },
+    tyes: () => { link.agree(!room.trade.meYes); table(); }, tcancel: () => { link.cancel(); trade = ''; u.close(); toast('Trade canceled. You keep everything'); },
     useroute: v => { const l = person(+v).route.filter(z => z <= u.g.unlocked); u.farm(l); toast(`You took ${nameOf(+v)}'s route. It is the first rule of yours now`, 'tap', 'toroute'); link.route(l); },
     toleft: () => { u.open('town', 'lost'); }, leftlook: v => { look = look === +v ? 0 : +v; }, regainall: () => { for (const o of able()) { u.stay(o.it); link.regain(o.id); } u.bought(); }, regain: v => { const o = lost().find(x => x.id === +v); if (o) { u.stay(o.it); link.regain(o.id); } }, pass: v => { link.pass(+v); toast('Your teammates can buy it now'); },
   };
   // Closing the trade window by its cross or the Escape key ends the trade.
-  const closed = () => { if (trade) setTimeout(changed); if (trade && room?.trade && room.trade.state === 'open') { link.cancel(); toast('Trade cancelled. You keep everything'); } trade = ''; };
+  const closed = () => { if (trade) setTimeout(changed); if (trade && room?.trade && room.trade.state === 'open') { link.cancel(); toast('Trade canceled. You keep everything'); } trade = ''; };
   try { name = localStorage.getItem('hollowmark.name') || ''; } catch { /* fine without */ }
   // Sends one item by itself, and remembers why.
   const send = (it, to) => { told.set(it.id, to.why); const ok = link.give(to.who, it, true); if (!ok) told.delete(it.id); return ok; };
