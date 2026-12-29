@@ -16,7 +16,8 @@ const load = src => new Promise(done => { const i = new Image(); i.onload = () =
 // A picture that shares its file with others: cut says where it lies, [file, x, y, w, h].
 const cut = {}, whole = new Map(), grab = async f => { const q = cut[f]; if (!q) return load(f); if (!whole.has(q[0])) whole.set(q[0], load(q[0])); const i = await whole.get(q[0]); if (!i) return null; const k = document.createElement('canvas'); k.width = q[3]; k.height = q[4]; k.getContext('2d').drawImage(i, q[1], q[2], q[3], q[4], 0, 0, q[3], q[4]); return k; };
 const pixels = (i, s = 1) => { const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; const q = k.getContext('2d', { willReadFrequently: true }); q.drawImage(i, 0, 0); return { data: q.getImageData(0, 0, i.width, i.height).data, size: i.width, s }; };
-const index = (dir, o) => { for (const l of [o.sheets, o.props]) for (const e of Object.values(l)) e.file = dir + e.file; for (const z of Object.values(o.zones)) for (const k of SIDES) z[k] = dir + z[k]; return o; };
+// The private page keeps some pictures inside the list itself, as data: addresses.
+const index = (dir, o) => { for (const l of [o.sheets, o.props]) for (const e of Object.values(l)) if (!e.file.startsWith('data:')) e.file = dir + e.file; for (const z of Object.values(o.zones)) for (const k of SIDES) z[k] = dir + z[k]; return o; };
 // A small screen gets the lighter figures: it can't show more detail, and they need less than half the memory.
 const small = () => Math.min(innerWidth, innerHeight) < 620 || navigator.deviceMemory <= 4;
 // `soon` names the sheets the first picture needs. The page starts once they, the props and the ground are there. The other figures follow quietly,

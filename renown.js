@@ -19,7 +19,7 @@ export const RENOWN = {
 export const RENOWN_TEXT = {
   groups: { Attack: ['force', 'giant'], Defense: ['endure', 'hide', 'steady', 'brace'], Body: ['well', 'stride'], Fortune: ['eye', 'purse', 'study'] },
   board: {
-    force: ['Force', n => `${n}% more damage`], giant: ['Giantfeller', n => `+${n}% damage to champions, leaders and bosses`], endure: ['Endurance', n => `+${n} life`], hide: ['Weathered hide', n => `+${n} defense`],
+    force: ['Force', n => `${n}% more damage`], giant: ['Giantfeller', n => `+${n}% damage to champions, leaders and bosses`], endure: ['Endurance', n => `+${n} life`], hide: ['Weathered hide', n => `+${n} armor`],
     steady: ['Steady nerves', n => `Champions, leaders and bosses strike you for ${n}% less`], brace: ['Firm footing', n => `${n}% less damage from direct hits of charged attacks`], well: ['Deep well', n => `+${n} spirit`], stride: ['Long stride', n => `+${n}% movement speed`],
     eye: ['Keen eye', n => `+${n}% magic find`], purse: ['Heavy purse', n => `+${n}% gold`], study: ['Quick study', n => `+${n}% experience`],
   },

@@ -3,7 +3,7 @@ export const TITLE = 'Dread Delvers';
 export const ELEMENTS = { phys: 'Physical', fire: 'Fire', cold: 'Cold', storm: 'Storm', blight: 'Blight' };
 export const ATTRS = {
   might: ['Might', 'Cripples enemies with weapon hits, and strengthens axes and greatswords'],
-  agility: ['Agility', 'Dodges attacks, adds defense and strengthens thrusting swords'],
+  agility: ['Agility', 'Dodges attacks, adds armor and strengthens thrusting swords'],
   vigour: ['Vigour', 'More life and recovery, and shorter, weaker statuses'],
   focus: ['Focus', 'More spirit, faster spirit recovery and critical hits with spells'],
 };
@@ -81,7 +81,7 @@ export const RARE_A = ['Grief', 'Raven', 'Hollow', 'Gallow', 'Marrow', 'Storm', 
 export const RARE_B = { offhand: ['Wall', 'Gate', 'Rampart'], weapon: ['Bite', 'Edge', 'Verdict', 'Song'], helm: ['Brow', 'Crown', 'Gaze'], body: ['Shell', 'Mantle', 'Ward'], hands: ['Grasp', 'Clutch', 'Knuckle'], belt: ['Coil', 'Strap', 'Knot'], feet: ['Tread', 'Stride', 'Path'], ring: ['Loop', 'Band', 'Eye'], amulet: ['Charm', 'Token', 'Heart'] };
 export const RARITY = ['Common', 'Magic', 'Rare', 'Unique'];
 export const HEROES = {
-  reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% defense. Champions and bosses take ${t.big}% more damage.` },
+  reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% armor. Champions and bosses take ${t.big}% more damage.` },
   gale: { name: 'Galewright', role: 'Weather caster. Weak, busy spells soak and spark the ground until the storm front is ready.', trait: t => `Spells do ${t.calm.dmg}% more damage while no enemy is within ${t.calm.reach} paces.` },
 };
 export const WEAPONS = { axe: ['Greataxe', '+10% damage'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', '+10% damage and 10% less damage taken. Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
@@ -93,7 +93,7 @@ export const SKILLS = {
   arc: ['Cleaving Arc', v => `Hits everything in front for ${v.dmg}% damage.`],
   hurl: ['Hurled Axe', v => `Throw a spinning axe for ${v.dmg}% damage. It flies straight, so a moving enemy can step aside.`],
   spin: ['Reaping Spin', v => `Spin through the pack for 2 seconds, hitting all around for ${v.dmg}% every third of a second.`],
-  roar: ['Rallying Roar', v => `+${v.dmg}% damage and +${v.def}% defense for ${v.sec} seconds.`],
+  roar: ['Rallying Roar', v => `+${v.dmg}% damage and +${v.def}% armor for ${v.sec} seconds.`],
   dread: ['Dread Shout', v => `Nearby enemies deal ${v.weak}% less damage and move ${v.slow}% slower for ${v.sec} seconds.`],
   brand: ['Ember Brand', v => `One hit for ${v.dmg}%, dealt as fire. The answer to enemies that shrug off steel.`],
   stomp: ['Thunder Stomp', v => `${v.dmg}% storm damage around you and a ${v.stun} second stun.`],
@@ -101,7 +101,7 @@ export const SKILLS = {
   rust: ['Rusted Edge', v => `One dirty hit for ${v.dmg}%, dealt as blight. It leaves ${v.stacks} doses of poison.`],
   sear: ['Sear Shut', v => `Burn your wounds closed: clears poison and chill, and heals ${v.heal.toFixed(0)}% of your life, plus ${v.each}% for each burning enemy close by, up to ${v.most}. Enemies near you catch fire.`],
   craft: ['Weapon Craft', v => `Always on: +${v.dmg}% damage and +${v.crit}% critical chance.`],
-  hide: ['Iron Hide', v => `Always on: +${v.def}% defense and +${v.res}% to all resistances.`],
+  hide: ['Iron Hide', v => `Always on: +${v.def}% armor and +${v.res}% to all resistances.`],
   wound: ['Open Wounds', v => `Always on: ${v.chance}% chance for a hit to leave a wound that bleeds for ${v.bleed}% of its damage over ${v.sec} seconds.`],
   banner: ['Ash Banner', v => `Plant a banner for ${v.sec} seconds. Near it you deal ${v.dmg}% more damage and recover ${v.heal.toFixed(1)}% of your life a second.`],
   stand: ['Last Stand', v => `Always on: ${v.less}% less damage taken while below ${v.below}% life.`],
@@ -183,7 +183,7 @@ export const BASES = {
   charm: ['Bone Charm'],
 };
 // What attributes give, by name.
-export const GIVES = { cripple: 'Chance to cripple', dodge: 'Dodge chance', defence: 'Defense', life: 'Life', regen: 'Life back a second', ailment: 'Shorter and weaker statuses', spirit: 'Spirit', spellpower: 'Spell damage', spellcrit: 'Spell critical chance', spellcritd: 'Spell critical damage' };
+export const GIVES = { cripple: 'Chance to cripple', dodge: 'Dodge chance', defence: 'Armor', life: 'Life', regen: 'Life back a second', ailment: 'Shorter and weaker statuses', spirit: 'Spirit', spellpower: 'Spell damage', spellcrit: 'Spell critical chance', spellcritd: 'Spell critical damage' };
 // The kinds of staves, by the damage they strengthen.
 export const STAVES = { fire: 'Ashen', cold: 'Rimed', storm: 'Electrified', blight: 'Blighted' };
 export const SWORDS = ['Drain Spike', 'Duelling Needle', 'Vestry Estoc', 'Gravewire Rapier', 'Fencepost Blade', 'Barge Greatsword', 'Lychgate Greatsword', 'Mourner\'s Greatsword'];
@@ -304,7 +304,7 @@ export const EFFECTS = {
   'slack-line': ['Slack in the Line', (v, e) => `A kill gives ${v}% casting and movement speed for ${e.sec} seconds`],
   'falling-glass': ['Falling Glass', (v, e) => `Critical hits give +${v}% storm damage for ${e.sec} seconds`],
   'stray-arrow': ['Still Out There', (v, e) => `Dodging a blow or a shot, or a perfect dodge, gives ${v}% attack and casting speed for ${e.sec} seconds`],
-  'empty-seat': ['Nothing Left to Take', (v, e) => `Each hit you take gives ${v}% defense for ${e.sec} seconds, up to ${e.most} times`],
+  'empty-seat': ['Nothing Left to Take', (v, e) => `Each hit you take gives ${v}% armor for ${e.sec} seconds, up to ${e.most} times`],
   alms: ['Alms', (v, e) => `Drinking a flask also gives back ${v}% of your life a second for ${e.sec} seconds`],
   'three-gaps': ['Three Gaps', (v, e) => `A critical hit opens wounds within ${e.blast.r} paces of the target, which bleed for ${v}% of a common enemy's life`],
   'through-the-moon': ['Eye of the Moon', v => `While you stand still you deal ${v}% more damage`],
@@ -329,7 +329,7 @@ export const COOLDOWN = n => ` (${n} second cooldown)`;
 export const STATUS = {
   wet: ['Soaked', v => `Takes ${v.storm}% more storm damage, and can't burn.`], weak: ['Weakened', v => v.dmg ? `Deals ${v.dmg}% less damage.` : 'Deals less damage.'], slow: ['Slowed', () => 'Walks at two thirds of its speed.'], stun: ['Stunned', () => 'Can\'t move or attack.'],
   taunt: ['Taunted', () => 'Goes for the mercenary.'], mark: ['Marked', v => `Takes ${v.dmg}% more damage from you.`], keen: ['Perfect dodge', v => `You deal ${v.dmg}% more damage.`], safe: ['Safe', () => 'Nothing can hurt you for a moment after you come back.'],
-  roar: ['Rallying Roar', v => `+${v.dmg}% damage and +${v.def}% defense.`], coat: ['Cloudcoat', v => `Soaks up the next ${v.left} damage. Whoever strikes it is soaked and slowed.`], banner: ['Ash Banner', v => `Near the banner you deal ${v.dmg}% more damage and recover ${v.heal}% of your life a second.`],
+  roar: ['Rallying Roar', v => `+${v.dmg}% damage and +${v.def}% armor.`], coat: ['Cloudcoat', v => `Soaks up the next ${v.left} damage. Whoever strikes it is soaked and slowed.`], banner: ['Ash Banner', v => `Near the banner you deal ${v.dmg}% more damage and recover ${v.heal}% of your life a second.`],
   kite: ['Storm Kite', () => 'Strikes the nearest enemy with storm.'], charge: ['Gathering Charge', v => `The next great spell does ${v.each}% more damage for each charge.`],
 };
 export const STATS = {
@@ -353,7 +353,7 @@ export const STATS = {
   aceCd: v => `After a perfect dodge the next dodge is ready ${v}% sooner`,
   hit: v => `+${v} hit rating`,
   skills: v => `+${v} to all skills`,
-  defp: v => `+${v}% defense`,
+  defp: v => `+${v}% armor`,
   life: v => `+${v} life`,
   spirit: v => `+${v} spirit`,
   rfire: v => `+${v}% fire resistance`,

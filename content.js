@@ -5,6 +5,7 @@ import './act3-stag-data.js';
 import * as N from './numbers.js';
 import * as T from './names.js';
 import { RANGED, BOWS, BOW_NAMES, FIRST_BOW } from './ranged-data.js'; export { RANGED };
+import { ARMOUR } from './armour.js'; export { ARMOUR };
 import { TURNS } from './turns-data.js'; export { TURNS };
 export { DEFAULTS } from './numbers.js';
 export { BEYOND, beyond } from './numbers.js';

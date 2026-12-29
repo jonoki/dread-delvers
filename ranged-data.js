@@ -96,7 +96,7 @@ export function install() {
   N.HERO.vials.rook = 2; T.TREES.rook = { Quill: 'Arrows for every distance', Snare: 'Ground they should not have crossed', Murder: 'Crows that know your whistle' };
   T.DODGES.hop = ['Hop', 'A short spring out of the way. It is ready again sooner than a roll, and the next bow shot after it is faster.'];
   N.WEAPONS.bow = { two: 1, aps: 1.25, added: .95, shot: { range: 7.5, speed: 17 }, needs: ['agility', 14, .9] }; T.WEAPONS.bow = ['Two-handed bow', 'Turns the plain attack into a shot. It needs Agility'];
-  N.SCALES.bow = { agility: 1 }; T.ATTRS.agility[1] = 'Dodges attacks, adds defense and strengthens thrusting swords and bows';
+  N.SCALES.bow = { agility: 1 }; T.ATTRS.agility[1] = 'Dodges attacks, adds armor and strengthens thrusting swords and bows';
   for (const k in ARMS) N.SKILLS[k].arms = ARMS[k];
   Object.assign(N.SKILLS, SKILLS); Object.assign(T.SKILLS, TEXTS);
   const old = { ...N.SUGGESTED }, add = { ...SUGGESTED }; for (const k in old) delete N.SUGGESTED[k]; // the attack for every enemy stays last

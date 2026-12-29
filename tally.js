@@ -1,7 +1,7 @@
 // What hits the hero, what keeps it off, and how many flasks go. Counted for each visit (run.log.harm) and for the hero's whole life (g.tally).
 // took: damage taken, by its type. cut: damage kept off, by what did it. used: flasks for life, spirit and the mercenary. merc: the same two sums for the mercenary.
 // A blow that never lands counts with the damage it would have done before armor and resistances.
-export const KEPT = { armor: 'Armor', res: 'Resistances', miss: 'Defense, blows that miss', block: 'Block', dodge: 'Dodge chance', roll: 'Rolling and stepping away', soak: 'Shields that soak damage', less: 'Other protection' };
+export const KEPT = { armor: 'Armor', res: 'Resistances', miss: 'Blows that missed', block: 'Block', dodge: 'Dodge chance', roll: 'Rolling and stepping away', soak: 'Shields that soak damage', less: 'Other protection' };
 export const freshTally = () => ({ took: {}, cut: {}, used: {}, merc: { took: 0, cut: 0 }, skills: {}, secs: 0, visits: 0 });
 export function count(g, part, k, n) { if (!(n > 0) || g.ghost) return; for (const t of [g.tally ||= freshTally(), g.run && (g.run.log.harm ||= freshTally())]) if (t) t[part][k] = (t[part][k] || 0) + n; }
 // skills: how often each was used, and its damage, also by kind of enemy. 'basic' is the plain attack. What burns, poisons or bleeds on, special effects, thorns and the mercenary have their own lines.

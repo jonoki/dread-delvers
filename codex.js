@@ -10,7 +10,7 @@ export const CODEX = {
   gives: { weapon: ['more', .2], offhand: ['defp', 4], body: ['defp', 4], helm: ['lifep', .4], belt: ['lifep', .4], hands: ['elite', .4], feet: ['learn', .5], amulet: ['find', 1], ring: ['gold', 2], charm: ['find', 1] },
 };
 export const CODEX_TEXT = {
-  more: n => `${n}% more damage`, defp: n => `+${n}% defense`, lifep: n => `+${n}% maximum life`, elite: n => `Champions, leaders and bosses strike you for ${n}% less`,
+  more: n => `${n}% more damage`, defp: n => `+${n}% armor`, lifep: n => `+${n}% maximum life`, elite: n => `Champions, leaders and bosses strike you for ${n}% less`,
   learn: n => `+${n}% experience`, find: n => `+${n}% magic find`, gold: n => `+${n}% gold`,
 };
 const SLOT = Object.fromEntries(UNIQUES.map(u => [u[6], u[1]])), round = n => Math.round(n * 100) / 100;

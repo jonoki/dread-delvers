@@ -18,7 +18,7 @@ forHero('reaver');
 export const MEASURES = {
   find: { t: 'Magic find', icon: 'find', show: v => `+${Math.round(v)}%` }, dps: { t: 'Damage from a skill', icon: 'attack', pick: skills(), n: [5, 2000, 5, 60, ''], show: v => v.toFixed(0) },
   life: { t: 'Life', icon: 'life', n: [50, 3000, 10, 300, ''], show: v => Math.round(v) }, tough: { t: 'Toughness', icon: 'defence', show: v => Math.round(v) }, res: { t: 'Lowest resistance', icon: 'immune', n: [0, 75, 5, 10, '%'], show: v => Math.round(v) + '%' },
-  move: { t: 'Movement speed', icon: 'move', n: [4, 7, .1, 4.4, ' paces'], show: v => v.toFixed(1) }, gold: { t: 'Gold found', icon: 'gold', show: v => `+${Math.round(v)}%` }, learn: { t: 'Experience', icon: 'learn', show: v => `+${Math.round(v)}%` }, def: { t: 'Defense', icon: 'defence', n: [10, 2000, 10, 100, ''], show: v => Math.round(v) },
+  move: { t: 'Movement speed', icon: 'move', n: [4, 7, .1, 4.4, ' paces'], show: v => v.toFixed(1) }, gold: { t: 'Gold found', icon: 'gold', show: v => `+${Math.round(v)}%` }, learn: { t: 'Experience', icon: 'learn', show: v => `+${Math.round(v)}%` }, def: { t: 'Armor', icon: 'defence', n: [10, 2000, 10, 100, ''], show: v => Math.round(v) },
 };
 export const naming = m => m.k === 'dps' ? `${m.el === 'basic' ? 'plain attack' : SKILLS[m.el].name} damage a second` : MEASURES[m.k].t.toLowerCase();
 
@@ -92,8 +92,8 @@ export function about(g, it, slot = S.bestSlot(g, it)) {
 
 // Why a skill does more or less with other gear. The hero's numbers are swapped one group at a time, so the parts add up to the whole change.
 // { now, then: { cast, every, crit, critd, land, dps }, parts: [{ k, a, b, d }], idle: [stats on the changed items that this skill does not use] }
-const CAUSES = [['skills'], ['weapon', 'min', 'max'], ['dmgp'], ['spellp'], ['pcold'], ['pstorm'], ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating'], ['ias', 'aps'], ['cast']];
-const POWERS = ['dmgp', 'spellp', 'pcold', 'pstorm', 'fire', 'cold', 'storm', 'crit', 'critd', 'hit', 'ias', 'cast', 'might', 'agility', 'focus'];
+const CAUSES = [['skills'], ['weapon', 'min', 'max'], ['dmgp'], ['spellp'], ['pcold'], ['pstorm'], ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating'], ['sunder'], ['rend'], ['ias', 'aps'], ['cast']];
+const POWERS = ['dmgp', 'spellp', 'pcold', 'pstorm', 'fire', 'cold', 'storm', 'crit', 'critd', 'hit', 'sunder', 'rend', 'ias', 'cast', 'might', 'agility', 'focus'];
 export function why(g, gear, id) {
   const base = measured(g, gear), a = { ...S.stats(measured(g, g.hero.gear)) }, b = { ...S.stats(base) }, at = d => S.skillDamage({ ...base, d: { ...d } }, id);
   const face = d => { const q = { ...base, d: { ...d } }, x = S.skillDamage(q, id), f = SKILLS[id] ? S.skillFacts(q, id) : { cast: Math.max(5, Math.round(20 / d.aps)) / 20, cooldown: 0 }, every = Math.max(f.cast, f.cooldown); return { cast: x.dps * every, every, crit: Math.min(100, d.crit), critd: 100 + d.critd, land: 100 * x.land, dps: x.dps }; };
@@ -104,7 +104,7 @@ export function why(g, gear, id) {
   const changed = Object.keys(gear).concat(Object.keys(g.hero.gear)).filter((k, i, l) => l.indexOf(k) === i && gear[k] !== g.hero.gear[k]), its = changed.flatMap(k => [gear[k], g.hero.gear[k]]).filter(i => i && !i.hid);
   // An attribute works through the numbers above, so only its own kind of hero can be told that it does nothing.
   const used = k => { const d = { ...b }, f = k === 'hit' ? 'rating' : k === 'ias' ? 'aps' : k; if (!(f in d)) return true; d[f] = d[f] * 2 + 50; return Math.abs(at(d).dps - then.dps) > .005; };
-  return { now, then, parts: parts.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)), idle: POWERS.slice(0, 12).filter(k => its.some(i => i.st[k]) && !used(k)), spell: !!SKILLS[id]?.v(1).hit };
+  return { now, then, parts: parts.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)), idle: POWERS.slice(0, 14).filter(k => its.some(i => i.st[k]) && !used(k)), spell: !!SKILLS[id]?.v(1).hit };
 }
 
 // ---------- gear sets chosen by rule ----------
