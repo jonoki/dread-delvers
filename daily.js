@@ -42,6 +42,7 @@ export function usual(cls, lvl) {
 }
 const attrsAt = (cls, lvl) => { const at = BUILDS[REF[cls]].at, o = {}; for (let i = 0; i < HERO.perLevel.attr * (lvl - 1); i++) o[at[i % at.length]] = (o[at[i % at.length]] || 0) + 1; return o; };
 const heroes = new Map(); // made once a day, because choosing its gear takes a moment
+export const dayGear = day => gearOf(dayPlan(day)).gear; // what the hero of the day wears, to look at. A copy, so nothing done with it reaches the dungeon
 function gearOf(p) { if (!heroes.has(p.day)) { heroes.clear(); heroes.set(p.day, steadily(() => { const g = madeHero({ cls: p.cls, lvl: p.lvl, skills: usual(p.cls, p.lvl), attr: attrsAt(p.cls, p.lvl), seed: p.seed }); return { gear: g.hero.gear, attr: g.hero.attr, next: g.nextId }; })); } return copy(heroes.get(p.day)); }
 
 // ---------- what the player brings ----------
@@ -53,13 +54,13 @@ export function fitPlan(day, o) {
 export function usualPlan(day) { const p = dayPlan(day), g = S.newGame(1, p.cls), skills = usual(p.cls, p.lvl); Object.assign(g.hero, { lvl: p.lvl, skills: { ...skills } }); return fitPlan(day, { skills, rules: S.classRules(g, [null, null, null]), flaskAt: 45, vialAt: 20, restAt: 60 }); }
 
 // ---------- playing ----------
-// mode: 'rules', 'hand', or 'try' with hand true or false. The same plan led by rules always gives the same end.
-export function dailyGame(day, plan, { hand = false, scored = false } = {}) {
+// The same plan led by rules always gives the same end.
+export function dailyGame(day, plan, { hand = false } = {}) {
   return steadily(() => {
     const p = dayPlan(day), it = gearOf(p), g = S.newGame(p.seed, p.cls), h = g.hero; Object.assign(h, { lvl: p.lvl, xp: 0, attr: it.attr, attrPts: 0, skills: { ...plan.skills }, gear: it.gear }); h.skillPts = Math.max(0, p.lvl - Object.values(plan.skills).reduce((a, n) => a + n, 0)); g.nextId = it.next;
     g.bag = []; g.gold = 0; g.fetch = 1; g.revival = { on: false, keep: 0 }; g.unlocked = 0; g.policy = 'route'; g.route = [p.floors[0].zone]; g.zone = p.floors[0].zone; g.detour = 0; g.auto = null; g.vials = DAILY.vials;
     for (const k in MONSTERS) g.know[k] = DAILY.know; for (const k in MODS) if (MODS[k]?.name) g.traits[k] = DAILY.know;
-    Object.assign(g, copy({ rules: plan.rules, flaskAt: plan.flaskAt, vialAt: plan.vialAt, restAt: plan.restAt })); g.puzzle = { id: 'daily', day, floor: 0, floors: p.floors.length, hand, scored, over: null, start: 0 }; g.d = null; for (const x of S.learnedRules(g)) S.setLearned(g, x.kind, false);
+    Object.assign(g, copy({ rules: plan.rules, flaskAt: plan.flaskAt, vialAt: plan.vialAt, restAt: plan.restAt })); g.puzzle = { id: 'daily', day, floor: 0, floors: p.floors.length, hand, over: null, start: 0 }; g.d = null; for (const x of S.learnedRules(g)) S.setLearned(g, x.kind, false);
     h.flasks = DAILY.flasks; h.vials = DAILY.vials; S.enterDaily(g); h.flasks = DAILY.flasks; h.vials = DAILY.vials; g.gold = 0; g.puzzle.start = g.tick; g.ev = []; return g;
   });
 }
@@ -83,23 +84,21 @@ export const playOut = (day, plan) => runOut(dailyGame(day, plan));
 export const better = (a, b) => !b ? !!a : !a ? false : a.won !== b.won ? a.won : a.won ? a.secs < b.secs : a.floor + a.part > b.floor + b.part;
 
 // ---------- what the player has reached ----------
-// { days: { day: { rules, hand, tries: { rules, hand }, v, friends } }, plans: { class }, paid: the last day that paid, owed: a reward that waits }. It belongs to the player and not to a hero.
+// { days: { day: { rules, hand: the best result of each kind, runs: { rules, hand }: how many were finished, friends } }, plans: { class }, paid: the last day that paid, owed: a reward that waits }. It belongs to the player and not to a hero.
 export const freshLog = () => ({ v: 1, days: {}, plans: {}, paid: 0, owed: 0 });
-export const dayLog = (log, day) => log.days[day] ||= { rules: null, hand: null, tries: null, friends: [] };
+export const dayLog = (log, day) => log.days[day] ||= { rules: null, hand: null, runs: { rules: 0, hand: 0 }, friends: [] };
 const won = (log, day, r) => { if (r?.won && day > log.paid) { log.paid = day; log.owed = 1; return true; } return false; }; // once a day, and turning the clock back pays nothing
-// Writes down a scored attempt at its start (r null: under way, and so far nowhere) or at its end. Only the first one of each kind counts.
-export function begin(log, day, how, v) { const d = dayLog(log, day); if (d[how]) return false; d[how] = { won: false, why: 'left', secs: 0, floor: 1, part: 0, v }; trim(log); return true; }
-export function finish(log, day, how, r, v, plan) { const d = dayLog(log, day); d[how] = { won: r.won, why: r.why, secs: r.secs, floor: r.floor, part: r.part, v, ...(plan ? { plan: copy(plan) } : {}) }; return won(log, day, r); }
-// Practice: the best one of each kind stands beside the scored one.
-export function practised(log, day, how, r) { const d = dayLog(log, day); d.tries ||= {}; const was = d.tries[how], up = better(r, was); if (up) d.tries[how] = { won: r.won, secs: r.secs, floor: r.floor, part: r.part }; return { up, was, paid: won(log, day, r) }; }
+// Writes down a run that came to its end. There is no limit to them: the best one of each kind stands for the day. Gives whether this one is the best now, the best before it, and whether it earned the reward.
+export function record(log, day, how, r, v, plan) { const d = dayLog(log, day), was = d[how], up = better(r, was); d.runs[how]++; if (up) d[how] = { won: r.won, why: r.why, secs: r.secs, floor: r.floor, part: r.part, v, ...(plan ? { plan: copy(plan) } : {}) }; trim(log); return { up, was, paid: won(log, day, r) }; }
 function trim(log) { for (const k of Object.keys(log.days).map(Number).sort((a, b) => b - a).slice(DAILY.keep)) delete log.days[k]; }
-// Days in a row that were finished in a scored attempt, up to today or yesterday.
+// Days in a row on which the dungeon was finished, up to today or yesterday.
 export function streak(log, day) { let n = 0, d = day; const ok = d => log.days[d]?.rules?.won || log.days[d]?.hand?.won; if (!ok(d)) d--; while (ok(d)) { n++; d--; } return n; }
 const WHY = ['win', 'fall', 'time', 'stuck', 'left'], cleanResult = r => r && typeof r === 'object' ? { won: r.won === true, why: WHY.includes(r.why) ? r.why : r.won === true ? 'win' : 'left', secs: num(r.secs, 0, DAILY.limit + 1, 0), floor: Math.round(num(r.floor, 1, DAILY.floors.length, 1)), part: num(r.part, 0, 1, 0), v: plainName(r.v) } : null;
+// Up to version 2026-12-29.43 a day had one scored run of each kind and `tries` for the best practice. The better of the two is kept.
 export function readLog(o) {
   const log = freshLog(); if (!o || typeof o !== 'object') return log; log.paid = Math.floor(num(o.paid, 0, 1e6, 0)); log.owed = o.owed ? 1 : 0;
   for (const c of CLASSES) if (o.plans && Object.hasOwn(o.plans, c) && o.plans[c]) { const day = CLASSES.indexOf(c), { build: b } = cleanBuild({ ...o.plans[c], cls: c, lvl: HERO.maxLevel, fight: { ...o.plans[c], list: o.plans[c].rules } }); if (b && day >= 0) log.plans[c] = { skills: b.skills, rules: b.fight.list, flaskAt: b.fight.flaskAt, vialAt: b.fight.vialAt, restAt: b.fight.restAt, hits: b.hits, keep: b.keep }; }
-  if (o.days && typeof o.days === 'object') for (const k of Object.keys(o.days).filter(k => /^\d{1,6}$/.test(k))) { const d = o.days[k] || {}, n = dayLog(log, +k); for (const how of ['rules', 'hand']) { n[how] = cleanResult(d[how]); if (n[how] && how === 'rules' && d.rules.plan) n.rules.plan = fitPlan(+k, d.rules.plan); if (d.tries?.[how]) (n.tries ||= {})[how] = cleanResult(d.tries[how]); } n.friends = (Array.isArray(d.friends) ? d.friends : []).slice(0, 20).map(cleanFriend).filter(Boolean); }
+  if (o.days && typeof o.days === 'object') for (const k of Object.keys(o.days).filter(k => /^\d{1,6}$/.test(k))) { const d = o.days[k] || {}, n = dayLog(log, +k); for (const how of ['rules', 'hand']) { n[how] = cleanResult(d[how]); if (n[how] && how === 'rules' && d.rules.plan) n.rules.plan = fitPlan(+k, d.rules.plan); const t = cleanResult(d.tries?.[how]); if (better(t, n[how])) n[how] = t; n.runs[how] = Math.floor(num(d.runs?.[how], 0, 1e6, n[how] ? 1 : 0)); } n.friends = (Array.isArray(d.friends) ? d.friends : []).slice(0, 20).map(cleanFriend).filter(Boolean); }
   trim(log); return log;
 }
 
