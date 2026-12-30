@@ -286,6 +286,10 @@ export function power(g, gear = g.hero.gear, known = null) {
   // Life steal doesn't count (Oki, 30 Dec 2026). By damage it once was 97% of the toughness past level 300, and armor counted for nothing.
   return { dps: (spell ? spell + dps * .1 : dps) * more + s.blast, tough };
 }
+// Everything about the hero besides the gear that the numbers for choosing gear depend on, as text. While it stays the same, the same gear has the same numbers (gear.js keeps them).
+// Whatever stats, power or skillDamage reads new belongs in here too. tools/reuse.test.mjs notices what is missing.
+export const gearless = g => { const h = g.hero, v = g.village; return JSON.stringify([h.cls, h.lvl, h.attr, h.skills, h.forms, h.sure, h.wear > TOWN.tired, boosts(h), roared(g), h.nock > g.tick, Object.keys(SHRINES).map(id => blessed(g, id)), g.renown, g.family, g.codex, v && [v.hung, v.hung.map(id => v.heads[id]), v.built],
+  foeLvl(g), here(g), zoneLevel(g.zone, g.peril), g.peril, mightOf(g), hardOf(g, null, null, here(g)).dmg, Rift.resPeril(g), Pact.bound(g, 'thin'), Pact.bound(g, 'raw'), !!g.puzzle, Object.keys(MONSTERS).filter(k => knows(g, k, 'edge'))]); };
 const castRate = s => TPS / castTime(s), castTicks = pct => Math.max(4, Math.round(9 / (1 + pct / 100))), castTime = s => castTicks(s.cast);
 // Whether weapon hits land on an enemy of this level, and where the hit rating comes from.
 export const hitAt = (g, lvl) => F.lands(stats(g), lvl), hitParts = g => { const s = stats(g); return { all: s.rating, lvl: s.armLvl, weapon: s.rating - s.acc, rolls: s.acc, most: HIT.full * s.armLvl }; };

@@ -1,7 +1,7 @@
 // Items and gear without any screen code: how a score is made, the shared conditions of the filters and gear sets,
 // choosing a set by rule and the optimize buttons.
 import { withA } from './words.js';
-import { CLASSGEAR } from './class-gear-data.js'; import * as S from './sim.js'; import { isAll, mainOf, allDamage, partsKey } from './allskills.js'; export { ALL, isAll, mainOf, partsKey, partsOf } from './allskills.js';
+import { CLASSGEAR } from './class-gear-data.js'; import * as S from './sim.js'; import { isAll, mainOf, allDamage, partsKey, hold } from './allskills.js'; export { ALL, isAll, mainOf, partsKey, partsOf } from './allskills.js';
 import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS, HEROES, BASES, RANGED } from './content.js';
 
 // ---------- measuring gear ----------
@@ -10,9 +10,25 @@ const LEAN = .5;
 export const measured = (g, gear) => ({ ...g, d: null, hero: { ...g.hero, gear } });
 // The damage a goal looks at: of one skill, or of all of them.
 const hits = (g, gear, el, m) => isAll(el) ? allDamage(g, gear, mainOf(el)) : S.skillDamage(m, el || 'basic')?.dps || 0;
-export function measure(g, gear, k, el, m = measured(g, gear)) {
+// The same sets of gear come up again and again: in one search, for every goal, and after each find with only one new item. So their numbers are kept while nothing else about the hero changes.
+// A set is known by what its pieces are, in their order, so the sums are the same to the last digit. All of this only works inside of remember, where nothing changes the hero.
+const toughOf = m => S.power(m).tough, kept = new Map(); let memo = null; // kept: the last few heroes looked at, by S.gearless
+const same = g => { let is = memo.is.get(g); if (is === undefined) memo.is.set(g, is = S.gearless(g) === memo.of); return is; };
+export function remember(g, f) {
+  if (memo && same(g)) return f(); const of = S.gearless(g), was = memo; let o = kept.get(of); kept.delete(of); if (!o || o.sets.size > 20000) o = { of, sets: new Map(), nums: new Map() }; kept.set(of, o); if (kept.size > 4) kept.delete(kept.keys().next().value);
+  memo = { ...o, is: new WeakMap([[g, true]]), seen: new Map(), full: new Map(), parts: new Map() }; try { return hold(f); } finally { memo = was; }
+}
+function setOf(gear) {
+  let key = ''; for (const k in gear) { const it = gear[k]; if (!it) continue; let n = memo.seen.get(it); if (!n) { const t = JSON.stringify(it); n = memo.nums.get(t); if (!n) memo.nums.set(t, n = memo.nums.size + 1); memo.seen.set(it, n); } key += k + n + ','; }
+  let o = memo.sets.get(key); if (!o) memo.sets.set(key, o = {}); return [o, key];
+}
+export function measure(g, gear, k, el, m) {
+  if (!memo || !same(g)) return count(g, gear, k, el, m || measured(g, gear)); let as = el ? memo.parts.get(el) : ''; if (as === undefined) memo.parts.set(el, as = partsKey(g, el)); const [o, id] = setOf(gear), key = k + ':' + as, had = o[key]; if (had !== undefined) return had;
+  let x = memo.full.get(id); if (!x) { if (memo.full.size > 200) memo.full.clear(); memo.full.set(id, x = measured(g, gear)); } return o[key] = count(g, gear, k, el, x);
+}
+function count(g, gear, k, el, m) {
   const s = S.stats(m); if (RANGED && el && (k === 'dps' || k === 'both' || k === 'lean') && !S.armed(m, el)) return 0; // a skill that needs another weapon does nothing
-  return k === 'dps' ? hits(g, gear, el, m) : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? S.power(m).tough : k === 'lean' ? hits(g, gear, el, m) * S.power(m).tough ** LEAN : k === 'both' ? Math.sqrt(hits(g, gear, el, m) * S.power(m).tough) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
+  return k === 'dps' ? hits(g, gear, el, m) : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? toughOf(m) : k === 'lean' ? hits(g, gear, el, m) * toughOf(m) ** LEAN : k === 'both' ? Math.sqrt(hits(g, gear, el, m) * toughOf(m)) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
 }
 // The skills that do damage, for the hero in play. One shared list, refilled when the hero changes.
 export const MAIN = { reaver: 'arc', gale: 'needle', rook: 'bead' };
@@ -152,7 +168,8 @@ export const threat = (level, hero) => THREAT.find(x => level - hero >= x.from);
 // The ways to dress the hero in one tap. Damage and survival never give up more than two fifths of the other, and magic find never more than that of either.
 // The best whole outfit for a goal, as a key of aimOf. The marks, bag sorting and auto-equip all ask here, so they always agree.
 // It looks again from what it found until nothing gets better, so putting it on never uncovers a next step. What is worn stays when the gain is next to nothing.
-export function goalGear(g, key, usual, pool) {
+export const goalGear = (g, key, usual, pool) => remember(g, () => goalFor(g, key, usual, pool));
+function goalFor(g, key, usual, pool) {
   const a = aimOf(key, usual), worn = g.hero.gear; pool = shortlist(g, a, pool); const floors = a.strict ? [] : floorsOf(g, a.how, a.el, pool), better = (x, y) => { const p = short(g, floors, x), q = short(g, floors, y); return q < p - 1e-3 || (q <= p + 1e-3 && worth(g, a, x, y)); }; const ids = o => Object.keys(SLOTS).map(k => o[k]?.id || 0).join(); let gear = worn;
   for (let i = 0; i < 4; i++) { const from = { ...g, d: null, hero: { ...g.hero, gear } }, next = (a.strict ? choose(from, { best: a, min: [] }, pool, true) : dress(from, a.how, a.el, pool)).gear; if (ids(next) === ids(gear) || (i && !better(gear, next))) break; gear = next; }
   return better(worn, gear) ? gear : worn;

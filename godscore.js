@@ -66,9 +66,10 @@ const MOBS = [...new Set(ZONES.filter(z => !z.boss).flatMap(z => z.mons))], PLAI
 // ---------- the hero who tries things on: a build in typical good gear of the item's level ----------
 // The build with the points of the game's own plan for its main skill.
 const pupils = new Map();
-function taught(k, il) {
+const taught = (k, il) => { const run = teach(k, il); for (;;) { const x = run.next(); if (x.done) return x.value; } };
+function* teach(k, il) {
   const p = PROFILES[k], g = bare(k, il), h = g.hero; if (p.tank || !PLANS[p.main]) return g; const key = `${k}:${h.lvl}`, had = pupils.get(key); if (had) { h.skills = { ...had }; h.skillPts = 0; g.d = null; return g; }
-  h.skills = {}; h.skillPts = h.lvl - 1 + 2 * Math.min(3, 1 + Math.floor(h.lvl / 20)); g.d = null; for (let id, n = 0; h.skillPts > 0 && n < 400 && (id = planNext(g, p.main)); n++) { S.learn(g, id); h.put = id; g.d = null; }
+  h.skills = {}; h.skillPts = h.lvl - 1 + 2 * Math.min(3, 1 + Math.floor(h.lvl / 20)); g.d = null; for (let id, n = 0; h.skillPts > 0 && n < 400 && (id = planNext(g, p.main)); n++) { S.learn(g, id); h.put = id; g.d = null; yield; }
   if (!h.skills[p.main]) h.skills[p.main] = 1; g.d = null; pupils.set(key, { ...h.skills }); return g;
 }
 const heroes = new Map();
@@ -97,7 +98,9 @@ const usable = (k, it, at = false) => { const p = PROFILES[k]; if (it.slot === '
 
 // ---------- the best item there could be ----------
 const bests = new Map(), clash = (k, st) => k in st || Own.clash(k, st);
-export function best(k, kind, il, goal) {
+export const best = (k, kind, il, goal) => { const run = search(k, kind, il, goal); for (;;) { const x = run.next(); if (x.done) return x.value; } };
+// The search itself takes up to a tenth of a second, so it can stop after every item it tries. In the page it runs in slices between two pictures (work, below).
+function* search(k, kind, il, goal) {
   const key = `${k}:${kind}:${il}:${goal}`, had = bests.get(key); if (had !== undefined) return had; const slot = slotFor(kind), t = trier(k, il, kind), cap = slot === 'charm' ? 1 : 3, rar = slot === 'charm' ? 1 : 2;
   const rows = (slot === 'weapon' ? dropRows(slot, il, x => x[5] === kind) : dropRows(slot, il)).filter(b => kindOf({ slot, b }) === kind), shells = [];
   for (const b of rows) {
@@ -106,25 +109,26 @@ export function best(k, kind, il, goal) {
   }
   if (!shells.length) { bests.set(key, null); return null; }
   const value = it => gain(t, it, goal), top = l => l.reduce((a, b) => b[1] > a[1] ? b : a);
-  const fill = shell => {
+  const fill = function* (shell) {
     const tag = S.itemTag(slot, shell.b), el = slot === 'weapon' && staffEl(shell), all = []; AFFIXES.forEach((a, i) => { if (RETIRED[i] || !a[1].includes(tag) || a[0] === 'holes' || a[4][0][0] > il) return; const ti = openTiers(a[4], il).at(-1); if (kind === 'staff' && /^[tni](fire|cold|storm|blight)$/.test(a[0]) && a[0].slice(1) !== el) return; all.push({ k: a[0], side: a[2], v: spanAt(a[0], a[4][ti], il)[1], ti, slow: a[5]?.[ti][0] }); });
     const made = l => { const it = { ...shell, st: {}, ti: {} }; for (const x of l) { it.st[x.k] = x.v; it.ti[x.k] = x.ti; if (x.slow != null) { it.st.slow = x.slow; it.ti.slow = x.k; } } return it; }, plain = value(shell);
     // Modifiers that do nothing for this goal by themselves are left out. A few only work next to others, such as critical damage, so they are tried on a full item too.
-    const alone = all.map(x => [x, value(made([x])) - plain]).filter(x => x[1] > 1e-7).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const each1 = []; for (const x of all) { each1.push([x, value(made([x])) - plain]); yield; }
+    const alone = each1.filter(x => x[1] > 1e-7).sort((a, b) => b[1] - a[1]).map(x => x[0]);
     const fits = (l, x) => l.filter(y => y.side === x.side).length < cap && !(x.slow != null && l.some(y => y.slow != null)) && !clash(x.k, made(l).st);
-    const climb = l => { let v = value(made(l)); for (let turn = 0; turn < 8; turn++) { let to = null;
-      for (const x of alone) { if (l.some(y => y === x)) continue; if (fits(l, x)) { const w = value(made([...l, x])); if (w > (to?.v ?? v) + 1e-9) to = { v: w, l: [...l, x] }; }
-        else for (let i = 0; i < l.length; i++) { const r = l.filter((_, j) => j !== i); if (!fits(r, x)) continue; const w = value(made([...r, x])); if (w > (to?.v ?? v) + 1e-9) to = { v: w, l: [...r, x] }; } }
+    const climb = function* (l) { let v = value(made(l)); for (let turn = 0; turn < 8; turn++) { let to = null;
+      for (const x of alone) { if (l.some(y => y === x)) continue; yield; if (fits(l, x)) { const w = value(made([...l, x])); if (w > (to?.v ?? v) + 1e-9) to = { v: w, l: [...l, x] }; }
+        else for (let i = 0; i < l.length; i++) { const r = l.filter((_, j) => j !== i); if (!fits(r, x)) continue; yield; const w = value(made([...r, x])); if (w > (to?.v ?? v) + 1e-9) to = { v: w, l: [...r, x] }; } }
       if (!to) break; ({ l, v } = to); } return [made(l), v]; };
     const first = side => { const l = []; for (const x of alone) if (x.side === side && fits(l, x)) l.push(x); return l; }, greedy = []; for (const x of alone) if (fits(greedy, x)) greedy.push(x);
-    return top([climb(greedy), climb([...first('s'), ...first('p')])]);
+    return top([yield* climb(greedy), yield* climb([...first('s'), ...first('p')])]);
   };
   // The class version of a piece also brings the most levels it can have, to the skill that gains most from them.
-  if (CLASSGEAR && il >= GEAR.from) { const cls = PROFILES[k].cls; for (const it of [...shells]) if (classesFor(slot, it.b).includes(cls)) { const l = skillsFor(cls, slot, il).map(id => { const x = { ...it, sk: [id, GEAR.most] }; return [x, value(x)]; }); if (l.length) shells.push(top(l)[0]); } }
+  if (CLASSGEAR && il >= GEAR.from) { const cls = PROFILES[k].cls; for (const it of [...shells]) if (classesFor(slot, it.b).includes(cls)) { const l = []; for (const id of skillsFor(cls, slot, il)) { const x = { ...it, sk: [id, GEAR.most] }; l.push([x, value(x)]); yield; } if (l.length) shells.push(top(l)[0]); } }
   // The bases are told apart bare first, and only those close to the best one get modifiers.
-  const bare1 = shells.map(x => [x, value(x)]).sort((a, b) => b[1] - a[1]), l = bare1.filter((x, i) => !i || i < 3 && 1 + x[1] > .97 * (1 + bare1[0][1])).map(x => fill(x[0])); let r = top(l);
+  const bare1 = []; for (const x of shells) { bare1.push([x, value(x)]); yield; } bare1.sort((a, b) => b[1] - a[1]); const l = []; for (const x of bare1.filter((x, i) => !i || i < 3 && 1 + x[1] > .97 * (1 + bare1[0][1]))) l.push(yield* fill(x[0])); let r = top(l);
   // The class skill was chosen on the bare piece. With the modifiers on, another one can be better, so it is chosen again.
-  for (let turn = 0; r[0].sk && turn < 2; turn++) { const sk = top(skillsFor(PROFILES[k].cls, slot, il).map(id => { const x = [id, GEAR.most]; return [x, value({ ...r[0], sk: x })]; })); if (sk[0][0] === r[0].sk[0] || sk[1] <= r[1] + 1e-9) break; r = top([[{ ...r[0], sk: sk[0] }, sk[1]], fill({ ...r[0], st: {}, ti: {}, sk: sk[0] })]); }
+  for (let turn = 0; r[0].sk && turn < 2; turn++) { const sks = []; for (const id of skillsFor(PROFILES[k].cls, slot, il)) { const x = [id, GEAR.most]; sks.push([x, value({ ...r[0], sk: x })]); yield; } const sk = top(sks); if (sk[0][0] === r[0].sk[0] || sk[1] <= r[1] + 1e-9) break; r = top([[{ ...r[0], sk: sk[0] }, sk[1]], yield* fill({ ...r[0], st: {}, ti: {}, sk: sk[0] })]); }
   const o = r[1] > 1e-6 ? { it: r[0], gain: r[1] } : null; if (bests.size > 6000) bests.clear(); bests.set(key, o); return o;
 }
 
@@ -132,11 +136,13 @@ export function best(k, kind, il, goal) {
 // The item without the stones in its sockets, which can go into any item. A rune word and corruption belong to it.
 const plain = it => ({ ...it, rq: undefined, ...(it.word ? {} : { set: [] }) });
 export const fits = it => !!(SCORE.on && it && !it.hid && it.st && BASES[it.slot]?.[it.b] && (it.rar > 0 || it.word));
+// Whether a build scores this item at all.
+const scored = (it, k, at) => usable(k, it, at) && !(it.sk && !S.suits(bare(k, it.il), it));
 // One goal of one build: { v, part, over, build }. part: what the item adds, as a share of what the best rare adds. Up to the best rare, v is that share of 100 times the item level.
 // Uniques, rune words, corrupted and Celestial items can pass a perfect rare. From there on v goes up by how much stronger the whole hero is with it than with the best rare (over, for balanced the mean of
 // damage and toughness), so 20% stronger is 120 times the item level (Oki, 30 Dec 2026). The share itself would say far too much where rares add little.
 export function scoreFor(it, goal, k, at = false) {
-  if (!usable(k, it, at) || it.sk && !S.suits(bare(k, it.il), it)) return null; const kind = kindOf(it), b = best(k, kind, it.il, goal), now = 1 + gain(trier(k, it.il, kind), plain(it), goal);
+  if (!scored(it, k, at)) return null; const kind = kindOf(it), b = best(k, kind, it.il, goal), now = 1 + gain(trier(k, it.il, kind), plain(it), goal);
   // Where no rare brings anything for a goal, such as damage on boots, only something that clearly does has a score.
   if (!b && now < 1.05) return null; const part = b ? Math.max(0, (now - 1) / b.gain) : 2, up = now / (1 + (b?.gain || 0)), over = part > 1 ? (goal === 'balanced' ? Math.sqrt(up) : up) - 1 : 0; return { v: Math.round(SCORE.each * it.il * (part > 1 ? 1 + over : part)), part, over, build: k };
 }
@@ -164,7 +170,7 @@ const queue = new Map(); let timer = 0, done = null; export const plugScored = f
 const CLASSES = Object.keys(HEROES), rare3 = it => it.rar > 2 || it.word || it.asc; // the others are looked at for other classes only when they are great finds
 // The steps for one item. Each yield is a place to stop.
 function* judge(it, who, tell) {
-  const run = function* (goal, builds, at) { let o = null; for (const k of builds) { try { o = better(o, scoreFor(it, goal, k, at)); } catch { /* an item from another version has no score */ } yield; } return o; };
+  const run = function* (goal, builds, at) { let o = null; for (const k of builds) { try { if (scored(it, k, at)) { if (!heroes.has(`${k}:${it.il}:${kindOf(it)}`)) yield* teach(k, it.il); trier(k, it.il, kindOf(it)); yield; yield* search(k, kindOf(it), it.il, goal); o = better(o, scoreFor(it, goal, k, at)); } } catch { /* an item from another version has no score */ } yield; } return o; };
   const some = o => GOALS.some(k => o[k]), ofClass = function* (cls, at) { const o = {}; for (const goal of GOALS) { const l = FIGHTERS.filter(k => clsOf(k) === cls), t = BUILDS.survival.filter(k => clsOf(k) === cls); o[goal] = yield* run(goal, goal !== 'survival' ? l : it.slot !== 'weapon' && t.some(k => usable(k, it, at)) ? t : [...l, ...t], at); } return o; };
   let r = null;
   if (who) { if (PARTS[who.build] && clsOf(who.build) === who.cls) { const o = {}; for (const goal of GOALS) o[goal] = yield* run(goal, [who.build], who.at); if (some(o)) r = { o, cls: who.cls, build: who.build, own: true }; }
@@ -178,8 +184,8 @@ function* judge(it, who, tell) {
 // What an open card waits for goes first. Marks in lists come after that, in smaller steps, and tell nobody until all are done.
 const later = new Map();
 function work() {
-  const t = performance.now(), now = queue.size > 0; let news = false; timer = 0; do { const l = queue.size ? queue : now ? null : later, [it, q] = l?.entries().next().value || []; if (!it) break; if (q.run.next().done) { l.delete(it); news = now || !later.size; } } while (performance.now() - t < (now ? 12 : 5));
-  if (queue.size || later.size) timer = setTimeout(work, queue.size ? 4 : 20); if (news) done?.(now);
+  const t = performance.now(), now = queue.size > 0; let news = false; timer = 0; do { const l = queue.size ? queue : now ? null : later, [it, q] = l?.entries().next().value || []; if (!it) break; if (q.run.next().done) { l.delete(it); news = now || !later.size; } } while (performance.now() - t < (now ? 8 : 4));
+  if (queue.size || later.size) timer = setTimeout(work, queue.size ? 8 : 25); if (news) done?.(now);
 }
 export function peekScore(it, calm = false) {
   if (!fits(it)) return null; const who = hero(), s = `${sign(it)}${who ? `${who.cls}:${who.build}:${who.at = who.meets(it)}` : ''}`, had = known.get(it), q = queue.get(it), l = later.get(it);

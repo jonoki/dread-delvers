@@ -11,8 +11,13 @@ export function partsOf(g, main) {
 }
 // Changes when the answer could change, for whoever keeps results.
 export const partsKey = (g, el) => isAll(el) ? `${el}${g.peril}${partsOf(g, mainOf(el)).map(x => x[0] + x[1].toFixed(3))}` : el;
-let last = { key: '' };
+let last = { key: '' }, held = null;
+// Runs f while nothing about the hero changes but the gear, so what the skills count for is looked up once.
+export function hold(f) { const was = held; held = new Map(); try { return f(); } finally { held = was; } }
 function frame(g, main) {
+  const had = held?.get(main); if (had) return had; const f = framed(g, main); held?.set(main, f); return f;
+}
+function framed(g, main) {
   const key = JSON.stringify([main, g.hero.cls, g.hero.lvl, g.hero.attr, g.hero.skills, g.peril, usedParts(g.tally)]); if (last.key === key) return last;
   const l = partsOf(g, main), each = eachOf(l.map(x => x[0]), foeAt(S.zoneLevel(ZONES.length - 1, g.peril))), bare = eachOf(['basic'], foeAt(S.zoneLevel(ZONES.length - 1, g.peril)))(S.tested({ ...g, d: null }, {}, false))[0];
   return last = { key, l, each, least: Math.max(.01, bare) };
