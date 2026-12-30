@@ -947,7 +947,7 @@ function judge(k = 'own') {
 }
 // Each goal has one arrow, in a color and with a letter of its own, wherever it shows up. Filled for the current goal, outlined for the others.
 const HUES = { dps: ['#ff5f4e', 'D'], tough: ['#45d06f', 'S'], both: ['#f3ead2', 'B'], find: ['#1fcbea', 'F'], life: ['#8fe3a0', 'L'], res: ['#8b9fc4', 'R'], move: ['#c9b48a', 'V'], gold: ['#c99a3c', 'G'], m: ['#a3b4c2', 'M'], e: ['#b8a4b4', 'E'] };
-const hueOf = k => HUES[k[1] === ':' ? k[0] : (a => a.k in G.RESIST ? 'res' : a.k === 'lean' ? 'dps' : a.k)(G.aimOf(k, aimKey()))] || HUES.e;
+const hueOf = k => HUES[k[1] === ':' ? k[0] : (a => a.k in G.RESIST ? 'res' : a.k === 'lean' ? 'dps' : a.k === 'stay' ? 'tough' : a.k)(G.aimOf(k, aimKey()))] || HUES.e;
 const arrow = (k, full = k === bagRules().main, name = whoName(k)) => { const [c, l] = hueOf(k); return `<svg class="arrow ${full ? 'full' : ''}" viewBox="0 0 22 24" style="--c:${c}" role="img" aria-label="${name}"><title>${full ? `Best for ${name}, your current goal` : `Best for ${name}`}</title><path d="M11 1.5 20.5 11H17V22.5H5V11H1.5Z"/><text x="11" y="19">${l}</text></svg>`; };
 const whoName = k => k === 'set' ? 'Gear sets' : k === 'hand' ? 'Builds with an offhand item' : k === 'later' ? 'Later' : k === 'spare' ? 'Spare' : k.startsWith('e:') ? `Equip rules${shelf('equip').all.length > 1 ? `: ${esc(shelf('equip').all.find(x => 'e:' + x.id === k)?.name || '')}` : ''}` : goalName(k);
 const ORDER = () => [...wantsAll(), ...shelf('equip').all.map(x => 'e:' + x.id).filter(k => !wantsAll().includes(k)), 'set', 'hand', 'later'];

@@ -7,6 +7,8 @@ import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS, HEROE
 // ---------- measuring gear ----------
 // The damage goal counts toughness for this much: 10% more damage is worth about 20% more toughness (Oki, 30 Dec 2026), so old armor with a little damage no longer beats armor that keeps the hero alive.
 const LEAN = .5;
+// Life steal is no toughness, but the goals count it once, like 50% more toughness from the first percent on. In fights past level 300 the first percent fills the hero up after Narrow Escape, and more adds nothing.
+const STEAL = { each: .5, most: .5 }, stay = (m, s) => toughOf(m) * (1 + Math.min(STEAL.most, STEAL.each * ((HEROES[m.hero.cls].calm ? s.sleech : s.leech) || 0)));
 export const measured = (g, gear) => ({ ...g, d: null, hero: { ...g.hero, gear } });
 // The damage a goal looks at: of one skill, or of all of them.
 const hits = (g, gear, el, m) => isAll(el) ? allDamage(g, gear, mainOf(el)) : S.skillDamage(m, el || 'basic')?.dps || 0;
@@ -28,7 +30,7 @@ export function measure(g, gear, k, el, m) {
 }
 function count(g, gear, k, el, m) {
   const s = S.stats(m); if (RANGED && el && (k === 'dps' || k === 'both' || k === 'lean') && !S.armed(m, el)) return 0; // a skill that needs another weapon does nothing
-  return k === 'dps' ? hits(g, gear, el, m) : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? toughOf(m) : k === 'lean' ? hits(g, gear, el, m) * toughOf(m) ** LEAN : k === 'both' ? Math.sqrt(hits(g, gear, el, m) * toughOf(m)) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
+  return k === 'dps' ? hits(g, gear, el, m) : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? toughOf(m) : k === 'stay' ? stay(m, s) : k === 'lean' ? hits(g, gear, el, m) * stay(m, s) ** LEAN : k === 'both' ? Math.sqrt(hits(g, gear, el, m) * stay(m, s)) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
 }
 // The skills that do damage, for the hero in play. One shared list, refilled when the hero changes.
 export const MAIN = { reaver: 'arc', gale: 'needle', rook: 'bead' };
@@ -138,7 +140,7 @@ export function choose(g, set, pool, hold) {
   const slots = Object.keys(SLOTS), kind = s => s.replace(/\d/, ''), ids = new Set();
   const worn = Object.values(g.hero.gear);
   pool = pool.filter(i => !i.hid && (worn.includes(i) || S.mayWear(g, i)) && !ids.has(i.id) && ids.add(i.id));
-  const rate = (gear, goal) => { const it = measured(g, gear); let miss = 0; for (const m of set.min) miss += Math.max(0, (m.n - measure(g, gear, m.k, m.el, it)) / Math.max(1, m.n)); return [miss, measure(g, gear, goal.k, goal.el, it) + measure(g, gear, 'tough', undefined, it) * 1e-5 + (measure(g, gear, 'move', undefined, it) * 10 + measure(g, gear, 'find', undefined, it)) * 1e-6]; };
+  const rate = (gear, goal) => { const it = measured(g, gear); let miss = 0; for (const m of set.min) miss += Math.max(0, (m.n - measure(g, gear, m.k, m.el, it)) / Math.max(1, m.n)); return [miss, measure(g, gear, goal.k, goal.el, it) + measure(g, gear, 'stay', undefined, it) * 1e-5 + (measure(g, gear, 'move', undefined, it) * 10 + measure(g, gear, 'find', undefined, it)) * 1e-6]; };
   const beats = (a, b) => a[0] < b[0] - 1e-9 || (a[0] < b[0] + 1e-9 && a[1] > b[1] + 1e-9);
   const climb = (gear, goal, single) => { // single: weapons for one hand only, so a pair with a shield gets its chance
     let at = rate(gear, goal);
@@ -178,14 +180,14 @@ function goalFor(g, key, usual, pool) {
 function shortlist(g, a, pool) {
   const worn = Object.values(g.hero.gear), keep = new Set(worn), by = {}; for (const i of pool) if (!i.hid && !worn.includes(i)) (by[i.slot] ||= []).push(i);
   for (const k in by) {
-    const at = Object.keys(SLOTS).find(s => s.replace(/\d/, '') === k), few = k === 'ring' || k === 'charm' ? 6 : 4, light = k === 'weapon' ? by[k].filter(i => !S.twoHanded(i)) : [], one = i => { const gear = { ...g.hero.gear, [at]: i }; if (k === 'offhand' && S.twoHanded(gear.weapon)) delete gear.weapon; if (S.twoHanded(i)) delete gear.offhand; const d = measured(g, gear), m = (k, el) => measure(g, gear, k, el, d); return [m(a.k, a.el) + m('tough') * 1e-5, m('tough'), a.el ? m('dps', a.el) : 0]; };
+    const at = Object.keys(SLOTS).find(s => s.replace(/\d/, '') === k), few = k === 'ring' || k === 'charm' ? 6 : 4, light = k === 'weapon' ? by[k].filter(i => !S.twoHanded(i)) : [], one = i => { const gear = { ...g.hero.gear, [at]: i }; if (k === 'offhand' && S.twoHanded(gear.weapon)) delete gear.weapon; if (S.twoHanded(i)) delete gear.offhand; const d = measured(g, gear), m = (k, el) => measure(g, gear, k, el, d); return [m(a.k, a.el) + m('stay') * 1e-5, m('stay'), a.el ? m('dps', a.el) : 0]; };
     if (by[k].length <= few) { by[k].forEach(i => keep.add(i)); continue; } const l = by[k].map(i => [i, one(i)]);
     for (const n of [0, 1, 2]) { l.sort((x, y) => y[1][n] - x[1][n]); l.slice(0, n ? 2 : few).forEach(x => keep.add(x[0])); l.filter(x => light.includes(x[0])).slice(0, 2).forEach(x => keep.add(x[0])); }
   }
   return pool.filter(i => keep.has(i));
 }
 // Better at the goal, or as good at it and tougher, or as good at both and faster or luckier.
-const worth = (g, a, x, y) => { const at = (o, k, el) => measure(g, o, k, el), [g1, g2, t1, t2] = [at(x, a.k, a.el), at(y, a.k, a.el), at(x, 'tough'), at(y, 'tough')], rest = o => at(o, 'move') * 10 + at(o, 'find'); return g2 > g1 * 1.002 + .001 || (g2 >= g1 * .9995 && (t2 > t1 * 1.002 || (t2 >= t1 * .9995 && rest(y) > rest(x) + .5))); };
+const worth = (g, a, x, y) => { const at = (o, k, el) => measure(g, o, k, el), [g1, g2, t1, t2] = [at(x, a.k, a.el), at(y, a.k, a.el), at(x, 'stay'), at(y, 'stay')], rest = o => at(o, 'move') * 10 + at(o, 'find'); return g2 > g1 * 1.002 + .001 || (g2 >= g1 * .9995 && (t2 > t1 * 1.002 || (t2 >= t1 * .9995 && rest(y) > rest(x) + .5))); };
 export const DRESS = { damage: ['Damage', 'attack'], survive: ['Survival', 'defence'], even: ['Balanced', 'grade'], find: ['Magic find', 'find'] };
 // Only the hero's own magic find counts, so mercenaries and what teammates look for have the first three.
 export const FIGHTS = Object.fromEntries(Object.entries(DRESS).filter(([k]) => k !== 'find'));
@@ -196,19 +198,19 @@ function mostOf(g, k, el, pool) {
   return most[k + partsKey(g, el)] ??= measure(g, choose(g, { best: { k, el }, min: [] }, pool, true).gear, k, el);
 }
 // Gear that is below it already, such as an old piece kept while everything else grew, has to come up to it.
-const HOLDS = { damage: ['tough'], survive: ['dps'], even: [], find: ['dps', 'tough'] }, floorsOf = (g, how, el, pool) => HOLDS[how].map(k => ({ k, el, n: mostOf(g, k, el, pool) * .6 }));
+const HOLDS = { damage: ['stay'], survive: ['dps'], even: [], find: ['dps', 'stay'] }, floorsOf = (g, how, el, pool) => HOLDS[how].map(k => ({ k, el, n: mostOf(g, k, el, pool) * .6 }));
 const short = (g, floors, gear) => floors.reduce((n, m) => n + Math.max(0, 1 - measure(g, gear, m.k, m.el) / Math.max(1, m.n)), 0);
 export function dress(g, how, el, pool) {
-  return choose(g, { best: { k: { damage: 'lean', survive: 'tough', even: 'both', find: 'find' }[how], el: how === 'damage' || how === 'even' ? el : undefined }, min: floorsOf(g, how, el, pool), via: HOLDS[how].length ? [{ k: 'both', el }] : [] }, pool, true);
+  return choose(g, { best: { k: { damage: 'lean', survive: 'stay', even: 'both', find: 'find' }[how], el: how === 'damage' || how === 'even' ? el : undefined }, min: floorsOf(g, how, el, pool), via: HOLDS[how].length ? [{ k: 'both', el }] : [] }, pool, true);
 }
 
 // The one item from the list that helps most, or null. The goal itself has to grow, and the other side may shrink only if the goal grows more for it.
 // Every step raises the same sum, so many small upgrades can't slowly wear the other side away.
 export function upgradeFor(g, how, el, list) {
-  const now = g.hero.gear, log = (a, b) => Math.log(Math.max(b, .01) / Math.max(a, .01)), was = [measure(g, now, 'dps', el), measure(g, now, 'tough'), 100 + measure(g, now, 'find')]; let best = null;
+  const now = g.hero.gear, log = (a, b) => Math.log(Math.max(b, .01) / Math.max(a, .01)), was = [measure(g, now, 'dps', el), measure(g, now, 'stay'), 100 + measure(g, now, 'find')]; let best = null;
   for (const it of list) for (const slot of Object.keys(SLOTS)) {
     if (it.hid || it.lock || slot.replace(/\d/, '') !== it.slot || now[slot]?.lock || (S.twoHanded(it) && now.offhand?.lock) || blocked(g, it, slot)) continue;
-    const x = about(g, it, slot), d = log(was[0], x.after('dps', el)), t = log(was[1], x.after('tough')), f = log(was[2], 100 + x.after('find')), aim = { damage: d + t * LEAN, survive: t, even: d + t, find: f }[how], sum = { damage: d + t * LEAN, survive: t + d / 2, even: d + t, find: f + (d + t) / 2 }[how];
+    const x = about(g, it, slot), d = log(was[0], x.after('dps', el)), t = log(was[1], x.after('stay')), f = log(was[2], 100 + x.after('find')), aim = { damage: d + t * LEAN, survive: t, even: d + t, find: f }[how], sum = { damage: d + t * LEAN, survive: t + d / 2, even: d + t, find: f + (d + t) / 2 }[how];
     if (aim > .005 && sum > .005 && (!best || sum > best.sum)) best = { it, slot, sum, d: 100 * (Math.exp(d) - 1), t: 100 * (Math.exp(t) - 1), f: 100 * (Math.exp(f) - 1) };
   }
   return best;
@@ -246,7 +248,7 @@ const MERCHOW = { damage: 'damage', survive: 'survival', even: 'balanced' };
 export const RESIST = Object.fromEntries(['fire', 'cold', 'storm', 'blight'].filter(k => ELEMENTS[k]).map(k => ['r' + k, `${ELEMENTS[k]} resistance`.toLowerCase()]));
 export function aimOf(key, usual) {
   const [k, el] = key.replace('!', '').split(':'); if (key[0] === '!') return { strict: true, k, el: k === 'dps' ? el || usual : undefined };
-  return DRESS[k] ? { how: k, k: { damage: 'lean', survive: 'tough', even: 'both', find: 'find' }[k], el: el || usual } : null;
+  return DRESS[k] ? { how: k, k: { damage: 'lean', survive: 'stay', even: 'both', find: 'find' }[k], el: el || usual } : null;
 }
 // Whether one item would be put on for a key right away, for the loot filter: better than what is worn now.
 export function helps(g, who, it, key) {

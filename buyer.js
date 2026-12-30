@@ -36,8 +36,8 @@ function best(g, want, list) {
 function outfit(g, { how, skill }, list) {
   const a = G.aimOf(how, skill), worn = Object.values(g.hero.gear).filter(Boolean), mine = [...worn, ...own(g).filter(i => !worn.some(w => w.id === i.id))], look = pool => G.goalGear(g, how, skill, pool); if (!a || !list.length) return null;
   const gear = look([...mine, ...list]), slots = Object.keys(gear).filter(k => list.includes(gear[k])); if (!slots.length) return null;
-  const all = o => [G.measure(g, o, a.k, a.el), G.measure(g, o, 'tough')], was = all(look(mine)), now = all(gear); if (now[0] <= was[0] * 1.005 && !(now[0] >= was[0] * .9995 && now[1] > was[1] * 1.005)) return null;
-  const gain = (it, slot) => { const x = G.about(g, it, slot), log = (k, el, n = 0) => Math.log(Math.max(n + x.after(k, el), .01) / Math.max(n + G.measure(g, g.hero.gear, k, el), .01)), d = log('dps', skill), t = log('tough'), f = log('find', undefined, 100); return { it, slot, how, sum: (a.strict ? log(a.k, a.el, 1) : { damage: d + t / 2, survive: t + d / 2, even: d + t, find: f + (d + t) / 2 }[a.how]), d: 100 * (Math.exp(d) - 1), t: 100 * (Math.exp(t) - 1), f: 100 * (Math.exp(f) - 1) }; };
+  const all = o => [G.measure(g, o, a.k, a.el), G.measure(g, o, 'stay')], was = all(look(mine)), now = all(gear); if (now[0] <= was[0] * 1.005 && !(now[0] >= was[0] * .9995 && now[1] > was[1] * 1.005)) return null;
+  const gain = (it, slot) => { const x = G.about(g, it, slot), log = (k, el, n = 0) => Math.log(Math.max(n + x.after(k, el), .01) / Math.max(n + G.measure(g, g.hero.gear, k, el), .01)), d = log('dps', skill), t = log('stay'), f = log('find', undefined, 100); return { it, slot, how, sum: (a.strict ? log(a.k, a.el, 1) : { damage: d + t / 2, survive: t + d / 2, even: d + t, find: f + (d + t) / 2 }[a.how]), d: 100 * (Math.exp(d) - 1), t: 100 * (Math.exp(t) - 1), f: 100 * (Math.exp(f) - 1) }; };
   return slots.map(k => gain(gear[k], k)).reduce((x, y) => y.sum > x.sum ? y : x);
 }
 const dressed = (g, u) => { const gear = { ...g.hero.gear, [u.slot]: u.it }; if (S.twoHanded(u.it)) delete gear.offhand; return { ...G.measured(g, gear), wait: {} }; };
