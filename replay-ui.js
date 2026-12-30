@@ -1,6 +1,7 @@
 // The screens of the replay features: the Rift and Bounties pages of the Route tab, and what hardcore adds to choosing a hero.
 // ui.js makes one of these with what it shares, asks it for its pages, and passes events and buttons on.
 import { aFoe, counted, withA } from './words.js';
+import { about } from './about.js';
 import * as S from './sim.js'; import { ZONES, HERO, UNIQUES, MONSTERS, MERC_TEXT, HERO_TEXT, SLOTS, WEAPON_TEXT, MODS } from './content.js';
 import { REPLAY, RIFT, RIFT_TEXT, BOUNTY, HARD, NEMESIS } from './replay.js'; import { floorPlan, riftOf, riftBoss } from './rift.js'; import { DEPTHS, lookOf } from './depths.js';
 const first = t => t.charAt(0).toUpperCase() + t.slice(1), many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
@@ -67,7 +68,7 @@ export function replayScreens(u) {
   const BORN = { boss: n => `It robbed your hero after a boss won in ${ZONES[n.zone].name}`, champion: n => `It beat your hero in ${ZONES[n.zone].name}`, common: n => `It beat your hero in ${ZONES[n.zone].name} and made its name that way` };
   function nemesis() {
     const g = u.g, s = S.nemesisOf(g), n = s.now, here = S.hunter(g), alone = !g.mates && !g.guest, left = n ? Math.max(1, Math.min(NEMESIS.zones - (g.runs - n.runs), 999)) : 0, wins = n ? NEMESIS.wins - n.wins : 0;
-    const intro = `<p class="soft">When your hero falls, an enemy may take ${share} of your gold and make a name for itself. It then hunts your hero, and gets stronger every time it wins.</p>`;
+    const intro = about('nemesis', `When your hero falls, an enemy may take ${share} of your gold and make a name for itself. It then hunts your hero, and gets stronger every time it wins.`, 'An enemy that beat you and now hunts you.');
     const now = g.hard ? row('Not for hardcore heroes', 'They fall only once.', '') : !n ? row('Nobody is hunting you', g.hero.lvl < NEMESIS.from ? `The first one can appear at level ${NEMESIS.from}.` : 'The next one that beats your hero may change that.', '')
       : `<div class="stop here nemnow">${u.portrait(n.kind)}<div><strong>${esc(S.titleOf(n))}</strong> ${tag(n.lvl)}<br><span class="soft">${MONSTERS[n.kind].name}, rank ${n.rank}</span></div></div>
       <p class="nemmods">${n.mods.map(k => `<span title="${esc(MODS[k].text)}">${icon('mod-' + k)}${MODS[k].name}</span>`).join(' ')}</p>

@@ -1,5 +1,6 @@
 // The altar page of the town, the mark on corrupted items, and the corruption page of the compendium. The rules are in corrupt.js.
 import { loss } from './words.js';
+import { about } from './about.js';
 import * as S from './sim.js'; import { crest, ascLine, ascShort, ascWarns, withBless } from './ascend-ui.js'; import { STATS, SLOTS, slotOf } from './content.js'; import { prop } from './sprites.js';
 import { CORRUPT, GIFTS, giftsFor, giftOf, altarOpen, corruptCost, corruptNo, corruptWait, corruptOdds, corruptible, corrupt } from './corrupt.js';
 const HOW = {
@@ -43,7 +44,7 @@ export function altarScreens(u) {
     const g = u.g, l = corruptible(g).sort((a, b) => !!corruptNo(a) - !!corruptNo(b) || u.worn(b) - u.worn(a) || b.rar - a.rar || b.il - a.il), it = find(at);
     return `${u.gate()}<div class="folk vfolk"><span class="niche vface">${img()}</span><div><h3>The Broken Altar</h3><p class="soft">Older than the village</p><q>Somebody carved: it gives, it takes, it never gives back.</q></div></div>
       ${last ? outcome(last) : ''}${it ? chosen(it) : last ? '' : `<p>Lay one item on it, pay riftglass, and the item changes for good. You see every chance before you pay.</p>`}
-      <p class="vcost"><span>${icon('gems')}${num(glass())} riftglass</span></p><p class="soft small">Riftglass comes from the floors of the Rift. Afterwards the item is sealed: no second time, no new stones, no tempering. The automatic rules never lay anything on the altar, and never sell or give away what it has marked.</p>
+      <p class="vcost"><span>${icon('gems')}${num(glass())} riftglass</span></p>${about('altar', 'Riftglass comes from the floors of the Rift. You see every chance before you pay. Afterwards the item is sealed: no second time, no new stones, no tempering. The automatic rules never lay anything on the altar, and never sell or give away what it has marked.')}
       <h3>Worn and in your bag</h3>${l.length ? `<div class="grid">${l.map(i => { const no = corruptNo(i); return `<div class="cell ${no ? 'cant' : ''}">${u.nicheOf(i, `data-do="corpick" data-v="${i.id}"`, i.id === at)}<span class="who">${no ? i.lock ? 'Locked' : `Lv ${i.il}` : u.worn(i) ? 'Worn' : corruptCost(i)}</span></div>`; }).join('')}</div>` : `<p class="soft">Nothing here can go on the altar yet. It takes revealed magic, rare, unique and rune word items from item level ${CORRUPT.from}.</p>`}`;
   }
   return {

@@ -1,6 +1,7 @@
 // The screens of the daily dungeon: its page, the strip under the fight, the results and the codes to compare them.
 // It shares the stage with the rule puzzles: the player's own hero waits outside, and `pair` below sends each question of ui.js to whichever of the two is being played.
 import * as S from './sim.js';
+import { about } from './about.js';
 import { ZONES, MONSTERS, HERO_TEXT, SKILLS, SLOTS } from './content.js';
 import { RIFT_TEXT } from './replay.js';
 import { DAILY, dayOf, dateOf, nextIn, dailyOpen, dayPlan, dailyGame, dayGear, usualPlan, fitPlan, runOut, secsOf, better, freshLog, readLog, record, streak, resultCode, readResult, addFriend, takeReward } from './daily.js';
@@ -73,7 +74,7 @@ export function dailyScreens(u) {
       <h3>Prepare</h3><div class="btns"><button class="btn" data-do="page" data-v="talents">Talents${h.skillPts ? ` (${h.skillPts} to spend)` : ''}</button><button class="btn" data-do="page" data-v="rules">Fight rules (${u.g.rules.length})</button><button class="btn" data-do="dyfresh" ${spent() ? '' : 'disabled'}>Reset talents for free</button></div>
       <p class="soft">You can take back every talent point and spend it anew, as often as you like.</p><p class="soft small" style="margin-top:12px">Or start from</p><div class="chips">${own ? '<button data-do="dyplan" data-v="own">My own hero</button>' : ''}<button data-do="dyplan" data-v="usual">The usual ${HERO_TEXT[p.cls].name}</button>${SHARE.on ? '<button data-do="dypaste">A build code</button>' : ''}${d.rules?.plan ? '<button data-do="dyplan" data-v="best">My best run</button>' : ''}</div>
       ${gear(day)}<h3>Today's floors</h3>${floors(p)}<h3>Your results</h3>${scores()}${friends()}<div class="btns"><button class="btn" data-do="dyfriend">Add a friend's result</button></div>`; }
-    return `${head}<p>One dungeon a day, the same for everyone. You play a ready-made hero with locked gear. Its talents and rules are yours to set, and resetting talents is free. Go in as often as you like, by rules or by hand. Your best run of each counts.</p>
+    return `${head}${about('daily', `One dungeon a day, the same for everyone. You play a ready-made hero with locked gear. Its talents and rules are yours to set, and resetting talents is free. Go in as often as you like, by rules or by hand. Your best run of each counts.`, 'One dungeon a day, the same for everyone.')}
     ${log.owed ? `<div class="shtry"><p><strong>You finished the dungeon.</strong> ${DAILY.glass} riftglass and a rare item are waiting for your hero.</p><div class="btns"><button class="btn go" data-do="dyprize">Take the reward</button></div></div>` : ''}
     <div class="btns"><button class="btn go" data-do="dyenter">${d.rules || d.hand ? 'Go back in' : 'Get ready'}</button></div><p class="soft small">The next dungeon opens in ${until()}. ${n > 1 ? `<b class="up">${n} days in a row finished.</b>` : log.paid >= day ? "You have earned today's reward." : `Your first finish of the day earns ${DAILY.glass} riftglass and a rare item.`}</p>
     <h3>Your results</h3>${scores()}${friends()}<div class="btns"><button class="btn" data-do="dyfriend">Add a friend's result</button></div>${gear(day)}<h3>Today's floors</h3>${floors(p)}${past()}`;

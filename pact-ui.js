@@ -1,5 +1,6 @@
 // The Pacts page of the Route tab and the line on the main screen. ui.js makes one of these with what it shares, as for replay-ui.js.
 import { midName } from './words.js';
+import { about } from './about.js';
 import { ZONES, MONSTERS } from './content.js'; import { PACT, PACTS, PACT_TEXT, pactOf, pactsOpen, setPact, setEase, wake, worth, nextPact } from './pact.js';
 const names = ids => ids.map(k => PACT_TEXT[k][0]).join(', '), pct = n => +(n * PACT.half).toFixed(1);
 export function pactScreens(u) {
@@ -9,7 +10,7 @@ export function pactScreens(u) {
     const g = u.g, p = pactOf(g), now = g.run?.pact, n = worth(p.ids), guest = !!g.guest;
     if (!pactsOpen(g) && !guest) return `<p class="soft">Take on handicaps of your own choice for better finds.</p><div class="row"><div><strong>Closed for now</strong><br><span class="soft">Beat ${boss()} once to open the pacts.</span></div></div>`;
     if (guest) return `<p class="soft">The host chooses the pacts for the group. Everybody shares the handicaps and the better finds.</p>${now ? `<h3>In this zone</h3>${now.ids.map(k => `<div class="row"><div><strong>${PACT_TEXT[k][0]}</strong><br><span class="soft">${PACT_TEXT[k][1]}</span></div>${icon(PACT_TEXT[k][2])}</div>`).join('')}<p>${now.more}% more rare items and gold, ${pct(now.more)}% more uniques and experience.</p>` : '<p class="soft">There is no pact in this zone.</p>'}`;
-    return `<p class="soft">Take on handicaps for better finds. They count from the start of the next zone, in every zone but not in the rift${g.mates ? ', and for the whole group' : ''}.</p>
+    return `${about('pacts', `Take on handicaps for better finds. They count from the start of the next zone, in every zone but not in the rift${g.mates ? ', and for the whole group' : ''}.`, 'Take on handicaps for better finds.')}
     <div class="nums pactsum"><div><b>+${n}%</b>rare items and gold</div><div><b>+${pct(n)}%</b>uniques and experience</div></div>
     ${p.rest > 0 ? `<div class="row"><div><strong>Set aside after ${PACT.falls} defeats</strong><br><span class="soft">Back after ${p.rest} more cleared zone${p.rest > 1 ? 's' : ''}</span></div><button class="btn" data-do="pactwake">Use them now</button></div>` : !same(now, nextPact(g)) && g.run && !g.run.rift && !g.run.chart ? `<div class="row"><div><strong>Counts from the next zone</strong><br><span class="soft">${now ? `This one still has ${names(now.ids)}` : 'This one has no pact'}</span></div><button class="btn" data-do="pactnow">Start this zone again</button></div>` : ''}
     <div class="pick pacts">${PACTS.map(k => { const [name, says, art] = PACT_TEXT[k]; return `<button data-do="pact" data-v="${k}" aria-pressed="${p.ids.includes(k)}">${icon(art)}<span>${name} <b>+${PACT.list[k].more}%</b><br><span class="soft small">${says}</span></span></button>`; }).join('')}</div>

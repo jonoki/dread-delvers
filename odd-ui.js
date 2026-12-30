@@ -1,5 +1,6 @@
 // The page of the rare surprises, with what happened, the merchant's offer and what a hero on rules does. Also their messages. The rules are in odd.js.
 import { counted } from './words.js';
+import { about } from './about.js';
 import { slotOf, ZONES, SHRINE_TEXT } from './content.js'; import { prop } from './sprites.js';
 import { ODD, KINDS, ANSWERS, answer, setAnswer, oddOf, oddHere, oddFoe, offerOf, offerPrice, canDeal, buyOdd, betterOdd, canPray, canWake, pray, wake, blessingOf } from './odd.js';
 const TEXT = {
@@ -33,7 +34,7 @@ export function oddScreens(u) {
   const again = () => { if (u.boxed('.oddbox')) deal(); };
   function page() {
     const g = u.g, s = oddOf(g), b = blessingOf(g);
-    return `<p class="soft">About twice an hour a zone holds something that is not on the map. It shows on the small map once you come close. Bosses, the Rift, zone maps and trials have none.</p>
+    return `${about('odd', `About twice an hour a zone holds something that is not on the map. It shows on the small map once you come close. Bosses, the Rift, zone maps and trials have none.`, 'Rare things that turn up in a zone.')}
       ${now()}${b ? `<p class="up"><strong>Blessing of the grave</strong>: ${GIFT[b.id](b.n)}, ${u.clock(Math.ceil(b.left))} left</p>` : ''}${offer()}
       <h3>What your hero does</h3><p class="soft small">While the rules fight.${g.guest ? ' In a group the host decides about the hoarder, the door, the rival and waking the grave.' : ''}</p>
       ${KINDS.map(k => { const [name, , about, ways, more] = TEXT[k]; return `<article class="oddrow">${face(k)}<div><strong>${name}</strong><p class="soft">${about}</p><div class="chips">${ANSWERS[k].map(v => u.chip('oddrule', `${k},${v}`, answer(g, k) === v, ways[v])).join('')}</div><p class="soft small">${more.replace('%%', `${ODD.life}%`)}</p></div></article>`; }).join('')}

@@ -1,6 +1,7 @@
 // The screens of the rule puzzles: the list, the strip under the fight, the bar over the rules, and the result.
 // While a puzzle is on, the player's own hero waits outside the game in play, like during practice. Nothing it owns is touched.
 import { PUZZLE, PUZZLES, puzzleOf, puzzleGame, startPlan, runOut, secsOf, targetsLeft, starsFor, freshLog, openIds, note, refresh, stale, readLog } from './puzzles.js';
+import { about } from './about.js';
 import { HERO_TEXT, SKILLS } from './content.js';
 const KEY = 'dread-delvers.puzzles.1', copy = x => JSON.parse(JSON.stringify(x)), secs = n => `${+n.toFixed(2)} s`, many = (n, t) => `${n} ${t}${n === 1 ? '' : 's'}`;
 
@@ -36,7 +37,7 @@ export function puzzleScreens(u) {
 
   function page() {
     check(); const open = openIds(log), at = now(), sum = PUZZLES.reduce((n, p) => n + (log.best[p.id]?.stars || 0), 0);
-    return `<p class="soft">Fixed heroes in fixed fights. You can't take over, so only your combat rules decide who wins. The same rules always give the same time. Your own hero is safe and earns as usual meanwhile.</p>
+    return `${about('puzzles', `Fixed heroes in fixed fights. You can't take over, so only your combat rules decide who wins. The same rules always give the same time. Your own hero is safe and earns as usual meanwhile.`, 'Win fixed fights with your rules alone.')}
     <div class="head"><h3>${sum} of ${PUZZLES.length * 3} stars</h3>${at ? '<button class="btn" data-do="pzleave">Back to my hero</button>' : ''}</div>
     ${PUZZLES.map((p, i) => { const b = log.best[p.id], ok = open.includes(p.id), on = at?.id === p.id;
       return !ok ? `<article class="pz shut"><span class="niche">${u.icon(u.face(p.hero.cls))}</span><div><strong>${i + 1}. ${p.name}</strong><p class="soft small">Opens when you win an earlier one</p></div></article>`

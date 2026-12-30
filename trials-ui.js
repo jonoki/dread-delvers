@@ -1,5 +1,6 @@
 // The Trials page of the Hero group, the note on a talent's page, and what the player hears about a trial. ui.js makes one of these with what it shares, as for pact-ui.js.
 import * as S from './sim.js'; import { ZONES, MONSTERS, SKILLS } from './content.js';
+import { about } from './about.js';
 import { TRIALS_ON, TRIALS, TRIAL_TEXT, FORM, FORM_TEXT, artsOf } from './trials-data.js';
 const foeOf = t => typeof t.foe === 'string' ? MONSTERS[t.foe].name.split(',')[0] : `everything in ${ZONES.find(z => z.theme === t.foe.theme).name}`, says = k => FORM_TEXT[k][1](FORM[k]);
 export const trialName = id => TRIAL_TEXT[id][0], givenBy = k => Object.keys(TRIALS).find(id => TRIALS[id].gives === k);
@@ -20,7 +21,7 @@ export function trialScreens(u) {
     ${won ? flip(k, !!g.hero.forms?.[k]) : ''}${item && won ? `<p class="soft small">${item} changes this skill while you wear it, and goes first.</p>` : ''}
     ${here ? '<div class="btns"><button class="btn" data-do="trialleave">Give up</button></div>' : why === 'closed' ? `<p class="soft">Closed until you have beaten ${MONSTERS[t.foe === 'founder' ? 'founder' : 'toll'].name.split(',')[0].replace(/^The /, 'the ')} once.</p>` : `${why ? `<p class="soft">${WHY[why]}</p>` : ''}<div class="btns"><button class="btn ${won ? '' : 'go'}" data-do="trialgo" data-v="${id}" ${why ? 'disabled' : ''}>${won ? 'Fight it again' : 'Begin the trial'}</button></div>`}</article>`;
   }
-  const page = () => { const g = u.g; return `<p class="soft">In a trial only the skills of one talent branch work. Win it once and you own another version of one of them for good. A trial gives no items, gold or experience, and a defeat only wears your gear a little.</p><p class="soft small">Talents can be reset for free, so a trial can have a build of its own. After your own rules, every attack of the branch is used whenever it is ready.</p>${mine(g).map(id => card(g, id)).join('')}`; };
+  const page = () => { const g = u.g; return `${about('trials', `In a trial only the skills of one talent branch work. Win it once and you own another version of one of them for good. A trial gives no items, gold or experience, and a defeat only wears your gear a little. Talents can be reset for free, so a trial can have a build of its own. After your own rules, every attack of the branch is used whenever it is ready.`, 'Win with one branch of talents to unlock a new version of a skill.')}${mine(g).map(id => card(g, id)).join('')}`; };
   return {
     has: id => id !== 'trials' || TRIALS_ON, page,
     get key() { const g = u.g; return JSON.stringify([g.trial?.id, g.hero.trials, g.hero.forms, g.hero.skills, g.bossKills > 0, !!g.bosses?.founder]); },

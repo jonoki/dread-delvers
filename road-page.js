@@ -1,6 +1,7 @@
 // The Route page: the list of route rules, what the hero is doing now, and the zones for reference and travel. road.js holds the rules themselves.
 // ui.js makes one of these with what it shares, asks it for the page, and passes events, buttons and fields on. Dragging, copying, removing and undo are those of the other rule pages.
 import * as S from './sim.js'; import * as Road from './road.js'; import { ZONES } from './content.js'; import { SIGNS, SAID } from './gear.js';
+import { about, askq } from './about.js';
 import { setWatch, stopWorth } from './routewatch.js'; import { watchPanel, asideLine } from './routewatch-page.js';
 
 const twin = x => JSON.parse(JSON.stringify(x)), first = t => t.charAt(0).toUpperCase() + t.slice(1), many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`, listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
@@ -80,7 +81,7 @@ export function roadPage(u) {
       ${open ? `<div class="tools edit"><button class="btn" data-do="move" data-v="${i},-1" ${i ? '' : 'disabled'}>Up</button><button class="btn" data-do="move" data-v="${i},1" ${i < last ? '' : 'disabled'}>Down</button><button class="btn" data-do="copy" data-v="${i}" ${last + 1 < Road.MOST.rules ? '' : 'disabled'}>Copy</button><button class="btn" data-do="drop" data-v="${i}">Remove</button><button class="btn" data-do="sendrule" data-v="${i}">To another ruleset</button></div>` : ''}</div></article>`);
   }
   const rules = () => { const l = u.g.road.rules; return `${now()}<div id="list" class="roadlist">${l.map((r, i) => card(r, i, l.length - 1)).join('')}</div>${l.length ? '' : '<p class="soft">No rules yet, so your hero pushes to new zones.</p>'}
-    <div class="btns"><button class="btn go" data-do="roadnew" ${l.length < Road.MOST.rules ? '' : 'disabled'}>Add a rule</button><button class="btn" data-do="undo" ${u.undos ? '' : 'disabled'}>Undo</button><button class="btn" data-do="roadusual">Restore default</button></div><p class="soft small">${l.length} of ${Road.MOST.rules} rules. After the last rule, the list starts again from the top.</p>`; };
+    <div class="btns"><button class="btn go" data-do="roadnew" ${l.length < Road.MOST.rules ? '' : 'disabled'}>Add a rule</button><button class="btn" data-do="undo" ${u.undos ? '' : 'disabled'}>Undo</button><button class="btn" data-do="roadusual">Restore default</button></div><p class="soft small">${l.length} of ${Road.MOST.rules} rules</p>`; };
 
   // ---------- the zones ----------
   const shown = () => { const g = u.g, top = S.perilOpen(g); if (seen.g !== g || seen.p > top) seen = { g, p: 0 }; return seen.p || g.peril; };
@@ -92,12 +93,12 @@ export function roadPage(u) {
     const g = u.g, p = guest ? g.peril : shown(); return `<div class="stops">${ZONES.map((z, i) => { const o = i <= g.unlocked, w = guest ? S.zoneWorth(g, i) : stopWorth(g, { z: i, p }), here = i === g.zone && p === g.peril, th = u.theme(z); return `<div class="stop ${o ? '' : 'off'} ${here ? 'here' : ''}" style="--t1:${th[0]};--t2:${th[1]}"><span class="niche">${icon(th[2])}</span><${guest ? `label for="z${i}"` : 'div'}><strong>${z.name}</strong> ${tag(S.zoneLevel(i, p))}${here ? ' <span class="soft">here now</span>' : ''}<br><span class="soft small">${!o ? 'Not reached yet' : w ? `${u.clock(w.secs)} a visit, ${w.goldHour} gold an hour${w.lost ? `, lost ${w.lost} of ${w.visits}` : ''}` : guest || p === g.peril ? z.boss ? 'Boss. No visits that count yet' : 'No visits that count yet' : 'No visits at this peril yet'}</span>${u.onStop(i)}</${guest ? 'label' : 'div'}>${guest ? `<input class="sw" type="checkbox" id="z${i}" data-zone="${i}" ${u.picks().includes(i) ? 'checked' : ''} ${o ? '' : 'disabled'} aria-label="Suggest ${z.name}">` : ''}<p class="ways"><span>${icon('move')}${z.links.map(l => l.to < 0 ? 'Village' : `${ZONES[l.to].name}${S.gateOpen(g, l) ? '' : ' (closed)'}`).join(', ')}</span>${!here && o && !guest && !u.inRoom() && S.canReach(g, i) ? `<button class="link" data-do="travel" data-v="${i},${p}" aria-label="Travel to ${z.name}">Travel here</button>` : ''}</p>${o && !guest ? u.goal(i) : ''}${guest ? '' : asideLine(g, i, p)}</div>`; }).join('')}</div>`;
   }
   function page() {
-    const g = u.g, guest = u.guest(), facts = u.perilFacts(); if (guest || !g.road) return `${u.routes1()}<h3>Difficulty</h3>${facts}${perils(true)}<p class="soft small">The host chooses the peril.</p>${zones(true)}`;
-    return `${u.routes1()}<p class="soft">Your hero reads the list from the top. When a rule ends, it rests and the next one takes over.</p>${u.bar()}${rules()}`;
+    const g = u.g, guest = u.guest(), facts = u.perilFacts(); if (guest || !g.road) return `${u.routes1()}<h3>Difficulty${askq('Difficulty', facts)}</h3>${perils(true)}<p class="soft small">The host chooses the peril.</p>${zones(true)}`;
+    return `${u.routes1()}${about('world', 'Your hero reads the list from the top. When a rule ends, it rests and the next one takes over. After the last rule, the list starts again.')}${u.bar()}${rules()}`;
   }
   function zonesPage() {
     const g = u.g, guest = u.guest(), facts = u.perilFacts(); if (guest || !g.road) return page();
-    return `<p class="soft">Look around or travel. A trip is one visit, then your route rules go on.</p>${perils(false)}${zones(false)}${facts}${u.careful()}${watchPanel(g)}<h3 id="onway">On the way</h3>${u.detour()}`;
+    return `${about('zones', `<p>Look around or travel. A trip is one visit, then your route rules go on.</p>${facts}`)}${perils(false)}${zones(false)}${u.careful()}${watchPanel(g)}<h3 id="onway">On the way</h3>${u.detour()}`;
   }
 
   // ---------- at work ----------

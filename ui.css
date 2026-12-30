@@ -788,3 +788,16 @@ svg.arrow{border:0;margin-top:0}
 @media(max-width:350px){#sheet .nums:not(.rec,.pgnums) b,#box .nums:not(.rec,.pgnums) b{font-size:26px}.rt{font-size:14px}.rt td,.rt thead th:not(:first-child){padding-left:4px}.rt thead th{font-size:12px}.rt td b{font-size:15px}.rt.crit td,.rt.crit thead th:not(:first-child){padding-left:3px}}
 .gbgot .head{flex-wrap:wrap;justify-content:flex-start;gap:8px}.gbgot .head h3{margin-right:auto}
 @media(max-width:520px){.gbgot .head h3{flex:1 0 100%}}
+
+/* ---------- explanations behind a "?" ---------- */
+.q{position:relative;display:inline-grid;place-items:center;flex:none;width:22px;height:22px;min-height:0;padding:0;margin:0 0 0 7px;border:1.5px solid #8a7a68;border-radius:50%;background:none;color:var(--soft);font:700 14px/1 var(--text,inherit);vertical-align:middle;cursor:help}.q::after{content:"";position:absolute;inset:-11px}.q:hover,.q:focus-visible{color:var(--go);border-color:var(--go)}
+#sheet>header h2:has(+.q){flex:0 1 auto}#sheet>header .q{margin:0 auto 0 0;width:26px;height:26px;font-size:16px}#tip h4{margin:0 0 4px;font:600 19px/1.15 var(--label,var(--title))}#tip .chg{margin:4px 0 0}
+.fact2{border-bottom:1px solid #433541}.fact2>summary{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none;font-weight:700}.fact2>summary::-webkit-details-marker{display:none}.fact2>summary::before{content:"";flex:none;width:8px;height:8px;border:solid var(--go);border-width:0 2px 2px 0;rotate:-45deg}.fact2[open]>summary::before{rotate:45deg}.fact2>summary span{flex:1}.fact2>summary b{color:var(--soft);font-weight:700}.fact2>div{padding:0 0 12px}.fact2>p{margin:0 0 12px}
+.rank h3 .link{float:right;min-height:30px;font-size:16px}.nums .q{margin-left:5px;width:18px;height:18px;font-size:12px}.seek .q{margin:0 4px 0 -2px}.chips.parts u{display:inline-block;min-width:20px;padding:0 5px;background:var(--go);color:#0d0a0c;text-decoration:none;font-size:14px;text-align:center}
+.sellbar .q{align-self:center}#box .legend>summary{pointer-events:none}
+.folk{grid-template-columns:44px minmax(0,1fr);padding:6px 10px}.folk .niche{width:44px}
+@media(max-width:759px){.pages button{padding:0 6px;font-size:16px}}
+@media(max-width:560px){.bagtabs{grid-template-columns:repeat(3,1fr)}.bagtabs button:last-child:nth-child(odd){grid-column:auto}#sheet[data-page=stash] .folk{display:none}}
+@media(max-width:380px){#sheet .pages{padding-inline:12px;gap:3px}#sheet .pages button{padding:0 2px;font-size:17px}}
+.seek:has(#by):has(.q){grid-template-columns:auto auto minmax(0,1fr)}.seek:has(#main):has(.q){grid-template-columns:auto minmax(0,1fr)}.seek:has(#main) select{grid-column:1/-1}.seek .q{justify-self:start}
+#tip .chg li{display:block}#tip .chg li b{display:block;text-align:left;font-weight:400;color:var(--soft)}
