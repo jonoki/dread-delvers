@@ -19,15 +19,15 @@ export const PROFILES = {
   needle: plan('needle', 'wand', { needle: 12, drench: 6, coat: 1, surge: 4, seeds: 4 }, W), front: plan('front', 'wand', { front: 12, surge: 8, needle: 6, drench: 6, coat: 1, seeds: 8 }, W), hail: plan('hail', 'wand', { hail: 12, needle: 12, seeds: 4, drench: 6, coat: 1 }, W),
   seeds: plan('seeds', 'wand', { seeds: 12, live: 6, burst: 12, coat: 1 }, W), bolt: plan('bolt', 'wand', { bolt: 12, seeds: 4, burst: 8, needle: 8, live: 2, coat: 1 }, W), devil: plan('devil', 'wand', { devil: 12, needle: 1, illwind: 12, tail: 6, coat: 1 }, W), illwind: plan('illwind', 'wand', { illwind: 12, devil: 8, needle: 8, tail: 3, coat: 1 }, W),
   bead: plan('bead', 'bow', { bead: 12, fan: 6, rain: 12, barbs: 6 }, B), pitch: plan('pitch', 'bow', { pitch: 12, deadfall: 12, wire: 6, lime: 4 }, B), swarm: plan('swarm', 'bow', { swarm: 12, murder: 12, wings: 4, bead: 4 }, B),
-  reaverT: plan('arc', 'axe', { arc: 12, craft: 6, heavy: 12, wound: 6 }, ['might', 'vigour', 'vigour'], 1), galeT: plan('needle', 'wand', { needle: 12, drench: 6, coat: 1, surge: 4, seeds: 4 }, ['focus', 'vigour', 'vigour'], 1), rookT: plan('bead', 'bow', { bead: 12, fan: 6, rain: 12, barbs: 6 }, ['agility', 'vigour', 'vigour'], 1),
+  reaverT: plan('stitch', 'thrust', { stitch: 12, heavy: 12, craft: 6 }, ['agility', 'vigour', 'vigour'], 1), galeT: plan('needle', 'wand', { needle: 12, drench: 6, coat: 1, surge: 4, seeds: 4 }, ['focus', 'vigour', 'vigour'], 1), rookT: plan('bead', 'bow', { bead: 12, fan: 6, rain: 12, barbs: 6 }, ['agility', 'vigour', 'vigour'], 1),
 };
 export const KEYS = Object.keys(PROFILES);
 const ELEMENT = { needle: 'Frost', hail: 'Frost', front: 'Lightning', seeds: 'Lightning', bolt: 'Lightning', devil: 'Fire', illwind: 'Blight' };
 export const nameOf = k => { const p = PROFILES[k], cls = HERO_TEXT[p.cls].name; return p.tank ? `${cls}, survival` : `${ELEMENT[p.main] ? ELEMENT[p.main] + ' ' : ''}${cls}, ${SKILLS[p.main].name}`; };
 
 // ---------- the heroes who try things on ----------
-export const LEVELS = [4, 12, 23, 41, 61, 81, 100], ARMOR = ['helm', 'body', 'hands', 'belt', 'feet'];
-const newest = (slot, il, arm) => BASES[slot].map((b, i) => i).filter(i => BASES[slot][i][1] <= il && (!arm || BASES[slot][i][5] === arm)).sort((a, b) => BASES[slot][b][1] - BASES[slot][a][1])[0] ?? 0;
+export const LEVELS = [4, 12, 23, 41, 61, 81, 100, 150, 200, 300], ARMOR = ['helm', 'body', 'hands', 'belt', 'feet'];
+export const newest = (slot, il, arm) => BASES[slot].map((b, i) => i).filter(i => BASES[slot][i][1] <= il && (!arm || BASES[slot][i][5] === arm)).sort((a, b) => BASES[slot][b][1] - BASES[slot][a][1])[0] ?? 0;
 const PLACES = [], places = new Map(); for (let p = 1; p <= 400; p++) for (let z = 0; z < ZONES.length; z++) if (!ZONES[z].boss) PLACES.push([z, p, S.zoneLevel(z, p)]);
 // A hero of this build, without gear, at the level that fits item level il.
 export function bare(k, il) {
@@ -39,7 +39,7 @@ export function bare(k, il) {
 }
 const mix = (a, b, x) => { const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = (a[k] || 0) * (1 - x) + (b[k] || 0) * x; return o; };
 export function worn(k, il) {
-  const l = DATA.gear[k], i = Math.max(0, LEVELS.findLastIndex(x => x <= il)), j = Math.min(LEVELS.length - 1, i + 1), x = i === j ? 0 : Math.max(0, Math.min(1, (il - LEVELS[i]) / (LEVELS[j] - LEVELS[i]))), st = mix(l[i], l[j], x), arm = mix(DATA.arms[k][i], DATA.arms[k][j], x), up = beyond(il);
+  const l = DATA.gear[k], i = Math.max(0, LEVELS.findLastIndex(x => x <= il)), j = Math.min(LEVELS.length - 1, i + 1), x = i === j ? 0 : Math.max(0, Math.min(1, (il - LEVELS[i]) / (LEVELS[j] - LEVELS[i]))), st = mix(l[i], l[j], x), arm = mix(DATA.arms[k][i], DATA.arms[k][j], x), up = Math.max(1, beyond(il) / beyond(LEVELS.at(-1)));
   for (const o of [st, arm]) for (const s in o) if (BEYOND.grows.includes(s)) o[s] *= up; else if (s === 'acc' && il > LEVELS.at(-1)) o[s] *= il / LEVELS.at(-1); return { st, arm };
 }
 // How much this hero is worth with an item on, as a logarithm, or null when the build has no use for it. Weapon and shield exclude each other as in the game.
@@ -56,12 +56,14 @@ function trier(k, il) {
   const zero = f({ id: -5, slot: 'charm', b: 0, rar: 1, il, st: {} }); const o = { f, zero }; if (made.size > 1500) made.clear(); made.set(key, o); return o;
 }
 // What counts is the find as it dropped: stones, rune words and corruption came later.
-const found = it => ({ ...it, st: it.st, set: [], word: undefined, wordSt: undefined, cor: undefined });
-export function scores(it, il = it.il) { const x = found(it), o = {}; for (const k of KEYS) { const t = trier(k, il), n = t.f(x); if (n != null && Number.isFinite(n)) o[k] = n - t.zero; } return o; }
+// A shield is judged as if it could be worn: the builds here don't put points into Might for it.
+const found = it => ({ ...it, rq: undefined, st: it.st, set: [], word: undefined, wordSt: undefined, cor: undefined });
+// A build can use what asks for an attribute that it raises, and is taken to have enough of it. Shields are judged by everybody.
+export function scores(it, il = it.il) { const x = found(it), o = {}, need = it.slot === 'offhand' ? null : S.needsAttr(it); for (const k of KEYS) { if (need && Object.keys(need).some(a => !PROFILES[k].attr.includes(a))) continue; const t = trier(k, il), n = t.f(x); if (n != null && Number.isFinite(n)) o[k] = n - t.zero; } return o; }
 
 // ---------- the ranks ----------
 // Marks measured at these item levels, right at the start and the end of each stretch in which the same modifier tiers can roll.
-export const GRID = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 28, 33, 37, 41, 42, 51, 61, 62, 71, 81, 82, 91, 99, 100, 115, 140, 170, 200, 300, 500, 1000], FINE = 500; // marks are kept in 1/FINE
+export const GRID = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 31, 33, 37, 41, 42, 46, 51, 56, 61, 62, 66, 71, 76, 81, 82, 86, 91, 99, 100, 105, 115, 120, 125, 140, 150, 170, 200, 300, 500, 1000], FINE = 500; // marks are kept in 1/FINE
 export const SHARES = [50, 15, 5, 1.5, .3], TOPS = [20, 10, 5, 2, 1, .3, .1]; // shares in percent
 const lg = Math.log10, spot = il => { const t = Math.min(GRID.at(-1), Math.max(1, il)), i = GRID.findLastIndex(x => x <= t), j = Math.min(GRID.length - 1, i + 1); return [i, j, i === j ? 0 : (t - GRID[i]) / (GRID[j] - GRID[i])]; };
 // The share of finds that reach v, from marks for some shares. Between marks and past the last one it goes on as a straight line of the logarithm.

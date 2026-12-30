@@ -1,6 +1,6 @@
 // The altar page of the town, the mark on corrupted items, and the corruption page of the compendium. The rules are in corrupt.js.
 import { loss } from './words.js';
-import * as S from './sim.js'; import { STATS, SLOTS } from './content.js'; import { prop } from './sprites.js';
+import * as S from './sim.js'; import { crest, ascLine, ascShort, ascWarns, withBless } from './ascend-ui.js'; import { STATS, SLOTS, slotOf } from './content.js'; import { prop } from './sprites.js';
 import { CORRUPT, GIFTS, giftsFor, giftOf, altarOpen, corruptCost, corruptNo, corruptWait, corruptOdds, corruptible, corrupt } from './corrupt.js';
 const HOW = {
   gain: ['It gains a modifier', 'One that only corruption gives'], roll: ['Its numbers roll again', 'Every modifier, each within its own range'],
@@ -9,17 +9,18 @@ const HOW = {
 const span = ([lo, hi], k) => lo === hi ? STATS[k](hi) : STATS[k](`${lo} to ${hi}`);
 const says = { gain: 'It gained a modifier', roll: 'Its numbers rolled again', none: 'Nothing changed', turn: 'It turned into something else' };
 // The crack in the corner of a picture. It goes wherever the picture of an item goes.
-export const scar = it => it.cor ? '<svg class="scar" viewBox="0 0 20 20" role="img" aria-label="Corrupted"><path d="M20 0H4l5 5-3 3 6 3-2 4 10 5z" fill="#150f18"/><path d="M20 2 9 2l4 3.6-3 2.2 5.4 3-1.7 3L20 17z" fill="#e0342f"/></svg>' : '';
+export const scar = it => crest(it) + crack(it), crack = it => it.cor ? '<svg class="scar" viewBox="0 0 20 20" role="img" aria-label="Corrupted"><path d="M20 0H4l5 5-3 3 6 3-2 4 10 5z" fill="#150f18"/><path d="M20 2 9 2l4 3.6-3 2.2 5.4 3-1.7 3L20 17z" fill="#e0342f"/></svg>' : '';
 // What corruption did to an item, under its modifiers. `old` is the item it is compared with.
-export function corLine(it, old) {
+export const corLine = (it, old) => ascLine(it, old) + corOnly(it, old);
+function corOnly(it, old) {
   const x = giftOf(it), was = giftOf(old), lost = was && was.k !== x?.k ? `<li class="lost"><span class="down">${loss(was.k, was.v)}</span></li>` : ''; if (!it.cor && !lost) return '';
   const d = x && old ? x.v - (was?.k === x.k ? was.v : 0) : 0;
   return `<h4 class="sub cor">Corrupted</h4><ul class="traits own">${x ? `<li><span>${STATS[x.k](x.v)}</span><em>${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</em><span class="rolls"><span class="roll far"><small>${x.lo}</small><i><u style="width:${x.hi > x.lo ? 100 * (x.v - x.lo) / (x.hi - x.lo) : 100}%"></u></i><small>${x.hi}</small><b>${x.hi > x.lo ? `${Math.round(100 * (x.v - x.lo) / (x.hi - x.lo))}%` : ''}</b></span></span></li>` : ''}${lost}</ul>${it.cor ? `<p class="soft small">${x ? `${x.name}. ` : ''}Its sockets and numbers can't be changed any more.</p>` : ''}`;
 }
 // The short form, for two items side by side.
-export const corShort = it => { const x = giftOf(it); return it.cor ? `<p class="cor small"><strong>Corrupted</strong>${x ? `. ${STATS[x.k](x.v)}${x.hi > x.lo ? ` <small class="rng">(${x.lo} to ${x.hi}, <b>${Math.round(100 * (x.v - x.lo) / (x.hi - x.lo))}%</b>)</small>` : ''}` : ''}</p>` : ''; };
+export const corShort = it => ascShort(it) + corBrief(it), corBrief = it => { const x = giftOf(it); return it.cor ? `<p class="cor small"><strong>Corrupted</strong>${x ? `. ${STATS[x.k](x.v)}${x.hi > x.lo ? ` <small class="rng">(${x.lo} to ${x.hi}, <b>${Math.round(100 * (x.v - x.lo) / (x.hi - x.lo))}%</b>)</small>` : ''}` : ''}</p>` : ''; };
 // What an item gives by its modifiers and its corruption, for tables that compare lines.
-export const withGift = it => { const x = giftOf(it); return x ? { ...it.st, [x.k]: (it.st[x.k] || 0) + x.v } : it.st; };
+export const withGift = it => withBless(it, withCor(it)), withCor = it => { const x = giftOf(it); return x ? { ...it.st, [x.k]: (it.st[x.k] || 0) + x.v } : it.st; };
 
 const oddsList = (o, charm) => `<ul class="corodds">${Object.entries(HOW).filter(([k]) => o[k]).map(([k, [t, more]]) => `<li class="co-${k}"><b>${o[k]}%</b><span><strong>${t}</strong><br><span class="soft">${k === 'turn' && charm ? 'A random magic charm of the same level' : k === 'none' && !o.roll ? 'It has no numbers that could roll again' : more}</span></span></li>`).join('')}</ul>`;
 // The page of the compendium: everything the altar can do, for everybody to see before they pay.
@@ -30,14 +31,14 @@ export function altarScreens(u) {
   let at = 0, last = null; const { esc, icon } = u, num = n => Math.round(n).toLocaleString('en');
   const img = () => { const p = prop('altar'); return p ? `<img class="vpic" src="${p.img.src}" alt="">` : icon('gems'); }, tone = it => `r${it.word ? 'w' : it.rar}`;
   const find = id => corruptible(u.g).find(i => i.id === id), glass = () => S.riftOf(u.g).glass;
-  const warns = it => [it.holes > (it.set?.length || 0) && 'It has an empty socket, and nothing can go into it afterwards.', it.set?.length && !it.word && 'Its stones can\'t be taken out afterwards. If it turns into something else, they go back to your pouch.', it.word && 'If it turns into something else, its runes are lost.', u.saved(it) && 'A saved gear set uses it.', u.worn(it) && 'You are wearing it.'].filter(Boolean);
+  const warns = it => [...ascWarns(it), it.holes > (it.set?.length || 0) && 'It has an empty socket, and nothing can go into it afterwards.', it.set?.length && !it.word && 'Its stones can\'t be taken out afterwards. If it turns into something else, they go back to your pouch.', it.word && 'If it turns into something else, its runes are lost.', u.saved(it) && 'A saved gear set uses it.', u.worn(it) && 'You are wearing it.'].filter(Boolean);
   function chosen(it) {
     const no = corruptNo(it), wait = no || corruptWait(u.g, it), gifts = giftsFor(it.slot);
-    return `<section class="opt corhere"><div class="gbitem">${u.nicheOf(it, 'data-do="none" tabindex="-1"')}<div><p class="name ${tone(it)}">${esc(it.name)}</p><p class="soft">${SLOTS[it.slot]}, item level ${it.il}, ${u.worn(it) ? 'worn' : 'in your bag'}</p></div></div>
+    return `<section class="opt corhere"><div class="gbitem">${u.nicheOf(it, 'data-do="none" tabindex="-1"')}<div><p class="name ${tone(it)}">${esc(it.name)}</p><p class="soft">${slotOf(it)}, item level ${it.il}, ${u.worn(it) ? 'worn' : 'in your bag'}</p></div></div>
       ${oddsList(corruptOdds(it), it.slot === 'charm')}<p><strong>It could gain one of these</strong></p><ul class="corgain">${gifts.map(id => `<li>${span(GIFTS[id].on[it.slot], GIFTS[id].k)}</li>`).join('')}</ul>${warns(it).map(t => `<p class="warn small">${t}</p>`).join('')}
       <div class="btns"><button class="btn go" data-do="corask" data-v="${it.id}" ${wait ? 'disabled' : ''}>Corrupt it for ${corruptCost(it)} riftglass</button></div>${wait ? `<p class="soft small">${wait}.</p>` : ''}</section>`;
   }
-  const outcome = ({ how, it, was }) => `<section class="opt corout corhere"><h4>${says[how]}</h4>${how === 'turn' ? `<p class="soft"><span class="${tone(was)}">${esc(was.name)}</span> is gone. This lies in its place.</p>` : ''}<div class="gbitem">${u.nicheOf(it, 'data-do="none" tabindex="-1"')}<div><p class="name ${tone(it)}">${esc(it.name)}</p><p class="soft">${SLOTS[it.slot]}, item level ${it.il}, ${u.worn(it) ? 'worn' : 'in your bag'}</p></div></div>${u.traits(it, how === 'roll' ? was : null)}${u.gems(it)}<div class="btns"><button class="btn" data-do="corok">Done</button></div></section>`;
+  const outcome = ({ how, it, was }) => `<section class="opt corout corhere"><h4>${says[how]}</h4>${how === 'turn' ? `<p class="soft"><span class="${tone(was)}">${esc(was.name)}</span> is gone. This lies in its place.</p>` : ''}<div class="gbitem">${u.nicheOf(it, 'data-do="none" tabindex="-1"')}<div><p class="name ${tone(it)}">${esc(it.name)}</p><p class="soft">${slotOf(it)}, item level ${it.il}, ${u.worn(it) ? 'worn' : 'in your bag'}</p></div></div>${u.traits(it, how === 'roll' ? was : null)}${u.gems(it)}<div class="btns"><button class="btn" data-do="corok">Done</button></div></section>`;
   function page() {
     const g = u.g, l = corruptible(g).sort((a, b) => !!corruptNo(a) - !!corruptNo(b) || u.worn(b) - u.worn(a) || b.rar - a.rar || b.il - a.il), it = find(at);
     return `${u.gate()}<div class="folk vfolk"><span class="niche vface">${img()}</span><div><h3>The Broken Altar</h3><p class="soft">Older than the village</p><q>Somebody carved: it gives, it takes, it never gives back.</q></div></div>

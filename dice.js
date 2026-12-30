@@ -13,7 +13,7 @@ export function rnd(s) {
   s[2] = ((s[2] << 21 | s[2] >>> 11) >>> 0) + t >>> 0;
   return (t >>> 0) / 4294967296;
 }
-export const int = (s, a, b) => a + Math.floor(rnd(s) * (b - a + 1));
+export const int = (s, a, b) => Number.isInteger(a) && Number.isInteger(b) ? a + Math.floor(rnd(s) * (b - a + 1)) : int(s, Math.round(a * 10), Math.round(b * 10)) / 10; // in tenths when an end isn't whole
 export const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);

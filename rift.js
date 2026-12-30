@@ -41,8 +41,12 @@ export const resPeril = g => { const l = g.puzzle ? 0 : g.run ? g.run.rift?.lvl 
 export const nextFloorZone = g => floorZone(g.rift.seed, g.rift.depth + 1);
 
 // ---------- going down ----------
-export const startFloor = g => { const r = riftOf(g), last = r.runs.at(-1); return r.start === 'auto' ? Math.max(1, last ? last.to - RIFT.back : 1) : Math.max(1, Math.min(r.start, r.deep + 1)); };
-export function setRift(g, o) { const r = riftOf(g); if ('start' in o) r.start = o.start === 'auto' ? 'auto' : Math.max(1, Math.min(Math.round(+o.start) || 1, r.deep + 1)); if ('again' in o) r.again = !!o.again; return r; }
+// The last floor the hero completed in a descent of its own, whether alone or as the host of a group. Heroes from before this was kept have it read from where their last descent ended.
+export const lastDone = g => { const r = riftOf(g), last = r.runs.at(-1); return r.done ?? (last ? Math.max(0, last.to - 1) : r.deep); };
+const chosen = (r, d) => Math.max(1, Math.min(Math.round(+d) || 1, r.deep));
+// A descent never starts on a floor the hero has not completed, except floor 1.
+export const startFloor = g => { const r = riftOf(g); return r.start === 'auto' ? Math.max(1, lastDone(g)) : chosen(r, r.start); };
+export function setRift(g, o) { const r = riftOf(g); if ('start' in o) r.start = o.start === 'auto' ? 'auto' : chosen(r, o.start); if ('again' in o) r.again = !!o.again; return r; }
 export function enterRift(g) {
   if (!riftOpen(g) || g.guest || inRift(g)) return false; K.leaveChart(g); const r = riftOf(g); if (g.run) K.leaveLoot(g);
   Object.assign(r, { on: true, seed: K.int(g.rng.map, 1, 1e9), depth: startFloor(g), back: { zone: g.zone }, now: { from: startFloor(g), floors: 0, glass: 0, tick: g.tick, kills: g.kills, deep: r.deep } });
@@ -52,7 +56,7 @@ export function enterRift(g) {
 export function endDescent(g, why) {
   const r = g.rift; if (!r?.on) return null; const n = r.now || {}, was = r.depth;
   const run = { from: n.from, to: was, floors: n.floors, glass: n.glass, secs: Math.round((g.tick - n.tick) / TPS), kills: g.kills - n.kills, why, by: why === 'fall' ? g.report?.src : null, hand: !!g.manual, best: r.deep > n.deep };
-  // Leaving by choice says nothing about how deep the hero can go, so the next start stays near the last real end.
+  // Only descents that ended in a defeat are listed.
   if (why !== 'left') r.runs = [...r.runs, run].slice(-RIFT.keep);
   r.last = run; r.on = false; r.now = null; g.zone = Math.min(r.back?.zone ?? 0, g.unlocked); r.back = null; g.losses = 0; g.run = null; g.d = null; K.emit(g, { k: 'riftend', r: run });
   if (why !== 'left' && r.again && !g.manual) enterRift(g); return run;
@@ -75,7 +79,7 @@ export function floorDone(g, log) {
   const r = riftOf(g), d = g.run.rift.d, how = g.guest || g.mates?.length ? 'group' : log.hand ? 'hand' : 'rules', first = d % RIFT.boss === 0 && d > (r.bossed || 0), glass = floorPay(d) + (first ? RIFT.glass.first : 0);
   if (first) { r.bossed = d; g.freeHoles = (g.freeHoles || 0) + 1; }
   r.glass += glass; const best = { d, secs: log.secs, lvl: g.hero.lvl, cls: g.hero.cls }, record = beats(best, r.best[how]); if (record) r.best = { ...r.best, [how]: best };
-  if (how !== 'group') r.deep = Math.max(r.deep, d); if (r.now && !g.guest) { r.now.floors++; r.now.glass += glass; }
+  if (how !== 'group') r.deep = Math.max(r.deep, d); if (r.now && !g.guest) { r.done = d; r.now.floors++; r.now.glass += glass; }
   const next = d % RIFT.boss === 0 && !g.guest ? gained(r.seed, d + 1, RIFT.boss, dice) : null;
   K.emit(g, { k: 'floor', d, glass, first, how, record, secs: log.secs, ...(next?.last ? { gain: Object.fromEntries((next.last === 'after' ? ['life', 'harm'] : [next.last]).map(k => [k, next.out[k]])) } : {}) });
 }

@@ -17,7 +17,7 @@ import { travel } from './travel.js';
 import { PORTALS, PORTAL, makeDoors } from './portals.js';
 import * as Plates from './plates.js';
 const { drawPlate, startPlates } = Plates;
-import { drawDrop } from './drops.js';
+import { drawDrop } from './drops.js'; import { glowOf, groundName, halo } from './ascend-ui.js';
 import { threat } from './gear.js';
 import { RIFT_TEXT } from './replay.js'; import { chartName } from './charts.js'; import { HOME_TEXT } from './home.js';
 import { ZONES, HEROES, MONSTERS, AURAS, LIGHT_TEXT, TOWNSFOLK, PLACES, MODS, SHRINE_TEXT, BASES, WEAPONS, unnamed, TOWN, TPS, RANGED, SKILLS } from './content.js';
@@ -227,9 +227,9 @@ export function makeView(canvas) {
       if (m.act?.id === 'spin') c.scale(Math.cos(time * 26), 1);
       if (m.dead) { c.rotate(1.45); c.globalAlpha *= .8; }
       const w = m.gear.weapon, b = m.gear.body, hl = m.gear.helm, wk = w ? { axe: 'axe', maul: 'maul', thrust: 'sword', great: 'sword', staff: 'rod', wand: 'wand', bow: 'bow' }[BASES.weapon[w.b][5]] : 'axe';
-      if (m.cls === 'gale') person({ s: 1.04, walk, hit, robe: 1, coat: ['#2f6f86', '#3b7d92', '#5b86a8', '#4a5f9c'][b ? b.b : 0], legs: '#27343f', skin: '#d9a582', trim: '#d9f0f2', cape: '#22495e', hair: hl ? null : '#5b3524', hood: hl ? '#22495e' : null, shield: m.gear.offhand ? ['#8a6a48', '#7d8a90', '#a9b4ba', '#6d4a36'][m.gear.offhand.b] : null, wpn: w ? wk : null, edge: w && w.rar > 1 ? RAR[w.rar] : '#a8e4ff' });
+      if (m.cls === 'gale') person({ s: 1.04, walk, hit, robe: 1, coat: ['#2f6f86', '#3b7d92', '#5b86a8', '#4a5f9c'][b ? b.b : 0], legs: '#27343f', skin: '#d9a582', trim: '#d9f0f2', cape: '#22495e', hair: hl ? null : '#5b3524', hood: hl ? '#22495e' : null, shield: m.gear.offhand && !BASES.offhand[m.gear.offhand.b][4] ? ['#8a6a48', '#7d8a90', '#a9b4ba', '#6d4a36'][m.gear.offhand.b] : null, wpn: w ? wk : null, edge: w && w.rar > 1 ? RAR[w.rar] : '#a8e4ff' });
       else if (m.cls === 'rook') person({ ...Next.FIGURE, walk, hit, wpn: wk === 'axe' && !w ? 'bow' : wk });
-      else person({ s: 1.08, walk, hit, coat: ['#8c3b33', '#7d8a90', '#a9b4ba', '#b8955a'][b ? b.b : 0], legs: '#3b3440', skin: '#e2b08a', trim: '#e3b04b', cape: '#b5342f', pads: b && b.b ? '#bfc8cc' : '#6d4a36', hair: hl ? null : '#e6d3a0', helm: hl ? ['#a58a62', '#8f9aa0', '#c5ccd1', '#b8955a'][hl.b] : null, shield: m.gear.offhand ? ['#8a6a48', '#7d8a90', '#a9b4ba', '#6d4a36'][m.gear.offhand.b] : null, wpn: w ? wk : null, edge: w && w.rar > 1 ? RAR[w.rar] : null });
+      else person({ s: 1.08, walk, hit, coat: ['#8c3b33', '#7d8a90', '#a9b4ba', '#b8955a'][b ? b.b : 0], legs: '#3b3440', skin: '#e2b08a', trim: '#e3b04b', cape: '#b5342f', pads: b && b.b ? '#bfc8cc' : '#6d4a36', hair: hl ? null : '#e6d3a0', helm: hl ? ['#a58a62', '#8f9aa0', '#c5ccd1', '#b8955a'][hl.b] : null, shield: m.gear.offhand && !BASES.offhand[m.gear.offhand.b][4] ? ['#8a6a48', '#7d8a90', '#a9b4ba', '#6d4a36'][m.gear.offhand.b] : null, wpn: w ? wk : null, edge: w && w.rar > 1 ? RAR[w.rar] : null });
     } else if (kind === 'gnaw') {
       const l = walk == null ? 0 : Math.sin(walk * 6.283) * 4; for (const q of [-9, -4, 5, 9]) line('#6b5148', 2.4, q, -7, q + (q % 2 ? l : -l), 0);
       line('#a07d70', 2, -13, -9, -21, -14 + l); blob('#7a5c50', () => c.ellipse(0, -10, 14, 7.5, 0, 0, 7)); blob('#8a6a5c', () => { c.moveTo(8, -16); c.lineTo(21, -8 + (hit || 0) * 3); c.lineTo(9, -5); });
@@ -489,9 +489,9 @@ export function makeView(canvas) {
         else { const yy = y - 74 + Math.sin(time * 3 + o.i) * 5; c.strokeStyle = '#dfe9ee88'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x - 10, yy + 34, x - 4, y - 30); c.stroke(); blob('#6b7fd0', () => { c.moveTo(x, yy - 15); c.lineTo(x + 13, yy - 2); c.lineTo(x, yy + 15); c.lineTo(x - 13, yy - 2); }); c.strokeStyle = '#fff3b8'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 2, yy - 8); c.lineTo(x - 3, yy); c.lineTo(x + 3, yy); c.lineTo(x - 2, yy + 8); c.stroke(); }
       }
       else { // something on the ground: its slot's icon, with the glow of its rarity
-        const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = it?.word ? '#ff45c0' : RAR[it?.rar || 0]; if (it && show && !show(it)) continue; shade(x, y, 8); if (o.stays && it?.rar && g.bag.length >= bagSize(g)) text('Bag full', x, y + 16, 15, '#ff9a7a');
-        if (it?.rar > 1) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
-        const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || (o.chart ? 'map' : 'flask'), x, yy, st || o.chart ? 22 : 20, st ? 2 : o.chart ? o.chart.rar : it?.rar || 0, time, K); if (it) motes(c, it, x, yy, time); if (o.chart) tag(chartName(o.chart), x, yy - 14, 16, RAR[o.chart.rar]); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(it.hid ? unnamed(it) : it.name, x, yy - 14, 16, col);
+        const [x, y] = iso(o.x, o.y), f = Math.min(1, o.t / 6), yy = y - Math.sin(f * 3.14) * 22 - 8, it = o.it, col = glowOf(it) || (it?.word ? '#ff45c0' : RAR[it?.rar || 0]); if (it && show && !show(it)) continue; shade(x, y, 8); if (o.stays && it?.rar && g.bag.length >= bagSize(g)) text('Bag full', x, y + 16, 15, '#ff9a7a');
+        if (it?.asc) halo(c, it, x, y, time, calm); if (it?.rar > 1 || glowOf(it)) { const r = c.createLinearGradient(0, y - 150, 0, y); r.addColorStop(0, col + '00'); r.addColorStop(1, col + 'bb'); c.fillStyle = r; c.fillRect(x - 5, y - 150, 10, 150); }
+        const st = o.stone && STONE[o.stone]; drawDrop(c, it || st?.pic || (o.chart ? 'map' : 'flask'), x, yy, st || o.chart ? 22 : 20, st ? 2 : o.chart ? o.chart.rar : it?.rar || 0, time, K); if (it) motes(c, it, x, yy, time); if (o.chart) tag(chartName(o.chart), x, yy - 14, 16, RAR[o.chart.rar]); if (st) tag(st.name, x, yy - 14, 16, st.col); if (it && (it.rar || it.asc || Math.hypot(o.x - hx, o.y - hy) < 3)) tag(groundName(it, it.hid ? unnamed(it) : it.name), x, yy - 14, 16, col);
       }
     }
     for (const e of fx) {

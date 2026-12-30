@@ -62,13 +62,13 @@ export const STATES = {
   fire: ['Aflame', 'Burns fast and jumps to whoever stands close.', 'Dodge or get soaked to put it out.'],
   blight: ['Poisoned', 'Each dose adds damage, and all healing is halved.', 'Drink a life flask to clear it.'],
   cold: ['Chilled', 'Moves and strikes slower. A soaked enemy freezes solid.', 'Fire thaws it.'],
-  cripple: ['Crippled', 'Walks at half speed, attacks a third slower and winds up a third longer.'],
+  cripple: ['Crippled', 'Walks a quarter slower, and attacks and winds up a sixth slower.'],
   bleed: ['Bleeding', 'Loses life twice a second. Every new wound adds to it.'],
 };
 export const TARGETS = { near: 'nearest', weak: 'lowest life', strong: 'highest life', shooter: 'ranged first', packed: 'most surrounded', minion: 'followers first', leader: 'leader first', soon: 'dies soonest', late: 'takes longest to kill' };
 // How the rule "avoid hazards" uses the dodge. The usual way, walk or roll, has no entry.
 export const ROLL_USE = { walk: ['Walk only', 'Never dodges by itself, so it keeps attacking more. Waves and quick blows hit'], first: ['Dodge first', 'Keeps attacking and dodges at the last moment. Walks while the dodge is not ready'] };
-export const ACTIONS = { attack: 'Plain attack', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge', avoid: 'Avoid hazards and area attacks' };
+export const ACTIONS = { attack: 'Plain attack', best: 'Highest damage, any skill', best1: 'Highest damage, single target', bestn: 'Highest damage, AoE', chase: 'Run the target down without resting', flee: 'Run away and recover', gather: 'Round up more enemies', back: 'Step back to keep distance', town: 'Open a portal to town', aid: 'Give the mercenary a flask', visit: 'Go to the chest or shrine', roll: 'Dodge', avoid: 'Avoid hazards and area attacks' };
 // How each class dodges.
 export const DODGES = { roll: ['Roll', 'Rolls out of the way.'], blink: ['Gust Step', 'Vanishes into the wind and lands a little farther away. It takes slightly longer to come back.'] };
 // Where a dodge set by a rule goes, seen from the attack or the target.
@@ -79,17 +79,20 @@ export const MODS = {
   leech: ['Thirsting', 'Heals with every hit and drains your spirit.'], bell: ['Doom-Marked', 'Marks a circle under its target. Step out before it lands.'], frost: ['Rimebound', 'Its hits slow you.'],
   ward: ['Oil-Skinned', 'Fire, cold and storm slide off. Weapons work best.'], grudge: ['Grudging', 'Bursts a moment after it dies. Step away from the body.'],
 };
-export const SLOTS = { weapon: 'Weapon', offhand: 'Shield', helm: 'Helm', body: 'Armor', hands: 'Gloves', belt: 'Belt', feet: 'Boots', amulet: 'Amulet', ring: 'Ring', ring2: 'Second ring', charm: 'Charm', charm2: 'Second charm', charm3: 'Third charm' };
+// Offhand items by kind, with the names of their bases. The page of finds and modifiers uses `all`.
+export const HELD = { offhand: { name: 'Shield', all: 'Shields' }, lamp: { name: 'Lamp', all: 'Lamps', bases: ['Rushlight', 'Storm Lantern', "Miner's Lamp", 'Lighthouse Glass'] }, relic: { name: 'Reliquary', all: 'Reliquaries', bases: ['Keepsake Box', 'Bone Casket', "Saint's Jaw", 'Drowned Reliquary'] } };
+export const VESPER = 'Vesper Shield'; // the shield for casters
+export const SLOTS = { weapon: 'Weapon', offhand: 'Offhand', helm: 'Helm', body: 'Armor', hands: 'Gloves', belt: 'Belt', feet: 'Boots', amulet: 'Amulet', ring: 'Ring', ring2: 'Second ring', charm: 'Charm', charm2: 'Second charm', charm3: 'Third charm' };
 export const RARE_A = ['Grief', 'Raven', 'Hollow', 'Gallow', 'Marrow', 'Storm', 'Widow', 'Cinder', 'Dusk', 'Thistle', 'Wolf', 'Pale'];
-export const RARE_B = { offhand: ['Wall', 'Gate', 'Rampart'], weapon: ['Bite', 'Edge', 'Verdict', 'Song'], helm: ['Brow', 'Crown', 'Gaze'], body: ['Shell', 'Mantle', 'Ward'], hands: ['Grasp', 'Clutch', 'Knuckle'], belt: ['Coil', 'Strap', 'Knot'], feet: ['Tread', 'Stride', 'Path'], ring: ['Loop', 'Band', 'Eye'], amulet: ['Charm', 'Token', 'Heart'] };
+export const RARE_B = { offhand: ['Wall', 'Gate', 'Rampart'], lamp: ['Glow', 'Beacon', 'Wick'], relic: ['Vow', 'Casket', 'Vigil'], weapon: ['Bite', 'Edge', 'Verdict', 'Song'], helm: ['Brow', 'Crown', 'Gaze'], body: ['Shell', 'Mantle', 'Ward'], hands: ['Grasp', 'Clutch', 'Knuckle'], belt: ['Coil', 'Strap', 'Knot'], feet: ['Tread', 'Stride', 'Path'], ring: ['Loop', 'Band', 'Eye'], amulet: ['Charm', 'Token', 'Heart'] };
 export const RARITY = ['Common', 'Magic', 'Rare', 'Unique'];
 export const HEROES = {
   reaver: { name: 'Reaver', role: 'Front-line fighter. Wades into the crowd and gets stronger with every enemy in reach.', trait: t => `Each enemy in reach, up to ${t.crowd.most}, adds ${t.crowd.dmg}% damage and ${t.crowd.def}% armor. Champions and bosses take ${t.big}% more damage.` },
   gale: { name: 'Galewright', role: 'Weather caster. Weak, busy spells soak and spark the ground until the storm front is ready.', trait: t => `Spells do ${t.calm.dmg}% more damage while no enemy is within ${t.calm.reach} paces.` },
 };
-export const WEAPONS = { axe: ['Greataxe', '+10% damage'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', '+10% damage and 10% less damage taken. Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The strongest spells'], wand: ['Wand', '+8% casting speed, and a hand free for a shield'] };
+export const WEAPONS = { axe: ['Greataxe', '+10% damage. It needs both hands'], thrust: ['Thrusting sword', 'Fast, and reaches far in a narrow line. It needs Agility'], great: ['Two-handed greatsword', '+10% damage and 10% less damage taken. Slow and heavy, with wide swipes that push enemies back a little. It needs Might'], staff: ['Two-handed staff', 'The most spell power'], wand: ['Wand', 'A quarter less spell power than a staff, +8% casting speed, and a hand free for a shield'] };
 
-const hits = v => `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`;
+const hits = v => v.share ? `${v.share}% of your spell power as` : `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`; // share: see shareOf in sim.js
 // v holds the numbers of the skill at the level shown.
 export const SKILLS = {
   heavy: ['Heavy Blow', v => `One crushing hit for ${v.dmg}% damage.`],
@@ -186,7 +189,7 @@ export const BASES = {
   charm: ['Bone Charm'],
 };
 // What attributes give, by name.
-export const GIVES = { cripple: 'Chance to cripple', dodge: 'Dodge chance', defence: 'Armor', life: 'Life', regen: 'Life back a second', ailment: 'Shorter and weaker statuses', spirit: 'Spirit', spellpower: 'Spell damage', spellcrit: 'Spell critical chance', spellcritd: 'Spell critical damage' };
+export const GIVES = { cripple: 'Chance to cripple', dodge: 'Dodge chance', defence: 'Armor', life: 'Life', lifep: 'Maximum life', regen: 'Life back a second', ailment: 'Shorter and weaker statuses', spirit: 'Spirit', spellpower: 'Spell damage', spellcrit: 'Spell critical chance', spellcritd: 'Spell critical damage' };
 // The kinds of staves, by the damage they strengthen.
 export const STAVES = { fire: 'Ashen', cold: 'Rimed', storm: 'Electrified', blight: 'Blighted' };
 export const SWORDS = ['Drain Spike', 'Duelling Needle', 'Vestry Estoc', 'Gravewire Rapier', 'Fencepost Blade', 'Barge Greatsword', 'Lychgate Greatsword', 'Mourner\'s Greatsword'];
@@ -340,9 +343,10 @@ export const STATS = {
   holes: v => `${v} socket${v > 1 ? 's' : ''}`,
   kindle: v => `${v}% chance to set enemies on fire`, gash: v => `${v}% chance to make enemies bleed`, chillp: v => `${v}% chance to chill enemies`,
   backfire: v => `A block has a ${v}% chance to set the attacker on fire`, backgash: v => `A block has a ${v}% chance to make the attacker bleed`, backchill: v => `A block has a ${v}% chance to chill the attacker`,
+  spcrit: v => `+${v}% critical chance with spells`, spcritd: v => `+${v}% critical damage with spells`, iframe: v => `Your dodge keeps you safe ${v / 20} seconds longer`,
   lifep: v => `+${v}% maximum life`, rollCd: v => `Your dodge is ready ${v}% sooner`, cull: v => `+${v}% damage to enemies below 35% life`,
   elite: v => `Champions, leaders and bosses strike you for ${v}% less`, cap: v => `+${v}% to the highest possible resistances`, capfire: v => `+${v}% to the highest possible fire resistance`, capcold: v => `+${v}% to the highest possible cold resistance`, capstorm: v => `+${v}% to the highest possible storm resistance`, capblight: v => `+${v}% to the highest possible blight resistance`, capphys: v => `+${v}% to the most physical damage you can keep out`,
-  dmgp: v => `+${v}% to your total weapon damage`, more: v => `${v}% more damage`, less: v => `You take ${v}% less damage`,
+  ward: v => `You take ${v}% less damage, physical up to the usual limit`, sip: v => `Life flasks restore ${v}% more of your life`, dmgp: v => `+${v}% to your total weapon damage`, more: v => `${v}% more damage`, less: v => `You take ${v}% less damage`,
   fire: v => `Adds ${v} fire damage to weapon hits`,
   cold: v => `Adds ${v} cold damage to weapon hits`,
   storm: v => `Adds ${v} storm damage to weapon hits`,
@@ -373,13 +377,14 @@ export const STATS = {
   find: v => `+${v}% magic find`,
   gold: v => `+${v}% gold found`,
   kill: v => `+${v} life for each kill`,
-  regen: v => `Recover ${v} life a second`,
+  regen: v => `Recover ${v}% of your life a second`,
   stompR: v => `Thunder Stomp reaches ${v}% further`,
   arcFull: () => 'Cleaving Arc hits all around you',
   lungeCd: v => `Lunging Strike recovers ${v}% faster`,
   slamRes: v => `${v}% less damage from marked ground attacks`,
   block: v => `+${v}% chance to block`, cut: v => `Physical hits taken are reduced by ${v}`, thorns: v => `Attackers take ${v} damage`, stunp: v => `${v}% chance to stun with a hit`,
-  big: v => `+${v}% damage to champions, leaders and bosses`, spkill: v => `+${v} spirit for each kill`, learn: v => `+${v}% experience`,
+  big: v => `+${v}% damage to champions, leaders and bosses`, spkill: v => `A kill restores ${v}% of your spirit`, sleech: v => `${v}% of spell damage returned as life`, oflat: v => `+${v} damage of this weapon`, spow: v => `+${v}% spell power of this item`, wel: v => `${v}% less elemental damage taken`,
+  ...Object.fromEntries(Object.entries({ fire: 'fire', cold: 'cold', storm: 'storm', blight: 'blight', phys: 'physical' }).flatMap(([e, n]) => [['t' + e, v => `+${v}% total ${n} damage`], ['n' + e, v => `−${v}% to the ${n} resistance of enemies you hit`], ...(e === 'phys' ? [] : [['i' + e, v => `Your hits ignore ${v}% of ${n} resistance`]])])), learn: v => `+${v}% experience`,
   spellp: v => `+${v}% spell damage`, cast: v => `+${v}% casting speed`, pstorm: v => `+${v}% storm damage`, pcold: v => `+${v}% cold damage`, pfire: v => `+${v}% fire damage`, pblight: v => `+${v}% blight damage`, dodge: v => `+${v}% dodge chance`, cripple: v => `+${v}% chance to cripple`, spregen: v => `${v}% faster spirit recovery`,
   hailLong: v => `Hailfield lasts ${v}% longer`, kites: v => `Storm Kite flies with ${v} more`, frontCd: v => `Storm Front is ready ${v}% sooner`,
   spinLong: v => `Reaping Spin lasts ${v}% longer`,

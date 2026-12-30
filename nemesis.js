@@ -2,7 +2,7 @@
 // It only ever takes gold, and all of it comes back: when it falls, or by itself once it gives up. So a hero left alone never loses anything for good.
 // sim.js calls these at a few places and hands over the functions it owns through plug(). Nothing here runs while the switch is off.
 import { ZONES, MONSTERS, MODS, MOD_IDS, LEADERS, NAMED, TELLS, TPS, bossy } from './content.js';
-import { REPLAY, NEMESIS, NEMESIS_TEXT, dice, draw } from './replay.js'; import { wish } from './bounty.js';
+import { REPLAY, NEMESIS, NEMESIS_TEXT, dice, draw } from './replay.js'; import { wish } from './bounty.js'; import { fate } from './ascend.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
 const fresh = () => ({ now: null, made: 0, seen: 0, calm: 0, beaten: 0, best: 0, last: [] });
@@ -78,8 +78,8 @@ export function bored(g) { const m = hunter(g); if (!m?.wake) return false; m.hp
 
 // ---------- the end of it ----------
 export function slain(g, m) {
-  const s = nemesisOf(g), n = s.now; if (!n) return; const r = g.rng.loot, uniq = K.rnd(r) < (NEMESIS.unique + NEMESIS.uniqueUp * (n.rank - 1)) * K.dropLuck(g, 'unique'), rar = uniq ? 3 : 2;
-  for (let i = 0; i < 1 + (n.rank >= NEMESIS.second ? 1 : 0); i++) { const x = i ? 2 : rar; K.drop(g, m, wish(g, m.lvl, x) || K.makeItem(g, m.lvl, x, K.rareSlot(r, x))); }
+  const s = nemesisOf(g), n = s.now; if (!n) return; const r = g.rng.loot, p = (NEMESIS.unique + NEMESIS.uniqueUp * (n.rank - 1)) * K.dropLuck(g, 'unique'), god = fate(g, m.lvl, x => x < p), uniq = K.rnd(r) < p, rar = god || (uniq ? 3 : 2);
+  for (let i = 0; i < 1 + (n.rank >= NEMESIS.second ? 1 : 0); i++) { const x = i ? 2 : rar; K.drop(g, m, wish(g, m.lvl, x) || K.makeItem(g, m.lvl, x, K.rareSlot(r, x)), i ? 0 : god); }
   s.beaten++; s.best = Math.max(s.best, n.rank); part(g, s, 'slain');
 }
 // Ends the hunt. Whatever happened, the gold goes back.

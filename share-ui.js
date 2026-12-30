@@ -2,7 +2,7 @@
 // Every name from a pasted code goes through x.esc, and everything else in a shared build comes from the lists of the game (see share.js).
 import { traitName as nameOfTrait } from './words.js';
 import * as S from './sim.js'; import * as G from './gear.js';
-import { SKILLS, HEROES, ATTRS, ZONES, SLOTS, BASES, UNIQUES, RARITY, STATS, HERO_TEXT } from './content.js';
+import { SKILLS, HEROES, ATTRS, ZONES, slotOf, BASES, UNIQUES, RARITY, STATS, HERO_TEXT } from './content.js';
 import { SHARE, PARTS, plainName, buildOf, buildCode, readBuild, fitRules, waits, pointsFor, plansFor } from './share.js';
 import { madeHero, sendOut, bringHelp } from './ready.js';
 
@@ -28,7 +28,7 @@ export function shareScreens(x) {
   const waitLine = (g, r) => { const w = waits(g, r); return !w ? '' : `<span class="waits1">${w.skill ? `Waits until you learn ${SKILLS[w.skill].name}` : `Waits for level ${w.lvl}, when a place for it opens`}</span>`; };
   function wishes(b) {
     return b.gear.length ? `<section class="shpart"><strong>Gear it was made with</strong><br><span class="soft small">Only a wish list. You get no items from a shared build.</span><details><summary>Look inside</summary><ul class="chg shgear">${b.gear.map(it => { const kind = it.slot.replace(/\d/, ''), u = it.u && UNIQUES.find(v => v[6] === it.u), w = it.w && S.WORDS.find(v => v.id === it.w), name = u ? u[0] : w ? w.name : BASES[kind][it.b][0];
-      return `<li><span>${SLOTS[it.slot]}</span><span><b class="r${w ? 'w' : it.rar}">${name}</b>${u || w ? '' : ` <span class="soft">${RARITY[it.rar].toLowerCase()}</span>`}${it.st.length ? `<br><span class="soft small">${it.st.map(traitName).join(', ')}</span>` : ''}</span></li>`; }).join('')}</ul></details></section>` : '';
+      return `<li><span>${slotOf(it)}</span><span><b class="r${w ? 'w' : it.rar}">${name}</b>${u || w ? '' : ` <span class="soft">${RARITY[it.rar].toLowerCase()}</span>`}${it.st.length ? `<br><span class="soft small">${it.st.map(traitName).join(', ')}</span>` : ''}</span></li>`; }).join('')}</ul></details></section>` : '';
   }
   function preview() {
     const s = seen, { b, lost, parts } = s, g = x.g, own = mine(b), a = own && after(s), start = HEROES[b.cls].attr, rules = own ? fitRules(a.hero, b.fight.list) : b.fight.list, waiting = own ? rules.filter(r => waits(a.hero, r)).length : 0;

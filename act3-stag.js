@@ -47,7 +47,7 @@ export function stagFights({ mark, chase, spawn, emit, power, rnd, wound, dist, 
   function shed(g, m) {
     const run = g.run; m.horns = 0; m.phase = 10; m.spd *= STAG.faster; m.act = null; m.cd = 16; emit(g, { k: 'antlers', id: m.id, x: m.x, y: m.y });
     let to = null, far = -1; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, q = { x: m.x + Math.cos(a) * STAG.saddle, y: m.y + Math.sin(a) * STAG.saddle }, d = dist(q, g.hero); if (open(run, q.x, q.y, .5) && d > far) { far = d; to = q; } } to ||= { x: run.rooms[1].x + .5, y: run.rooms[1].y + .5 };
-    const l = dist(to, m) || 1, k = spawn(g, 'hushking', m.x + (to.x - m.x) / l * 1.4, m.y + (to.y - m.y) / l * 1.4, m.lvl, 99); k.wake = true; k.stun = 20; k.saddle = to; run.left++; m.king = k.id;
+    const l = dist(to, m) || 1, k = spawn(g, 'hushking', m.x + (to.x - m.x) / l * 1.4, m.y + (to.y - m.y) / l * 1.4, m.lvl - (m.up || 0), 99); k.wake = true; k.stun = 20; k.saddle = to; run.left++; m.king = k.id;
     mark(g, m, { x: to.x, y: to.y, r: .6, wait: 1e6, dmg: 0, calm: 1, lies: 'lostsaddle', name: 'The empty saddle' });
   }
   function leap(g, m, h, left, first) {

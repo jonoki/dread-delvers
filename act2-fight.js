@@ -19,7 +19,7 @@ export function fights({ mark, chase, spawn, emit, power, rnd, wound }) {
     founder(g, m, d) {
       const run = g.run, h = m.on ? run.ally : g.hero, part = m.hp / m.max, stage = part < .33 ? 2 : part < .66 ? 1 : 0;
       if (m.stage == null) { m.stage = 0; m.cast = FOUNDER.first * TPS; m.open = 0; }
-      if (m.stage < stage) { m.stage = stage; for (let i = 0; i < 2; i++) { const a = i * 3.14 + .5, o = spawn(g, 'mould', m.x + Math.cos(a) * 4, m.y + Math.sin(a) * 4, m.lvl - 4, 99); o.wake = true; run.left++; } emit(g, { k: 'call' }); }
+      if (m.stage < stage) { m.stage = stage; for (let i = 0; i < 2; i++) { const a = i * 3.14 + .5, o = spawn(g, 'mould', m.x + Math.cos(a) * 4, m.y + Math.sin(a) * 4, m.lvl - (m.up || 0) - 4, 99); o.wake = true; run.left++; } emit(g, { k: 'call' }); }
       if (m.open > 0) m.open--; else if (m.cast > 0) m.cast--;
       m.phase = m.stage + (m.open > 0 ? 10 : 0);
       // In the last third the channels run over: pools near the wall make the floor smaller.
@@ -61,7 +61,7 @@ export function ways({ mark, spawn, emit, shoot, power, rnd, wound, dist, sees, 
     },
   };
   Object.assign(WAYS, more); // the third act's
-  function rise(g, m, part, wait) { const o = spawn(g, m.kind, m.x, m.y, m.lvl, 99); o.raised = 1; o.max = m.max; o.hp = m.max * part; o.wake = true; o.stun = wait; g.run.left++; emit(g, { k: 'rise', x: m.x, y: m.y }); return o; }
+  function rise(g, m, part, wait) { const o = spawn(g, m.kind, m.x, m.y, m.lvl - (m.up || 0), 99); o.raised = 1; o.max = m.max; o.hp = m.max * part; o.wake = true; o.stun = wait; g.run.left++; emit(g, { k: 'rise', x: m.x, y: m.y }); return o; }
   // The run itself, one moment at a time. It can be rolled out of, and a wall ends it early.
   function rush(g, m) {
     const a = m.act, o = MONSTERS[m.kind].strong, run = g.run, h = g.hero, al = run.ally, v = RUSH.speed / TPS, src = 'Hull rush'; a.t++; m.moving = 3; m.fx = a.x; m.fy = a.y;

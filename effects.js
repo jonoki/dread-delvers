@@ -9,7 +9,10 @@ export const effectsOf = from => byItem[from] || [];
 export const rollFx = (from, roll) => Object.fromEntries(effectsOf(from).map(e => [e.id, roll(...e.v)])); // roll(lo, hi) gives a whole number
 const middle = (lo, hi) => Math.round((lo + hi) / 2);
 // Items from before there were effects get a middle roll. A roll outside a range that has changed since moves to its end.
-export function bestow(it) { const from = it && key(it); if (from && byItem[from] && !checkFx(it.fx, from)) it.fx = Object.fromEntries(byItem[from].map(e => { const [lo, hi] = e.v, v = it.fx?.[e.id]; return [e.id, Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : middle(lo, hi)]; })); return it; }
+// Rolls that were lowered (Oki, 30 Dec 2026), as they were. None of them is also a roll of today, so an older item is known by it and keeps its place in the range.
+const WAS = { 'knocks-back': [40, 60], 'going-round': [12, 15] };
+const today = (id, v, lo, hi) => { const [a, b] = WAS[id] || []; return v >= a && v <= b ? Math.round(lo + (v - a) / (b - a) * (hi - lo)) : v; };
+export function bestow(it) { const from = it && key(it); if (from && byItem[from] && !checkFx(it.fx, from)) it.fx = Object.fromEntries(byItem[from].map(e => { const [lo, hi] = e.v, v = today(e.id, it.fx?.[e.id], lo, hi); return [e.id, Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : middle(lo, hi)]; })); return it; }
 // Whether rolls from somebody else are ones this game could have made. Without a unique or a word there must be none.
 export function checkFx(fx, from) { const own = effectsOf(from); return !own.length ? fx == null : !!fx && typeof fx === 'object' && Object.keys(fx).length === own.length && own.every(e => Number.isInteger(fx[e.id]) && fx[e.id] >= e.v[0] && fx[e.id] <= e.v[1]); }
 // The effects somebody carries, { id: number }, or null. The same one from two items counts once, with the better roll.

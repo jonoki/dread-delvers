@@ -1,12 +1,13 @@
 // Trading and sharing between players in a room. No screen code and no network code.
 import * as S from './sim.js';
-import { spanAt } from './content.js'; import * as Own from './ownroll.js'; import { gradeOf } from './village.js';
-import { STAVES, staffEl, staffRange, baseName, CASTER, openTiers, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, STASH, OPTIMIZE_NAMES, COOP } from './content.js';
+import { spanAt, Kinds, rootOf, baseFits } from './content.js'; import * as Own from './ownroll.js'; import { gradeOf } from './village.js';
+import { CLASSGEAR } from './class-gear-data.js'; import { sound as soundKit } from './class-gear.js'; import { STAVES, staffEl, staffRange, baseName, CASTER, openTiers, tiersOn, uniqueMake, uniqueBase, uniqueStats, BASES, AFFIXES, affixOf, worthOf, UNIQUES, RARE_A, RARE_B, HEROES, HERO, SKILLS, MAX_SKILL, SLOTS, ZONES, LOST, STASH, OPTIMIZE_NAMES, COOP } from './content.js';
 import { OPTIMIZE } from './numbers.js';
-import { checkSockets } from './sockets.js';
+import { checkSockets } from './sockets.js'; import { keptRow, keptSpan } from './rebalfit.js';
 import { checkFx } from './effects.js';
-import { checkCor } from './corrupt.js';
+import { inName } from './affixnames.js'; import { checkCor } from './corrupt.js'; import { checkAsc } from './ascend.js'; import { TENTHS } from './rebal.js';
 
+const fits = (k, v, lo, hi) => TENTHS.includes(k) ? Number.isInteger(Math.round(v * 1e6) / 1e5) && v >= lo && v <= hi : whole(v, lo, hi); // some modifiers come in tenths
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const TOP = 1e6, GOLD = 1e9, DEAL = { test: v => typeof v === 'string' && /^[a-z\d][\w-]{7,39}$/i.test(v) }, ASK = { open: 3, gap: 3 }, MARK = { test: m => typeof m === 'string' && /^[\w-]{8,40}:\d{1,12}$/.test(m) };
 export const selfId = g => g.pid ||= crypto.randomUUID();
@@ -17,32 +18,34 @@ export const words = (t, n = 16) => String(t ?? '').replace(/[\u0000-\u001f\u007
 
 // ---------- items from another player ----------
 // What is sent of an item. The mark stays with it for good, so the same item can never be in one save twice.
-export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { slot, b, br, rar, il, name, st, ti, u, hid, mark, holes, set, word, wordSt, fx, cor, heat, own: extra } = it; return { ...(br == null ? {} : { br }), ...(heat && !cor ? { heat } : {}), ...(cor ? { cor: structuredClone(cor) } : {}), ...(fx ? { fx: { ...fx } } : {}), ...(extra ? { own: { ...extra } } : {}), ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
+export function wrap(g, it) { it.mark ||= `${selfId(g)}:${it.id}`; const { sk, slot, b, br, rar, il, name, st, ti, u, ed, hid, mark, holes, set, word, wordSt, fx, cor, heat, asc, own: extra, rq } = it; return { ...(asc ? { asc: structuredClone(asc) } : {}), ...(rq ? { rq: 1 } : {}), ...(br == null ? {} : { br }), ...(heat && !cor ? { heat } : {}), ...(cor ? { cor: structuredClone(cor) } : {}), ...(fx ? { fx: { ...fx } } : {}), ...(extra ? { own: { ...extra } } : {}), ...(sk ? { sk: [...sk] } : {}), ...(holes ? { holes, ...(set?.length ? { set: [...set] } : {}), ...(word ? { word, wordSt: { ...wordSt } } : {}) } : {}), slot, b, rar, il, name, ed, st: { ...st }, ti: ti && { ...ti }, u, hid: !!hid, mark }; }
 // Builds the item again from what arrived, and only if this game could have made it. Anything else gives null.
 // heat: how often it was tempered, which sets the next price. Every temper adds one, only rolled items can have it, and corrupting ends it.
-export function sound(o) { const it = made(o); try { if (!it || !checkCor(o, it)) return null; if (o.heat != null && !o.cor) { if (!it.rar || !whole(o.heat, 0, TOP)) return null; if (o.heat) it.heat = o.heat; } return it; } catch { return null; } }
+export function sound(o) { const it = made(o); try { if (!it || !checkCor(o, it) || !checkAsc(o, it)) return null; if (o.heat != null && !o.cor) { if (!it.rar || !whole(o.heat, 0, TOP)) return null; if (o.heat) it.heat = o.heat; } return it; } catch { return null; } }
 function made(o) {
   try {
     if (!o || typeof o !== 'object' || !own(BASES, o.slot) || !whole(o.b, 0, BASES[o.slot].length - 1) || !whole(o.rar, 0, 3) || !whole(o.il, 1, TOP) || !o.st || typeof o.st !== 'object') return null;
-    const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1 };
+    const base = BASES[o.slot][o.b], keys = Object.keys(o.st), out = { slot: o.slot, b: o.b, rar: o.rar, il: o.il, name: base[0], st: {}, hid: o.rar >= 2 && !!o.hid, tr: 1, ed: o.ed === 1 ? 1 : 2, tn: 2 }, old = out.ed === 1;
+    if (CLASSGEAR) { const sk = soundKit(o); if (sk === false) return null; if (sk) out.sk = sk; } else if (o.sk != null) return null;
     if (!MARK.test(o.mark)) return null; out.mark = o.mark; if (o.br != null) { if (!base[2] || o.slot === 'weapon' || !whole(o.br, 0, 100)) return null; out.br = o.br; }
-    if (o.slot === 'weapon' && CASTER.includes(base[5])) { const el = staffEl(o), [lo, hi] = staffRange(o.il, base[5]); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null) return null; else out.name = baseName(out);
+    if (o.slot === 'weapon' && CASTER.includes(base[5])) { const el = staffEl(o), [lo, hi] = staffRange(o.il, base[5]); if (!el || Object.keys(o.own).length !== 1 || !whole(o.own[STAVES[el]], lo, hi)) return null; out.own = { [STAVES[el]]: o.own[STAVES[el]] }; out.name = baseName(out); } else if (o.own != null && !Kinds.mayOwn(o.slot, rootOf(o), o.own)) return null; else out.name = baseName(out);
+    if (o.own != null && !out.own) out.own = { ...o.own }; if (o.rq) out.rq = 1;
     if (o.rar === 3) {
-      const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make, o.il); if (!u || u[1] !== o.slot || uniqueBase(u, make) !== o.b || keys.length < Object.keys(u[4]).filter(k => !/^cap./.test(k)).length) return null; /* items found before uniques could raise a cap lack that line */
-      for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!whole(o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; }
+      const u = UNIQUES.find(x => x[6] === o.u), make = u && uniqueMake(u, o.il), range = u && uniqueStats(u, make, o.il); if (!u || u[1] !== o.slot || !baseFits(u, make, o.b) || keys.length < Object.keys(u[4]).filter(k => !/^cap./.test(k)).length) return null; /* items found before uniques could raise a cap lack that line */
+      for (const k of keys) { if (!own(u[4], k)) return null; const [lo, hi] = range[k]; if (!fits(k, o.st[k], lo, hi)) return null; out.st[k] = o.st[k]; }
       if (!checkFx(o.fx, u[6]) || !checkSockets(o, out)) return null; if (o.fx) out.fx = { ...o.fx };
       Object.assign(out, { name: u[0], lore: u[5], u: u[6] }); return { ...out, gr: gradeOf(out) };
     }
     if (base[1] > o.il + 1) return null;
-    const places = [0, 2, 5][o.rar], cap = o.rar === 1 ? 1 : 3, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; const slow = o.ti?.slow; if (slow != null && (!own(o.st, slow) || !own(o.st, 'slow') || slow === 'slow')) return null; if (keys.length - (slow ? 1 : 0) > places || (o.rar && !keys.length)) return null;
+    const places = [0, 2, 6][o.rar], cap = old ? places : o.rar === 1 ? 1 : 3 /* an item from before the rebalance can have all on one side */, count = { p: 0, s: 0 }, tag = S.itemTag(o.slot, o.b), ti = {}, named = {}; const slow = o.ti?.slow; if (slow != null && (!own(o.st, slow) || !own(o.st, 'slow') || slow === 'slow')) return null; if (keys.length - (slow ? 1 : 0) > places || (o.rar && !keys.length)) return null;
     if (keys.filter(k => Own.ONE.includes(k)).length > 1) return null;
     for (const k of keys) {
       if (k === 'slow' && slow) continue; // checked with the modifier it belongs to
-      const a = affixOf(o, k, tag), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !openTiers(a[4], o.il).includes(t) || !whole(o.st[k], ...spanAt(k, a[4][t], o.il)) || ++count[a[2]] > cap) return null;
-      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = a[3][t]; if (a[5]) { if (!whole(o.st.slow, ...a[5][t])) return null; out.st.slow = o.st.slow; ti.slow = k; }
+      const gone = old && keptRow(o, k, tag), a = gone || affixOf(o, k, tag), t = o.ti?.[k]; if (!a || !whole(t, 0, a[4].length - 1) || !(old ? tiersOn : openTiers)(a[4], o.il).includes(t) || !(old && k === 'holes' ? whole(o.st[k], 1, 4) : fits(k, o.st[k], ...(gone ? keptSpan(k, a[4][t], o.il) : spanAt(k, a[4][t], o.il)))) || ++count[a[2]] > cap) return null;
+      out.st[k] = o.st[k]; ti[k] = t; named[a[2]] = inName(a[3][t]); if (a[5]) { if (!whole(o.st.slow, ...a[5][t])) return null; out.st.slow = o.st.slow; ti.slow = k; }
     }
     if (o.rar === 1) out.name = `${named.p ? named.p + ' ' : ''}${baseName(out)}${named.s ? ' ' + named.s : ''}`;
-    if (o.rar === 2) { const list = RARE_A.flatMap(a => RARE_B[o.slot].map(b => `${a} ${b}`)); out.name = list.includes(o.name) ? o.name : list[0]; }
+    if (o.rar === 2) { const list = RARE_A.flatMap(a => (RARE_B[tag] || RARE_B[o.slot]).map(b => `${a} ${b}`)); out.name = list.includes(o.name) ? o.name : list[0]; }
     if (!checkSockets(o, out) || (o.fx != null && !out.fx)) return null;
     return { ...out, ti, gr: gradeOf({ ...out, ti }) };
   } catch { return null; }

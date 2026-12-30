@@ -1,14 +1,14 @@
 // Gems and runes: the pouch, sockets on items, putting a stone in with a preview, combining, and the loot settings for them.
 // The rules are in sim.js: STONES, stoneGives, canSet, withStone, setStone, pryPrice, pryStone, MERGE, merge, mergeAll, and g.stones, g.stoneMin, it.holes, it.set.
 import { counted } from './words.js';
-import { specialBox } from './status.js';
-import * as S from './sim.js';
+import { specialBox } from './status.js'; import { kindred, wordRows } from './ascend-ui.js';
+import { PIECES } from './class-gear-data.js'; import { classOf } from './class-gear.js'; import * as S from './sim.js';
 import { picUrl } from './sprites.js';
 import * as G from './gear.js';
 import { BASES, WEAPON_TEXT, STATS, SLOTS, RARITY, SKILLS, MERC_TEXT } from './content.js';
 
 // A common item with sockets is its own kind, so it has its own name for the rarity.
-export const kindOf = it => it.rar === 0 && it.holes ? 'Socketed' : RARITY[it.rar];
+export const kindOf = it => kindred(it, it.rar === 0 && it.holes ? 'Socketed' : RARITY[it.rar]);
 export const HAS = !!S.STONES;
 const LIST = S.STONES || [], byId = Object.fromEntries(LIST.map(s => [s.id, s])), KIND = { gem: 'Gems', rune: 'Runes' }, WHERE = { weapon: 'In a weapon', armour: 'In armor', shield: 'In a shield' };
 const TOP = { gem: 0, rune: 0 }; for (const s of LIST) TOP[s.kind] = Math.max(TOP[s.kind], s.level);
@@ -21,9 +21,9 @@ const lines = st => Object.entries(st).filter(([k, v]) => v && STATS[k]).map(([k
 const effect = (id, k) => { const t = S.stoneText?.(id, k); return [...lines(S.stoneGives(id, k)), ...(t ? [t] : [])]; };
 const ranged = w => [...lines(Object.fromEntries(Object.entries(w.st).map(([k, [lo, hi]]) => [k, lo === hi ? hi : `${lo} to ${hi}`]))), ...(w.text ? [w.text] : [])];
 // A rune word needs a socketed item (common, with sockets) with exactly as many sockets as it has runes, and nothing else in them.
-const suits = (it, w) => w.on.includes(it.slot) || (it.slot === 'weapon' && w.on.includes(BASES.weapon[it.b][5])) || w.on.includes(groupOf(it)), begun = (it, w) => (it.set || []).every((id, i) => id === w.runes[i]);
+const suits = (it, w) => w.cls ? it.slot === 'weapon' && classOf(it) === w.cls : w.on.includes(it.slot) || (it.slot === 'weapon' && w.on.includes(BASES.weapon[it.b][5])) || w.on.includes(groupOf(it)), begun = (it, w) => (it.set || []).every((id, i) => id === w.runes[i]);
 const holds = (it, w) => !it.hid && !it.cor && it.rar === 0 && !it.word && it.holes === w.runes.length && suits(it, w) && begun(it, w);
-const needsItem = w => `Socketed ${listed(w.on.map(k => NICHES[k] || (SLOTS[k] || WEAPON_TEXT[k][0]).toLowerCase()), 'or')} with ${w.runes.length} sockets`;
+const needsItem = w => w.cls ? `Socketed ${PIECES[w.cls].weapon} with ${w.runes.length} sockets` : `Socketed ${listed(w.on.map(k => NICHES[k] || (SLOTS[k] || WEAPON_TEXT[k][0]).toLowerCase()), 'or')} with ${w.runes.length} sockets`;
 
 // The painted picture, or a drawn one: a cut gem that grows with its level, and a stone tablet with its own sign.
 const FAMILIES = [...new Set(LIST.map(s => s.family))];
@@ -60,7 +60,7 @@ export function stones(u) {
   function row(it) {
     if (!HAS || !it?.holes) return ''; const mine = !it.hid && find(it.id)?.it === it, set = it.set || [];
     const w = wordById[it.word], pry = mine && S.pryStone && S.pryPrice?.(u.g, it) != null;
-    return `<div class="holes">${w ? `<h4 class="sub rw">Rune word: ${u.esc(w.name)}</h4><ul class="chg gives">${Object.entries(it.wordSt || {}).filter(([k]) => STATS[k]).map(([k, v]) => `<li><span class="up">${STATS[k](v)}</span><small class="soft">${w.st[k] && w.st[k][0] !== w.st[k][1] ? `${w.st[k][0]} to ${w.st[k][1]}, ${Math.round(100 * (v - w.st[k][0]) / (w.st[k][1] - w.st[k][0]))}%` : ''}</small></li>`).join('')}${w.text ? `<li><span class="up">${w.text}</span></li>` : ''}</ul>` : ''}<h4 class="sub">Sockets, ${set.length} of ${it.holes} filled</h4>${set.map((id, i) => { const s = byId[id]; return s ? `<div class="hole"><span class="niche gemmy" style="--c:${s.col}">${face(s)}</span><span><strong>${u.esc(s.name)}</strong><br>${effect(id, groupOf(it)).join(', ')}</span>${pry ? `<button class="link" data-do="stpry" data-v="${it.id},${i}">Take out</button>` : ''}</div>` : ''; }).join('')}${empty(it) > 0 ? `<div class="hole">${'<span class="niche gemmy bare"></span>'.repeat(empty(it))}${mine ? `<button class="btn" data-do="stitem" data-v="${it.id}">Put in a gem or rune</button>${WORDS.some(w => holds(it, w)) ? `<button class="btn" data-do="words" data-v="item,${it.id}">Rune words for it</button>` : ''}` : `<span class="soft">Empty</span>`}</div>` : ''}</div>`;
+    return `<div class="holes">${w ? `<h4 class="sub rw">Rune word: ${u.esc(w.name)}</h4><ul class="chg gives">${wordRows(it, w).filter(([k]) => STATS[k]).map(([k, v, lo, hi]) => `<li><span class="up">${STATS[k](v)}</span><small class="soft">${lo !== hi ? `${lo} to ${hi}, ${Math.round(100 * Math.max(0, Math.min(1, (v - lo) / (hi - lo))))}%` : ''}</small></li>`).join('')}${w.text ? `<li><span class="up">${w.text}</span></li>` : ''}</ul>` : ''}<h4 class="sub">Sockets, ${set.length} of ${it.holes} filled</h4>${set.map((id, i) => { const s = byId[id]; return s ? `<div class="hole"><span class="niche gemmy" style="--c:${s.col}">${face(s)}</span><span><strong>${u.esc(s.name)}</strong><br>${effect(id, groupOf(it)).join(', ')}</span>${pry ? `<button class="link" data-do="stpry" data-v="${it.id},${i}">Take out</button>` : ''}</div>` : ''; }).join('')}${empty(it) > 0 ? `<div class="hole">${'<span class="niche gemmy bare"></span>'.repeat(empty(it))}${mine ? `<button class="btn" data-do="stitem" data-v="${it.id}">Put in a gem or rune</button>${WORDS.some(w => holds(it, w)) ? `<button class="btn" data-do="words" data-v="item,${it.id}">Rune words for it</button>` : ''}` : `<span class="soft">Empty</span>`}</div>` : ''}</div>`;
   }
   // Small marks on a picture: one for each socket, coloured when filled.
   const marks = it => !HAS || !it.holes ? '' : `<span class="dots">${Array.from({ length: it.holes }, (_, i) => { const s = byId[it.set?.[i]]; return `<i ${s ? `style="background:${s.col}"` : ''}></i>`; }).join('')}</span>`;

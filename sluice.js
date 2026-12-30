@@ -31,7 +31,7 @@ export function sluice({ mark, chase, spawn, emit, power, rnd, wound, open }) {
   function step(g, m, d) {
     const h = m.on ? g.run.ally : g.hero, run = g.run, part = m.hp / m.max, stage = part < .33 ? 2 : part < .66 ? 1 : 0;
     if (m.stage == null) { m.stage = 0; m.dir = Math.floor(rnd(g.rng.fight) * 4); m.still = 1; m.next = 0; m.boxes = []; }
-    if (m.stage < stage) { m.stage = stage; for (let i = 0; i < 4; i++) { const o = spawn(g, 'drowned', m.x + (i % 2 ? 3 : -3), m.y + (i < 2 ? 3 : -3), m.lvl - 3, 99); o.wake = true; run.left++; } emit(g, { k: 'call' }); }
+    if (m.stage < stage) { m.stage = stage; for (let i = 0; i < 4; i++) { const o = spawn(g, 'drowned', m.x + (i % 2 ? 3 : -3), m.y + (i < 2 ? 3 : -3), m.lvl - (m.up || 0) - 3, 99); o.wake = true; run.left++; } emit(g, { k: 'call' }); }
     if (m.boxes.length) { m.boxes = m.boxes.map(t => t - 1); if (m.boxes.some(t => t <= 0)) { m.boxes = m.boxes.filter(t => t > 0); m.hp = Math.max(1, m.hp - m.max * SLUICE.knock); emit(g, { k: 'land', x: m.x, y: m.y, r: 1.2 }); if (!m.act) m.act = { k: 'dazed', t: 0, at: SLUICE.dazed * TPS }; } }
     if (m.next > 0) m.next--;
     if (m.act) {

@@ -49,7 +49,7 @@ export const SKILLS = {
   stitch: { hero: 'reaver', tree: 'Grit', at: [6, 0], needs: ['lunge'], arms: ['thrust'], aim: 'melee', cost: 5, cd: 3, range: 1.7, syn: [['lunge', 5]], hits: 4, v: l => ({ dmg: 115 + 8 * l }) },
   topple: { hero: 'reaver', tree: 'Fury', at: [9, 2], needs: ['wound'], arms: ['great'], aim: 'melee', cost: 7, cd: 4, range: 2.4, lame: 20, syn: [['arc', 5]], v: l => ({ dmg: 125 + 13 * l, push: 1.6, stun: .5 }) },
 };
-const hits = v => `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`;
+const hits = v => v.share ? `${v.share}%` : `${Math.round(v.hit[0])} to ${Math.round(v.hit[1])}`; // of weapon damage: see shareOf in sim.js
 export const TEXTS = {
   bead: ['Drawn Bead', v => `One careful arrow for ${v.dmg}% damage.`],
   fan: ['Loose Handful', v => `${v.n} arrows at once in a wide spread, each for ${v.dmg}% damage. An enemy can only be hit by one of them.`],

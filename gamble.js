@@ -3,10 +3,10 @@
 import * as S from './sim.js';
 import { picUrl } from './sprites.js';
 import { kindOf } from './stones.js';
-import { SLOTS, RARITY, TOWN } from './content.js';
+import { SLOTS, slotOf, RARITY, TOWN } from './content.js';
 
 export const GAMBLES = !!S.gamble;
-const KINDS = { weapon: ['Weapon', 'sword', 'Any type of weapon'], armour: ['Armor', 'coat', 'Any piece you wear, or a shield'], jewelry: ['Jewelry', 'ring', 'A ring or an amulet'], charm: ['Charm', 'charm', 'Takes a bag place when worn'] };
+const KINDS = { weapon: ['Weapon', 'sword', 'Any type of weapon'], armour: ['Armor', 'coat', 'Any piece you wear, or an offhand item'], jewelry: ['Jewelry', 'ring', 'A ring or an amulet'], charm: ['Charm', 'charm', 'Takes a bag place when worn'] };
 for (const [k, pic] of Object.entries({ offhand: 'shield', helm: 'helm', body: 'coat', hands: 'gloves', belt: 'belt', feet: 'boots', ring: 'ring', amulet: 'amulet' })) KINDS[k] = [SLOTS[k], pic, 'One exact slot'];
 const LAST = 6, tint = it => `r${it.word ? 'w' : it.rar}`, num = v => Math.round(v * 10) / 10;
 
@@ -35,14 +35,14 @@ export function gambling(u) {
   function result(x) {
     const { it, kind } = x, at = where(x), no = short(kind), w = u.wear(it), again = `Again, ${S.gamblePrice(u.g, kind)} gold`;
     return `<section class="opt gbgot"><div class="head"><h3>${x === list[0] ? 'You got' : 'You got earlier'}</h3><button class="btn" data-do="gamble" data-v="${kind}" ${no ? 'disabled' : ''}>${again}</button></div>${no ? `<p class="small down gbno">${no}</p>` : ''}
-    <div class="gbitem"><span class="niche ${tint(it)}">${u.pic(it)}</span><div><p class="name ${tint(it)}">${u.esc(it.name)}</p><p class="soft">${kindOf(it)} ${SLOTS[it.slot].toLowerCase()}, item level ${it.il}</p></div></div>
+    <div class="gbitem"><span class="niche ${tint(it)}">${u.pic(it)}</span><div><p class="name ${tint(it)}">${u.esc(it.name)}</p><p class="soft">${kindOf(it)} ${slotOf(it).toLowerCase()}, item level ${it.il}</p></div></div>
     ${at === 'bag' ? `${u.who(it)}<div class="btns"><button class="btn go" data-do="wear" data-v="${it.id}" ${w.no ? 'disabled' : ''}>${w.no || w.say}</button><button class="btn" data-do="gbstash" data-v="${it.id}" ${u.near() ? '' : 'disabled'}>Stash</button><button class="btn" data-do="gbsell" data-v="${it.id}" ${it.lock ? 'disabled' : ''}>${it.lock ? 'Locked' : `Sell for ${S.price(it)}`}</button></div>` : `<p class="up">${say(x)}</p>`}
     ${u.baseLine(it) ? `<p class="soft small gbbase">${u.baseLine(it)}</p>` : ''}${u.traits(it)}${u.gems(it)}</section>`;
   }
   function page() {
     if (!GAMBLES) return ''; fresh(); const g = u.g, x = list.includes(shown) ? shown : list[0], rest = list.filter(y => y !== x);
     return `${x ? result(x) : ''}<div class="head"><h3>${x ? 'Gamble again' : 'Pick a kind'}</h3><span class="soft">${u.inTown() ? '' : `${g.gold} gold, bag `}${u.inTown() ? 'Bag ' : ''}${g.bag.length} of ${S.bagSize(g)}</span></div>${odds()}${cards()}${slots()}${u.auto?.() || ''}
-    ${rest.length ? `<h3>Also from this visit</h3><ul class="log">${rest.map(y => u.row(y.it, `${kindOf(y.it)} ${SLOTS[y.it.slot].toLowerCase()}, item level ${y.it.il}`, say(y), `<button class="btn" data-do="gbshow" data-v="${y.it.id}">Show</button>`)).join('')}</ul>` : ''}<p class="soft small" style="margin-top:12px">You choose the kind, chance chooses the item. What you win by hand stays in your bag until you wear, store or sell it, and bag sorting leaves it alone. What was gambled for you is sorted like any other find.</p>`;
+    ${rest.length ? `<h3>Also from this visit</h3><ul class="log">${rest.map(y => u.row(y.it, `${kindOf(y.it)} ${slotOf(y.it).toLowerCase()}, item level ${y.it.il}`, say(y), `<button class="btn" data-do="gbshow" data-v="${y.it.id}">Show</button>`)).join('')}</ul>` : ''}<p class="soft small" style="margin-top:12px">You choose the kind, chance chooses the item. What you win by hand stays in your bag until you wear, store or sell it, and bag sorting leaves it alone. What was gambled for you is sorted like any other find.</p>`;
   }
 
   // ---------- repair ----------

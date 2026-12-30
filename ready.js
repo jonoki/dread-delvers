@@ -24,9 +24,11 @@ export function dressUp(g, main, il, tries = 10) {
   const h = g.hero, arms = SKILLS[main]?.arms || HEROES[h.cls].likes, worth = gear => { const w = S.judged(g, gear, main); return Math.max(w.dps, .01) * w.tough; };
   for (const slot of ['weapon', 'offhand', 'body', 'helm', 'hands', 'belt', 'feet', 'amulet', 'ring', 'ring2', 'charm', 'charm2', 'charm3']) {
     if (slot === 'offhand' && S.twoHanded(h.gear.weapon)) continue; const kind = slot.replace(/\d/, ''); let best = null, most = -1;
-    const bases = kind === 'weapon' ? weaponBases(g, arms, il) : [];
-    for (let i = 0; i < tries || (!best && i < tries * 5); i++) {
-      const it = S.makeItem(g, il, 2, kind, bases.length ? bases[i % bases.length] : undefined); it.hid = false; if (S.canWear(g, it) || !S.suits(g, it)) continue;
+    let at = il, bases = kind === 'weapon' ? weaponBases(g, arms, il) : [];
+    for (let i = 0; i < tries || (!best && i < tries * 8); i++) {
+      // Nothing this hero can wear at this item level: look lower.
+      if (i && i % tries === 0) { at = Math.max(1, Math.round(il * (1 - .13 * i / tries))); if (kind === 'weapon') bases = weaponBases(g, arms, at); }
+      const it = S.makeItem(g, at, 2, kind, bases.length ? bases[i % bases.length] : undefined); it.hid = false; if (S.canWear(g, it) || !S.suits(g, it)) continue;
       const n = worth({ ...h.gear, [slot]: it }); if (n > most) { most = n; best = it; }
     }
     if (best) h.gear[slot] = best;

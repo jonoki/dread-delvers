@@ -1,6 +1,7 @@
 // Spending talent points without the player: maximize one skill, keep a balance, or follow a planned route. No screen code.
 import * as S from './sim.js';
 import { BUILDS } from './autoplay.js';
+import { PLANS, planNext } from './plans.js';
 import { SKILLS, MAX_SKILL, HERO, HEROES } from './content.js';
 
 const copy = (g, hero) => ({ ...g, ev: null, d: null, hero: { ...g.hero, ...hero, skills: { ...g.hero.skills, ...hero?.skills } } });
@@ -21,6 +22,7 @@ function even(g, can) {
 export function next(g, { how, skill, plan }) {
   if (how === 'plan') { const have = { ...g.hero.skills }, id = plan.find(k => !(have[k]-- > 0)); return id && S.canLearn(g, id) ? id : null; }
   const can = open(g); if (!can.length) return null;
+  if (how === 'max' && PLANS[skill] && SKILLS[skill].hero === g.hero.cls) return planNext(g, skill) || even(g, can);
   if (how === 'max' && (g.hero.skills[skill] || 0) < MAX_SKILL) {
     if (can.includes(skill)) return skill; const way = onTheWay(g, skill); if (way) { if (can.includes(way)) return way; }
     const now = S.skillDamage(g, skill).dps, gain = can.map(k => [k, S.skillDamage(plus(g, k), skill).dps - now]).sort((a, b) => b[1] - a[1])[0];
@@ -64,7 +66,7 @@ export const startAttrs = g => Object.entries(HEROES[g.hero.cls].attr).map(([k, 
 export function ahead(g, grow, most) {
   const out = [], n = copy(g); while (out.length < most) {
     const id = n.hero.skillPts > 0 ? next(n, grow) : null;
-    if (id) { n.hero.skills[id] = (n.hero.skills[id] || 0) + 1; n.hero.skillPts--; n.d = null; out.push({ id, lvl: n.hero.lvl }); } else { if (n.hero.lvl >= HERO.maxLevel) break; n.hero.lvl++; n.hero.skillPts++; n.d = null; }
+    if (id) { n.hero.skills[id] = (n.hero.skills[id] || 0) + 1; n.hero.skillPts--; n.hero.put = id; n.d = null; out.push({ id, lvl: n.hero.lvl }); } else { if (n.hero.lvl >= HERO.maxLevel) break; n.hero.lvl++; n.hero.skillPts++; n.d = null; }
   }
   return out;
 }

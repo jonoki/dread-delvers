@@ -1,7 +1,7 @@
 // Items and gear without any screen code: how a score is made, the shared conditions of the filters and gear sets,
 // choosing a set by rule and the optimize buttons.
 import { withA } from './words.js';
-import * as S from './sim.js';
+import { CLASSGEAR } from './class-gear-data.js'; import * as S from './sim.js';
 import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS, HEROES, BASES, RANGED } from './content.js';
 
 // ---------- measuring gear ----------
@@ -12,8 +12,8 @@ export function measure(g, gear, k, el, m = measured(g, gear)) {
 }
 // The skills that do damage, for the hero in play. One shared list, refilled when the hero changes.
 export const MAIN = { reaver: 'arc', gale: 'needle', rook: 'bead' };
-const HITS = {}, skills = () => HITS;
-export function forHero(cls) { for (const k in HITS) delete HITS[k]; HITS.basic = 'Plain attack'; for (const [k, s] of Object.entries(SKILLS)) if (s.hero === cls && !s.passive && (s.v(1).hit || (s.v(1).dmg && s.aim !== 'self'))) HITS[k] = s.name; }
+const HITS = {}, skills = () => HITS, RAISED = {}; // RAISED: what class gear can raise for this hero
+export function forHero(cls) { for (const k in HITS) delete HITS[k]; HITS.basic = 'Plain attack'; for (const [k, s] of Object.entries(SKILLS)) if (s.hero === cls && !s.passive && (s.v(1).hit || (s.v(1).dmg && s.aim !== 'self'))) HITS[k] = s.name; for (const k in RAISED) delete RAISED[k]; RAISED.any = 'Any skill'; for (const [k, s] of Object.entries(SKILLS)) if (s.hero === cls) RAISED[k] = s.name; }
 forHero('reaver');
 // n: [lowest, highest, step, start, unit]
 export const MEASURES = {
@@ -24,7 +24,7 @@ export const MEASURES = {
 export const naming = m => m.k === 'dps' ? `${m.el === 'basic' ? 'plain attack' : SKILLS[m.el].name} damage a second` : MEASURES[m.k].t.toLowerCase();
 
 // ---------- conditions ----------
-export const TRAITS = { find: 'magic find', life: 'life', ownd: '% damage of the weapon', owna: '% armor of the item', alld: '% total damage', armp: '% total armor', twin: '% total damage, with total armor', dmgp: '% weapon damage from other items', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', ...(STATS.pierce ? { pierce: '% chance for arrows to fly on' } : {}), move: 'movement speed', spellp: '% spell damage', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
+export const TRAITS = { find: 'magic find', life: 'life', ownd: '% damage of the weapon', owna: '% armor of the item', alld: '% total damage', armp: '% total armor', twin: '% total damage, with total armor', dmgp: '% weapon damage from other items', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', ...(STATS.pierce ? { pierce: '% chance for arrows to fly on' } : {}), move: 'movement speed', spellp: '% spell damage', spow: '% spell power of the weapon', oflat: 'damage of the weapon', ...Object.fromEntries(Object.entries({ fire: 'fire', cold: 'cold', storm: 'storm', blight: 'blight', phys: 'physical' }).flatMap(([e, n]) => [['t' + e, `% total ${n} damage`], ['n' + e, `% less ${n} resistance of enemies`], ...(e === 'phys' ? [] : [['i' + e, `% of ${n} resistance ignored`]])])), sleech: 'life returned by spells', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
 // The signs a condition can use. A condition without one means what it meant before signs could be chosen.
 export const SIGNS = { '>': '&gt;', '<': '&lt;', '=': '=', '>=': '≥', '<=': '≤', '!=': '≠' }, SAID = { '>': 'more than', '<': 'less than', '=': 'exactly', '>=': 'at least', '<=': 'at most', '!=': 'anything but' };
 export const signOf = (kind, c) => c.op || COND[kind][c.c].sign || '>=';
@@ -47,6 +47,7 @@ export const COND = {
     grade: { t: 'Roll quality', icon: 'grade', n: [5, 100, 5, 60, '%'], say: c => `roll quality ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c) },
     low: { t: 'Roll quality under', icon: 'weak', sign: '<', n: [5, 100, 5, 40, '%'], say: c => `roll quality ${than('loot', c)}`, test: (x, c) => !x.it.hid && meets(x.it.gr, c, '<') },
     trait: { t: 'Has a trait', icon: 'trait', pick: TRAITS, n: [1, 100, 1, 10, ''], say: c => `${TRAITS[c.el].replace(/^% /, '')} ${than('loot', c, TRAITS[c.el][0] === '%' ? '%' : '')}`, test: (x, c) => !x.it.hid && meets(x.it.st[c.el] || 0, c) },
+    ...(CLASSGEAR ? { kit: { t: 'Class gear for a skill', icon: 'level', pick: RAISED, n: [1, 3, 1, 2, ''], say: c => `adds ${than('loot', c, '')} to ${c.el === 'any' ? 'a skill of my class' : SKILLS[c.el]?.name}`, test: (x, c) => !!x.it.sk && !x.it.hid && (c.el === 'any' ? x.it.sk[0] in RAISED : x.it.sk[0] === c.el) && meets(x.it.sk[1], c) } } : {}),
     who: { t: 'Would be worn for', icon: 'body', pick: WHO, say: c => `would be worn for ${c.el?.startsWith('m:') ? `${WHO[c.el].split(': ')[1].toLowerCase()} by a mercenary` : WHO[c.el]?.toLowerCase()}`, test: (x, c) => !!x.helps?.(c.el) },
     owned: { t: 'Uniques I own', icon: 'stash', pick: { no: 'Not owned', yes: 'Owned' }, say: c => c.el === 'yes' ? 'is a unique I own already' : 'is a unique I don\'t own yet', test: (x, c) => { if (!twin(x.it)) return false; const o = COPIES.of(x.it); return c.el === 'yes' ? o.all > 0 : o.known && !o.all; } },
     beat: { t: 'Better than all I own', icon: 'grade', say: () => 'is a unique better than all I own', test: x => { if (!twin(x.it)) return false; const o = COPIES.of(x.it); return o.less === o.all; } },
@@ -71,7 +72,7 @@ export const COND = {
     choose: { t: 'Only when I choose', icon: 'hand', say: () => 'only when I choose it', test: () => false },
   },
 };
-export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'sock', 'slot', 'staff', 'grade', 'low', 'trait', 'holes', 'who', 'up'], 'Uniques and rune words': ['owned', 'beat', 'beats'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'route', 'element', 'peril'], 'No condition': ['choose'] } };
+export const GROUP = { loot: { 'The item': ['rarity', 'plain', 'sock', 'slot', 'staff', 'grade', 'low', 'trait', ...(CLASSGEAR ? ['kit'] : []), 'holes', 'who', 'up'], 'Uniques and rune words': ['owned', 'beat', 'beats'], 'No condition': ['any'] }, equip: { 'What changes for you': ['dps', 'life', 'tough', 'speed', 'res'], 'The item': ['grade'] }, sets: { 'Where you go': ['boss', 'zone', 'route', 'element', 'peril'], 'No condition': ['choose'] } };
 export const DEED = { loot: { keep: 'Keep while best for a goal', ask: 'Keep while best for a goal, and tell me', always: 'Always keep the best', hold: 'Keep until I sell it', sell: 'Sell it' }, equip: { keep: 'Wear it', ask: 'Ask me first', never: 'Leave it' } };
 // "And" ties conditions together first, "or" separates the groups, as in the hero's own rules.
 export function each(kind, r, x) { return [r, ...(r.more || [])].map(c => (!!COND[kind][c.c] && !!COND[kind][c.c].test(x, c) !== !!c.not)); }
@@ -93,19 +94,21 @@ export function about(g, it, slot = S.bestSlot(g, it)) {
 
 // Why a skill does more or less with other gear. The hero's numbers are swapped one group at a time, so the parts add up to the whole change.
 // { now, then: { cast, every, crit, critd, land, dps }, parts: [{ k, a, b, d }], idle: [stats on the changed items that this skill does not use] }
-const CAUSES = [['skills'], ['weapon', 'min', 'max'], ['more'], ['dmgp'], ['spellp'], ['pcold'], ['pstorm'], ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating', 'armLvl'], ['sunder'], ['rend'], ['ias', 'aps'], ['cast']];
-const POWERS = ['ownd', 'dmgp', 'spellp', 'pcold', 'pstorm', 'fire', 'cold', 'storm', 'crit', 'critd', 'acc', 'sunder', 'rend', 'ias', 'cast', 'might', 'agility', 'focus'];
+const KINDS = ['fire', 'cold', 'storm', 'blight', 'phys'];
+const CAUSES = [['skills'], ['weapon', 'min', 'max'], ['more'], ['dmgp'], ['spow', 'spow', 'spbase', 'splamp'], ['spellp'], ['pcold'], ['pstorm'], ['pfire'], ['pblight'], ...KINDS.flatMap(e => [['t' + e], ['n' + e], ...(e === 'phys' ? [] : [['i' + e]])]), ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating', 'armLvl'], ['sunder'], ['rend'], ['ias', 'aps'], ['cast']];
+const POWERS = ['ownd', 'dmgp', 'spow', 'spellp', 'pcold', 'pstorm', 'pfire', 'pblight', ...KINDS.flatMap(e => ['t' + e, 'n' + e, ...(e === 'phys' ? [] : ['i' + e])]), 'fire', 'cold', 'storm', 'crit', 'critd', 'acc', 'sunder', 'rend', 'ias', 'cast'];
+const seen = (k, d, f) => k === 'weapon' ? (d.min + d.max) / 2 : k === 'spow' ? d.spbase * (1 + d.spow / 100) + d.splamp : d[f];
 export function why(g, gear, id) {
   const base = measured(g, gear), a = { ...S.stats(measured(g, g.hero.gear)) }, b = { ...S.stats(base) }, at = d => S.skillDamage({ ...base, d: { ...d } }, id);
   const face = d => { const q = { ...base, d: { ...d } }, x = S.skillDamage(q, id), f = SKILLS[id] ? S.skillFacts(q, id) : { cast: Math.max(5, Math.round(20 / d.aps)) / 20, cooldown: 0 }, every = Math.max(f.cast, f.cooldown); return { cast: x.dps * every, every, crit: Math.min(100, d.crit), critd: 100 + d.critd, land: 100 * x.land, dps: x.dps }; };
   if (!at(a) || (RANGED && !(S.armed(g, id) && S.armed(base, id)))) return null; const now = face(a), then = face(b), mix = { ...a }, parts = []; let was = now.dps;
   const add = (k, x, y) => { const n = at(mix).dps; if (Math.abs(n - was) > .005) parts.push({ k, a: x, b: y, d: n - was }); was = n; };
-  for (const [k, ...l] of CAUSES) { for (const f of l.length ? l : [k]) mix[f] = b[f]; const f = l[0] || k; add(k, k === 'weapon' ? (a.min + a.max) / 2 : a[f], k === 'weapon' ? (b.min + b.max) / 2 : b[f]); }
+  for (const [k, ...l] of CAUSES) { for (const f of l.length ? l : [k]) mix[f] = b[f]; const f = l[0] || k; add(k, seen(k, a, f), seen(k, b, f)); }
   Object.assign(mix, b); add('other');
   const changed = Object.keys(gear).concat(Object.keys(g.hero.gear)).filter((k, i, l) => l.indexOf(k) === i && gear[k] !== g.hero.gear[k]), its = changed.flatMap(k => [gear[k], g.hero.gear[k]]).filter(i => i && !i.hid);
   // An attribute works through the numbers above, so only its own kind of hero can be told that it does nothing.
-  const used = k => { const d = { ...b }; if (k === 'ownd') { d.min *= 3; d.max *= 3; return Math.abs(at(d).dps - then.dps) > .005; } const f = k === 'acc' ? 'rating' : k === 'ias' ? 'aps' : k; if (!(f in d)) return true; d[f] = d[f] * 2 + 50; return Math.abs(at(d).dps - then.dps) > .005; };
-  return { now, then, parts: parts.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)), idle: POWERS.slice(0, 15).filter(k => its.some(i => i.st[k]) && !used(k)), spell: !!SKILLS[id]?.v(1).hit };
+  const used = k => { const d = { ...b }; if (k === 'ownd' || k === 'oflat') { d.min *= 3; d.max *= 3; return Math.abs(at(d).dps - then.dps) > .005; } const f = k === 'acc' ? 'rating' : k === 'ias' ? 'aps' : k; if (!(f in d)) return true; d[f] = d[f] * 2 + 50; return Math.abs(at(d).dps - then.dps) > .005; };
+  return { now, then, parts: parts.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)), idle: POWERS.filter(k => its.some(i => i.st[k]) && !used(k)), spell: !!SKILLS[id]?.v(1).hit };
 }
 
 // ---------- gear sets chosen by rule ----------
@@ -114,7 +117,7 @@ export function why(g, gear, id) {
 export function choose(g, set, pool, hold) {
   const slots = Object.keys(SLOTS), kind = s => s.replace(/\d/, ''), ids = new Set();
   const worn = Object.values(g.hero.gear);
-  pool = pool.filter(i => !i.hid && (worn.includes(i) || !S.canWear(g, i, {})) && !ids.has(i.id) && ids.add(i.id));
+  pool = pool.filter(i => !i.hid && (worn.includes(i) || S.mayWear(g, i)) && !ids.has(i.id) && ids.add(i.id));
   const rate = (gear, goal) => { const it = measured(g, gear); let miss = 0; for (const m of set.min) miss += Math.max(0, (m.n - measure(g, gear, m.k, m.el, it)) / Math.max(1, m.n)); return [miss, measure(g, gear, goal.k, goal.el, it) + measure(g, gear, 'tough', undefined, it) * 1e-5 + (measure(g, gear, 'move', undefined, it) * 10 + measure(g, gear, 'find', undefined, it)) * 1e-6]; };
   const beats = (a, b) => a[0] < b[0] - 1e-9 || (a[0] < b[0] + 1e-9 && a[1] > b[1] + 1e-9);
   const climb = (gear, goal, single) => { // single: weapons for one hand only, so a pair with a shield gets its chance

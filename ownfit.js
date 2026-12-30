@@ -1,7 +1,7 @@
 // Items from before own rolls (ownroll.js): the same modifier at the same quality, with today's number. An item without such a number is left alone, so this can run on every load. The roll quality of those from before is worked out again, because armor and damage count by the final number now.
 import { BASES, fullName, oldName, UNIQUES, BEYOND, affixOf, spanAt, uniqueMake, uniqueStats } from './content.js';
 import { HIGHER, WORDS, UNIQUES as TABLE } from './numbers.js';
-import { OLD, keyOf } from './ownroll.js'; import { refit as aimfit } from './aimfit.js'; import { gradeOf } from './village.js';
+import { OLD, keyOf } from './ownroll.js'; import { refit as aimfit } from './aimfit.js'; import { modern, NOW } from './rebalfit.js'; import { gradeOf } from './village.js';
 const beyond = il => il > BEYOND.from ? 1 + BEYOND.each * (il - BEYOND.from) : 1;
 const part = (v, [lo, hi]) => hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 1, put = (x, [lo, hi]) => Math.round(lo + x * (hi - lo));
 const tiersOf = rows => { const out = [...rows], top = rows.at(-1)[2]; HIGHER.at.forEach((l, i) => { const lo = out.at(-1)[2] + 1; out.push([l, lo, Math.max(lo, Math.round(top * HIGHER.much[i]))]); }); return out; };
@@ -25,8 +25,9 @@ function retitle(it) { if (!BASES[it.slot]?.[it.b]?.[1] || it.rar > 1 || it.word
 export function refitAll(o, deep = 0) {
   if (!o || typeof o !== 'object' || deep > 14) return o;
   if (Array.isArray(o)) { if (typeof o[0] === 'number') return o; for (const x of o) refitAll(x, deep + 1); return o; }
-  if (typeof o.slot === 'string' && o.st && typeof o.st === 'object' && !Array.isArray(o.st) && 'rar' in o) { const was = o.st, word = o.wordSt; aimfit(o); refit(o); retitle(o); if ((o.rar || o.word) && (o.st !== was || o.wordSt !== word || o.br == null && o.slot !== 'weapon' && BASES[o.slot]?.[o.b]?.[1])) try { o.gr = gradeOf(o); } catch { /* an item of a kind that is gone keeps its roll */ } }
+  if (typeof o.slot === 'string' && o.st && typeof o.st === 'object' && !Array.isArray(o.st) && 'rar' in o) { const was = o.st, word = o.wordSt; aimfit(o); refit(o); retitle(o); if ((o.rar || o.word) && (o.st !== was || o.wordSt !== word || o.br == null && o.slot !== 'weapon' && BASES[o.slot]?.[o.b]?.[1])) try { o.gr = gradeOf(o); } catch { /* an item of a kind that is gone keeps its roll */ } modern(o); }
   if (o.c === 'trait' && o.el === 'dmgp') { o.el = 'ownd'; if (o.n > 0) o.n = Math.min(80, Math.round(o.n * .5)); }
+  if (o.c === 'trait' && NOW[o.el] && o.el !== 'alld') o.el = NOW[o.el];
   if (o.c === 'trait' && o.el === 'hit') { o.el = 'acc'; if (o.n > 0) o.n = Math.max(1, Math.round(o.n * .5)); }
   for (const k in o) refitAll(o[k], deep + 1); return o;
 }

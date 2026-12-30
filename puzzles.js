@@ -2,7 +2,7 @@
 // Nothing here touches the player's own hero. A puzzle is a small game of its own, made afresh for every try, so the same rules always give the same fight and the same time.
 // Off until its release: with the switch off no page, button or saved data of this shows.
 import { MONSTERS, MODS, BASES, HERO, TPS, ZONES, LEADERS } from './content.js';
-import { PUZZLES } from './puzzle-list.js';
+import { PUZZLES } from './puzzle-list.js'; import { STEP } from './skillbal.js';
 export const PUZZLE = { on: true,
   ahead: 2, // so many unsolved puzzles are open at once, in the order of the list
   end: { win: 14, lose: 34 }, // moments the picture runs on after the end
@@ -22,11 +22,13 @@ export function floorOf(p) {
   }));
   return { grid, rooms: [start, ...rooms], foes };
 }
-const make = (g, slot, b, il, st = {}, own) => { const it = K.makeItem(g, il, 0, slot, b); delete it.holes; delete it.br; it.st = { ...st }; if (own) it.own = { ...own }; else if (it.own) it.own = { pstorm: 5 }; it.hid = false; it.lock = true; return it; };
+// The puzzles were tuned when a skill had 12 points. Their heroes know each skill as well as then.
+const ranked = l => Object.fromEntries(Object.entries(l).map(([k, n]) => [k, Math.round(1 + (n - 1) / STEP)]));
+const make = (g, slot, b, il, st = {}, own) => { g.plain = 1; const it = K.makeItem(g, il, 0, slot, b); delete g.plain; delete it.holes; delete it.br; delete it.rq; if (slot !== 'weapon') delete it.own; it.st = { ...st }; if (own) it.own = { ...own }; else if (it.own) it.own = { pstorm: 5 }; it.hid = false; it.lock = true; return it; };
 // A new try with these rules. plan: { rules, flaskAt, vialAt, restAt, and for the screens hits and keep }, or nothing for the rules the puzzle starts with.
 export function puzzleGame(id, plan, seed = 0) {
   const p = puzzleOf(id), o = p.hero, g = K.newGame(p.seed + seed, o.cls), h = g.hero;
-  Object.assign(h, { lvl: o.lvl, xp: 0, sure: 1, /* every hit lands here, so luck decides nothing */ attr: { ...h.attr, ...o.attr }, attrPts: 0, skillPts: 0, skills: { ...o.skills }, gear: {} });
+  Object.assign(h, { lvl: o.lvl, xp: 0, sure: 1, /* every hit lands here, so luck decides nothing */ attr: { ...h.attr, ...o.attr }, attrPts: 0, skillPts: 0, skills: ranked(o.skills), gear: {} });
   for (const [slot, b, il, st, own] of o.gear) h.gear[slot] = make(g, slot.replace(/\d/, ''), b, il, st, own);
   g.bag = []; g.gold = 0; g.fetch = 1; g.revival = { on: false, keep: 0 }; g.zone = p.zone; g.unlocked = 0; g.policy = 'route'; g.route = [p.zone]; g.detour = 0; g.auto = null; g.vials = o.vials || 0;
   for (const k in MONSTERS) g.know[k] = PUZZLE.know; for (const k in MODS) if (MODS[k]?.name) g.traits[k] = PUZZLE.know;
@@ -41,7 +43,7 @@ export function buildRun(g, fresh, spawn, arrive) {
   const p = puzzleOf(g.puzzle?.id || ''); const f = floorOf(p); g.run = { z: p.zone, seed: p.seed, puzzle: p.id, road: null, gates: [], way: null, things: [], grid: f.grid, rooms: f.rooms, mons: [], ...fresh(g) }; arrive(g);
   for (const e of f.foes) {
     const o = p.foes[e.c], lead = o.lead && LEADERS.find(l => l.id === o.lead), m = spawn(g, o.kind, e.x + .5, e.y + .5, o.lvl, o.grp ?? e.c.toLowerCase().charCodeAt(0), { mods: o.mods || [], mod: o.champ ? o.mods[0] : null, lead, minion: !!o.minion });
-    if (o.life) m.hp = m.max = m.max * o.life; if (o.dmg) m.dmg *= o.dmg; if (o.wake) m.wake = true;
+    if (o.life || p.tough) m.hp = m.max = m.max * (o.life || 1) * (p.tough || 1); if (o.dmg) m.dmg *= o.dmg; if (o.wake) m.wake = true;
   }
   g.run.left = g.run.mons.length;
 }

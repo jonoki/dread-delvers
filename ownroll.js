@@ -1,3 +1,4 @@
+import { clashes } from './rebal.js';
 // Percent rolls that count for their own item only (Oki, 29 Dec 2026): "of this weapon" raises that weapon's damage, "of this item" that piece's armor, before anything else is counted.
 // Amulets and charms can raise the total damage or the total armor of the hero instead, never both, or a little of both with one roll. Rings can raise total armor.
 // Stats: ownd, owna: percent of the own item. alld, armp: percent of the total. twin: percent of total damage, and OWN.pair times as much of total armor.
@@ -25,15 +26,15 @@ export const TIERS = { from: 100, every: 20, early: ['Tempered', 21], late: [['D
   apart: [1, 1.015, 1.03, 1.045] }; // how far the armors of a place differ from there on, from the lightest to the heaviest. Shields the other way round, because heavier ones block more.
 const roman = n => [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, t]) => { while (n >= v) { s += t; n -= v; } return s; }, '');
 export const stepOf = il => Math.floor((il - TIERS.from) / TIERS.every), startOf = il => TIERS.from + TIERS.every * stepOf(il); // which of the common tiers, from 0, and the item level it starts at
-const lateName = il => { let n = stepOf(il); for (const [name, count] of TIERS.late) { if (n < count) return `${name} ${roman(n + 1)}`; n -= count; } };
-const earlyName = l => l >= TIERS.early[1] ? `${TIERS.early[0]} ${roman(Math.floor((l - 1) / TIERS.every))}` : '';
+export const lateName = il => { let n = stepOf(il); for (const [name, count] of TIERS.late) { if (n < count) return `${name} ${roman(n + 1)}`; n -= count; } };
+export const earlyName = l => l >= TIERS.early[1] ? `${TIERS.early[0]} ${roman(Math.floor((l - 1) / TIERS.every))}` : '';
 // Makes a list of bases ready: which plain base each row comes from, today's name, and the rows of the common tiers. Rows never move, because items are saved with the number of theirs.
-export function tiers(all, slot, M, makes) {
+export function tiers(all, slot, M, makes, ref) {
   const plain = b => makes.reduce((n, m) => n.startsWith(m + ' ') ? n.slice(m.length + 1) : n, b[0]), old = all.map(b => b[0]), made = all.map(b => makes.some(m => b[0].startsWith(m + ' '))), roots = all.map(b => all.findIndex((x, i) => !made[i] && x[0] === plain(b)));
   const late = {}, best = i => all.filter((b, j) => roots[j] === i).reduce((a, b) => b[1] > a[1] ? b : a), first = all.filter((b, i) => !made[i]).sort((a, b) => a[1] - b[1]);
   all.forEach((b, i) => { if (made[i] || !b[1]) return; const c = [...best(i)]; c[0] = b[0]; c[1] = TIERS.from;
     if (slot === 'weapon') { const x = dpsOf(all, b[5], M, made) * M.weapon(TIERS.from) / dps(c); c[2] = Math.round(c[2] * x); c[3] = Math.round(c[3] * x); if (c[6]) c[6] = Math.max(...all.filter(x => x[5] === b[5]).map(x => x[6] || 0)); }
-    else { const n = first.indexOf(b), top = first.at(-1); c[2] = Math.round(top[2] / M.armour(top[1]) * M.armour(TIERS.from) * lift(TIERS.from) * TIERS.apart[slot === 'offhand' ? first.length - 1 - n : n]); } late[i] = c; });
+    else { const n = first.indexOf(b), top = ref || first.at(-1); c[2] = Math.round(top[2] / M.armour(top[1]) * M.armour(TIERS.from) * lift(TIERS.from) * TIERS.apart[slot === 'offhand' ? first.length - 1 - n : n]); } late[i] = c; });
   if (slot !== 'weapon') for (const b of all) b[2] = Math.round(b[2] * lift(b[1])); // better armor protects more than its level alone would give
   const spare = all.map(b => b[1] >= TIERS.from); // the last make of a late base comes when the common tiers begin, so it is the same as those and nothing drops it
   all.forEach((b, i) => { if (made[i]) b[0] = `${spare[i] ? lateName(TIERS.from) : earlyName(b[1])} ${all[roots[i]][0]}`; if (spare[i]) b[1] = TIERS.from; });
@@ -50,9 +51,11 @@ const dps = b => (b[2] + b[3]) / 2 * b[4];
 // The damage a second that a class of weapons usually has for its level.
 const dpsOf = (all, arm, M, made) => { const q = all.filter((b, i) => b[5] === arm && !made[i] && b[1] >= 8).map(b => dps(b) / M.weapon(b[1])).sort((a, b) => a - b); return q[q.length >> 1]; };
 // Makes used to start below the best plain base, so better levels brought worse armor. Now every one is as strong as its level says, measured by the best plain base (armor) or the usual damage a second of its class (weapons).
-export function even(all, slot, M, makes) {
+// ref: the plain base to measure armor by, instead of the best one.
+export const place = (ref, M) => ref[2] / M.armour(ref[1]) * M.armour(TIERS.from) * lift(TIERS.from);
+export function even(all, slot, M, makes, ref) {
   const made = b => makes.some(m => b[0].startsWith(m + ' ')), first = l => l.reduce((a, b) => b[1] > a[1] ? b : a);
-  if (slot !== 'weapon') { const top = first(all.filter(b => !made(b))), v = top[2] / M.armour(top[1]); for (const b of all) if (made(b)) b[2] = Math.round(v * M.armour(b[1])); return all; }
+  if (slot !== 'weapon') { const top = ref || first(all.filter(b => !made(b))), v = top[2] / M.armour(top[1]); for (const b of all) if (made(b)) b[2] = Math.round(v * M.armour(b[1])); return all; }
   for (const arm of new Set(all.map(b => b[5]))) {
     const l = all.filter(b => b[5] === arm), plain = l.filter(b => !made(b)), c = dpsOf(all, arm, M, all.map(made));
     for (const b of l) if (made(b)) { const x = c * M.weapon(b[1]) / dps(b); b[2] = Math.round(b[2] * x); b[3] = Math.round(b[3] * x); }
@@ -66,15 +69,15 @@ export function spans(all, slot) {
   return all.map(b => { const v = b[2], i = l.indexOf(v); if (!v) return [1, 1]; const w = Math.max(1, Math.min(v * BASE.armour, Math.max(v * BASE.least, Math.min(...[l[i - 1], l[i + 1]].filter(x => x).map(x => Math.ceil(Math.abs(x - v) / 2) - 1))))); return [Math.round(v - w) / v, Math.round(v + w) / v]; });
 }
 // A base with its roll x, 0 to 100. Items from before have none, and the number of the table, which is the middle.
-export function based(b, [lo, hi], x) { if (x == null || lo === hi) return b; const f = x < 50 ? lo + (1 - lo) * x / 50 : 1 + (hi - 1) * (x - 50) / 50, c = [...b]; c[2] = Math.max(1, Math.round(c[2] * f)); return c; }
+export function based(b, [lo, hi], x) { if (x == null || lo === hi || !b[2]) return b; const f = x < 50 ? lo + (1 - lo) * x / 50 : 1 + (hi - 1) * (x - 50) / 50, c = [...b]; c[2] = Math.max(1, Math.round(c[2] * f)); return c; }
 // The roll of a new item's base, from where the luck of finds stands, without using any of it up.
 export const baseLuck = s => { let z = (s[0] ^ Math.imul(s[1], 0x85ebca6b) ^ Math.imul(s[2], 0xc2b2ae35) ^ s[3]) >>> 0; z = Math.imul(z ^ z >>> 16, 0x9e3779b1); z = Math.imul(z ^ z >>> 13, 0x85ebca6b); return ((z ^ z >>> 16) >>> 0) % 101; };
 // The armor and the damage of an item with its own percents. st: everything the item gives, b: its base with the numbers of its level.
-export const plate = (b, st) => Math.round(b[2] * (1 + (st.owna || 0) / 100)), edge = (b, st) => [b[2], b[3]].map(v => Math.round(v * (1 + (st.ownd || 0) / 100) * 10) / 10);
+export const plate = (b, st) => Math.round(b[2] * (1 + (st.owna || 0) / 100)), edge = (b, st) => [b[2], b[3]].map(v => Math.round((v * (1 + (st.ownd || 0) / 100) + (st.oflat || 0)) * 10) / 10);
 // The two halves of a combined roll go to the totals.
 export const pooled = s => { s.more += s.alld + s.twin; s.defp += s.armp + OWN.pair * s.twin; };
 // Whether a modifier can't join the ones an item has.
-export const clash = (k, st) => ONE.includes(k) && ONE.some(x => x in st);
+export const clash = (k, st) => clashes(k, st) || ONE.includes(k) && ONE.some(x => x in st);
 export const OLD = { tiers: {}, uniques: {}, words: {} }; // the ranges before, for items from then
 
 const ROWS = [

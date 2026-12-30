@@ -1,7 +1,7 @@
 // Every number in the game. Names and descriptions are in names.js, and the rules that use both are in sim.js.
 // Change a value here, then run `npm run pace` to see what it does.
 export const TPS = 20; // simulation steps per second
-export const MAX_SKILL = 12;
+export const MAX_SKILL = 20; // as in Diablo 2 (Oki, 30 Dec 2026), see skillbal.js
 export const MAX_RULES = 12;
 export const DEFAULTS = 8; // the most rules a hero gets without the player adding any
 export const MAX_JOINED = 4; // conditions in one rule
@@ -17,13 +17,14 @@ export const F = {
   // How much stronger all enemies of a peril are than their level says.
   perilMight: p => { const n = Math.max(0, p - PERIL.steep.from); return { life: Math.pow(PERIL.steep.life, n), dmg: Math.pow(PERIL.steep.dmg, n) }; },
   // capMost: uniques can raise a cap no further than this. perilRes: points each resistance loses at a peril, from the full total before the cap, so anything over the cap makes up for it. Slower from PERIL.worn on, since there is no last peril.
-  capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.worn) - 1, more = Math.max(0, p - PERIL.worn); return { el: 5 * n + .5 * more, phys: 2.5 * n + .25 * more }; },
+  capMost: { el: 85, phys: 60 }, perilRes: p => { const n = Math.min(p, PERIL.worn) - 1, more = Math.max(0, p - PERIL.worn); return { el: 5 * n + more, phys: 2.5 * n + .25 * Math.min(more, PERIL.bare) }; },
   // cutMost: the most that counts of what gear, stones, corruption, the codex, family and effects add up to, in percent. leastHit: the share of a hit that gets through whatever protects the hero. Only shields that soak damage can take that too.
   cutMost: { less: 60, elite: 50, slamRes: 50 }, leastHit: .1,
-  resistCap: 75, physCap: 50, blockCap: 50, // physCap: the most of an average blow that defense, block and armour can keep out together
+  resistCap: 75, physCap: 50, blockCap: 75, // physCap: the most of a physical blow that armor and flat reduction keep out. Block is rolled first, apart from it, and keeps a whole ordinary blow out
   speedCap: 75, weak: 1.5, immuneLeft: .05, half: .5,
-  monLife: l => 9 + l * 5.2 + l * l * .62,
-  monDamage: l => 3.4 + l * 1.55,
+  // Past OVER.from each level adds the same percent to the level before (Oki, 30 Dec 2026: 2% life, 1% damage).
+  monLife: l => { const n = Math.min(l, OVER.from); return (9 + n * 5.2 + n * n * .62) * OVER.life ** Math.max(0, l - OVER.from); },
+  monDamage: l => (3.4 + Math.min(l, OVER.from) * 1.55) * OVER.dmg ** Math.max(0, l - OVER.from),
   monDefence: l => 14 + l * 9,
   monRating: l => 40 + l * 16,
   monXp: l => 7 + l * 5.5,
@@ -35,8 +36,9 @@ export const F = {
 // Perils have no end. At Peril 1 the zones have the levels of their table. After that the zones go on from the last boss of the peril below, each
 // `steps` levels above the one before it: the first number is for Peril 2, and past the list it is 1. `full` is the first peril with a zone past `cap`: there all zones stand at `cap`, and
 // from there every peril adds one level everywhere. content.js works `full` out from the number of zones, and holds perilLevel.
-// steep: after Peril `from`, each peril multiplies the life and the damage of all enemies by these, on top of the higher level.
-export const PERIL = { full: 10, worn: 10, steps: [2, 1.5], cap: 100, steep: { from: 100, life: 1.01, dmg: 1.01 } };
+// steep: after Peril `from`, each peril multiplies the life and the damage of all enemies by these, on top of the higher level. 1 since enemies grow by OVER: perils don't change the growth (Oki, 29 Dec 2026).
+export const OVER = { from: 100, life: 1.02, dmg: 1.01 };
+export const PERIL = { full: 10, worn: 10, bare: 80, steps: [2, 1.5], cap: 100, steep: { from: 100, life: 1, dmg: 1 } };
 // From level `from` on, a level takes longer than the curve in xpNeed says: `most` times as long again at the highest one.
 // Up to level `to` a level needs only this share of the curve, so heroes keep up with the big steps of the first perils. From there it rises to the whole at `until`.
 export const QUICK = { least: .25, to: 20, until: 50 };
@@ -47,7 +49,13 @@ export const SLOWER = { from: 20, most: 5, curve: 1.3 };
 export const BEYOND = { from: 100, each: .006, grows: ['dmgp', 'hit', 'defp', 'life', 'spirit', 'might', 'agility', 'vigour', 'focus', 'spellp', 'cut', 'fire', 'cold', 'storm', 'thorns', 'pfire', 'pcold', 'pstorm', 'pblight', 'rall', 'rfire', 'rcold', 'rstorm', 'rblight'] };
 export const beyond = il => 1 + BEYOND.each * Math.max(0, il - BEYOND.from);
 // How much stronger the special ones are than their kind.
-export const RANK = { champion: { life: 2.6, dmg: 1.25, xp: 2.5, lvl: 1, chance: .13 }, leader: { life: 5, dmg: 1.25, xp: 6, lvl: 2 } };
+// lvl: levels above the normal enemies of the zone (Oki, 30 Dec 2026). They count for finds, experience, hits and armor. Life and damage go by the zone. set: the same in the puzzles, whose fights are tuned one by one.
+// Stronger enemies (Oki, 30 Dec 2026), so that good gear wins about 93%. Times the life and damage of ordinary enemies and of bosses; `rank` is times more damage for champions, leaders and named uniques.
+// Puzzles, the daily dungeon and class trials keep their own strength.
+export const HARD = { life: 1.5, dmg: 1.5, rank: 1.5, boss: { life: 1.5, dmg: 2 },
+  // On top of that, life and damage of all of them grow by `more` between these two levels and keep it from there on (Oki, 30 Dec 2026): heroes with great gear were far ahead at level 100.
+  late: { from: 60, to: 100, more: .25 } };
+export const RANK = { champion: { life: 2.6, dmg: 1.25, xp: 2.5, lvl: 2, set: 1, chance: .13 }, leader: { life: 5, dmg: 1.25, xp: 6, lvl: 3, set: 2 }, boss: { lvl: 5 } };
 // What every hero shares. crit is the chance in percent, critDmg what a critical hit adds: 100 makes it 200%.
 export const HERO = { perLevel: { attr: 5, skill: 1 }, maxLevel: 100, crit: 5, critDmg: 100, speed: 4, flask: 45, flasks: { least: 1, usual: 3, most: 7 }, vial: 50, vials: { reaver: 2, gale: 3 } };
 // Each kind of flask refills by itself over this many seconds. Every kill takes some seconds off.
@@ -103,7 +111,7 @@ export const HEROES = {
 // bolt: the plain attack flies, in the kind of damage of that staff or wand, and costs no spirit: how far, how fast in paces a second, and whether it is drawn small.
 // push: paces a hit moves an enemy back. needs: the attribute asked for, a start and so much for each level of the base.
 export const WEAPONS = {
-  axe: { dmgp: 10, aps: 1.2, cone: .1, spin: 1.8 },
+  axe: { two: 1, dmgp: 10, aps: 1.32, cone: .1, spin: 1.8 },
   thrust: { dmgp: 42, reach: .9, aps: 1.65, added: .73, cone: .85, spin: 1.7, line: .35, rest: 20, needs: ['agility', 14, .9] },
   great: { dmgp: 20, guard: 10, two: 1, reach: .6, aps: .95, added: 1.41, cone: -.1, spin: 2.1, wide: .26, rest: 40, push: .3, needs: ['might', 18, 1] },
   staff: { two: 1, bolt: { range: 6.5, speed: 13 } },
@@ -112,21 +120,21 @@ export const WEAPONS = {
 // How much each class gains from an attribute, as shares of the numbers in SCALING, which are for one point: percent damage, percent critical chance.
 // GRADES are the letters for those shares, with the least share for each.
 export const SCALES = { axe: { might: 1 }, thrust: { agility: 1 }, great: { might: .8, agility: .2 }, staff: { focus: .8 }, wand: { focus: .8 } };
-export const SCALING = { dmg: 1, crit: .15 }, GRADES = [['S', .95], ['A', .75], ['B', .55], ['C', .35], ['D', .15], ['E', 0]];
+export const SCALING = { dmg: 1 }, GRADES = [['S', .95], ['A', .75], ['B', .55], ['C', .35], ['D', .15], ['E', 0]];
 // What attributes give besides. Each grows evenly up to this much, reached with `each` points for every level, and never with fewer than `least`. Starting points and gear count.
 // In percent: cripple and dodge chance, regen as life a second, ailment how much shorter and weaker statuses get, and the chance and damage of critical hits with spells.
-export const GAINS = { each: 4, least: 30, might: { cripple: 25 }, agility: { dodge: 25 }, vigour: { regen: .8, ailment: 33 }, focus: { spellcrit: 10, spellcritd: 50 } };
+export const GAINS = { each: 4, least: 30, might: { cripple: 25 }, agility: { dodge: 25 }, vigour: { regen: .8, ailment: 33 }, focus: { spellcrit: 10, spellcritd: 50 }, lifep: .05 };
 // The chance to dodge a blow or a shot: each level of difference changes it by `level` percent, `gap` at most. Then mastery over its kind adds up to `mastery` points, the same for every hero, which nothing lowers. Never above `cap`.
 // Those points alone also count against strong attacks marked on the ground.
 export const EVADE = { mastery: 10, level: 5, gap: 50, cap: 66 };
 // A wand has a kind of damage too, for its plain attack, but `wand` percent of a staff's bonus. A staff has one bonus of its own, which also sets the element of its plain attack: percent more damage of that kind, from `lo` to `hi`, by item level, and never above `top`.
 export const STAVES = { fire: 'pfire', cold: 'pcold', storm: 'pstorm', blight: 'pblight' }, STAFF = { lo: l => 4 + .4 * l, hi: l => 8 + .9 * l, top: [24, 40], wand: 0 };
 // The least and most that modifiers can change the speed of attacks, in percent.
-export const PACE = { least: -30, most: 90 };
+export const PACE = { least: -30, most: 100 };
 // Items. Each source drops `items`: a number, a chance, or [least, most]. rare and unique: the share of those items at peril 1 without magic find. plain: the share without modifiers. The rest is magic.
 // behind: a leader or named enemy this many levels above the worn weapon drops a weapon of the same kind, so nobody is stuck with an old one by bad luck. The number of items stays the same.
 // sure: how many of the boss's items are rare at least. The number of items is the same at every peril: a higher one only turns magic items into rare and unique ones.
-export const DROPS = { flask: 1 / 18, fits: .75, behind: 5, normal: { items: .045, rare: .04, unique: .0018, plain: .6 }, champion: { items: .5, rare: .21, unique: .012, plain: 0 }, leader: { items: 2, rare: .125, unique: .0085, plain: 0 }, named: { items: 2, rare: .2, unique: .023, plain: 0 },
+export const DROPS = { flask: 1 / 18, fits: .75, behind: 5, held: { caster: 2 / 3, other: .2 }, /* the share of offhand finds that are a lamp or a reliquary */ vesper: { caster: .5, other: .2 }, /* the share of shields that ask for Focus */ normal: { items: .045, rare: .04, unique: .0018, plain: .6 }, champion: { items: .5, rare: .21, unique: .012, plain: 0 }, leader: { items: 2, rare: .125, unique: .0085, plain: 0 }, named: { items: 2, rare: .2, unique: .023, plain: 0 },
   boss: { items: 4, sure: 2, rare: .1, unique: .025, plain: 0 }, chest: { items: [1, 2], rare: .084, unique: .0028, plain: .3 }, firstRareAt: 45, coin: .35, shard: { leader: .08, boss: .5, sure: 14, bossWorth: 3 } };
 // Monsters give up a chase `far` paces from home, or when the hero stays out of sight. They walk back and heal a little on the way.
 // One hit within the last `sore` seconds never gives up and doesn't heal.
@@ -186,7 +194,7 @@ export const SKILLS = {
   rust: { hero: 'reaver', tree: 'Fury', at: [9, 0], needs: ['hurl'], aim: 'melee', cost: 4, cd: 2, range: 1.7, el: 'blight', syn: [['wound', 5]], v: l => ({ dmg: 140 + 15 * l, stacks: 2 }) },
   sear: { hero: 'reaver', tree: 'Voice', at: [9, 1], needs: ['brand'], aim: 'self', cost: 8, cd: 14, range: 3, syn: [['wind', 5], ['brand', 3]], grow: ['heal'], v: l => ({ heal: 10 + 1.5 * l, each: 3, most: 5 }) },
   craft: { hero: 'reaver', tree: 'Grit', at: [1, 0], passive: true, syn: [['heavy', 3]], grow: ['dmg'], v: l => ({ dmg: 6 * l, crit: l }) },
-  hide: { hero: 'reaver', tree: 'Grit', at: [1, 2], passive: true, syn: [['stand', 4]], grow: ['def'], v: l => ({ def: 10 * l, res: 2 * l }) },
+  hide: { hero: 'reaver', tree: 'Grit', at: [1, 2], passive: true, syn: [['stand', 4]], grow: ['def'], v: l => ({ def: 3 * l, res: 2 * l }) },
   lunge: { hero: 'reaver', tree: 'Grit', at: [3, 0], needs: ['craft'], aim: 'leap', cost: 4, cd: 4, range: 6.5, lame: 10, syn: [['heavy', 6]], v: l => ({ dmg: 120 + 12 * l }) },
   wind: { hero: 'reaver', tree: 'Grit', at: [6, 2], needs: ['hide'], passive: true, syn: [['hide', 4]], grow: ['kill', 'flask'], v: l => ({ kill: 1.5 * l, flask: 5 * l }) },
   stand: { hero: 'reaver', tree: 'Grit', at: [9, 1], needs: ['wind'], passive: true, syn: [['hide', 3]], grow: ['less'], tops: { less: 55 }, v: l => ({ less: l ? Math.min(45, 12 + 3 * l) : 0, below: 40 }) },
@@ -212,7 +220,7 @@ export const SKILLS = {
   clear: { hero: 'gale', tree: 'Wind', at: [9, 1], needs: ['step', 'coat'], passive: true, syn: [['tail', 3], ['devil', 3]], grow: ['calm'], v: l => ({ cast: 3 * l, calm: 2 * l }) },
   kite: { hero: 'gale', tree: 'Wind', at: [12, 1], needs: ['clear'], aim: 'self', cost: 12, cd: 14, range: 6.5, el: 'storm', syn: [['seeds', 4]], pulse: .8, v: l => ({ hit: [4 + 2 * l, 8 + 3.2 * l], sec: 14 }) },
 };
-export const COST = .05; // each level after the first makes a skill this much dearer
+export const COST = .03; // each level after the first makes a skill this much dearer
 export const RESPEC = { free: true }; // off: the first one is free, then each costs a shard or a level
 export const TIERS = [1, 3, 6, 9, 12];
 // What stays on somebody after a hit. Named by the damage that causes it. part: of the hit, dealt again over `secs`. Resistance shortens every one of them.
@@ -226,7 +234,7 @@ export const STATES = {
 };
 export const WET = { storm: 25, most: 12 }; // percent more storm damage to a soaked enemy, and the most sparks on the ground
 // A weapon hit can cripple. walk, slower and windup in percent: how much slower it walks, waits longer between attacks and takes to wind up. `ranks` resist part of that, on top of what a kind resists.
-export const CRIPPLE = { walk: 50, slower: 33, windup: 33, ranks: { champion: 20, leader: 40, unique: 40 } };
+export const CRIPPLE = { walk: 25, slower: 17, windup: 17, ranks: { champion: 20, leader: 40, unique: 40 } };
 // Points from quests: the first time each zone leader falls, and the first broken bell.
 export const QUEST = { leader: 1, boss: 2 };
 // Life, damage and experience multiply the curves above. pack: how many come together. shot: projectile speed in paces a second.
@@ -296,16 +304,16 @@ export const SCENERY = {
 // Saved items point at a row by its place, so add new rows at the end.
 export const BASES = {
   weapon: [
-    [1, 3, 6, 1.35, 'axe'], [1, 4, 8, 1.2, 'axe'], [4, 6, 11, 1.2, 'axe'], [5, 7, 14, 1.15, 'axe'], [8, 9, 17, 1.2, 'axe'], [8, 10, 18, 1.2, 'axe'], [12, 13, 24, 1.2, 'axe'], [13, 13, 26, 1.2, 'axe'],
-    [4, 5, 12, 1.2, 'axe'], [9, 10, 20, 1.2, 'axe'], [13, 16, 25, 1.2, 'axe'], [16, 17, 31, 1.18, 'axe'], [15, 14, 30, 1.2, 'axe'], [4, 6, 12, 1.2, 'axe'], [18, 21, 31, 1.2, 'axe'], [18, 18, 35, 1.2, 'axe'], [21, 23, 40, 1.18, 'axe'], [21, 19, 39, 1.2, 'axe'],
+    [1, 3, 6, 1.485, 'axe'], [1, 4, 8, 1.32, 'axe'], [4, 6, 11, 1.32, 'axe'], [5, 7, 14, 1.265, 'axe'], [8, 9, 17, 1.32, 'axe'], [8, 10, 18, 1.32, 'axe'], [12, 13, 24, 1.32, 'axe'], [13, 13, 26, 1.32, 'axe'],
+    [4, 5, 12, 1.32, 'axe'], [9, 10, 20, 1.32, 'axe'], [13, 16, 25, 1.32, 'axe'], [16, 17, 31, 1.298, 'axe'], [15, 14, 30, 1.32, 'axe'], [4, 6, 12, 1.32, 'axe'], [18, 21, 31, 1.32, 'axe'], [18, 18, 35, 1.32, 'axe'], [21, 23, 40, 1.298, 'axe'], [21, 19, 39, 1.32, 'axe'],
     [1, 2, 5, 1.2, 'staff', 14], [1, 2, 4, 1.4, 'wand', 6], [5, 4, 9, 1.15, 'staff', 24], [6, 3, 7, 1.4, 'wand', 12], [10, 7, 15, 1.15, 'staff', 36], [11, 6, 11, 1.4, 'wand', 19], [16, 11, 23, 1.15, 'staff', 50], [17, 9, 17, 1.4, 'wand', 27],
   ],
   offhand: [[1, 6, 10], [6, 14, 14], [12, 26, 18], [18, 40, 22]],
-  helm: [[1, 4], [5, 9], [11, 16], [17, 26]],
-  body: [[1, 10], [5, 22], [11, 40], [17, 64]],
-  hands: [[1, 3], [5, 6], [11, 11], [17, 18]],
+  helm: [[1, 4], [5, 9], [11, 16], [11, 16]],
+  body: [[1, 10], [5, 22], [11, 40], [11, 40]],
+  hands: [[1, 3], [5, 6], [11, 11], [11, 11]],
   belt: [[1, 2], [5, 5], [11, 9], [17, 15]],
-  feet: [[1, 3], [5, 6], [11, 11], [17, 18]],
+  feet: [[1, 3], [5, 6], [11, 11], [11, 11]],
   ring: [[1, 0]],
   amulet: [[1, 0]],
   charm: [[1, 0]],
@@ -318,6 +326,10 @@ export const SWORDS = [
 // Every base comes back in three better makes, `up` levels higher. Their damage and armour grow with the level they ask for, and `block` is added for each make.
 // They follow the rows above in every list, and saves point at rows, so a new row above would shift them: add new ones behind the makes, in content.js.
 // `last` is one more make on top. Its rows stand behind all others, because items are saved with the number of their row.
+// Offhand items besides shields: [level, defence]. lamp: its spell power as a share of a staff's. wel: percent less elemental damage a reliquary gives, by the level of its base.
+export const HELD = { rows: { lamp: [[1, 0], [6, 0], [12, 0], [18, 0]], relic: [[1, 2], [6, 5], [12, 9], [18, 13]] }, lamp: .1, wel: l => Math.round(4.7 + .053 * Math.min(100, l)) };
+// The shield for casters asks for Focus. It has the levels and the block of one plain shield, by its row, and `armor` times its armor.
+export const VESPER = { like: 1, armor: .85 };
 export const MAKES = { up: 20, count: 3, last: 4, weapon: l => 3 + 1.45 * l, armour: l => 9 + 3 * l, block: 3 };
 // Past its last tier every modifier has five higher ones, from these levels. The numbers say how far each one goes compared with the last tier:
 // what has to keep up with the monsters' life and damage grows a lot, what is capped or strong by itself grows a little. `step` ones gain whole points.
@@ -399,7 +411,7 @@ export const HIT = { least: 67, gives: 43, full: 16, arm: 4, level: 1,
   // PROVISIONAL (Oki, 29 Dec 2026: "it might be removed later"): heroes of a low level hit more often, by `by` percent at level 1, less with every level and nothing from level `until` on. To remove it, set early to null. The line on the Hero page goes with it.
   early: { by: 15, until: 40 } };
 export const earlyHit = lvl => HIT.early ? Math.max(0, HIT.early.by * (HIT.early.until - lvl) / (HIT.early.until - 1)) : 0;
-export const COOP = { v: 47, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 54, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
@@ -442,7 +454,7 @@ export const UNIQUES = [
 // most: sockets an item can hold. drop: chance for each weight of a kill (`weight`), chest: the chance from a chest. gift: free sockets for the first broken bell.
 // sure: so much weight without one always brings the next. plain: the share of common drops that come with sockets. pry: gold for taking a stone out, by hero level. merge: how many make the next one.
 // trial: a shelf with socketed items for testing. pickCount: a free socket job lets the player choose how many. Both are meant to go later.
-export const SOCKETS = { most: { axe: 3, thrust: 3, great: 4, staff: 4, wand: 2, body: 4, helm: 3, offhand: 3, hands: 2, belt: 2, feet: 2 }, plain: .3, merge: 3, gift: 3, trial: true, pickCount: true,
+export const SOCKETS = { at: [30, 60, 100, 150], most: { axe: 3, thrust: 3, great: 4, staff: 4, wand: 2, body: 4, helm: 3, offhand: 3, hands: 2, belt: 2, feet: 2 }, plain: .3, merge: 3, gift: 3, trial: true, pickCount: true,
   gemFrom: [1, 11, 21, 31], gemNeed: [1, 8, 18, 28], lean: .6, rarer: .8, drop: { gem: .0025, rune: .0025 }, sure: 600, weight: { champion: 3, leader: 8, boss: 25 }, chest: .06, pry: l => 40 + 20 * l };
 // Each kind does related things in a weapon, in armour and in a shield, for its four tiers.
 export const GEMS = {
@@ -451,7 +463,7 @@ export const GEMS = {
   stormglass: { col: '#5d8cff', weapon: { storm: [4, 10, 20, 36], pstorm: [4, 8, 12, 18] }, armour: { rstorm: [6, 10, 15, 20] }, shield: { spregen: [6, 12, 18, 26] } },
   bloodjasper: { col: '#a8323c', weapon: { leech: [1, 2, 3, 4] }, armour: { life: [6, 14, 26, 45] }, shield: { regen: [1, 2, 3, 5] } },
   moonpearl: { col: '#d9cdf2', weapon: { spellp: [6, 12, 20, 30] }, armour: { spirit: [4, 9, 15, 24] }, shield: { focus: [2, 4, 7, 11] } },
-  catseye: { col: '#d6b13c', weapon: { crit: [2, 3, 5, 7] }, armour: { find: [4, 7, 11, 16] }, shield: { block: [2, 3, 5, 7] } },
+  catseye: { col: '#d6b13c', weapon: { crit: [2, 3, 5, 7] }, armour: { find: [4, 7, 11, 16] }, shield: { block: [1, 2, 3, 4] } },
 };
 export const RUNES = [
   { id: 'r1', from: 1, need: 1, weapon: { gold: 20 }, armour: { find: 8 }, shield: { learn: 4 } },
@@ -541,7 +553,7 @@ export const SUGGESTED = {
 // Each light (aura) works while the mercenary is alive and within `near` paces. The second one opens at level `second`.
 export const MERCS = {
   // Hesper's shout also clears one ailment from the hero. Every third arrow of Ilse's is poisoned. Corvin's oil sets fire to what it hits.
-  hesper: { clears: true, life: l => 50 + 18 * l, dmg: l => 2 + 1 * l, every: 1.1, range: 1.4, speed: 4.1, pull: 2.2, sturdy: 30, taunt: { every: 8, reach: 4, sec: 3 }, auras: ['shelter', 'nettles'], arms: ['axe', 'great'], shield: true },
+  hesper: { clears: true, life: l => 50 + 18 * l, dmg: l => 2 + 1 * l, every: 1.1, range: 1.4, speed: 4.1, pull: 2.2, sturdy: 30, taunt: { every: 8, reach: 4, sec: 3 }, auras: ['shelter', 'nettles'], arms: ['axe', 'great', 'thrust'], shield: true },
   ilse: { venom: 3, life: l => 40 + 14 * l, dmg: l => 2 + 1.1 * l, every: 1.2, range: 6.5, speed: 4.4, pull: .7, sturdy: 10, shot: 14, tag: 4, auras: ['keen', 'road'], arms: ['axe', 'thrust'] },
   corvin: { kindles: .5, life: l => 45 + 16 * l, dmg: l => 2 + 1.4 * l, every: 1.6, range: 5, speed: 4, pull: 1, sturdy: 15, blast: 1.6, el: 'fire', auras: ['lamp', 'hearth'], arms: ['staff', 'wand'] },
 };
@@ -572,7 +584,7 @@ export const NAMED = [
   { id: 'brother-tinder', zone: 'cloister', kind: 'cinder', with: 'cinder', n: [2, 3], aura: 'burn', power: 'flare', loves: ['weapon', 'belt'], chance: .3 },
   { id: 'the-quiet-one', zone: 'cloister', kind: 'wisp', with: 'wisp', n: [2, 3], aura: 'chill', power: 'slip', loves: ['charm', 'offhand'], chance: .2 },
 ];
-export const NAMED_RANK = { life: 6.5, dmg: 1.3, xp: 9, lvl: 2 };
+export const NAMED_RANK = { life: 6.5, dmg: 1.3, xp: 9, lvl: 4, set: 2 };
 // Leaving zones off the route. usual: the limits a new hero has, 0 is off: least gold an hour, longest average visit in seconds, defeats among the visits that count, visits before a zone is judged,
 // and after how many zones a dropped one is tried again (0: never). better: how much better a dropped zone must be to change places with the last one left. fits: the suggested limits, as a part of the middle zone.
 export const WATCH = { perils: 12,  usual: { gold: 0, secs: 0, deaths: 0, visits: 3, again: 20 }, span: { gold: [0, 1e6], secs: [0, 720], deaths: [0, 5], visits: [1, 5], again: [0, 100] }, step: { secs: 15, deaths: 1, visits: 1, again: 5 }, gold: [[1000, 50], [5000, 250], [20000, 1000], [Infinity, 5000]], better: 1.1, fits: { gold: .7, secs: 1.5 }, keep: 5 };

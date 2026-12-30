@@ -4,6 +4,7 @@ import './act2.js';
 import * as N from './numbers.js';
 import * as T from './names.js';
 import './ranged-data.js';
+import { MOST } from './rebal.js';
 
 export const ARMOUR = {
   on: true,
@@ -39,9 +40,8 @@ if (ARMOUR.on) install();
 // ---------- the rule ----------
 // land: the chance that a blow lands, `through`: the share of a landed one that gets in, before the limit. low: points the armor loses. cap: the most it keeps out. rend: percent of what is kept out that comes in all the same.
 // The answer is the share of an average blow that gets in.
-export const getsIn = (land, through, cap, low = 0, rend = 0) => { const n = Math.min(1, Math.max(1 - cap / 100, land * through + low / 100)); return rend ? 1 - (1 - n) * (1 - rend / 100) : n; };
-// To reach that share, a blow that would have missed lands with this chance, and one that lands does this share of its damage.
-export const slipsIn = (share, land, through) => { const more = Math.max(land, share >= through ? 1 : share / through) - land; return more > 0 ? more / (1 - land) : 0; };
+export const getsIn = (land, through, cap, low = 0, rend = 0) => { const n = Math.min(2, Math.max(1 - cap / 100, land * through + low / 100)); return rend ? 1 - (1 - n) * (1 - rend / 100) : n; };
+// What gets in of a blow that has landed, with the limit counted.
 export const landed = (share, through) => Math.max(through, share);
 
 // What an enemy's armor does to a physical weapon hit of a hero with the stats s. share: the part of the hit that gets in. m: { kind, lvl }, and `sunk.armour`: points of percent that a rift adds to what its armor takes off. The limit holds for all of it together.
@@ -53,15 +53,25 @@ export function against(s, lvl, m, el = 'phys') {
   if (!ARMOUR.on) return { points, chance: N.F.lands(s, m.lvl) * Math.min(1, N.F.hit(pushes(lvl), lvl, points, m.lvl)), share: 1 };
   const level = 2 * N.F.hit(1, lvl, 1, m.lvl), chance = N.F.lands(s, m.lvl), rating = pushes(lvl);
   if (el !== 'phys') return { points: 0, chance, share: ARMOUR.plain };
-  return { points, chance, share: getsIn(Math.min(1, rating / (rating + points) * Math.max(1, level)), N.MONSTERS[m.kind]?.half?.includes('phys') ? N.F.half : 1, ARMOUR.cap, -(m.sunk?.armour || 0), Math.min(ARMOUR.rend, s.rend || 0)) };
+  return { points, chance, share: 1 - foeRes(m, 'phys', s) / 100 };
 }
 // What is left of an element after the resistance of an enemy that isn't immune. ward: the share a shield of its own takes off. `sunk.shade`: points that a rift adds. The limit holds for all of it together.
 const ELS = ['fire', 'cold', 'storm', 'blight'];
 export const resOf = (kind, el) => { const t = N.MONSTERS[kind], own = ARMOUR.res[kind]?.[ELS.indexOf(el)]; return t.im?.includes(el) ? 100 : own ?? (t.weak === el ? -50 : t.half?.includes(el) ? 60 : ARMOUR.usual); };
-export const open = (m, el, ward = 0) => 1 - Math.min(ARMOUR.top / 100, 1 - (1 - Math.min(ARMOUR.top, resOf(m.kind, el)) / 100) * (1 - ward) + (m.sunk?.shade || 0) / 100);
+// The resistance of an enemy grows with its level (Oki, 29 Dec 2026). elem: points on top of the kind's own table, phys: percent before the kind's own factor. Heroes meet physical resistance now instead of armor.
+export const FOE = { elem: l => l <= 20 ? 0 : l <= 100 ? 15 * (l - 20) / 80 : 15 + .2 * (l - 100), phys: l => l <= 100 ? 10 + 25 * l / 100 : 35 + .15 * (l - 100), top: { phys: 50, elem: 75 }, least: -100 };
+// An enemy can have more than what counts at most. What lowers resistance comes off the full value: first the ignored percent, then the flat points.
+const after = (r, ignore, flat, top) => Math.max(FOE.least, Math.min(top, r > 0 ? r * (1 - ignore / 100) - flat : r - flat));
+export const fullRes = (m, el) => { const l = m.lvl || 100; return el === 'phys' ? (N.MONSTERS[m.kind]?.half?.includes('phys') ? 50 : 0) + FOE.phys(l) * (ARMOUR.kinds[m.kind] ?? 1) + (m.sunk?.armour || 0) : resOf(m.kind, el) + FOE.elem(l) + (m.sunk?.shade || 0); };
+// An average enemy made of many kinds, for measuring gear: m.fix lists them. What each of them resists before the hero's part is kept on m.
+const mixRes = (m, el, s) => { const l = (m.full ||= {})[el] ||= m.fix.map(kind => fullRes({ kind, lvl: m.lvl }, el)), phys = el === 'phys', off = Math.min(phys ? MOST.rend : MOST.ignore, s?.[phys ? 'rend' : 'i' + el] || 0), flat = s?.['n' + el] || 0, top = phys ? FOE.top.phys : FOE.top.elem; let n = 0; for (const r of l) n += after(r, off, flat, top); return n / l.length; };
+export const foeRes = (m, el, s) => m.fix ? m.fix === 'raw' ? 0 : mixRes(m, el, s) : el === 'phys' ? after(fullRes(m, el), Math.min(MOST.rend, s?.rend || 0), s?.nphys || 0, FOE.top.phys) : after(fullRes(m, el), Math.min(MOST.ignore, s?.['i' + el] || 0), s?.['n' + el] || 0, FOE.top.elem);
+// What lowering and ignoring an element does against a usual enemy of a level, next to a hero without it. For the numbers that compare gear, where no enemy stands.
+export const wears = (s, el, lvl) => { if (!ELS.includes(el) || !(s['n' + el] || s['i' + el])) return 1; const r = ARMOUR.usual + FOE.elem(lvl), left = (i, f) => 1 - after(r, i, f, FOE.top.elem) / 100; return left(Math.min(MOST.ignore, s['i' + el]), s['n' + el]) / left(0, 0); };
+export const open = (m, el, ward = 0, s = null) => ELS.includes(el) ? Math.max(1 - FOE.top.elem / 100, (1 - foeRes(m, el, s) / 100) * (1 - ward)) : 1 - ward;
 // What a rift's added armor leaves of a physical blow, whoever strikes it, for the rules that ask about resistance. The half that some hulls take off is counted before this, and both together keep to the limit.
 export const sturdy = m => { const n = N.MONSTERS[m.kind]?.half?.includes('phys') ? N.F.half : 1; return ARMOUR.on ? Math.max(1 - ARMOUR.cap / 100, n - (m.sunk?.armour || 0) / 100) / n : 1; };
 // A mercenary has no hit rating and never misses. Its hits meet a heavily armored enemy worse and a lightly armored one better than a usual one.
-export const hired = (s, m, el, ward) => { if (el !== 'phys') return open(m, el, ward) * ARMOUR.hired; const r = pushes(m.lvl), d = N.F.monDefence(m.lvl), of = r / (r + d), own = against(s, m.lvl, m).share; return own / Math.max(1 - ARMOUR.cap / 100, of); };
+export const hired = (s, m, el, ward) => { if (el !== 'phys') return open(m, el, ward, s) * ARMOUR.hired; return against(s, m.lvl, m).share / (1 - Math.min(FOE.top.phys, FOE.phys(m.lvl)) / 100); };
 // How much of its usual damage an ordinary blow or shot of a kind does to the hero, before armor or resistance.
 export const force = t => !ARMOUR.on || (t.ai === 'pool') ? 1 : t.ai === 'ranged' ? t.el === 'phys' ? ARMOUR.shot : 1 : t.el === 'phys' ? 1 : ARMOUR.plain;

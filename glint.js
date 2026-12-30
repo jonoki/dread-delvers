@@ -21,7 +21,7 @@ export function glint(it) {
 }
 export const glintKey = n => `<span class="glkey">${stars(1).replace('glstars', 'glone').repeat(n)}</span>`;
 
-const KIND = { weapon: 'weapons', offhand: 'shields', helm: 'helms', body: 'body armor', hands: 'gloves', belt: 'belts', feet: 'boots', amulet: 'amulets', ring: 'rings', charm: 'charms' };
+const KIND = { weapon: 'weapons', offhand: 'offhand items', helm: 'helms', body: 'body armor', hands: 'gloves', belt: 'belts', feet: 'boots', amulet: 'amulets', ring: 'rings', charm: 'charms' };
 const beats = p => p >= 1 ? `${100 - Math.ceil(p)} of 100` : p >= .1 ? `${1000 - Math.ceil(p * 10)} of 1,000` : '999 of 1,000', pct = p => p < .1 ? 'top 0.1%' : `top ${p < 1 ? Math.ceil(p * 10) / 10 : Math.ceil(p)}%`;
 // The box on item cards. short: beside another item, where only the best build fits.
 export function appraisal(it, esc, short) {

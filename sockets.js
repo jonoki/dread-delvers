@@ -2,8 +2,11 @@
 // No game state here except the pouch and the item it is given. sim.js decides who may do it and what it costs.
 import * as N from './numbers.js';
 import * as T from './names.js';
-import { BASES } from './content.js';
-import { rollFx, checkFx } from './effects.js'; import { gradeSpecial } from './itemscore.js';
+import { BASES, offhandKind } from './content.js'; import { TENTHS } from './rebal.js';
+import { rollFx, checkFx } from './effects.js';
+import { blessingsOf, wordGives } from './ascend-data.js';
+// What a corrupted item gains. Dead Skin counts as `ward`, inside the limit for physical damage (Oki, 30 Dec 2026), but items save it as `less`.
+export const corGives = it => 'less' in (it.cor?.st || {}) ? { ward: it.cor.st.less } : it.cor?.st; import { gradeSpecial } from './itemscore.js';
 
 const R = N.SOCKETS;
 // Low to high. next: what three of them become. need: hero level to use it. from: the lowest monster that drops it.
@@ -26,21 +29,23 @@ export const stoneText = () => ''; // every effect has its own line in STATS
 
 // All an item gives: its own modifiers, what sits in its sockets, and its rune word.
 export function given(it) {
-  if (!it.set?.length && !it.wordSt && !it.own && !it.cor?.st) return it.st; const st = { ...it.st }, add = o => { for (const k in o) st[k] = (st[k] || 0) + o[k]; };
-  if (it.own) add(it.own); for (const id of it.set || []) add(stoneGives(id, placeOf(it))); if (it.wordSt) add(it.wordSt); if (it.cor?.st) add(it.cor.st); return st;
+  if (!it.set?.length && !it.wordSt && !it.own && !it.cor?.st && !it.asc?.bless) return it.st; const st = { ...it.st }, add = o => { for (const k in o) st[k] = Math.round(((st[k] || 0) + o[k]) * 1e4) / 1e4; };
+  if (it.own) add(it.own); for (const id of it.set || []) add(stoneGives(id, placeOf(it))); if (it.wordSt) add(wordGives(it, N.BEYOND.grows)); if (it.cor?.st) add(corGives(it)); for (const b of blessingsOf(it)) for (const k of b.k) add({ [k]: b.v }); return st;
 }
 
-export const maxHoles = it => it.slot === 'weapon' ? R.most[BASES.weapon[it.b][5]] || 0 : R.most[it.slot] || 0;
+export const maxHoles = it => offhandKind(it) !== it.slot ? 0 : it.slot === 'weapon' ? R.most[BASES.weapon[it.b][5]] || 0 : R.most[it.slot] || 0;
+// Sockets by item level: one more at each of these, up to the most of the kind.
+export const openHoles = it => { const m = maxHoles(it); return Math.min(m, R.at.filter(l => l <= it.il).length); };
 export const noSet = it => !(it.holes > (it.set?.length || 0));
 export const plain = it => it.rar === 0 && it.holes > 0; // the only kind that takes rune words
-const suits = (it, w) => w.on.includes(it.slot) || (it.slot === 'weapon' && w.on.includes(BASES.weapon[it.b][5])) || w.on.includes(placeOf(it));
+const suits = (it, w) => w.cls ? !!it.sk && N.SKILLS[it.sk[0]].hero === w.cls && it.slot === 'weapon' : w.on.includes(it.slot) || (it.slot === 'weapon' && w.on.includes(BASES.weapon[it.b][5])) || w.on.includes(placeOf(it));
 export const wordFits = (it, w) => !!w && plain(it) && !it.hid && !it.cor && !it.word && it.holes === w.runes.length && suits(it, w) && (it.set || []).every((id, i) => id === w.runes[i]);
 // The word an item spells now, once every socket is filled in the right order.
 export const spelled = it => !it.word && it.set?.length === it.holes ? WORDS.find(w => wordFits(it, w)) : undefined;
 
 // Copies of an item with one more stone or a word in it, for previews. `at` is where between the least and the most the word rolls.
 export const withStone = (it, id) => ({ ...it, set: [...(it.set || []), id] });
-export const withWord = (it, id, at) => { const w = wordById[id]; return { ...it, set: [...w.runes], word: id, wordSt: Object.fromEntries(Object.entries(w.st).map(([k, [lo, hi]]) => [k, Math.round(lo + (hi - lo) * at)])), fx: rollFx(id, (lo, hi) => Math.round(lo + (hi - lo) * at)) }; };
+export const withWord = (it, id, at) => { const w = wordById[id]; return { ...it, set: [...w.runes], word: id, wordSt: Object.fromEntries(Object.entries(w.st).map(([k, [lo, hi]]) => [k, TENTHS.includes(k) ? Math.round(10 * (lo + (hi - lo) * at)) / 10 : Math.round(lo + (hi - lo) * at)])), fx: rollFx(id, (lo, hi) => Math.round(lo + (hi - lo) * at)) }; };
 export function finish(it, w, roll) { // roll(lo, hi) gives a whole number
   it.wordSt = {}; for (const [k, [lo, hi]] of Object.entries(w.st)) it.wordSt[k] = roll(lo, hi);
   it.word = w.id; it.fx = rollFx(w.id, roll); it.name = w.name; it.gr = gradeSpecial(it, w.st, it.wordSt); return it;
@@ -57,6 +62,6 @@ export function checkSockets(o, out) {
   if (out.rar ? n !== (out.st.holes || 1) : false) return false; const set = o.set ?? []; if (!Array.isArray(set) || set.length > n || !set.every(id => typeof id === 'string' && Object.hasOwn(byId, id))) return false;
   out.holes = n; if (set.length) out.set = [...set]; if (o.word == null) return true;
   const w = Object.hasOwn(wordById, o.word) && wordById[o.word]; if (!w || !set.length || set.length !== n || !wordFits(out, w) || !o.wordSt || Object.keys(o.wordSt).length !== Object.keys(w.st).length || !checkFx(o.fx, w.id)) return false;
-  for (const [k, [lo, hi]] of Object.entries(w.st)) if (!Number.isInteger(o.wordSt[k]) || o.wordSt[k] < lo || o.wordSt[k] > hi) return false;
+  for (const [k, [lo, hi]] of Object.entries(w.st)) if (!Number.isInteger(o.wordSt[k]) && !TENTHS.includes(k) || o.wordSt[k] < lo || o.wordSt[k] > hi) return false;
   finish(out, w, () => 0); out.fx = { ...o.fx }; for (const k in w.st) out.wordSt[k] = o.wordSt[k]; out.gr = gradeSpecial(out, w.st, out.wordSt); return true;
 }

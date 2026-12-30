@@ -59,7 +59,7 @@ function common(g, w, usual, name) {
   for (const k of ITEMS) { swapSkills(ui[k], cls); swapSkills(ui.recent?.[k], cls); for (const x of ui.shelves?.[k]?.all || []) swapSkills(x.d?.list, cls); }
   if (foreign(ui.aim, cls)) delete ui.aim; if (ui.goal && foreign(ui.goal.skill, cls)) Object.assign(ui.goal, { skill: MAIN[cls], own: false }); if (ui.clicks) ui.clicks = { ...(ui.clicks.walk === undefined ? {} : { walk: ui.clicks.walk }) };
   if (ui.bag) { ui.bag.main = aim(ui.bag.main); ui.bag.also = [...new Set((ui.bag.also || []).map(aim))].filter(k => k !== ui.bag.main); } if (ui.auto?.best) ui.auto.best.how = aim(ui.auto.best.how);
-  if (ui.grow) Object.assign(ui.grow, { how: by(ui.grow.how, 'plan'), skill: MAIN[cls], plan: [], ...(ui.grow.last ? { last: by(ui.grow.last, 'plan') } : {}) });
+  if (ui.grow) Object.assign(ui.grow, { how: by(ui.grow.how, 'plan'), skill: MAIN[cls], plan: [], sig: undefined, ...(ui.grow.last ? { last: by(ui.grow.last, 'plan') } : {}) });
   if (ui.attrs) ui.attrs = { ...freshAttrs(cls, by(ui.attrs.how, 'plan', 'steps')), ...(ui.attrs.last ? { last: by(ui.attrs.last, 'plan', 'steps') } : {}) };
   putSettings(g, w.set, false);
   // The new hero fights by the rules of its own class. The general ones of the hero before wait beside them.
@@ -81,7 +81,7 @@ export function addSets(g, old, name) {
 export function growInto(g) {
   const w = g.wants; if (w) { for (const id in w.lights || {}) if (g.mercs?.[id] && (g.hero.lvl >= HIRE.second || w.lights[id] === MERCS[id]?.auras[0])) { if (MERCS[id].auras.includes(w.lights[id])) g.mercs[id].aura = w.lights[id]; delete w.lights[id]; }
     if (g.hero.forms) w.formsOff = (w.formsOff || []).filter(k => { if (g.hero.forms[k] === undefined) return true; S.setForm(g, k, false); return false; }); if (!Object.keys(w.lights || {}).length && !w.formsOff?.length) delete g.wants; }
-  if (!g.heir) return; const own = g.rules.filter(r => !early(r)), harms = k => !!g.hero.skills[k] && !SKILLS[k].passive && SKILLS[k].aim !== 'self' && S.skillDamage(g, k)?.hit > 0;
+  if (!g.heir) return; const own = g.rules.filter(r => !early(r)), harms = k => S.BEST[k] ? S.bestOf(g, k).some(x => x !== 'basic') : !!g.hero.skills[k] && !SKILLS[k].passive && SKILLS[k].aim !== 'self' && S.skillDamage(g, k)?.hit > 0;
   g.rules = fitRules(g, own); if (g.rules.some(r => harms(r.a) && !(r.later > g.hero.lvl))) { if (own.every(r => !SKILLS[r.a] || g.hero.skills[r.a]) && !g.rules.some(r => r.later)) delete g.heir; return; }
   const best = Object.keys(g.hero.skills).filter(harms).sort((a, b) => S.skillDamage(g, b).dps - S.skillDamage(g, a).dps)[0]; if (!best) return;
   const at = g.rules.findIndex(r => r.c === 'always' && r.a === 'attack'); g.rules.splice(at < 0 ? g.rules.length : at, 0, { c: 'always', a: best, t: 'near', early: 1 });

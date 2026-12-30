@@ -5,13 +5,13 @@
 //                                            what is the item itself, so a weapon shows its kind, or a slot, 'flask', 'spirit' or 'gold'
 // Rarity never depends on color alone: common has no mark, magic one dot, rare two, unique a frame with four corners, a rune word the frame and three dots.
 import { ICONS } from './icons.js';
-import { BASES } from './content.js';
+import { BASES, offhandKind } from './content.js';
 import { picUrl } from './sprites.js';
 export const SLOT_ICON = { weapon: 'at-weapon', offhand: 'at-offhand', helm: 'at-helm', body: 'at-body', hands: 'at-hands', belt: 'at-belt', feet: 'at-feet', amulet: 'at-amulet', ring: 'at-ring', ring2: 'at-ring', charm: 'at-charm', charm2: 'at-charm', charm3: 'at-charm', flask: 'at-flask', spirit: 'at-vial', map: 'world' };
 export const GLOW = [['#d8d3c5', 0], ['#86b6ff', .45], ['#ffd75e', .75], ['#ff8f5a', 1], ['#ff45c0', 1]]; // the last is a finished rune word
-export const SMALL = { weapon: 'sword', offhand: 'shield', helm: 'helm', body: 'coat', hands: 'gloves', belt: 'belt', feet: 'boots', amulet: 'amulet', ring: 'ring', ring2: 'ring', charm: 'charm', charm2: 'charm', charm3: 'charm', axe: 'axe', thrust: 'thrust', great: 'great', staff: 'staff', wand: 'wand', bow: 'bow', flask: 'flask', spirit: 'spiritflask', gold: 'gold' };
+export const SMALL = { weapon: 'sword', offhand: 'shield', lamp: 'lamp', relic: 'relic', helm: 'helm', body: 'coat', hands: 'gloves', belt: 'belt', feet: 'boots', amulet: 'amulet', ring: 'ring', ring2: 'ring', charm: 'charm', charm2: 'charm', charm3: 'charm', axe: 'axe', thrust: 'thrust', great: 'great', staff: 'staff', wand: 'wand', bow: 'bow', flask: 'flask', spirit: 'spiritflask', gold: 'gold' };
 const kept = new Map(), pics = {};
-const kindOf = w => typeof w === 'string' ? /^(gem|rune)-/.test(w) ? w : w.replace(/\d/, '') : w.slot === 'weapon' ? BASES.weapon[w.b][5] : w.slot;
+const kindOf = w => typeof w === 'string' ? /^(gem|rune)-/.test(w) ? w : w.replace(/\d/, '') : w.slot === 'weapon' ? BASES.weapon[w.b][5] : offhandKind(w);
 function pic(k) { const n = SMALL[k] || (/^(gem|rune)-/.test(k) ? k : null); if (!n) return null; if (!pics[n]) { pics[n] = new Image(); pics[n].src = picUrl('small-' + n); } return pics[n].complete && pics[n].naturalWidth ? pics[n] : null; }
 // Drawn once for each picture, size and rarity, then copied, so a floor full of loot costs little.
 function stamp(kind, size, rar) {

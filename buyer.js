@@ -22,7 +22,7 @@ export function reserve(g) { const b = buyer(g); return !b.saving ? 0 : b.how ==
 export const limit = g => { const b = buyer(g); return b.capped ? b.most : Infinity; };
 
 // ---------- what is wanted ----------
-const own = g => [...g.bag, ...g.stash.flatMap(t => t.items)].filter(i => !i.hid && !S.canWear(g, i, {})).map(i => i.lock ? { ...i, lock: false } : i);
+const own = g => [...g.bag, ...g.stash.flatMap(t => t.items)].filter(i => !i.hid && S.mayWear(g, i)).map(i => i.lock ? { ...i, lock: false } : i);
 // The one item from the list the hero would wear, or null. With a goal it is the best upgrade for it. Otherwise the equip filter has to say "wear it", and at least one goal has to agree that it is better.
 function best(g, want, list) {
   if (want.goal) return outfit(g, want.goal, list);
@@ -53,7 +53,7 @@ export function shopping(g, want) {
   const goods = S.goods(g).filter(i => !i.hid), pays = it => price(it) <= gold && price(it) <= top && room > 0, add = (it, why, u) => { out.push({ it, price: price(it), why, u }); seen.add(it.id); gold -= price(it); room--; };
   const missed = new Set();
   if (b.by !== 'loot') {
-    const l0 = goods.filter(i => !S.canWear(g, i, {}) && (want.goal || best(g, want, [i]))), slots = new Set(l0.flatMap(i => HANDS.includes(i.slot) ? HANDS : i.slot)); // most visits have nothing better, and that is quick to see
+    const l0 = goods.filter(i => S.mayWear(g, i) && (want.goal || best(g, want, [i]))), slots = new Set(l0.flatMap(i => HANDS.includes(i.slot) ? HANDS : i.slot)); // most visits have nothing better, and that is quick to see
     let l = l0, m = l.length ? ready(g, want, slots) : null; while (m) {
       let u = null; for (let i = 0; i <= order.length && !u; i++) { const some = l.filter(x => turn(x) === i); if (some.length) u = best(m, want, some); } if (!u) break; // the biggest upgrade of the first type that has one
       l = l.filter(x => x !== u.it); if (!pays(u.it)) { missed.add(u.it.id); continue; } add(u.it, 'gear', u); m = dressed(m, u); }

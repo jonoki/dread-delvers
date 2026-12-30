@@ -22,7 +22,7 @@ export const GIFTS = {
   breath: { name: 'Last Breath', k: 'cull', on: { weapon: [6, 9], hands: [4, 6] } },
   crowns: { name: 'Hatred of Crowns', k: 'big', on: { weapon: [6, 9], helm: [3, 5], ring: [2, 4] } },
   heart: { name: 'Second Heart', k: 'lifep', on: { body: [5, 8], belt: [3, 5], charm: [1, 2] } },
-  skin: { name: 'Dead Skin', k: 'less', on: { body: [3, 5], offhand: [3, 5], feet: [2, 3] } },
+  skin: { name: 'Dead Skin', k: 'ward', saved: 'less', /* the key in saved items, from before it was a stat of its own */ on: { body: [3, 5], offhand: [3, 5], feet: [2, 3] } },
   veil: { name: 'Black Veil', k: 'cap', on: { offhand: [1, 3], helm: [1, 2], amulet: [1, 2] } },
   weight: { name: 'Buried Weight', k: 'capphys', on: { offhand: [2, 4], body: [2, 4] } },
   shadow: { name: 'Borrowed Shadow', k: 'rollCd', on: { feet: [8, 12], hands: [5, 8] } },
@@ -35,7 +35,7 @@ export const giftsFor = slot => Object.keys(GIFTS).filter(id => GIFTS[id].on[slo
 // Without total damage for an item that raises total armor.
 export const giftsOf = it => giftsFor(it.slot).filter(id => GIFTS[id].k !== 'more' || !('armp' in it.st || 'twin' in it.st));
 // The gift an item has, as { id, name, k, v, lo, hi }, or null.
-export function giftOf(it) { const id = it?.cor?.id, x = GIFTS[id]; if (!x) return null; const [lo, hi] = x.on[it.slot]; return { id, name: x.name, k: x.k, v: it.cor.st[x.k], lo, hi }; }
+export function giftOf(it) { const id = it?.cor?.id, x = GIFTS[id]; if (!x) return null; const [lo, hi] = x.on[it.slot]; return { id, name: x.name, k: x.k, v: it.cor.st[x.saved || x.k], lo, hi }; }
 
 export const altarOpen = g => CORRUPT.on && K.riftOpen(g) && !g.puzzle;
 export const corruptCost = it => Math.round((CORRUPT.cost.base + Math.min(it.il, CORRUPT.cost.top) / CORRUPT.cost.per) * (it.rar === 3 || it.word ? CORRUPT.cost.dear : 1));
@@ -74,7 +74,7 @@ export function corrupt(g, id) {
   let x = K.rnd(r) * 100, how = Object.keys(odds).find(k => (x -= odds[k]) < 0) || 'none', now = it, next = structuredClone(it);
   if (how === 'turn') { const o = another(g, it); if (o) now = next = o; else how = 'none'; }
   next.cor = { k: how };
-  if (how === 'gain') { const l = giftsOf(it), gift = l[K.int(r, 0, l.length - 1)], x = GIFTS[gift]; next.cor.id = gift; next.cor.st = { [x.k]: roll(...x.on[it.slot]) }; }
+  if (how === 'gain') { const l = giftsOf(it), gift = l[K.int(r, 0, l.length - 1)], x = GIFTS[gift]; next.cor.id = gift; next.cor.st = { [x.saved || x.k]: roll(...x.on[it.slot]) }; }
   if (how === 'roll') rollAgain(next, roll);
   // Judged beside the rest of the worn gear, in the place of the old item. It is of the same class, so it needs as many hands as that one.
   const off = how === 'turn' && at[0] === g.hero.gear && !!K.canWear(g, now, { ...g.hero.gear, [at[1]]: now }); K.riftOf(g).glass -= cost;
@@ -92,6 +92,6 @@ export function placeAltar(g, place, size) {
 export function checkCor(o, out) {
   const c = o.cor; if (c == null) return true; if (typeof c !== 'object' || out.hid || out.il < CORRUPT.from || !(out.rar || out.word) || !Object.hasOwn(CORRUPT.odds, c.k)) return false;
   if (c.k === 'turn' && (out.rar !== (out.slot === 'charm' ? 1 : 2) || out.holes)) return false; if (c.k !== 'gain') { if (c.id != null || c.st != null) return false; out.cor = { k: c.k }; return true; }
-  const x = Object.hasOwn(GIFTS, c.id) && GIFTS[c.id], span = x && x.on[out.slot], v = c.st?.[x?.k]; if (!span || Object.keys(c.st).length !== 1 || !Number.isInteger(v) || v < span[0] || v > span[1]) return false;
-  out.cor = { k: 'gain', id: c.id, st: { [x.k]: v } }; return true;
+  const x = Object.hasOwn(GIFTS, c.id) && GIFTS[c.id], span = x && x.on[out.slot], key = x?.saved || x?.k, v = c.st?.[key]; if (!span || Object.keys(c.st).length !== 1 || !Number.isInteger(v) || v < span[0] || v > span[1]) return false;
+  out.cor = { k: 'gain', id: c.id, st: { [key]: v } }; return true;
 }

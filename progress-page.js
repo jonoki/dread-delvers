@@ -1,7 +1,7 @@
 // The Progress page of the Hero tab: totals, best finds, achievements and the odds of the next upgrade. What is counted is in progress.js.
 import * as S from './sim.js';
 import * as G from './gear.js';
-import { DROPS, LEADERS, MONSTERS, RANK, RARITY, SLOTS, ZONES, LAST, END } from './content.js';
+import { DROPS, LEADERS, MONSTERS, RANK, RARITY, SLOTS, slotOf, ZONES, LAST, END } from './content.js';
 import { PROGRESS, DEEDS, ALL, GOALS4, progressOf, bestFinds, gainFor, lately, deed, earned, possible, eyeOpen, plugGain, playTime } from './progress.js';
 
 // ---------- what a find adds to the build ----------
@@ -32,7 +32,7 @@ export function oddsFor(g, aim, enough = 1000) {
   const rows = [
     { k: 'normal', name: 'Normal enemy', from: 'normal', lvl }, { k: 'champion', name: 'Champion', from: 'champion', lvl: lvl + RANK.champion.lvl },
     { k: 'leader', name: zone.boss || !lead ? 'Zone leader' : lead.name, sub: 'Sub-boss', from: 'leader', lvl: lvl + RANK.leader.lvl, gives: !zone.boss && lead?.gives ? lead : null },
-    { k: 'boss', name: MONSTERS[ZONES[reach].mons[0]].name, sub: 'Act boss', from: 'boss', lvl: S.zoneLevel(reach, peril), zone: reach, sure: DROPS.boss.sure },
+    { k: 'boss', name: MONSTERS[ZONES[reach].mons[0]].name, sub: 'Act boss', from: 'boss', lvl: S.zoneLevel(reach, peril) + RANK.boss.lvl, zone: reach, sure: DROPS.boss.sure },
   ].map(o => { const own = o.k === 'boss' ? { ...q, run: null } : q, x = { ...DROPS[o.from] }, more = o.k === 'champion' || o.k === 'leader' ? S.usualFinds(o.k, o.lvl) : 1; x.unique *= more; x.rare *= more; const u = x.unique * S.dropLuck(own, 'unique', ...(o.k === 'boss' ? [peril] : [])), ra = x.rare * S.dropLuck(own, 'rare', ...(o.k === 'boss' ? [peril] : [])), share = [x.plain, Math.max(0, 1 - x.plain - u - ra), ra, u];
     return { ...o, more, items: x.items, share, luck: S.dropLuck(own, 'unique', ...(o.k === 'boss' ? [peril] : [])), pools: share.map((s, rar) => s > 0 || (o.sure && rar === 2) ? pool(o.lvl, rar) : null), gift: o.gives ? pool(o.lvl, 3, o.gives.gives) : null }; });
   const all = Object.values(pools), full = p => p.n >= enough;
@@ -84,7 +84,7 @@ export function progressScreen(u) {
   const gains = (f, goal) => { const [d, t, m] = f.g, l = [[d, 'damage'], [t, 'toughness'], [goal === 'find' ? m : 0, 'magic find']].filter(([v]) => Math.abs(v) >= .005); return l.map(([v, n]) => `${by(v)} ${n}`).join(', '); };
   function show(i) {
     const g = u.g, f = progressOf(g).finds[i]; if (!f) return; const it = f.it, k = gainFor(f, goalKey()) ? gains(f, goalKey()) : '';
-    u.ask(`<span class="r${it.rar}">${u.esc(it.name)}</span>`, `<p class="soft">${RARITY[it.rar]} ${SLOTS[it.slot]?.toLowerCase() || it.slot}, item level ${it.il}. Found in ${ZONES[f.z]?.name || 'the field'} at Peril ${num(f.pr)}, when you were level ${f.lvl}.</p>${k ? `<p class="up">Against your gear then: ${k}</p>` : ''}${u.traits(it)}`);
+    u.ask(`<span class="r${it.rar}">${u.esc(it.name)}</span>`, `<p class="soft">${RARITY[it.rar]} ${slotOf(it).toLowerCase()}, item level ${it.il}. Found in ${ZONES[f.z]?.name || 'the field'} at Peril ${num(f.pr)}, when you were level ${f.lvl}.</p>${k ? `<p class="up">Against your gear then: ${k}</p>` : ''}${u.traits(it)}`);
   }
   function deeds(g) {
     return `<div class="rank"><div class="lv"><small>Earned</small><b>${earned(g)}</b></div><div>${bar(earned(g) / possible)}<span class="soft">of ${possible} steps. All your heroes share them, and each hero counts on its own.</span></div></div>

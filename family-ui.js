@@ -1,7 +1,7 @@
 // The Family page of the Hero tab: the tree with the gifts at work, every ancestor and their story, the family chest, and the way to retire a hero.
 // ui.js makes one of these with what it shares, asks it for its page, and passes buttons on. The rules are in family.js.
 import { aFoe, counted } from './words.js';
-import { ZONES, SKILLS, HERO_TEXT, MONSTERS, SLOTS, LOST, WEAPON_TEXT, fullName } from './content.js';
+import { ZONES, SKILLS, HERO_TEXT, MONSTERS, SLOTS, slotOf, HELD, LOST, WEAPON_TEXT, fullName } from './content.js';
 import { FAVOR, favorOn, crafts, craftCost, craftLevel, craftNo, craft, quote } from './favor.js';
 import { STONES } from './sim.js';
 import { FAMILY, giftOf, favorOf, renownPlan, deepest, GIFT_TEXT, KINDS, active, counts, kinSum, setGift, offers, suggestName, retireNo, estate, pickGift, chestOf, chestFull, takeHeirloom, takeRest, mapsFor, cleanName } from './family.js';
@@ -16,7 +16,7 @@ export function familyScreens(u) {
   const { icon, chip, esc } = u; let sel = 0, made = null, who = '', plan = null, before = null, clock = 0;
   const button = (d, v, t, go, off) => `<button class="btn ${go ? 'go' : ''}" data-do="${d}" data-v="${v}" ${off ? 'disabled' : ''}>${t}</button>`;
   const kin = () => u.g.family?.folk || [], has = () => FAMILY.on && u.real === u.g && !u.g.puzzle && (kin().length > 0 || chestFull(u.g) || favorOf(u.g) > 0 || u.g.hero.lvl >= FAMILY.show || u.waiting().some(w => w.lvl >= FAMILY.show));
-  const day = at => new Date(at).toLocaleDateString([], { dateStyle: 'medium' }), said = (k, n = FAMILY.gifts[k].n) => gift(k)[1](n), left = a => said(a.gift, giftOf(a.gift, a.step)), kindName = k => WEAPON_TEXT[k]?.[0] || SLOTS[k], kindIcon = k => k in SLOTS ? k : ({ axe: 'axe', thrust: 'pole', great: 'blade', staff: 'staff', wand: 'wand' })[k] || 'at-weapon', hours = h => h >= 1.5 ? `${num(h)} hours` : counted(Math.max(1, Math.round(h * 60)), 'minute');
+  const day = at => new Date(at).toLocaleDateString([], { dateStyle: 'medium' }), said = (k, n = FAMILY.gifts[k].n) => gift(k)[1](n), left = a => said(a.gift, giftOf(a.gift, a.step)), kindName = k => WEAPON_TEXT[k]?.[0] || HELD[k]?.name || SLOTS[k], kindIcon = k => k in SLOTS || k in HELD ? k : ({ axe: 'axe', thrust: 'pole', great: 'blade', staff: 'staff', wand: 'wand' })[k] || 'at-weapon', hours = h => h >= 1.5 ? `${num(h)} hours` : counted(Math.max(1, Math.round(h * 60)), 'minute');
   // An ancestor's life in a few sentences.
   function tale(a) {
     const d = a.did, out = [`${a.hard ? 'Fell' : 'Retired'} on ${day(a.at)} after ${hours(d.hours || 0)} and ${many(d.kills || 0, 'kill')}${d.hand >= 50 ? `, most of them by your own hand` : ''}.`], went = [ZONES[d.zone] && `went as far as ${ZONES[d.zone].name}`, d.peril > 1 && `opened Peril ${d.peril}`, d.deep && `reached floor ${d.deep} of the rift`, d.boss && `won ${many(d.boss, 'boss fight')}`, d.nemesis && `settled ${many(d.nemesis, 'old grudge')}`, d.renown && `earned Renown ${d.renown}`].filter(Boolean);
@@ -40,7 +40,7 @@ export function familyScreens(u) {
     return `<h3>Family chest</h3><p class="soft">What your ancestors carried. Nothing in here is ever sold, and nothing can be put in.</p>${off ? '<p class="soft">It stays shut while you are in a room.</p>' : ''}
     ${rest.length ? `<div class="row"><div><strong>${and(rest)}</strong>${wait ? `<br><span class="soft small">${many(wait, 'map')} ${wait === 1 ? 'leads' : 'lead'} further than this hero has been. ${wait === 1 ? 'It waits' : 'They wait'} here.</span>` : ''}</div>${button('kinrest', '', 'Take', true, off || only)}</div>` : ''}
     ${c.items.length ? `<div class="head"><h4>${many(c.items.length, 'item')}</h4>${button('kinall', '', 'Move all to the stash', false, off)}</div><div class="grid">${c.items.map(i => `<div class="cell">${u.nicheOf(i, `data-do="kinitem" data-v="${i.id}"`, i.id === sel)}</div>`).join('')}</div>` : ''}
-    ${it ? `<section class="opt"><p class="name r${it.word ? 'w' : it.rar}">${it.hid ? 'Not revealed yet' : esc(it.name)}</p><p class="soft">${SLOTS[it.slot]}, item level ${it.il}</p>${it.hid ? '' : u.traits(it)}<div class="btns">${button('kintake', `${it.id},bag`, 'Take it', true, off)}${button('kintake', `${it.id},stash`, 'To the stash', false, off)}</div></section>` : ''}`;
+    ${it ? `<section class="opt"><p class="name r${it.word ? 'w' : it.rar}">${it.hid ? 'Not revealed yet' : esc(it.name)}</p><p class="soft">${slotOf(it)}, item level ${it.il}</p>${it.hid ? '' : u.traits(it)}<div class="btns">${button('kintake', `${it.id},bag`, 'Take it', true, off)}${button('kintake', `${it.id},stash`, 'To the stash', false, off)}</div></section>` : ''}`;
   }
   // Death's Favor: the bank, and what it buys.
   const worn = it => Object.values(u.g.hero.gear).includes(it);

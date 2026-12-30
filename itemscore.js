@@ -1,15 +1,15 @@
 // The armor of an armor piece and the damage of a weapon as one roll (Oki, 29 Dec 2026): (final - worst) / (best - worst).
 // Final is the base, which rolls by itself on armor pieces, times the item's own percent. Worst and best are what an item of this base, this tier and this rarity could have.
-import { BASES, Own, affixOf, openTiers, spanAt, rawBase, spanOf, tierEndOf, AFFIXES, RETIRED, uniqueMake, uniqueStats, UNIQUES } from './content.js';
+import { tagAt, Own, affixOf, openTiers, tiersOn, spanAt, rawBase, spanOf, tierEndOf, AFFIXES, RETIRED, uniqueMake, uniqueStats, UNIQUES } from './content.js';
 import { WORDS } from './numbers.js';
 import { given } from './sockets.js';
 export const WEIGHT = { base: .5, percent: 1 }; // in places of a modifier
-const tagOf = it => it.slot !== 'weapon' ? it.slot : ['staff', 'wand'].includes(BASES.weapon[it.b][5]) ? 'spell' : BASES.weapon[it.b][5] === 'bow' ? 'bow' : 'weapon';
+const tagOf = it => tagAt(it.slot, it.b);
 // The least and most of the item's own percent, or null when it has none that rolls.
 function percent(it, k) {
   if (it.word) return WORDS.find(w => w.id === it.word)?.st[k] || null; if (!it.st || !(k in it.st)) return null;
   if (it.rar === 3) { const u = UNIQUES.find(x => x[6] === it.u || x[0] === it.name); return u ? uniqueStats(u, uniqueMake(u, it.il), it.il)[k] || null : null; }
-  const a = affixOf(it, k, tagOf(it)); if (!a) return null; const open = openTiers(a[4], it.il), i = it.ti?.[k] ?? open[0]; return [spanAt(k, a[4][Math.min(i, open[0])], it.il)[0], Math.max(spanAt(k, a[4][open.at(-1)], it.il)[1], it.st[k])];
+  const a = affixOf(it, k, tagOf(it)); if (!a) return null; const open = tiersOn(a[4], it.il), i = it.ti?.[k] ?? open[0]; return [spanAt(k, a[4][Math.min(i, open[0])], it.il)[0], Math.max(spanAt(k, a[4][open.at(-1)], it.il)[1], it.st[k])];
 }
 // The least and most of it that any item of the same kind can have, up to the last item level of the tier. A magic or rare one can also lack it.
 function possible(it, k) {

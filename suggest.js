@@ -3,7 +3,7 @@
 const is = (c, op, n, more) => ({ c, op, n, ...more });
 
 // What a skill is for, so that a new skill needs no line of its own.
-export const purpose = (a, skill) => !a ? '' : !skill ? (a === 'attack' ? 'strike' : a) : { around: 'area', point: 'area', sparks: 'area', self: 'boon', away: 'escape' }[skill.aim] || 'strike';
+export const purpose = (a, skill) => !a ? '' : !skill ? (['attack', 'best', 'best1'].includes(a) ? 'strike' : a === 'bestn' ? 'area' : a) : { around: 'area', point: 'area', sparks: 'area', self: 'boon', away: 'escape' }[skill.aim] || 'strike';
 
 // Conditions that suit what the rule does, the most useful first.
 const WHEN = {
@@ -46,5 +46,5 @@ export function conditions(page, act, has, skill) {
   return once(l).filter(x => !has.includes(x.c) && (x.c !== 'always' || !has.length));
 }
 // skills: the ones the hero knows, as [id, skill].
-export const actions = (has, skills) => once(has.flatMap(c => DO[c] || []).flatMap(k => WHEN[k] && ['area', 'strike', 'boon', 'escape'].includes(k) ? [...skills.filter(([id, s]) => purpose(id, s) === k).map(([id]) => id), ...(k === 'strike' ? ['attack'] : [])] : [k]));
+export const actions = (has, skills) => once(has.flatMap(c => DO[c] || []).flatMap(k => WHEN[k] && ['area', 'strike', 'boon', 'escape'].includes(k) ? [...skills.filter(([id, s]) => purpose(id, s) === k).map(([id]) => id), ...(k === 'strike' ? ['best', 'best1', 'attack'] : k === 'area' ? ['bestn'] : [])] : [k]));
 export const targets = (act, has, skill) => once([...has.flatMap(c => AIMWITH[c] || []), ...AIM[purpose(act, skill)] || []]);

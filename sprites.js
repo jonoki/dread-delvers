@@ -1,5 +1,6 @@
 // Loads the art and draws one figure from it. art/sprites.json says what each pixel sheet holds. The inked set in ink/ lies on top,
 // piece by piece: whatever it lacks still comes from the pixel set. Sizes and anchors are in art units; `s` is how many picture pixels one unit has.
+import { HELD_PICS } from './held-art.js';
 import { LOOK } from './numbers.js';
 import { SHEETS, LITE } from './ranged-sheets.js'; import { made } from './ranged-art.js'; // pictures for the next update, none while it is off
 const asked = new URLSearchParams(location.search).get('art'), kept = () => { try { return localStorage.getItem('dread.art'); } catch { return null; } };
@@ -35,7 +36,7 @@ export async function loadArt(say = () => {}, soon = null) {
 }
 // Where the picture of an icon is, such as 'icon-axe', 'skill-arc' or 'small-ring'.
 // The new swords have no pixel art of their own, so there they borrow the old one.
-export const picUrl = n => list?.pics?.[n] ? (list.pics[n].startsWith('data:') ? '' : 'ink/') + list.pics[n] : made(n) || (/-bow-\d$/.test(n) ? picUrl(n.slice(0, -2)) : `art/${n.replace(/(thrust|great)(-\d)?$/, 'sword')}.png`);
+export const picUrl = n => HELD_PICS[n] || (list?.pics?.[n] ? (list.pics[n].startsWith('data:') ? '' : 'ink/') + list.pics[n] : made(n) || (/-bow-\d$/.test(n) ? picUrl(n.slice(0, -2)) : `art/${n.replace(/(thrust|great)(-\d)?$/, 'sword')}.png`));
 export const texture = z => tex[z] || Object.values(tex)[0];
 export const props = z => list?.zones[z]?.props || {};
 export const sheet = n => { const s = list?.sheets[n]; return s && img[s.file] ? s : null; };
