@@ -1,10 +1,10 @@
 // Reforging, God-Chosen items, ascension and the item tiers: the rules. Every number is in ascend-data.js.
 // An item keeps all of it in `asc`: god: 1; tier: its rank; bless: [{ id, q }], q from 0 to 100; base: the level its reforges count from; done: reforges so far; up: ascensions; fine: refinements.
 // sim.js lends what it needs here. A hero keeps its fragments in g.ascend: { n, sum } are the shards and their levels, frags: { level: count }.
-import { BASES, UNIQUES, affixOf, openTiers, tiersOn, spanAt, uniqueMake, uniqueBase, uniqueStats, staffRange, baseName, rootOf, dropRows, offhandKind, EFFECTS, TPS } from './content.js';
+import { BASES, UNIQUES, affixOf, openTiers, tiersOn, spanAt, uniqueMake, uniqueBase, uniqueStats, staffRange, baseName, rootOf, dropRows, offhandKind, baseOf, spellBase, lampBase, BEYOND, EFFECTS, TPS } from './content.js';
 import { inName } from './affixnames.js'; import { wordOf, openHoles } from './sockets.js'; import { TENTHS } from './rebal.js'; import { GEAR } from './class-gear-data.js';
 import { gradeOf, levelOf, villageOf, villageOpen } from './village.js';
-import { ASCEND, REFORGE, GOD, FRAGMENT, ASCENSION, REFINE, TIERS, BLESSINGS, rankAt, tierOf, blessFloor, blessingsFor } from './ascend-data.js';
+import { ASCEND, REFORGE, GOD, FRAGMENT, ASCENSION, REFINE, TIERS, BLESSINGS, wordGives, rankAt, tierOf, blessFloor, blessingsFor } from './ascend-data.js';
 export * from './ascend-data.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
@@ -75,6 +75,20 @@ export function reforgeWait(g, it, used = donors(g, it).slice(0, reforgeCost(g, 
 }
 // Copies for the screen: the item after one reforge.
 export const reforged = it => { const l = nextLevel(it), x = structuredClone(it); if (!l) return x; x.asc = { ...x.asc, base: x.asc?.base ?? x.il }; return relevel(x, l); };
+// Every number of an item that a higher level can raise: { base, spell, and one for each modifier as 'own:', 'st:' or 'word:' and its key }. `slow` is left out, less of it is better.
+function counts(it) {
+  const b = baseOf(it), o = {}, add = (at, st) => { for (const k in st) if (k !== 'slow') o[`${at}:${k}`] = st[k]; }; if (it.slot === 'weapon') { o.base = b[2] + b[3]; o.spell = spellBase(it); } else { if (b[2]) o.base = b[2]; if (offhandKind(it) === 'lamp') o.spell = lampBase(it); }
+  add('own', it.own); add('st', it.st); add('word', wordGives(it, BEYOND.grows)); return o;
+}
+// What the step from one state of an item to another does: { up, same }, lists of those names.
+export function compare(was, now) { const a = counts(was), b = counts(now), up = Object.keys(b).filter(k => b[k] > (a[k] || 0)); return { up, same: Object.keys(b).filter(k => !up.includes(k)) }; }
+// Whether the item would be better at that level.
+const betterAt = (it, il) => compare(it, relevel(structuredClone(it), il)).up.length > 0;
+// The next reforge raises the item level and nothing else. next: the lowest item level that would improve a number, or null when none does (many modifiers have a highest tier).
+const LOOK = 120; // levels to look ahead. The highest gap between two tiers of a modifier is smaller
+export function idleReforge(it) { const l = nextLevel(it); if (!l || betterAt(it, l)) return null; for (let i = l + 1; i <= l + LOOK; i++) if (betterAt(it, i)) return { next: i }; return { next: null }; }
+// The same for the first reforge after an ascension.
+export const idleAscent = it => idleReforge({ ...structuredClone(it), asc: { ...it.asc, base: it.il, up: (it.asc?.up || 0) + 1 } });
 export function reforge(g, id, used) {
   const it = holder(g, id); if (!it || reforgeNo(g, it)) return null; used ??= donors(g, it).slice(0, reforgeCost(g, it).donor).map(x => x.id); if (reforgeWait(g, it, used)) return null;
   const c = reforgeCost(g, it), was = structuredClone(it), l = nextLevel(it); K.pay(g, c.gold); if (c.iron) villageOf(g).mats.iron -= c.iron; for (const r in c.runes) if (c.runes[r]) K.give(g, r, -c.runes[r]);
