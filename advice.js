@@ -2,7 +2,7 @@
 // What comes back is a stranger's text. No rule of it is used as it stands: each is put together anew from the lists of the game (see share.js), and one that
 // asks for something unknown is left out and named. Advice only ever holds rules. It can't sell, trade, give, buy or throw away anything, and nothing happens before the player says so.
 import { SKILLS, HEROES, HERO, HERO_TEXT, CONDITIONS, TARGETS, ACTIONS, ROLLS, ROLL_USE, DODGE, ELEMENTS, MONSTERS, MODS, TELLS, ZONES, ATTRS, SLOTS, STATS, RARITY, TREES, MERC_TEXT, LEADERS, NAMED, MAX_RULES, MAX_JOINED } from './content.js';
-import * as S from './sim.js'; import * as G from './gear.js';
+import { says as classBonus } from './class-gear.js'; import * as S from './sim.js'; import * as G from './gear.js';
 import { HAZARDS, hazardName } from './avoid.js';
 import { KEPT, OTHER } from './tally.js';
 import { fightRule, itemRule, waits } from './share.js';
@@ -138,7 +138,7 @@ export const asleep = (g, r) => { const w = waits(g, r); return w ? w.skill ? `W
 const line = (l, sep = ', ') => l.filter(Boolean).join(sep), kindName = k => MONSTERS[k]?.name || k, elName = k => ELEMENTS[k]?.toLowerCase() || k;
 // Names of what struck the hero come from the lists of the game. Anything else is not passed on.
 const KNOWN = new Set(['Burning', 'Poison', ...LEADERS.map(l => l.name), ...NAMED.map(l => l.name), ...Object.values(MODS).map(m => m.name).filter(Boolean), ...Object.values(MONSTERS).map(m => m.name), ...Object.keys(HAZARDS).flatMap(k => [hazardName(k), ...(HAZARDS[k].by || [])]), ...Object.values(TELLS).map(t => t.src).filter(Boolean)]), source = (n, nem) => nem ? 'the nemesis' : KNOWN.has(String(n).replace(/'s aura$/, '')) ? n : 'a named enemy or hazard';
-const item = it => it.hid ? 'unidentified item' : `${it.name} (${RARITY[it.rar].toLowerCase()} ${Object.hasOwn(it, 'il') ? `item level ${it.il}` : ''}${it.word ? ', rune word' : ''}): ${line(Object.entries(it.st || {}).filter(([k]) => STATS[k]).map(([k, v]) => STATS[k](v))) || 'no traits'}`;
+export const item = it => it.hid ? 'unidentified item' : `${it.name} (${RARITY[it.rar].toLowerCase()} ${Object.hasOwn(it, 'il') ? `item level ${it.il}` : ''}${it.word ? ', rune word' : ''}): ${line([it.sk ? `class bonus ${classBonus(it).text}` : '', ...Object.entries(it.st || {}).filter(([k]) => STATS[k]).map(([k, v]) => STATS[k](v)), ...(S.ownRoll?.(it) || []).filter(x => x.v && STATS[x.k]).map(x => `built in: ${STATS[x.k](x.v)}`), ...(it.set || []).flatMap(id => Object.entries(S.stoneGives(id, it.slot === 'weapon' ? 'weapon' : it.slot === 'offhand' ? 'shield' : 'armour')).map(([k, v]) => `socketed: ${STATS[k](v)}`))].filter(Boolean)) || 'no traits'}`;
 function skillLine(g, k) {
   const s = SKILLS[k], have = g.hero.skills[k] || 0, f = S.skillFacts(g, k), d = have && !s.passive ? S.skillDamage(g, k) : null;
   return `- ${k}: ${s.name}${have ? `, ${have} points` : ''}${s.passive ? ', passive, not for rules' : ''}. ${s.text(have || 1)}${s.passive || !have ? '' : ` Costs ${round(f.cost)} spirit, takes ${round(f.cast, 2)} s${f.cooldown ? `, cooldown ${round(f.cooldown, 1)} s` : ''}${f.range ? `, range ${round(f.range, 1)} paces` : ''}${d?.dps ? `, about ${round(d.dps)} damage a second` : ''}.`}${have ? '' : ` Needs level ${s.req}${s.needs.length ? ` and ${s.needs.map(n => SKILLS[n].name).join(', ')}` : ''}.`}`;

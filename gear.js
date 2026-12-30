@@ -99,15 +99,15 @@ export function about(g, it, slot = S.bestSlot(g, it)) {
 // Why a skill does more or less with other gear. The hero's numbers are swapped one group at a time, so the parts add up to the whole change.
 // { now, then: { cast, every, crit, critd, land, dps }, parts: [{ k, a, b, d }], idle: [stats on the changed items that this skill does not use] }
 const KINDS = ['fire', 'cold', 'storm', 'blight', 'phys'];
-const CAUSES = [['skills'], ['weapon', 'min', 'max'], ['more'], ['dmgp'], ['spow', 'spow', 'spbase', 'splamp'], ['spellp'], ['pcold'], ['pstorm'], ['pfire'], ['pblight'], ...KINDS.flatMap(e => [['t' + e], ['n' + e], ...(e === 'phys' ? [] : [['i' + e]])]), ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating', 'armLvl'], ['sunder'], ['rend'], ['ias', 'aps'], ['cast']];
+const CAUSES = [['skills'], ['plus'], ['weapon', 'min', 'max'], ['more'], ['dmgp'], ['spow', 'spow', 'spbase', 'splamp'], ['spellp'], ['pcold'], ['pstorm'], ['pfire'], ['pblight'], ...KINDS.flatMap(e => [['t' + e], ['n' + e], ...(e === 'phys' ? [] : [['i' + e]])]), ['fire'], ['cold'], ['storm'], ['crit'], ['critd'], ['hit', 'rating', 'armLvl'], ['sunder'], ['rend'], ['ias', 'aps'], ['cast']];
 const POWERS = ['ownd', 'dmgp', 'spow', 'spellp', 'pcold', 'pstorm', 'pfire', 'pblight', ...KINDS.flatMap(e => ['t' + e, 'n' + e, ...(e === 'phys' ? [] : ['i' + e])]), 'fire', 'cold', 'storm', 'crit', 'critd', 'acc', 'sunder', 'rend', 'ias', 'cast'];
-const seen = (k, d, f) => k === 'weapon' ? (d.min + d.max) / 2 : k === 'spow' ? d.spbase * (1 + d.spow / 100) + d.splamp : d[f];
+const seen = (k, d, f, id) => k === 'plus' ? d.plus?.[id] || 0 : k === 'weapon' ? (d.min + d.max) / 2 : k === 'spow' ? d.spbase * (1 + d.spow / 100) + d.splamp : d[f];
 export function why(g, gear, id) {
   const base = measured(g, gear), a = { ...S.stats(measured(g, g.hero.gear)) }, b = { ...S.stats(base) }, at = d => S.skillDamage({ ...base, d: { ...d } }, id);
   const face = d => { const q = { ...base, d: { ...d } }, x = S.skillDamage(q, id), f = SKILLS[id] ? S.skillFacts(q, id) : { cast: Math.max(5, Math.round(20 / d.aps)) / 20, cooldown: 0 }, every = Math.max(f.cast, f.cooldown); return { cast: x.dps * every, every, crit: Math.min(100, d.crit), critd: 100 + d.critd, land: 100 * x.land, dps: x.dps }; };
   if (!at(a) || (RANGED && !(S.armed(g, id) && S.armed(base, id)))) return null; const now = face(a), then = face(b), mix = { ...a }, parts = []; let was = now.dps;
   const add = (k, x, y) => { const n = at(mix).dps; if (Math.abs(n - was) > .005) parts.push({ k, a: x, b: y, d: n - was }); was = n; };
-  for (const [k, ...l] of CAUSES) { for (const f of l.length ? l : [k]) mix[f] = b[f]; const f = l[0] || k; add(k, seen(k, a, f), seen(k, b, f)); }
+  for (const [k, ...l] of CAUSES) { for (const f of l.length ? l : [k]) mix[f] = b[f]; const f = l[0] || k; add(k, seen(k, a, f, id), seen(k, b, f, id)); }
   Object.assign(mix, b); add('other');
   const changed = Object.keys(gear).concat(Object.keys(g.hero.gear)).filter((k, i, l) => l.indexOf(k) === i && gear[k] !== g.hero.gear[k]), its = changed.flatMap(k => [gear[k], g.hero.gear[k]]).filter(i => i && !i.hid);
   // An attribute works through the numbers above, so only its own kind of hero can be told that it does nothing.

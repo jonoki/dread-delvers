@@ -159,7 +159,7 @@ const usual = (g, gear, apart = false) => { const s = derive(g, gear); if (!s.fx
 // How good a set of gear is for one skill, without whatever happens to work right now. For everything that picks gear.
 export function judged(g, gear, skill) { const m = { ...g, hero: { ...g.hero, gear, boons: null }, d: usual(g, gear) }; return { dps: (armed(m, skill) ? skillDamage(m, skill)?.dps || 0 : 0) + m.d.blast, tough: power(m, gear).tough, life: m.d.maxHp }; }
 // The same against a certain enemy, with everything the item score needs.
-export function tested(g, gear, tough = true) { const m = { ...g, hero: { ...g.hero, gear, boons: null }, d: usual(g, gear, true) }; return { m, tough: tough ? power(m, gear, m.d).hard : 1, s: m.d }; }
+export function tested(g, gear, tough = true) { const m = { ...g, hero: { ...g.hero, gear, boons: null }, d: usual(g, gear, true) }; return { m, tough: tough ? power(m, gear, m.d).tough : 1, s: m.d }; }
 // Where the critical hits come from: [source, percent] for the chance and for the added damage.
 export function critParts(g) {
   const s = stats(g), craft = valuesOf(g.hero, 'craft', skillLevel(g, 'craft')).crit, own = s.up.crit, few = (l, n = .004) => l.filter(([, v]) => v > n), gear = s.crit - HERO.crit - own - craft;
@@ -283,9 +283,8 @@ export function power(g, gear = g.hero.gear, known = null) {
   // A caster's own spells, judged by a plain spell of the hero's level.
   const spell = kind(g).calm ? 2 * spellPower(s) * Math.max(...['fire', 'cold', 'storm', 'blight'].map(e => (1 + s['t' + e] / 100) * Armour.wears(s, e, ml))) * (1 + (s.spellp + (s.pstorm + s.pcold + s.pblight * .5) / 2) / 100) * (1 + s.skills * .09) * (1 + s.scrit * s.scritd / 1e4) * castRate(s) * (1 + s.spregen / 400) : 0;
   const more = extras(s), tough = s.maxHp / taken / (1 - Math.min(F.cutMost.elite, s.elite) / 300) / (1 - s.nerve / 300) * (1 + s.rollCd / 400) * (1 + s.hpRegen * 8 / s.maxHp) * (1 + s.at.ailment / 600) * (1 + (spell ? 0 : s.cripple) * .007);
-  // hard: the same without what life steal brings, which follows the damage. The item score counts it by itself (godscore.js).
-  if (spell) return { dps: (spell + dps * .1) * more + s.blast, tough, hard: tough };
-  return { dps: dps * more + s.blast, tough: tough + s.leech * dps * .15, hard: tough };
+  // Life steal doesn't count (Oki, 30 Dec 2026). By damage it once was 97% of the toughness past level 300, and armor counted for nothing.
+  return { dps: (spell ? spell + dps * .1 : dps) * more + s.blast, tough };
 }
 const castRate = s => TPS / castTime(s), castTicks = pct => Math.max(4, Math.round(9 / (1 + pct / 100))), castTime = s => castTicks(s.cast);
 // Whether weapon hits land on an enemy of this level, and where the hit rating comes from.
