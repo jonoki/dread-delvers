@@ -8,7 +8,17 @@ const tagOf = it => tagAt(it.slot, it.b);
 // An old magic item keeps a modifier that no longer exists for its kind when it has nothing else. Its row from before, and what it can hold.
 export const keptRow = (it, k, tag) => affixOf(it, k, tag) ? null : BEFORE.find(a => a[0] === k && a[1].includes(tag) && !a[5]) || null;
 export const keptSpan = (k, t, il) => { const x = grown(k, il); return [Math.round(t[1] * x), Math.round(t[2] * x)]; };
-export function modern(it) {
+// Total weapon damage no longer drops on charms. Those that had it become today's best damage charms, on Oki's word (30 Dec 2026): the top elite damage for their item level, and the top attack speed where the suffix is free.
+export function charmed(it) {
+  if (it.slot !== 'charm' || it.rar !== 1 || !it.st || !('dmgp' in it.st)) return it;
+  const st = {}, ti = {}, named = {}, add = (k, v, t) => { const a = affixOf({}, k, 'charm'), i = t ?? tiersOn(a[4], it.il || 1).at(-1); st[k] = v ?? put(k, 1, spanAt(k, a[4][i], it.il || 1)); ti[k] = i; named[a[2]] = inName(a[3][i]); };
+  for (const k in it.st) if (k === 'dmgp') add('big'); else if (affixOf({}, k, 'charm')) add(k, it.st[k], it.ti?.[k] ?? 0); else st[k] = it.st[k];
+  if (!named.s && openTiers(affixOf({}, 'ias', 'charm')[4], it.il || 1).length) add('ias');
+  it.st = st; it.ti = ti; it.name = `${named.p ? named.p + ' ' : ''}${baseName(it)}${named.s ? ' ' + named.s : ''}`; try { it.gr = gradeOf(it); } catch { /* keeps its roll */ }
+  return it;
+}
+export const modern = it => charmed(renew(it));
+function renew(it) {
   if (it.ed) { if (it.tn !== 2) { tuned(it, it.tn); it.tn = 2; } return it; } it.ed = 1; it.tn = 2; const il = it.il || 1;
   if (it.word && it.wordSt) { const w = WORDS.find(x => x.id === it.word), was = BEFORE.words[it.word] || {}; for (const k in was) if (w && k in it.wordSt) it.wordSt[k] = put(k, part(it.wordSt[k], was[k]), w.st[k]); }
   if (it.rar === 3) { const u = UNIQUES.find(x => x[6] === it.u), was = BEFORE.uniques[it.u] || {}; for (const k in was) if (u && k in it.st) { const m = uniqueMake(u, il), old = uniqueStats([u[0], u[1], u[2], u[3], was], m, il)[k]; it.st[k] = put(k, part(it.st[k], old), uniqueStats(u, m, il)[k]); } }
