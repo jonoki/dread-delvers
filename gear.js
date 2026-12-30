@@ -1,14 +1,18 @@
 // Items and gear without any screen code: how a score is made, the shared conditions of the filters and gear sets,
 // choosing a set by rule and the optimize buttons.
 import { withA } from './words.js';
-import { CLASSGEAR } from './class-gear-data.js'; import * as S from './sim.js';
+import { CLASSGEAR } from './class-gear-data.js'; import * as S from './sim.js'; import { isAll, mainOf, allDamage, partsKey } from './allskills.js'; export { ALL, isAll, mainOf, partsKey, partsOf } from './allskills.js';
 import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS, HEROES, BASES, RANGED } from './content.js';
 
 // ---------- measuring gear ----------
+// The damage goal counts toughness for this much: 10% more damage is worth about 20% more toughness (Oki, 30 Dec 2026), so old armor with a little damage no longer beats armor that keeps the hero alive.
+const LEAN = .5;
 export const measured = (g, gear) => ({ ...g, d: null, hero: { ...g.hero, gear } });
+// The damage a goal looks at: of one skill, or of all of them.
+const hits = (g, gear, el, m) => isAll(el) ? allDamage(g, gear, mainOf(el)) : S.skillDamage(m, el || 'basic')?.dps || 0;
 export function measure(g, gear, k, el, m = measured(g, gear)) {
-  const s = S.stats(m); if (RANGED && el && (k === 'dps' || k === 'both') && !S.armed(m, el)) return 0; // a skill that needs another weapon does nothing
-  return k === 'dps' ? S.skillDamage(m, el || 'basic')?.dps || 0 : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? S.power(m).tough : k === 'both' ? Math.sqrt((S.skillDamage(m, el)?.dps || 0) * S.power(m).tough) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
+  const s = S.stats(m); if (RANGED && el && (k === 'dps' || k === 'both' || k === 'lean') && !S.armed(m, el)) return 0; // a skill that needs another weapon does nothing
+  return k === 'dps' ? hits(g, gear, el, m) : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? S.power(m).tough : k === 'lean' ? hits(g, gear, el, m) * S.power(m).tough ** LEAN : k === 'both' ? Math.sqrt(hits(g, gear, el, m) * S.power(m).tough) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
 }
 // The skills that do damage, for the hero in play. One shared list, refilled when the hero changes.
 export const MAIN = { reaver: 'arc', gale: 'needle', rook: 'bead' };
@@ -21,7 +25,7 @@ export const MEASURES = {
   life: { t: 'Life', icon: 'life', n: [50, 3000, 10, 300, ''], show: v => Math.round(v) }, tough: { t: 'Toughness', icon: 'defence', show: v => Math.round(v) }, res: { t: 'Lowest resistance', icon: 'immune', n: [0, 75, 5, 10, '%'], show: v => Math.round(v) + '%' },
   move: { t: 'Movement speed', icon: 'move', n: [4, 7, .1, 4.4, ' paces'], show: v => v.toFixed(1) }, gold: { t: 'Gold found', icon: 'gold', show: v => `+${Math.round(v)}%` }, learn: { t: 'Experience', icon: 'learn', show: v => `+${Math.round(v)}%` }, def: { t: 'Armor', icon: 'defence', n: [10, 2000, 10, 100, ''], show: v => Math.round(v) },
 };
-export const naming = m => m.k === 'dps' ? `${m.el === 'basic' ? 'plain attack' : SKILLS[m.el].name} damage a second` : MEASURES[m.k].t.toLowerCase();
+export const naming = m => m.k === 'dps' ? isAll(m.el) ? 'damage of all skills' : `${m.el === 'basic' ? 'plain attack' : SKILLS[m.el].name} damage a second` : MEASURES[m.k].t.toLowerCase();
 
 // ---------- conditions ----------
 export const TRAITS = { find: 'magic find', life: 'life', ownd: '% damage of the weapon', owna: '% armor of the item', alld: '% total damage', armp: '% total armor', twin: '% total damage, with total armor', dmgp: '% weapon damage from other items', rall: 'all resistances', skills: 'to all skills', crit: 'critical chance', ...(STATS.critd ? { critd: '% critical damage' } : {}), ...(STATS.aceDmg ? { aceDmg: '% damage after a perfect dodge', aceLife: 'life for a perfect dodge', aceSp: 'spirit for a perfect dodge', aceCd: '% less wait after a perfect dodge' } : {}), ias: 'attack speed', leech: 'life returned', ...(STATS.pierce ? { pierce: '% chance for arrows to fly on' } : {}), move: 'movement speed', spellp: '% spell damage', spow: '% spell power of the weapon', oflat: 'damage of the weapon', ...Object.fromEntries(Object.entries({ fire: 'fire', cold: 'cold', storm: 'storm', blight: 'blight', phys: 'physical' }).flatMap(([e, n]) => [['t' + e, `% total ${n} damage`], ['n' + e, `% less ${n} resistance of enemies`], ...(e === 'phys' ? [] : [['i' + e, `% of ${n} resistance ignored`]])])), sleech: 'life returned by spells', cast: 'casting speed', rfire: 'fire resistance', rcold: 'cold resistance', rstorm: 'storm resistance', rblight: 'blight resistance', fire: 'fire damage', cold: 'cold damage', storm: 'storm damage', might: 'Might', vigour: 'Vigour', gold: 'gold found' };
@@ -132,6 +136,7 @@ export function choose(g, set, pool, hold) {
   };
   let best = climb({ ...g.hero.gear }, set.best);
   for (const m of set.min) { const other = climb(climb({ ...g.hero.gear }, m), set.best); if (beats(rate(other, set.best), rate(best, set.best))) best = other; }
+  for (const m of set.via || []) { const other = climb(climb({ ...g.hero.gear }, m), set.best); if (beats(rate(other, set.best), rate(best, set.best))) best = other; } // ways through a mix, where one side alone leads to a set that can't be worn together
   const big = best.weapon; if (S.twoHanded(big) && !(hold && big.lock) && pool.some(i => i.slot === 'offhand')) for (const first of [set.best, ...set.min]) { const pair = climb(climb({ ...best, weapon: undefined }, first, true), set.best, true); if (pair.weapon && beats(rate(pair, set.best), rate(best, set.best))) best = climb(pair, set.best); }
   return { gear: best, short: set.min.filter(m => measure(g, best, m.k, m.el) < m.n - 1e-6).map(m => ({ ...m, got: measure(g, best, m.k, m.el) })) };
 }
@@ -148,9 +153,9 @@ export const threat = (level, hero) => THREAT.find(x => level - hero >= x.from);
 // The best whole outfit for a goal, as a key of aimOf. The marks, bag sorting and auto-equip all ask here, so they always agree.
 // It looks again from what it found until nothing gets better, so putting it on never uncovers a next step. What is worn stays when the gain is next to nothing.
 export function goalGear(g, key, usual, pool) {
-  const a = aimOf(key, usual), worn = g.hero.gear; pool = shortlist(g, a, pool); const ids = o => Object.keys(SLOTS).map(k => o[k]?.id || 0).join(); let gear = worn;
-  for (let i = 0; i < 4; i++) { const from = { ...g, d: null, hero: { ...g.hero, gear } }, next = (a.strict ? choose(from, { best: a, min: [] }, pool, true) : dress(from, a.how, a.el, pool)).gear; if (ids(next) === ids(gear) || (i && !worth(g, a, gear, next))) break; gear = next; }
-  return worth(g, a, worn, gear) ? gear : worn;
+  const a = aimOf(key, usual), worn = g.hero.gear; pool = shortlist(g, a, pool); const floors = a.strict ? [] : floorsOf(g, a.how, a.el, pool), better = (x, y) => { const p = short(g, floors, x), q = short(g, floors, y); return q < p - 1e-3 || (q <= p + 1e-3 && worth(g, a, x, y)); }; const ids = o => Object.keys(SLOTS).map(k => o[k]?.id || 0).join(); let gear = worn;
+  for (let i = 0; i < 4; i++) { const from = { ...g, d: null, hero: { ...g.hero, gear } }, next = (a.strict ? choose(from, { best: a, min: [] }, pool, true) : dress(from, a.how, a.el, pool)).gear; if (ids(next) === ids(gear) || (i && !better(gear, next))) break; gear = next; }
+  return better(worn, gear) ? gear : worn;
 }
 // Only the most promising few for each place are tried together, so a full stash costs no more than a small one.
 function shortlist(g, a, pool) {
@@ -171,11 +176,13 @@ export const FIGHTS = Object.fromEntries(Object.entries(DRESS).filter(([k]) => k
 let most = { key: '' };
 function mostOf(g, k, el, pool) {
   const h = g.hero, key = JSON.stringify([h.cls, h.lvl, h.attr, h.skills, pool.map(i => (i.id + (i.cor ? .5 : 0)) * (i.lock ? -1 : 1)).sort((a, b) => a - b)]); if (most.key !== key) most = { key };
-  return most[k + el] ??= measure(g, choose(g, { best: { k, el }, min: [] }, pool, true).gear, k, el);
+  return most[k + partsKey(g, el)] ??= measure(g, choose(g, { best: { k, el }, min: [] }, pool, true).gear, k, el);
 }
+// Gear that is below it already, such as an old piece kept while everything else grew, has to come up to it.
+const HOLDS = { damage: ['tough'], survive: ['dps'], even: [], find: ['dps', 'tough'] }, floorsOf = (g, how, el, pool) => HOLDS[how].map(k => ({ k, el, n: mostOf(g, k, el, pool) * .6 }));
+const short = (g, floors, gear) => floors.reduce((n, m) => n + Math.max(0, 1 - measure(g, gear, m.k, m.el) / Math.max(1, m.n)), 0);
 export function dress(g, how, el, pool) {
-  const now = g.hero.gear, floor = k => ({ k, el, n: Math.min(measure(g, now, k, el), mostOf(g, k, el, pool) * .6) });
-  return choose(g, { damage: { best: { k: 'dps', el }, min: [floor('tough')] }, survive: { best: { k: 'tough' }, min: [floor('dps')] }, even: { best: { k: 'both', el }, min: [] }, find: { best: { k: 'find' }, min: [floor('dps'), floor('tough')] } }[how], pool, true);
+  return choose(g, { best: { k: { damage: 'lean', survive: 'tough', even: 'both', find: 'find' }[how], el: how === 'damage' || how === 'even' ? el : undefined }, min: floorsOf(g, how, el, pool), via: HOLDS[how].length ? [{ k: 'both', el }] : [] }, pool, true);
 }
 
 // The one item from the list that helps most, or null. The goal itself has to grow, and the other side may shrink only if the goal grows more for it.
@@ -184,7 +191,7 @@ export function upgradeFor(g, how, el, list) {
   const now = g.hero.gear, log = (a, b) => Math.log(Math.max(b, .01) / Math.max(a, .01)), was = [measure(g, now, 'dps', el), measure(g, now, 'tough'), 100 + measure(g, now, 'find')]; let best = null;
   for (const it of list) for (const slot of Object.keys(SLOTS)) {
     if (it.hid || it.lock || slot.replace(/\d/, '') !== it.slot || now[slot]?.lock || (S.twoHanded(it) && now.offhand?.lock) || blocked(g, it, slot)) continue;
-    const x = about(g, it, slot), d = log(was[0], x.after('dps', el)), t = log(was[1], x.after('tough')), f = log(was[2], 100 + x.after('find')), aim = { damage: d, survive: t, even: d + t, find: f }[how], sum = { damage: d + t / 2, survive: t + d / 2, even: d + t, find: f + (d + t) / 2 }[how];
+    const x = about(g, it, slot), d = log(was[0], x.after('dps', el)), t = log(was[1], x.after('tough')), f = log(was[2], 100 + x.after('find')), aim = { damage: d + t * LEAN, survive: t, even: d + t, find: f }[how], sum = { damage: d + t * LEAN, survive: t + d / 2, even: d + t, find: f + (d + t) / 2 }[how];
     if (aim > .005 && sum > .005 && (!best || sum > best.sum)) best = { it, slot, sum, d: 100 * (Math.exp(d) - 1), t: 100 * (Math.exp(t) - 1), f: 100 * (Math.exp(f) - 1) };
   }
   return best;
@@ -222,7 +229,7 @@ const MERCHOW = { damage: 'damage', survive: 'survival', even: 'balanced' };
 export const RESIST = Object.fromEntries(['fire', 'cold', 'storm', 'blight'].filter(k => ELEMENTS[k]).map(k => ['r' + k, `${ELEMENTS[k]} resistance`.toLowerCase()]));
 export function aimOf(key, usual) {
   const [k, el] = key.replace('!', '').split(':'); if (key[0] === '!') return { strict: true, k, el: k === 'dps' ? el || usual : undefined };
-  return DRESS[k] ? { how: k, k: { damage: 'dps', survive: 'tough', even: 'both', find: 'find' }[k], el: el || usual } : null;
+  return DRESS[k] ? { how: k, k: { damage: 'lean', survive: 'tough', even: 'both', find: 'find' }[k], el: el || usual } : null;
 }
 // Whether one item would be put on for a key right away, for the loot filter: better than what is worn now.
 export function helps(g, who, it, key) {

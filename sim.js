@@ -143,7 +143,7 @@ export function unpack(text) {
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
   refitAll(g); freeHands(g); const n = newGame(1, g.hero.cls);
-  const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); out.perils = Math.max(g.perils || 1, out.peril, g.perils == null && out.bossKills ? 2 : 1); /* perils used to be free to choose */ out.acts = g.acts; moveIn(out, zoneLevel); if (out.road) Road.tidyRoad(out); return out; // a save from an older build gets the newer fields
+  const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); for (const l of Object.values(out.met)) l[0] = Math.max(l[0], l[1]); /* a first hit from afar used to win a fight without a meeting */ out.perils = Math.max(g.perils || 1, out.peril, g.perils == null && out.bossKills ? 2 : 1); /* perils used to be free to choose */ out.acts = g.acts; moveIn(out, zoneLevel); if (out.road) Road.tidyRoad(out); return out; // a save from an older build gets the newer fields
 }
 
 // ---------- hero numbers ----------
@@ -1886,7 +1886,9 @@ function auraStep(g, m) {
   if (m.aura === 'burn' && d < 2.8 && g.tick % 10 === 0) hurt(g, m.dmg * .22, 'fire', `${m.name}'s aura`, false, false, 1, 1, 1, null, 'pulse');
   if (m.aura === 'mend' && g.tick % 20 === 0) for (const o of g.run.mons) if (o !== m && o.hp > 0 && o.grp === m.grp && dist(o, m) < AURA) o.hp = Math.min(o.max, o.hp + o.max * .04);
 }
-function wakePack(g, m) { if (m.wake) return; m.back = null; if (isElite(m) && g.run.z != null) (g.host || g).elites[g.run.z] = 1; if (m.grp === 60) { const n = g.run.mons.find(o => o.named); if (n && !n.met) { n.met = 1; ((g.host || g).met[n.named] ||= [0, 0])[0]++; emit(g, { k: 'named', name: n.name }); } } for (const o of g.run.mons) if (o.grp === m.grp && dist(o, m) < 12) { o.wake = true; o.lost = 0; o.back = null; } }
+// A named enemy is met once on every visit, however the fight starts. m.met is something else: when the hero first hurt it.
+export function greet(g, m, quiet) { if (!m?.named || m.greeted) return; m.greeted = 1; (g.met[m.named] ||= [0, 0])[0]++; if (!quiet) emit(g, { k: 'named', name: m.name }); }
+function wakePack(g, m) { if (m.wake) return; m.back = null; if (isElite(m) && g.run.z != null) (g.host || g).elites[g.run.z] = 1; if (m.grp === 60) greet(g.host || g, g.run.mons.find(o => o.named)); for (const o of g.run.mons) if (o.grp === m.grp && dist(o, m) < 12) { o.wake = true; o.lost = 0; o.back = null; } }
 // The way home, tile by tile. Worked out once, when a monster turns back.
 function wayHome(run, m) {
   const goal = (m.home.y | 0) * SIZE + (m.home.x | 0), from = (m.y | 0) * SIZE + (m.x | 0), prev = new Int32Array(N).fill(-1), q = [goal]; prev[goal] = goal;
@@ -2247,7 +2249,7 @@ function die(g, m) {
   const hand = g.manual ? 1 : 0, by = hand ? LORE.byHand : 1; tallyOf(g).hand += hand; const book = page(g, m.kind); book.kills++; book.hand += hand; if (m.met != null) { const t = Math.max(.1, Math.round((g.tick - m.met) / TPS * 10) / 10); if (!book.fastest || t < book.fastest) book.fastest = t; } if (m.lead || m.named) book.leaders++; else if (m.mod && !m.minion) book.champs++;
   if (m.mods?.length && !m.minion) for (const k of m.mods) { const o = g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }; o.kills++; o.hand += hand; studyMod(g, k, by * (m.lead || m.named ? TRAITS.leader : TRAITS.champion)); }
   if (!run.trial) { Bounty.mark(g, 'kill', m); Village.slain(g, m, isBoss); } study(g, m.kind, (isBoss ? LORE.boss : m.lead || m.named ? LORE.leader : m.mod && !m.minion ? LORE.champion : LORE.kill) * by);
-  if (m.named) { (g.met[m.named] ||= [0, 0])[1]++; shard(g, m, DROPS.shard.leader, 1); }
+  if (m.named) { greet(g, m, true); g.met[m.named][1]++; shard(g, m, DROPS.shard.leader, 1); }
   if (t.bursts && !m.aura && !g.guest) mark(g, m, { x: m.x, y: m.y, r: t.bursts, wait: 16, dmg: power1(g, m) * 1.3, el: 'fire', name: 'Emberling burst', tell: 'ember-burst', loose: 1 });
   if (m.power === 'split' && !g.guest) for (let i = 0; i < 6; i++) { const o = spawn(g, 'gnaw', m.x + Math.cos(i) * .9, m.y + Math.sin(i) * .9, zoneOf(m), 61); o.wake = true; run.left++; }
   h.sp = Math.min(s.maxSp, h.sp + s.maxSp * s.spkill / 100 + s.spflat); if (g.puzzle) { emit(g, { k: 'die', x: m.x, y: m.y, kind: m.kind, id: m.id }); return; } // no loot and no experience in a puzzle

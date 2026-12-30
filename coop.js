@@ -67,7 +67,7 @@ export function visiting(g, send) {
       if (o.k !== 'state') return; for (const p of o.all) follow(g, p.who, p); if (o.zone !== zone || !g.run) return; const run = g.run; run.left = o.left; run.going = o.going; run.to = o.to; for (const i of o.used) if (run.things[i]) run.things[i].used = true;
       const by = new Map(run.mons.map(m => [m.id, m]));
       for (const a of o.mons) { const m = by.get(a[0]); if (!m || m.dead) continue; const [, x, y, hp, up, fx, fy, moving, act, phase, slow, stun, weak, weakBy, wet] = a, wake = up === 1, mine = hits.get(m.id)?.hp || 0; m.back = up === 2 ? [] : null; // on its way home
-        if (wake && !m.wake && m.named && !m.met) { m.met = 1; (g.met[m.named] ||= [0, 0])[0]++; g.ev?.push({ k: 'named', name: m.name }); }
+        if (wake && !m.wake) S.greet(g, m);
         m.tx = x; m.ty = y; m.hp = Math.max(.1, hp - mine); m.max = a[15]; AILS.forEach((k, i) => { m[k] = a[16] ? a[16][i] : 0; }); CALLS.forEach((k, i) => { if (a[17]?.[i] > (m[k] || 0)) m[k] = a[17][i]; }); if (a[18]) { const own = hits.get(m.id) || {}; HORNS.forEach((k, i) => { m[k] = i ? a[18][i] + (own[k] || 0) : a[18][i] - (own[k] || 0); }); } m.wake = !!wake; m.fx = fx; m.fy = fy; m.moving = moving ? 3 : 0; if (moving === 2) m.off = g.tick; /* backing off, which rules can ask about */ m.act = act ? { k: act[0], t: act[1], at: act[2], seen: m.act?.k === act[0] && m.act.t <= act[1] + 2 ? m.act.seen : undefined } : null; /* seen: whether this hero noticed the blow */ m.phase = phase; Object.assign(m, { slow, stun, weak, weakBy, wet }); }
     },
     // Back to this hero's own game, where it was before.

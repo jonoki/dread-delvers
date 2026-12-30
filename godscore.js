@@ -7,18 +7,19 @@ import { SKILLS, HERO, EFFECTS, HEROES, ZONES, MONSTERS, BASES, AFFIXES, RETIRED
 import { pair } from './kinds.js';
 import { CLASSGEAR, GEAR } from './class-gear-data.js'; import { classesFor, skillsFor } from './class-gear.js';
 import { PLANS, planNext } from './plans.js';
-import { PROFILES, KEYS, ARMOR, bare, worn, nameOf, newest } from './appraise.js';
+import { PROFILES as OLD, KEYS, ARMOR, bare as plainHero, worn as typical, nameOf as nameOld, newest, peek, tierOf } from './appraise.js'; import { HERO_TEXT } from './content.js';
 
 // All numbers here are Claude's suggestions.
 export const SCORE = {
   on: true, each: 100, // points for each item level
   // elite: the part of a fight that goes against champions, leaders and bosses. ace: the part of the damage right after a perfect dodge. Both measured in simulated visits.
   elite: .2, ace: .05,
+  kin: .9, apart: .75, // the mark for another class: from this share of the best rare's score on, when the hero's own class has at most `apart` of that score
   leech: .06, leechMost: .6, // toughness for each percent of damage returned as life, and the most of it
 };
 // Which part of a hero's damage each skill of a build does, and `all`: the whole damage next to the main skill's calculated damage a second. Measured in fights against one and five standing targets
 // at levels 50 to 200 by future/item-score/shares.mjs. Burning, poison and bleeding are left out, since they follow the hits. Measure again after a change to skills or suggested builds.
-const PARTS = {
+export const PARTS = {
   heavy: { all: 1.6, heavy: 0.62, spin: 0.20, lunge: 0.09, stomp: 0.07, brand: 0.03 },
   arc: { all: 5.0, spin: 0.36, arc: 0.25, stomp: 0.14, heavy: 0.14, brand: 0.11 },
   spin: { all: 6.9, spin: 0.40, arc: 0.23, stomp: 0.14, heavy: 0.11, brand: 0.11 },
@@ -38,14 +39,23 @@ const PARTS = {
   bead: { all: 1.3, bead: 0.59, fan: 0.23, rain: 0.18 },
   pitch: { all: 8.9, deadfall: 0.41, pitch: 0.27, wire: 0.25, bead: 0.04, swarm: 0.03 },
   swarm: { all: 1.5, bead: 0.40, swarm: 0.35, rain: 0.16, pin: 0.09 },
+  // ref: the skill `all` is measured against, where the main one is mostly there for its effect.
+  lunge: { all: 1.6, ref: 'heavy', heavy: .39, arc: .29, lunge: .25, stomp: .04, brand: .03 }, burst: { all: 10.9, ref: 'front', front: .40, burst: .20, needle: .17, hail: .11, seeds: .07, surge: .04 }, surge: { all: 7.2, ref: 'hail', hail: .38, front: .31, needle: .21, surge: .11 },
+  fan: { all: 3.8, ref: 'fan', fan: .38, rain: .28, bead: .25, pin: .09 }, pin: { all: 1.3, ref: 'bead', bead: .49, pin: .25, rain: .15, wire: .11 }, skewer: { all: 5.3, ref: 'skewer', skewer: .35, rain: .28, bead: .25, pin: .12 }, rain: { all: 4.1, ref: 'fan', fan: .32, rain: .32, bead: .23, pin: .13 },
+  wire: { all: 7.2, ref: 'deadfall', deadfall: .45, wire: .27, bead: .18, pin: .09 }, deadfall: { all: 5.8, ref: 'deadfall', deadfall: .52, wire: .29, bead: .08, pitch: .06, pin: .05 }, murder: { all: 1.2, ref: 'swarm', swarm: .45, murder: .30, bead: .20, pin: .05 },
 };
 // Effects of uniques that no formula for a skill knows: [skills, how much more]. The one of Sick Day counts by its roll, for a hero whose enemies are nearly always poisoned and soaked or burning.
 const BESIDE = { 'hear-ye': [null, () => .15], 'going-round': [null, v => v / 100 * 1.6, 'illwind'], 'first-thunder': [['needle'], () => .25], 'left-behind': [['wire'], () => .3] };
+// Suggested builds that appraise.js doesn't judge by. They wear the typical gear of a build close to them, and count only when a hero plays them.
+const LIKE = { lunge: 'heavy', burst: 'seeds', surge: 'front', fan: 'bead', pin: 'bead', skewer: 'bead', rain: 'bead', wire: 'pitch', deadfall: 'pitch', murder: 'swarm' };
+const PROFILES = { ...OLD }; for (const k in LIKE) PROFILES[k] = { ...OLD[LIKE[k]], main: k };
+const bare = (k, il) => plainHero(LIKE[k] || k, il), worn = (k, il) => typical(LIKE[k] || k, il), clsOf = k => PROFILES[k].cls;
+export const nameOf = k => LIKE[k] ? `${HERO_TEXT[clsOf(k)].name}, ${SKILLS[k].name}` : nameOld(k);
 export const GOALS = ['damage', 'survival', 'balanced'];
 const FIGHTERS = KEYS.filter(k => !PROFILES[k].tank);
 export const BUILDS = { damage: FIGHTERS, survival: KEYS.filter(k => PROFILES[k].tank), balanced: FIGHTERS };
-// Survival builds come with one weapon type only, so weapons are judged by every build for it.
-const buildsFor = (it, goal) => goal === 'survival' && it.slot === 'weapon' ? KEYS : BUILDS[goal];
+// Survival builds come with one weapon type and one main attribute each. What none of them can wear, such as heavy armor that needs Might, is judged for survival by every build that can.
+const buildsFor = (it, goal) => goal === 'survival' && (it.slot === 'weapon' || !BUILDS.survival.some(k => usable(k, it))) ? KEYS : BUILDS[goal];
 const VALUE = { damage: w => w.dps, survival: w => w.tough, balanced: w => w.dps * w.tough };
 
 // What an item is compared with: weapons with their own type, shields, lamps and reliquaries each with their own, everything else with its place.
@@ -62,17 +72,19 @@ function taught(k, il) {
   if (!h.skills[p.main]) h.skills[p.main] = 1; g.d = null; pupils.set(key, { ...h.skills }); return g;
 }
 const heroes = new Map();
+// What each skill does in a second to such an enemy, for a hero from S.tested. Changed skills count for that skill alone.
+export const foeAt = lvl => ({ kind: PLAIN, lvl: Math.max(1, lvl), fix: MOBS, mods: [], hp: 1, max: 1 });
+export const eachOf = (ids, foe) => w => ids.map(id => { const m = w.m; if (!S.armed(m, id)) return 0; let n = S.skillDamage(m, id, foe)?.dps || 0; const turn = w.s.turn?.[id]; if (turn?.id) n *= 1 + (EFFECTS[turn.id].crowd || 0); for (const e in BESIDE) { const [l, f, only] = BESIDE[e], v = w.s.fx?.[e]; if (v && (!l || l.includes(id)) && (!only || m.hero.skills[only])) n *= 1 + f(v); } return n; });
 export function trier(k, il, kind) {
   const key = `${k}:${il}:${kind}`, had = heroes.get(key); if (had) return had; const p = PROFILES[k], slot = slotFor(kind), g = taught(k, il), { st, arm } = worn(k, il), at = Math.min(il, 101), typical = slot === 'weapon' ? kind : p.arm;
   const main = { id: -2, slot: 'weapon', b: newest('weapon', at, typical), rar: 2, il, st: arm }, two = S.twoHanded(main), plates = { owna: (st.owna || 0) / (two ? 5 : 6) }, rest = { ...st }; delete rest.owna;
   const gear = { charm: { id: -1, slot: 'charm', b: 0, rar: 1, il, st: rest }, weapon: main }; for (const s of ARMOR) gear[s] = { id: -3, slot: s, b: newest(s, at), rar: 2, il, st: { ...plates } }; if (!two) gear.offhand = { id: -4, slot: 'offhand', b: newest('offhand', at), rar: 2, il, st: { ...plates } };
   // An item for the other hand is tried with a weapon that leaves the hand free.
   if (slot === 'offhand' && two) gear.weapon = null;
-  const place = slot === 'charm' ? 'charm2' : slot; delete gear[place]; const foe = { kind: PLAIN, lvl: Math.max(1, il), fix: MOBS, mods: [], hp: 1, max: 1 };
-  const parts = p.tank ? null : PARTS[k], ids = parts ? Object.keys(parts).filter(id => id !== 'all' && (id === p.main || g.hero.skills[id])) : [p.main], share = Object.fromEntries(ids.map(id => [id, parts ? parts[id] : 1])), sum = ids.reduce((n, id) => n + share[id], 0);
-  // What each skill does in a second. Changed skills count for that skill alone.
-  const each = w => ids.map(id => { const m = w.m; if (!S.armed(m, id)) return 0; let n = S.skillDamage(m, id, foe)?.dps || 0; const turn = w.s.turn?.[id]; if (turn?.id) n *= 1 + (EFFECTS[turn.id].crowd || 0); for (const e in BESIDE) { const [l, f, only] = BESIDE[e], v = w.s.fx?.[e]; if (v && (!l || l.includes(id)) && (!only || m.hero.skills[only])) n *= 1 + f(v); } return n; });
-  const usual = each(S.tested(g, { ...gear, weapon: main }, false)), first = usual[ids.indexOf(p.main)] * (parts?.all || 1) || 1;
+  const place = slot === 'charm' ? 'charm2' : slot; delete gear[place]; const foe = foeAt(il);
+  const parts = p.tank ? null : PARTS[k], ids = parts ? Object.keys(parts).filter(id => id !== 'all' && id !== 'ref' && (id === p.main || g.hero.skills[id])) : [p.main], share = Object.fromEntries(ids.map(id => [id, parts ? parts[id] : 1])), sum = ids.reduce((n, id) => n + share[id], 0);
+  const each = eachOf(ids, foe);
+  const usual = each(S.tested(g, { ...gear, weapon: main }, false)), first = usual[Math.max(0, ids.indexOf(parts?.ref || p.main))] * (parts?.all || 1) || 1;
   // The whole hero's damage, 1 for the typical one. Every skill counts by its part.
   const whole = w => { const l = each(w); return l.reduce((n, x, i) => n + (usual[i] ? share[ids[i]] / sum * x / usual[i] : 0), 0) + w.s.blast / first; };
   const see = (it, goal) => { const w = S.tested(g, it ? { ...gear, [place]: it } : gear, goal !== 'damage'), s = w.s; return { dps: goal === 'survival' ? 1 : Math.max(1e-6, whole(w) * (1 + SCORE.elite * (s.big || 0) / 100) * (1 + SCORE.ace * (s.aceDmg || 0) / 100)), tough: w.tough * (1 + Math.min(SCORE.leechMost, SCORE.leech * (PROFILES[k].cls === 'gale' ? s.sleech : s.leech))) }; };
@@ -80,7 +92,8 @@ export function trier(k, il, kind) {
 }
 // What an item adds for a goal, as a share of what the hero has without it.
 export const gain = (t, it, goal) => VALUE[goal](t.see(it, goal)) / VALUE[goal](t.none) - 1;
-const usable = (k, it) => { const p = PROFILES[k]; if (it.slot === 'weapon' && (!HEROES[p.cls].likes.includes(S.armOf(it)) || SKILLS[p.main].arms && !SKILLS[p.main].arms.includes(S.armOf(it)))) return false; if (it.slot === 'offhand' && S.twoHanded({ slot: 'weapon', b: newest('weapon', 1, p.arm) })) return false; const need = it.slot === 'offhand' ? null : S.needsAttr({ ...it, rq: 1 }); return !need || Object.keys(need).every(a => p.attr.includes(a)); };
+// Whether the build has a use for this kind of item, and whether it raises the attribute the item asks for. at: the hero looking at it already meets that.
+const usable = (k, it, at = false) => { const p = PROFILES[k]; if (it.slot === 'weapon' && (!HEROES[p.cls].likes.includes(S.armOf(it)) || SKILLS[p.main].arms && !SKILLS[p.main].arms.includes(S.armOf(it)))) return false; if (it.slot === 'offhand' && S.twoHanded({ slot: 'weapon', b: newest('weapon', 1, p.arm) })) return false; const need = at || it.slot === 'offhand' ? null : S.needsAttr({ ...it, rq: 1 }); return !need || Object.keys(need).every(a => p.attr.includes(a)); };
 
 // ---------- the best item there could be ----------
 const bests = new Map(), clash = (k, st) => k in st || Own.clash(k, st);
@@ -109,26 +122,29 @@ export function best(k, kind, il, goal) {
   // The class version of a piece also brings the most levels it can have, to the skill that gains most from them.
   if (CLASSGEAR && il >= GEAR.from) { const cls = PROFILES[k].cls; for (const it of [...shells]) if (classesFor(slot, it.b).includes(cls)) { const l = skillsFor(cls, slot, il).map(id => { const x = { ...it, sk: [id, GEAR.most] }; return [x, value(x)]; }); if (l.length) shells.push(top(l)[0]); } }
   // The bases are told apart bare first, and only those close to the best one get modifiers.
-  const bare1 = shells.map(x => [x, value(x)]).sort((a, b) => b[1] - a[1]), l = bare1.filter((x, i) => !i || i < 3 && 1 + x[1] > .97 * (1 + bare1[0][1])).map(x => fill(x[0])), r = top(l), o = r[1] > 1e-6 ? { it: r[0], gain: r[1] } : null; if (bests.size > 6000) bests.clear(); bests.set(key, o); return o;
+  const bare1 = shells.map(x => [x, value(x)]).sort((a, b) => b[1] - a[1]), l = bare1.filter((x, i) => !i || i < 3 && 1 + x[1] > .97 * (1 + bare1[0][1])).map(x => fill(x[0])); let r = top(l);
+  // The class skill was chosen on the bare piece. With the modifiers on, another one can be better, so it is chosen again.
+  for (let turn = 0; r[0].sk && turn < 2; turn++) { const sk = top(skillsFor(PROFILES[k].cls, slot, il).map(id => { const x = [id, GEAR.most]; return [x, value({ ...r[0], sk: x })]; })); if (sk[0][0] === r[0].sk[0] || sk[1] <= r[1] + 1e-9) break; r = top([[{ ...r[0], sk: sk[0] }, sk[1]], fill({ ...r[0], st: {}, ti: {}, sk: sk[0] })]); }
+  const o = r[1] > 1e-6 ? { it: r[0], gain: r[1] } : null; if (bests.size > 6000) bests.clear(); bests.set(key, o); return o;
 }
 
 // ---------- the score ----------
 // The item without the stones in its sockets, which can go into any item. A rune word and corruption belong to it.
 const plain = it => ({ ...it, rq: undefined, ...(it.word ? {} : { set: [] }) });
 export const fits = it => !!(SCORE.on && it && !it.hid && it.st && BASES[it.slot]?.[it.b] && (it.rar > 0 || it.word));
-// One goal of one build: { v, part, over, build }. v: 0 to 100 times the item level. part: next to the best item. Uniques, rune words, corrupted and Celestial items can pass a perfect rare: v stays at the most,
-// and over says how much stronger the whole hero is with it than with the best one, as a share (for balanced: the mean of damage and toughness).
-export function scoreFor(it, goal, k) {
-  if (!usable(k, it) || it.sk && !S.suits(bare(k, it.il), it)) return null; const kind = kindOf(it), b = best(k, kind, it.il, goal), now = 1 + gain(trier(k, it.il, kind), plain(it), goal);
+// One goal of one build: { v, part, over, build }. part: what the item adds, as a share of what the best rare adds. Up to the best rare, v is that share of 100 times the item level.
+// Uniques, rune words, corrupted and Celestial items can pass a perfect rare. From there on v goes up by how much stronger the whole hero is with it than with the best rare (over, for balanced the mean of
+// damage and toughness), so 20% stronger is 120 times the item level (Oki, 30 Dec 2026). The share itself would say far too much where rares add little.
+export function scoreFor(it, goal, k, at = false) {
+  if (!usable(k, it, at) || it.sk && !S.suits(bare(k, it.il), it)) return null; const kind = kindOf(it), b = best(k, kind, it.il, goal), now = 1 + gain(trier(k, it.il, kind), plain(it), goal);
   // Where no rare brings anything for a goal, such as damage on boots, only something that clearly does has a score.
-  if (!b && now < 1.05) return null; const part = b ? Math.max(0, (now - 1) / b.gain) : 2, up = now / (1 + (b?.gain || 0)); return { v: Math.round(SCORE.each * it.il * Math.min(1, part)), part, over: part > 1 ? (goal === 'balanced' ? Math.sqrt(up) : up) - 1 : 0, build: k };
+  if (!b && now < 1.05) return null; const part = b ? Math.max(0, (now - 1) / b.gain) : 2, up = now / (1 + (b?.gain || 0)), over = part > 1 ? (goal === 'balanced' ? Math.sqrt(up) : up) - 1 : 0; return { v: Math.round(SCORE.each * it.il * (part > 1 ? 1 + over : part)), part, over, build: k };
 }
-const ahead = (a, b) => a.v - b.v || a.over - b.over;
+const ahead = (a, b) => a.v - b.v, better = (a, b) => !a || b && ahead(b, a) > 0 ? b : a;
 // { damage, survival, balanced }, each { v, part, build } for the build it is best for, or null. builds: only these, such as the one a simulated hero plays.
-export function score(it, builds = null) { if (!fits(it)) return null; const o = {}; for (const goal of GOALS) o[goal] = (builds || buildsFor(it, goal)).map(k => scoreFor(it, goal, k)).filter(Boolean).reduce((a, b) => !a || ahead(b, a) > 0 ? b : a, null); return o; }
+export function score(it, builds = null) { if (!fits(it)) return null; const o = {}; for (const goal of GOALS) o[goal] = (builds || buildsFor(it, goal)).map(k => scoreFor(it, goal, k)).filter(Boolean).reduce(better, null); return o; }
 // A whole set for one build: the average of its items, for each goal. A yardstick for tests: 100 times the item level is a set of perfect rares.
 export function setScore(gear, k) { const l = Object.values(gear).filter(fits), o = { n: l.length }; for (const goal of GOALS) { const v = l.map(it => scoreFor(it, goal, k)).filter(Boolean); o[goal] = v.length ? Math.round(v.reduce((n, x) => n + x.v, 0) / v.length) : 0; } return o; }
-export { nameOf };
 
 // ---------- for tests: the best set there could be ----------
 // Every place filled with the best item for a goal, for the class's build k with weapon type arm: { weapon, helm, ... }. The items are judged one by one, so a set tuned as a whole can be a little better.
@@ -139,25 +155,50 @@ export function bestSet(k, il, goal = 'balanced', arm = PROFILES[k].arm) {
 }
 
 // ---------- for the item box ----------
+// The scores are for the hero who looks (Oki): for the build it plays, else for the build of its class that the item suits best. What its class has no use for is scored for the class that has, and the box says so.
 // The first look at an item takes up to a second of searching, so it is done in small steps. peek answers at once: undefined while an item waits for its turn, and then `done` is told.
+// The answer: { o: the three scores, cls, build: the hero's own build if it is for that, own: for the hero's class, else: a build that gains much more from it, kin: a build of another class it is incredibly good for, both once they are known }.
+let hero = () => null; export const plugHero = f => { hero = f; };
 const known = new WeakMap(), sign = it => JSON.stringify([it.slot, it.b, it.il, it.rar, it.br, it.st, it.own, it.sk, it.fx, it.word, it.wordSt, it.cor, it.asc]);
 const queue = new Map(); let timer = 0, done = null; export const plugScored = f => { done = f; };
+const CLASSES = Object.keys(HEROES), rare3 = it => it.rar > 2 || it.word || it.asc; // the others are looked at for other classes only when they are great finds
+// The steps for one item. Each yield is a place to stop.
+function* judge(it, who, tell) {
+  const run = function* (goal, builds, at) { let o = null; for (const k of builds) { try { o = better(o, scoreFor(it, goal, k, at)); } catch { /* an item from another version has no score */ } yield; } return o; };
+  const some = o => GOALS.some(k => o[k]), ofClass = function* (cls, at) { const o = {}; for (const goal of GOALS) { const l = FIGHTERS.filter(k => clsOf(k) === cls), t = BUILDS.survival.filter(k => clsOf(k) === cls); o[goal] = yield* run(goal, goal !== 'survival' ? l : it.slot !== 'weapon' && t.some(k => usable(k, it, at)) ? t : [...l, ...t], at); } return o; };
+  let r = null;
+  if (who) { if (PARTS[who.build] && clsOf(who.build) === who.cls) { const o = {}; for (const goal of GOALS) o[goal] = yield* run(goal, [who.build], who.at); if (some(o)) r = { o, cls: who.cls, build: who.build, own: true }; }
+    if (!r) { const o = yield* ofClass(who.cls, who.at); if (some(o)) r = { o, cls: who.cls, own: true }; } if (r) tell(r); }
+  if (r && !rare3(it) && !tierOf(it)) return; const all = []; for (const cls of CLASSES) if (cls !== who?.cls || r) { const o = yield* ofClass(cls, cls === who?.cls && who.at); if (some(o)) all.push({ o, cls, own: false }); }
+  const top = l => l.sort((a, b) => b.v - a.v)[0], list = all.flatMap(y => GOALS.filter(goal => y.o[goal]).map(goal => ({ goal, cls: y.cls, ...y.o[goal] }))), most = SCORE.each * it.il;
+  const kin = who && top(list.filter(x => x.cls !== who.cls && x.v >= SCORE.kin * most && (r?.o[x.goal]?.v || 0) <= SCORE.apart * x.v)), other = r && (kin || top(list.filter(x => x.goal !== 'balanced' && x.over > .05 && !(r.o[x.goal]?.over > .05))));
+  if (r) { if (other) tell({ ...r, else: other, kin }); return; }
+  tell({ ...all.sort((a, b) => (b.o.balanced?.v || 0) - (a.o.balanced?.v || 0))[0] || { o: {}, own: true }, kin });
+}
+// What an open card waits for goes first. Marks in lists come after that, in smaller steps, and tell nobody until all are done.
+const later = new Map();
 function work() {
-  const t = performance.now(); timer = 0; do { const [it, q] = queue.entries().next().value || []; if (!it) break; const [goal, k] = q.jobs.pop() || []; if (goal) { let x = null; try { x = scoreFor(it, goal, k); } catch { /* an item from another version has no score */ } if (x && (!q.o[goal] || ahead(x, q.o[goal]) > 0)) q.o[goal] = x; } if (!q.jobs.length) { queue.delete(it); known.set(it, { s: q.s, o: q.o }); } } while (performance.now() - t < 12);
-  if (queue.size) timer = setTimeout(work, 4); else done?.();
+  const t = performance.now(), now = queue.size > 0; let news = false; timer = 0; do { const l = queue.size ? queue : now ? null : later, [it, q] = l?.entries().next().value || []; if (!it) break; if (q.run.next().done) { l.delete(it); news = now || !later.size; } } while (performance.now() - t < (now ? 12 : 5));
+  if (queue.size || later.size) timer = setTimeout(work, queue.size ? 4 : 20); if (news) done?.(now);
 }
-export function peekScore(it) {
-  if (!fits(it)) return null; const s = sign(it), had = known.get(it); if (had?.s === s) return had.o;
-  if (queue.get(it)?.s !== s) queue.set(it, { s, o: Object.fromEntries(GOALS.map(k => [k, null])), jobs: GOALS.flatMap(goal => buildsFor(it, goal).map(k => [goal, k])) }); timer ||= setTimeout(work, 0); return undefined;
+export function peekScore(it, calm = false) {
+  if (!fits(it)) return null; const who = hero(), s = `${sign(it)}${who ? `${who.cls}:${who.build}:${who.at = who.meets(it)}` : ''}`, had = known.get(it), q = queue.get(it), l = later.get(it);
+  if (had?.s !== s || l?.s === s && !calm) { if (q?.s !== s && !(calm && l?.s === s)) { const job = l?.s === s ? l : { s, run: judge(it, who, r => known.set(it, { s, r })) }; later.delete(it); queue.delete(it); (calm ? later : queue).set(it, job); } timer ||= setTimeout(work, 0); }
+  return had?.s === s ? had.r : undefined;
 }
-const TITLE = { damage: 'Damage', survival: 'Survival', balanced: 'Balanced' }, num = v => v.toLocaleString('en-US'), past = x => x ? Math.round(100 * x.over) : 0;
+// The mark on a picture: { cls, build, goal, v, part } of another class this item is incredibly good for, or null.
+export const kinOf = it => fits(it) && hero() && (rare3(it) || peek(it)) ? peekScore(it, true)?.kin || null : null;
+export const kinSays = it => { const x = kinOf(it); return x ? `, incredibly good for a ${HERO_TEXT[x.cls].name}` : ''; };
+export const kinTip = it => { const x = it && known.get(it)?.r?.kin; return x ? `<strong>Incredibly good for a ${HERO_TEXT[x.cls].name}</strong><p>Best with ${SKILLS[x.build].name}. ${x.goal === 'balanced' ? 'Balanced score' : `Score for ${x.goal}`}: ${num(x.v)}. The best rare that could exist has ${num(SCORE.each * it.il)}.</p>` : ''; };
+const TITLE = { damage: 'For damage', survival: 'For survival', balanced: 'Balanced' }, num = v => v.toLocaleString('en-US'), past = x => x ? Math.round(100 * x.over) : 0;
+const forWhom = r => r.build ? `For your ${SKILLS[r.build].name} build` : r.own ? `For a ${HERO_TEXT[r.cls]?.name || 'hero'}` : `For a ${HERO_TEXT[r.cls].name}, not your class`;
 // The three scores in a row, for the item box.
 export function scoreRow(it) {
-  if (!fits(it)) return ''; const o = peekScore(it);
-  return `<div class="gods" role="group" aria-label="Item score">${GOALS.map(k => { const x = o?.[k]; return `<span class="${past(x) ? 'past' : ''}"><small>${TITLE[k]}</small><b>${o === undefined ? '…' : x ? num(x.v) : '–'}${past(x) ? ` <em>+${past(x)}%</em>` : ''}</b><i><u style="width:${x ? Math.min(100, Math.round(100 * x.part)) : 0}%"></u></i></span>`; }).join('')}</div>`;
+  if (!fits(it)) return ''; const r = peekScore(it), o = r?.o, x = r?.else;
+  return `<div class="gods" role="group" aria-label="Item score"><p><strong>Item score</strong> <span>best ${it.slot === 'charm' ? 'charm' : 'rare'}: ${num(SCORE.each * it.il)}</span></p>${r?.cls ? `<p class="${r.own ? 'whom' : 'whom alien'}">${forWhom(r)}</p>` : ''}${GOALS.map(k => { const x = o?.[k]; return `<span class="${past(x) ? 'past' : ''}"><small>${TITLE[k]}</small><b>${o === undefined ? '…' : x ? num(x.v) : '–'}</b><i><u style="width:${x ? Math.min(100, Math.round(100 * x.part)) : 0}%"></u></i></span>`; }).join('')}${x ? `<p class="whom ${r.kin ? 'kin1' : ''}">${{ damage: 'Damage', survival: 'Survival', balanced: 'Balanced' }[x.goal]} score for a ${nameOf(x.build)}: ${num(x.v)}</p>` : ''}</div>`;
 }
 // The same with words, under "How it scores".
 export function scoreSays(it) {
-  if (!fits(it)) return ''; const o = peekScore(it), kind = it.slot === 'charm' ? 'charm' : 'rare item';
-  return `<p class="soft small">The item score is ${SCORE.each} points for each item level, so the best ${kind} of this type that could drop at item level ${it.il} would have ${num(SCORE.each * it.il)}. It counts all skills of a build, each by its usual part of the damage. When a unique or rune word is better than that, the percent says how much stronger the whole hero is with it. Movement speed, magic find and the like don't count.${o ? ` ${GOALS.filter(k => o[k]?.v > 0).map(k => `${TITLE[k]}: ${past(o[k]) ? `${past(o[k])}% stronger than with the best` : `${Math.round(100 * Math.min(1, o[k].part))}% of the best`}, for ${nameOf(o[k].build)}.`).join(' ')}` : ''}</p>`;
+  if (!fits(it)) return ''; const o = peekScore(it)?.o, kind = it.slot === 'charm' ? 'charm' : 'rare item', top = num(SCORE.each * it.il);
+  return `<p class="soft small">The item score rates the item and is not its damage or toughness. The best ${kind} of this type that could drop at item level ${it.il} would have ${top}, which is ${SCORE.each} points for each item level. All skills of a build count, each by its usual part of the damage. A unique or rune word can be better than that. Then the score goes up by as much as the whole hero gets stronger: 20% stronger is ${num(Math.round(SCORE.each * it.il * 1.2))}. Movement speed, magic find and the like don't count.${o ? ` ${GOALS.filter(k => o[k]?.v > 0).map(k => `${TITLE[k]}: ${past(o[k]) ? `${past(o[k])}% stronger than with the best` : `${Math.round(100 * Math.min(1, o[k].part))}% of the best`}, for ${nameOf(o[k].build)}.`).join(' ')}` : ''}</p>`;
 }
