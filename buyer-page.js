@@ -11,7 +11,7 @@ export function buyerPage(ui) {
   const tick = (k, label, on) => `<div class="row"><label for="buy${k}"><strong>${label}</strong></label><input class="sw" type="checkbox" id="buy${k}" data-buyer="${k}" ${on ? 'checked' : ''}></div>`;
   const panel = () => {
     const g = ui.g, b = B.buyer(g), here = !!g.town, p = now(), n = p.list.length, w = B.worth(g);
-    return `<section class="buyer lvbox"><div class="row"><label for="abuy"><strong>Buy matches for me</strong><br><span class="soft">${b.on ? 'On every automatic visit, after flasks, repairs and your mercenary are paid' : 'Let your hero buy matching items on automatic visits to town'}</span></label><input class="sw" type="checkbox" id="abuy" data-buyer="on" ${b.on ? 'checked' : ''}></div>
+    return `<section class="buyer lvbox"><div class="row"><label for="abuy"><strong>Buy matches for me</strong><br><span class="soft">${b.on ? 'On every automatic visit, after your mercenary is paid' : 'Let your hero buy matching items on automatic visits to town'}</span></label><input class="sw" type="checkbox" id="abuy" data-buyer="on" ${b.on ? 'checked' : ''}></div>
       <div class="chips" role="group" aria-label="What to buy">${Object.entries(BY).map(([k, [t]]) => ui.chip('buyby', k, b.by === k, t)).join('')}</div><p class="soft small">${BY[b.by][1]}</p>
       ${tick('capped', 'Limit gold for one item', b.capped)}${b.capped ? `<div class="lvnums">${num('most', 'Most gold for one item', b.most)}</div>` : ''}
       ${tick('saving', 'Keep gold in reserve', b.saving)}${b.saving ? `<div class="chips" role="group" aria-label="How much to keep">${ui.chip('buyhow', 'fixed', b.how === 'fixed', 'Fixed amount')}${ui.chip('buyhow', 'level', b.how === 'level', 'Grows with my level')}</div>

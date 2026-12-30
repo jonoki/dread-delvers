@@ -20,7 +20,6 @@ export const CONDITIONS = {
   flasks: { t: 'Flasks left, fewer than', n: [1, 5, 1, 1, ''] },
   vials: { t: 'Spirit flasks left, fewer than', n: [1, 5, 1, 1, ''] },
   modded: { t: 'Target has the modifier', mod: true },
-  wear: { t: 'Gear wear is above', n: [10, 90, 10, 50, '%'] },
   bag: { t: 'Bag holds at least', n: [5, 40, 5, 35, 'items'] },
   crowd: { t: 'Enemies close to me, at least', n: [1, 12, 1, 3, ''], r: [1, 8, 1, 3], op: 'over' },
   few: { t: 'Enemies close to me, fewer than', n: [2, 12, 1, 6, ''] },

@@ -26,7 +26,7 @@ import { inName } from './affixnames.js'; import { POWER, BOLT, SHARES, TRAPS, C
 import { fights, ways, skin, soft, HITS, PITS, pits, wading, flares } from './act2-fight.js';
 import { stagFights, stagTricks, bared, taken, aims, stopped, broken, whole } from './act3-stag.js'; import { hush, cover, stirs, PITS as PITS3, SHOTS as SHOTS3, CLAWS as CLAWS3 } from './act3-ways.js'; import { moveIn, ACT3 } from './act3.js';
 Object.assign(PITS, PITS3);
-import { sluice, current, oldTells, SLUICE_HITS } from './sluice.js';
+import { unworn } from './unworn.js'; import { sluice, current, oldTells, SLUICE_HITS } from './sluice.js';
 import * as Village from './village.js'; import * as Corrupt from './corrupt.js'; import * as Ascend from './ascend.js'; import * as Trial from './trials.js'; export { trialsOpen, trialOf, inTrial, trialWhy, enterTrial, leaveTrial, trialArts, setForm, trialPlan } from './trials.js';
 export { newVillage, villageOn, villageOpen, villageOf, buildings, levelOf, matOf, haulOf, give, costOf, lacks, canBuild, build, shelves, restockPrice, canOrder, restock, temperable, temperNo, temperCost, moving, temper, anvil, takeTemper, lamps, lampPrice, lampOpen, lightLamp, setLamps, hooks, trophies, hang } from './village.js';
 export { tripsOn, tripPlaces, tripOpen, canRepeat, trips, tripOf, tripHaul, tripAt, sendTrip, setRepeat, recallTrip, landTrips } from './trips.js';
@@ -52,8 +52,8 @@ export const kind = g => HEROES[g.hero.cls];
 export function newGame(seed, cls = 'reaver') {
   const g = {
     v: 1, demo: 1, ranks: MAX_SKILL, seed, rng: { map: seedRng(seed, 0), fight: seedRng(seed, 1), loot: seedRng(seed, 2), shop: seedRng(seed, 3) },
-    tick: 0, nextId: 1, gold: 0, kills: 0, runs: 0, uniques: {}, champs: 0, bossKills: 0, deaths: 0,
-    hero: { cls, lvl: 1, xp: 0, attr: { ...HEROES[cls].attr }, attrPts: 0, skillPts: 1, skills: {}, gear: {}, hp: 1, sp: 1, flasks: HERO.flasks.usual, vials: HERO.vials[cls], refill: { life: 0, spirit: 0 }, wear: 0 },
+    tick: 0, nextId: 1, found: 0, gold: 0, kills: 0, runs: 0, uniques: {}, champs: 0, bossKills: 0, deaths: 0,
+    hero: { cls, lvl: 1, xp: 0, attr: { ...HEROES[cls].attr }, attrPts: 0, skillPts: 1, skills: {}, gear: {}, hp: 1, sp: 1, flasks: HERO.flasks.usual, vials: HERO.vials[cls], refill: { life: 0, spirit: 0 } },
     rules: [], route: [], restAt: 60, sellBelow: 2,
     flaskAt: 45, vialAt: 20, vials: HERO.vials[cls], bag: [], filter: { min: 1, below: 0 }, peril: 1, perils: 1, zone: 0, unlocked: 0, policy: 'advance', losses: 0, road: null,
     manual: false, report: null, cleared: false, lastRun: null,
@@ -125,8 +125,10 @@ export function pack(g) {
 }
 // Axes became two-handed, so a shield worn with one goes to the bag, even a full one, for heroes and mercenaries.
 function freeHands(g) { for (const gear of [g.hero.gear, ...Object.values(g.mercs || {}).map(m => m.gear || {})]) if (twoHanded(gear.weapon) && gear.offhand) { g.bag.push(gear.offhand); delete gear.offhand; } }
+// Saves from before the highest found item level was kept: what the hero wears and carries, or the level of the last peril or rift floor it finished.
+const everFound = g => Math.max(0, g.perils > 1 ? zoneLevel(ZONES.length - 1, g.perils - 1) : g.kills ? zoneLevel(g.unlocked, 1) : 0, g.rift?.deep > 0 ? Rift.riftLevel(g.rift.deep) : 0, ...[...g.bag, ...Object.values(g.hero.gear)].map(it => it?.il || 0));
 export function unpack(text) {
-  const g = JSON.parse(oldTells(text));
+  const g = JSON.parse(oldTells(text)); if (text.includes('"wear"')) unworn(g); if (g?.hero) delete g.hero.wear;
   if (g?.v !== 1 || !g.hero || !g.rng) throw new Error('Not a save from this game');
   g.ranks ??= 12; // points a skill could have; the page places the points of such a hero again
   g.freeHoles ??= g.bossKills ? SOCKETS.gift : 0; // the gift for the first broken bell, also for whoever broke it before there were sockets
@@ -143,7 +145,7 @@ export function unpack(text) {
   // Rules could look for modifiers before they had levels of their own. Heroes from then keep that.
   if (!g.traits && g.kills > 0) g.traits = Object.fromEntries(MOD_IDS.map(k => [k, TRAITS.steps.rule]));
   refitAll(g); freeHands(g); const n = newGame(1, g.hero.cls);
-  const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); for (const l of Object.values(out.met)) l[0] = Math.max(l[0], l[1]); /* a first hit from afar used to win a fight without a meeting */ out.perils = Math.max(g.perils || 1, out.peril, g.perils == null && out.bossKills ? 2 : 1); /* perils used to be free to choose */ out.acts = g.acts; moveIn(out, zoneLevel); if (out.road) Road.tidyRoad(out); return out; // a save from an older build gets the newer fields
+  const out = Family.tidyFamily(attach({ ...n, ...g, hero: { ...n.hero, ...g.hero } })); out.hero.flasks = Math.min(out.hero.flasks, places(out)); if (out.bossKills && out.unlocked === ZONES.findIndex(z => z.boss)) out.unlocked++; out.unlocked = Math.min(out.unlocked, ZONES.length - 1); out.zone = Math.min(out.zone, out.unlocked); out.route = (out.route || []).filter(z => z < ZONES.length); /* saved as a guest in a zone of the host */ if (out.merc) addRevive(out); for (const l of Object.values(out.met)) l[0] = Math.max(l[0], l[1]); /* a first hit from afar used to win a fight without a meeting */ out.perils = Math.max(g.perils || 1, out.peril, g.perils == null && out.bossKills ? 2 : 1); /* perils used to be free to choose */ out.acts = g.acts; if (g.found == null) out.found = everFound(out); moveIn(out, zoneLevel); if (out.road) Road.tidyRoad(out); return out; // a save from an older build gets the newer fields
 }
 
 // ---------- hero numbers ----------
@@ -213,7 +215,6 @@ export function derive(g, gear, only = null, plus = null) {
   s.spRegen = K.spiritRegen(a.focus, s.maxSp) * (1 + s.spregen / 100); s.hpRegen = K.lifeRegen(s.maxHp) + s.maxHp * Math.min(MOST.regen, s.regen) / 100 + s.maxHp * (at.regen + s.renew) / 100;
   s.flask = HERO.flask + wind.flask + s.sip; s.speed = HERO.speed * (1 + Math.min(F.speedCap, s.move) / 100);
   s.attr = a;
-  if (h.wear > TOWN.tired) { s.dmgp -= TOWN.weaker; s.def *= 1 - TOWN.weaker / 100; }
   // tops: the most that counts, raised by a few uniques. low: what the peril takes from the full total, before the cap. x: what is left of the total, r: what counts.
   s.low = F.perilRes(Rift.resPeril(g)); const raw = Pact.bound(g, 'raw'); if (raw) s.low = { el: s.low.el + raw.el, phys: s.low.phys + raw.phys }; s.tops = { phys: Math.min(F.capMost.phys, F.physCap + s.capphys) }; for (const e of ['fire', 'cold', 'storm', 'blight']) s.tops[e] = Math.min(F.capMost.el, F.resistCap + s.cap + s['cap' + e]);
   for (const e of ['fire', 'cold', 'storm', 'blight']) { s['x' + e] = (K.res?.[e] || 0) + s['r' + e] + s.rall + hide.res - s.low.el; s['r' + e] = clamp(s['x' + e], -100, s.tops[e]); }
@@ -288,7 +289,7 @@ export function power(g, gear = g.hero.gear, known = null) {
 }
 // Everything about the hero besides the gear that the numbers for choosing gear depend on, as text. While it stays the same, the same gear has the same numbers (gear.js keeps them).
 // Whatever stats, power or skillDamage reads new belongs in here too. tools/reuse.test.mjs notices what is missing.
-export const gearless = g => { const h = g.hero, v = g.village; return JSON.stringify([h.cls, h.lvl, h.attr, h.skills, h.forms, h.sure, h.wear > TOWN.tired, boosts(h), roared(g), h.nock > g.tick, Object.keys(SHRINES).map(id => blessed(g, id)), g.renown, g.family, g.codex, v && [v.hung, v.hung.map(id => v.heads[id]), v.built],
+export const gearless = g => { const h = g.hero, v = g.village; return JSON.stringify([h.cls, h.lvl, h.attr, h.skills, h.forms, h.sure, boosts(h), roared(g), h.nock > g.tick, Object.keys(SHRINES).map(id => blessed(g, id)), g.renown, g.family, g.codex, v && [v.hung, v.hung.map(id => v.heads[id]), v.built],
   foeLvl(g), here(g), zoneLevel(g.zone, g.peril), g.peril, mightOf(g), hardOf(g, null, null, here(g)).dmg, Rift.resPeril(g), Pact.bound(g, 'thin'), Pact.bound(g, 'raw'), !!g.puzzle, Object.keys(MONSTERS).filter(k => knows(g, k, 'edge'))]); };
 const castRate = s => TPS / castTime(s), castTicks = pct => Math.max(4, Math.round(9 / (1 + pct / 100))), castTime = s => castTicks(s.cast);
 // Whether weapon hits land on an enemy of this level, and where the hit rating comes from.
@@ -581,7 +582,7 @@ export function setRoute(g, list) { if (Trial.inTrial(g)) return Trial.aside(g, 
 export function addRule(g, r = { c: 'always', a: 'attack', t: 'near' }) { if (g.rules.length < rulePlaces(g)) g.rules.push(structuredClone(r)); } // r can be unfinished: { c: '', a: '', t: 'near' }
 // Part 0 is the rule's own condition. Further parts sit in `more`, each joined by j: 'and' or 'or'.
 // How a condition compares: one of the five signs. Rules from before the player could choose have none, or 'over' and 'under', and keep their meaning.
-const SIGN = { life: '<', dry: '<', flasks: '<', vials: '<', mlife: '<', hurt: '<', few: '<', wear: '>', far: '>', bag: '>=', crowd: '>=', group: '>=', spirit: '>=', resist: '>=', blow: '>=', speed: '>=', alone: '<=', quick: '<=', chest: '<=', shrine: '<=', edge: '<=', exit: '<=' };
+const SIGN = { life: '<', dry: '<', flasks: '<', vials: '<', mlife: '<', hurt: '<', few: '<', far: '>', bag: '>=', crowd: '>=', group: '>=', spirit: '>=', resist: '>=', blow: '>=', speed: '>=', alone: '<=', quick: '<=', chest: '<=', shrine: '<=', edge: '<=', exit: '<=' };
 export const signOf = c => ['>', '<', '=', '!=', '<=', '>='].includes(c.op) ? c.op : c.op === 'over' ? (c.c === 'far' ? '>' : '>=') : c.op === 'under' ? (c.c === 'far' || c.c === 'alone' ? '<=' : '<') : c.c === 'speed' && c.st === 'under' ? '<' : SIGN[c.c] || '>=';
 // "=" takes the number's own step as close enough, since a share of life is hardly ever exactly 50%.
 function compare(c, v) { const n = c.n; switch (signOf(c)) { case '>': return v > n; case '<': return v < n; case '<=': return v <= n; case '=': case '!=': return Math.abs(v - n) <= (limits(c)?.[2] || 1) / 2 === (signOf(c) === '='); default: return v >= n; } }
@@ -626,17 +627,14 @@ export function buy(g, id) { const i = goods(g).findIndex(x => x.id === id), it 
 export function callTown(g) { if (g.puzzle || g.town || !g.run) return; if (g.manual) g.input.portal = true; else g.called = !g.called; }
 
 // ---------- town ----------
-export const flaskPrice = g => TOWN.flask(g.hero.lvl);
-// Wear is one number for everything worn. Each weapon and piece of armour adds to the price by its level and rarity; jewellery and charms don't wear.
-export const repairParts = g => Object.entries(g.hero.gear).filter(([, it]) => it && !GAMBLE.jewelry.of.includes(it.slot) && it.slot !== 'charm').map(([slot, it]) => ({ slot, it, wear: g.hero.wear, price: Math.ceil(g.hero.wear * TOWN.repair(it.il) * PRICES.repair[it.rar]) }));
-export const repairPrice = g => repairParts(g).reduce((n, p) => n + p.price, 0);
 function pay(g, n) { g.gold -= n; if (g.run) g.run.log.cost += n; }
 // The belt has a fixed number of places. The player decides how many of them hold spirit flasks.
 export const beltSize = g => HERO.flasks.most + Family.kinFlasks(g);
 export const places = (g, kind) => kind === 'spirit' ? g.vials : beltSize(g) - g.vials;
 const held = kind => kind === 'spirit' ? 'vials' : 'flasks';
-export function setVials(g, n) { if (!canChange(g)) return false; g.vials = clamp(Math.round(n), 0, beltSize(g)); const h = g.hero; h.flasks = Math.min(h.flasks, places(g)); h.vials = Math.min(h.vials, places(g, 'spirit')); return true; }
-export function buyFlask(g, kind) { const h = g.hero, p = flaskPrice(g), k = held(kind); if (h[k] >= places(g, kind) || g.gold < p) return false; pay(g, p); h[k]++; see(g, 'goods', kind); return true; }
+export function setVials(g, n) { if (!canChange(g)) return false; g.vials = clamp(Math.round(n), 0, beltSize(g)); const h = g.hero; h.flasks = Math.min(h.flasks, places(g)); h.vials = Math.min(h.vials, places(g, 'spirit')); if (g.town) fillFlasks(g); return true; }
+// The town fills every flask for nothing, on arrival and when the split changes there.
+export function fillFlasks(g) { for (const kind of ['life', 'spirit']) { const k = held(kind), most = places(g, kind); if (g.hero[k] < most) { g.hero[k] = most; see(g, 'goods', kind); } } }
 // One more flask, of the kind that is shorter of its share.
 function addFlask(g) {
   if (g.puzzle) return false;
@@ -647,27 +645,38 @@ function addFlask(g) {
 // How far the next flask of each kind has filled, 0 to 1, and whether there is room for one. A kill moves it on by REFILL.kill seconds.
 function refill(g, secs) { if (g.puzzle) return; const h = g.hero; for (const kind of ['life', 'spirit']) { if (h[held(kind)] >= places(g, kind)) { h.refill[kind] = 0; continue; } if ((h.refill[kind] += secs / REFILL.secs) >= 1) { h.refill[kind] = 0; h[held(kind)]++; emit(g, { k: 'flaskgain', kind }); } } }
 function drink(g, kind) { const h = g.hero; if (Pact.bound(g, 'dry') || h[held(kind)] <= 0 || (kind === 'spirit' ? h.flow > 0 : h.heal > 0)) return false; h[held(kind)]--; g.run.log.flasks++; count(g, 'used', kind, 1); if (kind === 'spirit') h.flow = 1.5 * TPS; else { h.heal = 1.5 * TPS; cure(h, 'blight'); } spur(g, 'flask'); emit(g, { k: 'flask', kind }); return true; }
-// Repairs as much as the purse allows.
-export function repair(g) { const h = g.hero, p = repairPrice(g), part = p > 0 ? Math.min(1, g.gold / p) : 1; /* bare hands cost nothing */ if (!part) return; pay(g, Math.min(g.gold, p)); h.wear = part === 1 ? 0 : h.wear * (1 - part); g.d = null; }
 
 // ---------- gambling ----------
 // Gold from the game for a random item of one kind. It is revealed at once.
 export const GAMBLES = Object.keys(GAMBLE).filter(k => GAMBLE[k].of);
 // One exact slot can be picked too, where its group has several. It has the odds of the group and costs more.
 const groupOf = kind => GAMBLES.find(k => GAMBLE[k].of.includes(kind)); export const GAMBLE_SLOTS = GAMBLES.filter(k => GAMBLE[k].of.length > 1).flatMap(k => GAMBLE[k].of);
-export const gambleOdds = kind => kind === 'charm' ? { magic: 100 } : { unique: GAMBLE.unique, rare: GAMBLE.rare, magic: 100 - GAMBLE.unique - GAMBLE.rare };
-export const gambleLevels = g => [Math.max(1, g.hero.lvl - GAMBLE.below), g.hero.lvl + GAMBLE.above];
-export const gamblePrice = (g, kind) => Math.round(GAMBLE.price(g.hero.lvl) * (GAMBLE_SLOTS.includes(kind) ? GAMBLE[groupOf(kind)].price * GAMBLE.exact : GAMBLE[kind].price));
-export function gamble(g, kind) {
-  const exact = GAMBLE_SLOTS.includes(kind); if (!(exact || GAMBLES.includes(kind)) || !g.town || g.bag.length >= bagSize(g) || g.gold < gamblePrice(g, kind)) return null;
-  const r = g.rng.shop, il = int(r, ...gambleLevels(g)), odds = gambleOdds(kind), x = rnd(r) * 100; let of = exact ? [kind] : GAMBLE[kind].of, rar = x < odds.unique ? 3 : x < odds.unique + odds.rare ? 2 : 1;
+// high: high stakes, better chances for more gold and a gem. Not for charms, which are always magic.
+export const gambleOdds = (kind, high) => { if (kind === 'charm') return { magic: 100 }; const { unique, rare } = high ? GAMBLE.high : GAMBLE; return { unique, rare, magic: 100 - unique - rare }; };
+export const LAST_ZONE = ZONES.length - 1;
+export const highOpen = g => g.hero.lvl >= HERO.maxLevel, highKind = kind => kind !== 'charm';
+// The gem that high stakes take: of the Radiant ones, the kind the hero has most of. null: none left.
+export const STAKES = STONES.filter(s => s.kind === 'gem' && s.level === GAMBLE.high.gem).map(s => s.id), stakeGem = g => STAKES.filter(id => g.stones[id] > 0).sort((a, b) => g.stones[b] - g.stones[a])[0] || null;
+// The highest item level that fell for this hero, in fights, chests and rifts. What is bought, gambled or given doesn't count.
+export const topFound = g => Math.max(1, g.found || 0);
+// The highest item level this hero could wear: its own level, and at the highest one what its Renown allows.
+export const wearLevel = g => { const top = g.hero.lvl; if (top < HERO.maxLevel) return top; let l = Math.max(top, topFound(g)); while (l > top && Kinds.renownFor(l) > renownOf(g).rank) l--; return l; };
+// The level that gambling goes by is the lower of the two.
+export const gambleLevel = g => Math.min(topFound(g), wearLevel(g));
+export const gambleLevels = g => { const l = gambleLevel(g); return [Math.max(1, l - GAMBLE.below), l]; };
+// Whether the hero could ever wear it as it is now, with other attribute points at most.
+const fitting = (g, it) => (!CLASSGEAR || Kit.mine(it, g.hero.cls)) && needsLevel(it) <= g.hero.lvl && needsRenown(it) <= renownOf(g).rank;
+export const gamblePrice = (g, kind, high, level = gambleLevel(g)) => Math.round(GAMBLE.price(level) * (high ? GAMBLE.high.price : 1) * (GAMBLE_SLOTS.includes(kind) ? GAMBLE[groupOf(kind)].price * GAMBLE.exact : GAMBLE[kind].price));
+export function gamble(g, kind, high = false) {
+  const exact = GAMBLE_SLOTS.includes(kind); if (!(exact || GAMBLES.includes(kind)) || !g.town || g.bag.length >= bagSize(g) || g.gold < gamblePrice(g, kind, high)) return null;
+  const gem = high ? stakeGem(g) : null; if (high && (!gem || !highOpen(g) || !highKind(kind))) return null;
+  const r = g.rng.shop, il = int(r, ...gambleLevels(g)), odds = gambleOdds(kind, high), x = rnd(r) * 100; let of = exact ? [kind] : GAMBLE[kind].of, rar = x < odds.unique ? 3 : x < odds.unique + odds.rare ? 2 : 1;
   // A unique comes from the slots that have one at this level. Without any it is a rare item.
   if (rar === 3) { const can = of.filter(s => UNIQUES.some(u => u[1] === s && u[3] <= il + 1)); if (can.length) of = can; else rar = 2; }
-  const loot = g.rng.loot; g.rng.loot = r; const it = makeItem(g, il, rar, pick(r, of)); g.rng.loot = loot; it.hid = false;
-  pay(g, gamblePrice(g, kind)); g.bag.push(it); seeItem(g, it); emit(g, { k: 'gamble', it, kind }); return it;
+  const loot = g.rng.loot; g.rng.loot = r; let it = makeItem(g, il, rar, pick(r, of)); for (let i = 0; i < 40 && !fitting(g, it); i++) it = makeItem(g, il, i < 30 ? rar : Math.min(rar, 2), pick(r, of)); g.rng.loot = loot; it.hid = false;
+  pay(g, gamblePrice(g, kind, high)); if (gem) give(g, gem, -1); g.bag.push(it); seeItem(g, it); emit(g, { k: 'gamble', it, kind }); return it;
 }
 export function sellJunk(g) { for (const it of [...g.bag]) if (!it.hid && !it.holes && !it.cor && !it.asc && it.rar < g.sellBelow && !queued(g, it.id) && !guarded(g, it)) sellFor(g, it, 'town'); }
-function wear(g, n) { const h = g.hero, was = h.wear; h.wear = Math.min(100, h.wear + n); if (was <= TOWN.tired && h.wear > TOWN.tired) { g.d = null; emit(g, { k: 'worn' }); } }
 // Down in the rift the way to town opens once the floor is clear. Whoever wants to go before that, by hand or by a rule, goes then.
 export const sealed = g => !!g.run?.rift && !g.puzzle && !g.run.over && g.run.left > 0;
 function openPortal(g) { const h = g.hero; if (sealed(g)) { g.run.held1 = g.tick; return false; } if (g.puzzle || h.cd.portal > g.tick) return false; h.act = { id: 'portal', t: 0, len: TOWN.cast * TPS, at: 1e9, tgt: 0 }; emit(g, { k: 'cast', id: 'portal' }); return true; }
@@ -676,7 +685,7 @@ function leaveForTown(g) {
   // Whoever was chasing goes home, and a boss recovers, so a portal is never a way to win a fight.
   if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) { if (bossy(m)) { m.hp = m.max; m.wake = false; m.act = null; } else if (m.wake) giveUp(g, m); m.x = m.px = m.home.x; m.y = m.py = m.home.y; m.back = null; }
   if (!g.guest && !mateStands(g)) for (const m of run.mons) if (m.hp > 0) m.hp = Math.min(m.max, m.hp + m.max * CHASE.rest);
-  changeGear(g); goods(g); if (!g.manual && !g.called) { sellJunk(g); while (buyFlask(g)); while (buyFlask(g, 'spirit')); repair(g); if (g.hero.errand) comeBack(g); else if (g.revival?.on !== false) comeBack(g); Village.renewLamps(g); }
+  changeGear(g); goods(g); fillFlasks(g); if (!g.manual && !g.called) { sellJunk(g); if (g.hero.errand) comeBack(g); else if (g.revival?.on !== false) comeBack(g); Village.renewLamps(g); }
   g.hero.errand = false; emit(g, { k: 'town', manual: g.manual || g.called }); g.called = false;
 }
 // The village is each player's own. The hero's place in the zone stays as it was.
@@ -898,8 +907,8 @@ function arrive(g) {
   const { rooms } = g.run;
   const h = g.hero; Object.assign(h, { x: rooms[0].x + .5, y: rooms[0].y + .5, act: null, cd: {}, buff: 0, roll: 0, rollCd: 0, chill: 0, net: 0, burn: 0, burnN: 0, venom: 0, doses: 0, dose: 0, sickAt: 0, rule: -1, dead: 0, heal: 0, fx: 1, fy: 0, tgt: 0, rest: 0, fleeing: 0, fleeTo: null, flow: 0, coat: 0, coatT: 0, keen: 0, charges: 0, bless: null, backT: 0, backCd: 0, rollV: 0, boons: {}, stood: 0, span: null, savedAt: null, hitFrom: null });
   h.px = h.x; h.py = h.y; g.d = null; h.hp = stats(g).maxHp; h.sp = stats(g).maxSp; 
-  // On the way to a zone the hero passes through town. The well gives one flask, the rest cost gold.
-  goods(g); for (const kind of ['life', 'spirit']) { const k = held(kind), most = places(g, kind); h[k] = Math.min(most, Math.max(h[k], HERO.flasks.least)); while (h[k] < Math.min(most, kind === 'life' ? HERO.flasks.usual : 2) && buyFlask(g, kind)); } repair(g); if (g.bag.length > BAG * .8) sellJunk(g);
+  // On the way to a zone the hero passes through town. The well fills some of its flasks.
+  goods(g); for (const kind of ['life', 'spirit']) { const k = held(kind), most = places(g, kind), n = Math.min(most, Math.max(h[k], kind === 'life' ? HERO.flasks.usual : 2)); if (n > h[k]) see(g, 'goods', kind); h[k] = n; } if (g.bag.length > BAG * .8) sellJunk(g);
   if (g.revival?.on !== false) comeBack(g); joinRun(g); if (!g.run.rift && !g.run.trial && !g.way[g.run.z]) { g.way[g.run.z] = 1; g.run.fresh = true; emit(g, { k: 'waypoint', zone: g.run.z }); }
 }
 // The modifiers of a special enemy, never two that would leave no answer.
@@ -1221,7 +1230,6 @@ function strike(g, m, pct, how, el = 'phys') {
   if (!crow && rnd(r) * 100 < s.wound.chance) gash(g, m, total * s.wound.bleed / 100, s.wound.sec);
   h.hp = Math.min(s.maxHp, h.hp + ill(h, stats(g).at.ailment) * dealt * Math.min(MOST.leech, s.leech) / 100);
   if (s.arm.push && PUSHES.includes(how) && !bossy(m) && !m.push) { const d = dist(h, m) || 1, v = s.arm.push / 2; m.push = { x: (m.x - h.x) / d * v, y: (m.y - h.y) / d * v, t: 2 }; }
-  wear(g, TOWN.wear.dealt * often());
   if (how === 'basic') h.sp = Math.min(s.maxSp, h.sp + 1.5 * often());
   by = how === 'sweep' ? 'basic' : how; land(g, m, dealt, crit, el, false, dealt * blow(s, base, roar, pct, el, crit, m, true, share) / (blow(s, base, roar, pct, el, crit, m, false, share) || 1)); if (crit) spur(g, 'crit', m);
 }
@@ -1261,7 +1269,6 @@ function zap(g, m, id, v, extra = 0) {
   let n = spellBlow(s, base, k.el, crit, m, wet, extra) * (id === 'front' && wet ? 1 + v.wet / 100 : 1) * (s.big && (m.mod || m.aura || bossy(m)) ? 1 + s.big / 100 : 1);
   if (silent) { by = id; land(g, m, n, crit, k.el); return; }
   if (!k.big && s.charge.each && ['needle', 'seeds', 'surge'].includes(id)) g.hero.charges = Math.min(s.charge.most, g.hero.charges + 1);
-  wear(g, TOWN.wear.dealt / 2);
   if (v.wet && id !== 'front') soak(g, m, v.wet); if (k.el === 'blight' || k.el === 'fire') afflict(g, m, k.el, n);
   if (s.sleech) g.hero.hp = Math.min(s.maxHp, g.hero.hp + Math.min(n, m.hp) * Math.min(MOST.sleech, s.sleech) / 100);
   spark(g, m, n); by = id; land(g, m, n, crit, k.el); if (crit) spur(g, 'crit', m);
@@ -1553,7 +1560,6 @@ function meets(g, r, rule, t, close) {
     case 'flasks': return past(Pact.belt(g, rule, h.flasks));
     case 'vials': return past(Pact.belt(g, rule, h.vials));
     case 'modded': return !!t.mods?.includes(r.mod);
-    case 'wear': return past(h.wear);
     case 'bag': return past(g.bag.length);
     case 'life': return past(share(h.hp, stats(g).maxHp));
     case 'dry': return Pact.belt(g, rule, h.flasks) <= 0 && h.heal <= 0 && past(life);
@@ -1618,7 +1624,7 @@ function flee(g, known) {
 // A trip is only worth making if the hero can buy, mend or sell something there.
 // A fallen mercenary alone is no reason for a trip, unless the rule asks for it.
 const wantsBack = r => [r, ...(r?.more || [])].some(c => c?.c === 'mdown' && !c.not);
-const useful = (g, r) => wantsBack(r) && !r.more?.some(c => c.j === 'or') ? canRevive(g) : (g.hero.flasks < places(g) && g.gold >= flaskPrice(g)) || (g.hero.wear > TOWN.tired && g.gold > 0) || (wantsBack(r) && canRevive(g)) || g.bag.some(i => !i.hid && !i.holes && i.rar < g.sellBelow);
+const useful = (g, r) => wantsBack(r) && !r.more?.some(c => c.j === 'or') ? canRevive(g) : g.hero.flasks < places(g) || (wantsBack(r) && canRevive(g)) || g.bag.some(i => !i.hid && !i.holes && i.rar < g.sellBelow);
 // The closest thing on the ground worth walking to.
 const roomFor = (g, i) => !i.stays || g.bag.length < bagSize(g);
 function loose(g) { let b = null, bd = g.run.left > 0 ? PICK.seek + 1 : 5000; for (const i of g.run.items) if (i.t > 10 && !i.got && ((i.it && roomFor(g, i)) || i.chart || (i.stone && wantsStone(g, i)) || (i.flask && (g.hero.flasks < places(g) || g.hero.vials < places(g, 'spirit'))))) { const d = steps(g.run, i); if (d < bd) { bd = d; b = i; } } return b; }
@@ -1827,7 +1833,6 @@ function hurt(g, n, el, src, marked, ail, land = 1, cut = 1, plate = 1, foe = nu
   h.hp -= n; g.run.log.taken += n; g.run.hurt.push([g.tick, src, el, n, marked ? 1 : 0]); if (g.run.hurt.length > 200) g.run.hurt.splice(0, 80);
   emit(g, { k: 'ouch', x: h.x, y: h.y, n: Math.round(n), el });
   if (marked) learnFrom(g, src, DODGE.byHand * dodgeWays(g).hit);
-  wear(g, TOWN.wear.taken * often());
   if (h.act?.id === 'portal') { const was = h.act.t; h.act.t = Math.max(0, h.act.t - h.act.len * TOWN.push * n / s.maxHp); emit(g, { k: 'pushed' });
     // With a choice of its own, a rule counts a blow that starts the portal over as broken off, and any blow once life is low.
     if (h.act.by && !g.manual) { const c = g.rules.find(r => r.cut && cutKey(r) === h.act.by)?.cut; if ((was > TPS / 2 && !h.act.t) || (c?.life > 0 && h.hp < s.maxHp * c.life / 100)) { cutOff(g); h.act = null; } } }
@@ -1853,7 +1858,7 @@ function fall(g, src, marked0) {
   noteFall(g, { el, sum, marked, at: here(g), sp: stats(g).maxSp });
   if (marked0 && !g.manual) { const was = dodgeChance(g, src); learnFrom(g, src, DODGE.fall); g.report.lesson = [src, was, dodgeChance(g, src)]; }
   if (KIND[src]) { const own = tallyOf(g).falls; own[KIND[src]] = (own[KIND[src]] || 0) + 1; page(g, KIND[src]).deaths++; for (const k of run.mons.filter(m => m.name === src && m.hp > 0 && m.mods?.length).sort((a, b) => dist(a, h) - dist(b, h))[0]?.mods || []) (g.marks[k] ||= { kills: 0, hand: 0, falls: 0 }).falls++; } if (boss) study(g, boss.kind, LORE.fall);
-  wear(g, TOWN.wear.fall); record(g, true);
+  record(g, true);
   h.dead = 3 * TPS; h.act = null; h.hp = 0; g.deaths++; if (!g.report.nem) g.losses++;
   emit(g, { k: 'fall' });
 }
@@ -2301,7 +2306,7 @@ const coin = (g, n) => { n = Math.round(n * Pact.plenty(g, 'gold') * Chart.plent
 function dropStone(g, m, id) { g.run.items.push({ x: m.x, y: m.y, stone: id, t: 0 }); emit(g, { k: 'stonedrop', id, x: m.x, y: m.y }); }
 const wantsStone = (g, i) => { const s = stoneOf(i.stone); return s.level >= (g.stoneMin?.[s.kind] ?? 1); };
 function takeStone(g, i) { const id = i.stone; i.got = 1; if (!wantsStone(g, i)) return; g.stones[id] = (g.stones[id] || 0) + 1; see(g, 'stone', id); emit(g, { k: 'stone', id, n: 1 }); }
-function drop(g, m, it, god) { Ascend.blessDrop(g, it, god); g.run.items.push({ x: m.x, y: m.y, it, t: 0 }); emit(g, { k: 'drop', x: m.x, y: m.y, rar: it.rar, ...(it.asc ? { god: it.asc.god, tier: it.asc.tier } : {}) }); }
+function drop(g, m, it, god) { Ascend.blessDrop(g, it, god); g.found = Math.max(g.found || 0, it.il); g.run.items.push({ x: m.x, y: m.y, it, t: 0 }); emit(g, { k: 'drop', x: m.x, y: m.y, rar: it.rar, ...(it.asc ? { god: it.asc.god, tier: it.asc.tier } : {}) }); }
 function gain(g, n) {
   const h = g.hero; h.xp += Hard.bonus(g, n);
   while (h.xp >= xpNeed(h.lvl) && h.lvl < HERO.maxLevel) { h.xp -= xpNeed(h.lvl); h.lvl++; h.attrPts += HERO.perLevel.attr; h.skillPts += HERO.perLevel.skill; g.d = null; const s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; emit(g, { k: 'level', lvl: h.lvl }); }
@@ -2569,7 +2574,7 @@ export function checkRule(g, r) { if (!g.run || g.hero.dead) return null; const 
 // A rift, a map and a trial each end the other two.
 Road.plug({ canReach, perilOpen, setPeril, emit, bagSize });
 Favor.plug({ rnd, int, makePlain, makeUnique, lot: (r, l) => TURNS ? weighted(r, l, oddsOf) : pick(r, l), itemTag, rolls, gradeOf: Village.gradeOf, needsLevel, canWear, bagSize, seeItem });
-Rift.plug({ leaveChart: g => { Trial.leaveTrial(g); Chart.leaveChart(g); }, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Corrupt.plug({ rnd, int, emit, itemOf, canWear, bagSize, seeItem, riftOf: Rift.riftOf, riftOpen: Rift.riftOpen, fresh: g => fresh(g), giveBack: (g, set) => { for (const id of set) give(g, id, 1); } }); Ascend.plug({ seeItem, needsLevel: it => needsLevel(it), needsRenown: it => needsRenown(it), renown: g => renownOf(g).rank, worth: (g, it) => { const p = power(g, { ...g.hero.gear, [bestSlot(g, it)]: it }); return p.dps * p.tough; }, seedRng, rnd, int, emit, pay, rolls, itemTag, makePlain, fresh: g => fresh(g), give: (g, id, n) => give(g, id, n) }); Village.plug({ emit, pay, goods, stock, rolls, int, renewTown, wants: Bounty.wants }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Family.plug({ stats: g => stats(g), bagSize, stashNear, bestow, seeItem, seeAll, leaveLoot, canReach, perilOpen, inRift: Rift.inRift, riftOf: Rift.riftOf, chartRoom: g => Chart.CHART.on ? Chart.CHART.hold - (g.charts?.length || 0) : 0, classes: HEROES }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Trial.plug({ emit, leaveLoot, leaveRift: g => { Chart.leaveChart(g); return Rift.leaveRift(g); }, valuesOf, usual: (g, id) => structuredClone(stats(g).turn?.[id] && TURN_RULES[id] || SUGGESTED[id]) }); Chart.plug({ myLevel: Road.myLevel, rnd, int, emit, price, zoneLevel, perilOpen, canReach, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: g => { Trial.leaveTrial(g); return Rift.leaveRift(g); }, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Odd.plug({ rnd, emit, price, here, spawn, open, sees, stats, drop, makeItem, rareSlot, rollMods, legs, move, mark, shoot, chase, backOff, monHit, power: power1, improves, bagSize, seeItem, pay, asking: askingPrice, size: SIZE }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
+Rift.plug({ gambleLevel, leaveChart: g => { Trial.leaveTrial(g); Chart.leaveChart(g); }, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Corrupt.plug({ rnd, int, emit, itemOf, canWear, bagSize, seeItem, riftOf: Rift.riftOf, riftOpen: Rift.riftOpen, fresh: g => fresh(g), giveBack: (g, set) => { for (const id of set) give(g, id, 1); } }); Ascend.plug({ seeItem, needsLevel: it => needsLevel(it), needsRenown: it => needsRenown(it), renown: g => renownOf(g).rank, worth: (g, it) => { const p = power(g, { ...g.hero.gear, [bestSlot(g, it)]: it }); return p.dps * p.tough; }, seedRng, rnd, int, emit, pay, rolls, itemTag, makePlain, fresh: g => fresh(g), give: (g, id, n) => give(g, id, n) }); Village.plug({ emit, pay, goods, stock, rolls, int, renewTown, wants: Bounty.wants }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Family.plug({ stats: g => stats(g), bagSize, stashNear, bestow, seeItem, seeAll, leaveLoot, canReach, perilOpen, inRift: Rift.inRift, riftOf: Rift.riftOf, chartRoom: g => Chart.CHART.on ? Chart.CHART.hold - (g.charts?.length || 0) : 0, classes: HEROES }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Trial.plug({ emit, leaveLoot, leaveRift: g => { Chart.leaveChart(g); return Rift.leaveRift(g); }, valuesOf, usual: (g, id) => structuredClone(stats(g).turn?.[id] && TURN_RULES[id] || SUGGESTED[id]) }); Chart.plug({ myLevel: Road.myLevel, rnd, int, emit, price, zoneLevel, perilOpen, canReach, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: g => { Trial.leaveTrial(g); return Rift.leaveRift(g); }, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Odd.plug({ rnd, emit, price, here, spawn, open, sees, stats, drop, makeItem, rareSlot, rollMods, legs, move, mark, shoot, chase, backOff, monHit, power: power1, improves, bagSize, seeItem, pay, asking: askingPrice, size: SIZE }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
 // An item of one kind: a slot, or a class of weapon.
 export function itemOf(g, il, rar, what) {
   if (!WEAPONS[what]) return makeItem(g, il, rar, what); const arm = i => BASES.weapon[i][5] === what, r = g.rng.loot;

@@ -4,7 +4,7 @@ import { counted } from './words.js';
 import * as S from './sim.js';
 import { carried, effectSays } from './effects.js'; import { blessingsOf, wordGives } from './ascend-data.js'; import { BEYOND } from './numbers.js'; import { corGives } from './sockets.js';
 import { MOST } from './rebal.js';
-import { Own, ARMOUR, baseOf, spellBase, lampBase, slotOf, SLOTS, STATS, ATTRS, WEAPONS, WEAPON_TEXT, ELEMENTS, SKILLS, EFFECTS, GIVES, HERO_TEXT, MERC_TEXT, F, EVADE, PACE, DODGE, TOWN } from './content.js';
+import { Own, ARMOUR, baseOf, spellBase, lampBase, slotOf, SLOTS, STATS, ATTRS, WEAPONS, WEAPON_TEXT, ELEMENTS, SKILLS, EFFECTS, GIVES, HERO_TEXT, MERC_TEXT, F, EVADE, PACE, DODGE } from './content.js';
 
 const r1 = v => Math.round(v * 10) / 10, sign = v => v < 0 ? '−' : '+', size = v => String(r1(Math.abs(v))), low = t => t[0].toLowerCase() + t.slice(1), listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
 const P = v => `${sign(v)}${size(v)}%`, N = v => `${sign(v)}${size(v)}`, p = v => `${r1(v)}%`, n = v => String(r1(v)), ON = () => 'Active';
@@ -100,10 +100,10 @@ export function overall(u) {
     const s = !id && S.derive(g, gear), bare = !id && S.derive(g, {}), m = id && S.mercStats(g, id, gear), alone = id && S.mercStats(g, id, {});
     return `${id ? sum([['life', m.max, alone.max], ['damage a hit', m.dmg, alone.dmg], ['less from physical hits', m.cut, alone.cut, '%']]) : sum([['life', s.maxHp, bare.maxHp], ['armor', s.def, bare.def], ['spirit', s.maxSp, bare.maxSp]])}
     <p class="soft small">Everything ${id ? `${name(id)} wears` : 'you wear'}, added up. Tap a line to see which items it comes from.${id ? '' : ' Effects that only last a moment are listed below and not counted.'}</p>
-    ${!id && g.hero.wear > TOWN.tired ? `<p class="warn small ovwarn">Your gear is ${Math.round(g.hero.wear)}% worn. Until you repair it, you lose ${TOWN.weaker} points of your damage bonus and ${TOWN.weaker}% of your armor. The totals below are without that loss.</p>` : ''}${!id && gear.offhand && S.twoHanded(gear.weapon) ? '<p class="warn small ovwarn">Your weapon needs both hands, so your shield does not count.</p>' : ''}
+    ${!id && gear.offhand && S.twoHanded(gear.weapon) ? '<p class="warn small ovwarn">Your weapon needs both hands, so your shield does not count.</p>' : ''}
     <div class="ovgroups">${Object.entries(every).map(([t, l]) => part(t, rows(Object.entries(l), used))).join('')}${id ? part(`Does nothing for ${name(id)}`, Object.values(every).map(l => rows(Object.entries(l), spare)).join('')) : ''}</div>${effects(gear, id)}`;
   }
   const pick = () => `<div class="chips ovpick" role="group" aria-label="What to show">${[['', 'Choose gear'], ['1', 'Overall']].map(([v, t]) => `<button data-do="ovshow" data-v="${v}" aria-pressed="${isOn() === !!v}">${t}</button>`).join('')}</div>`;
   const DO = { ovshow: v => { shown = !!v; if (shown) u.clear(); }, ovopen: k => { if (!open.delete(k)) open.add(k); } };
-  return { page, pick, DO, leave: () => { shown = false; }, get on() { return isOn(); }, get key() { return isOn() && u.g.hero.wear > TOWN.tired; } };
+  return { page, pick, DO, leave: () => { shown = false; }, get on() { return isOn(); }, get key() { return isOn(); } };
 }

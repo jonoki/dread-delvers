@@ -144,8 +144,7 @@ export const STUCK = [180, 600, 720];
 export const CHASE = { far: 16, sight: 11, patience: 3, back: 1.4, heal: .02, sore: 4, rest: .4 };
 // The portal is free but slow. A hit pushes the cast back by push times the share of life it took: 10% of life costs a third
 // of the cast, 30% all of it. The automatic hero gives up after `patience` seconds and tries again later. Prices follow the hero's level.
-// wear: percent added by a hit taken, a hit dealt and a defeat. Past `tired` the gear works `weaker` percent worse until it is repaired.
-export const TOWN = { cast: 4, push: 3.5, patience: 12, retry: 4, trip: 2, walk: 4.6, near: 1.9, stay: 45, flask: l => 4 + 2 * l, repair: l => .1 + l * .09, wear: { taken: .12, dealt: .02, fall: 8 }, tired: 50, weaker: 20 };
+export const TOWN = { cast: 4, push: 3.5, patience: 12, retry: 4, trip: 2, walk: 4.6, near: 1.9, stay: 45 };
 // The automatic hero's dodge.
 // A dodge is perfect when the roll starts within `window` seconds before the blow lands. It teaches more than stepping out of the way in time.
 // fall and byHand are lessons: what a defeat and a perfect dodge by hand teach. hit, byRules (a perfect dodge by the automatic hero) and plain are shares of byHand.
@@ -411,17 +410,19 @@ export const HIT = { least: 67, gives: 43, full: 16, arm: 4, level: 1,
   // PROVISIONAL (Oki, 29 Dec 2026: "it might be removed later"): heroes of a low level hit more often, by `by` percent at level 1, less with every level and nothing from level `until` on. To remove it, set early to null. The line on the Hero page goes with it.
   early: { by: 15, until: 40 } };
 export const earlyHit = lvl => HIT.early ? Math.max(0, HIT.early.by * (HIT.early.until - lvl) / (HIT.early.until - 1)) : 0;
-export const COOP = { v: 54, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 55, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
 // Gold. Prices are (base + item level) times the number for common, magic, rare and unique. roll: how much the best and the worst roll move that.
-// coin: gold from enemies and chests, a start and so much for each of their levels. repair: gold for each point of wear, by rarity, on top of TOWN.repair.
+// coin: gold from enemies and chests, a start and so much for each of their levels.
 // What a hero starts with once "Buy for me" is switched on: gold that always stays, the most for one item, how many purchases are remembered, and the highest number to enter.
 export const BUYER = { keep: 500, most: 5000, log: 10, top: 999999, fine: 90, times: [1, 20] }; // fine: the quality of the "excellent" rare that prices are compared with. times: how many of it a growing reserve can hold
-export const PRICES = { base: 5, sell: [1.2, 1.8, 6, 13], buy: [6, 18, 80, 400], roll: .3, coin: [2.3, .23], repair: [.6, 1, 1.8, 2.6] };
-// Gambling for one kind of item: its level against the hero's, the chances in percent and the price by the hero's level. Charms are always magic, so they cost less.
-export const GAMBLE = { below: 5, above: 3, unique: .5, rare: 10, price: l => 20 + 24 * l, exact: 1.5, weapon: { of: ['weapon'], price: 1.2 }, armour: { of: ['offhand', 'helm', 'body', 'hands', 'belt', 'feet'], price: 1 }, jewelry: { of: ['ring', 'amulet'], price: 1.5 }, charm: { of: ['charm'], price: .6 } };
+export const PRICES = { base: 5, sell: [1.2, 1.8, 6, 13], buy: [6, 18, 80, 400], roll: .3, coin: [2.3, .23] };
+// Gambling for one kind of item: its level against the gambling level, the chances in percent and the price by that level. Charms are always magic, so they cost less.
+// The gambling level is the lower of the highest item level that fell for the hero and the highest it could wear (gambleLevel in sim.js). Nothing is above it.
+// An hour of gold buys about 25 pieces of armor at any level from 50 on. high: high stakes, from the highest level on: `price` times the gold and one gem of level `gem`, a Radiant one, for better chances.
+export const GAMBLE = { below: 5, unique: .5, rare: 10, price: l => 80 + 96 * l, exact: 1.5, high: { gem: 4, price: 1.5, unique: 1.25, rare: 25 }, weapon: { of: ['weapon'], price: 1.2 }, armour: { of: ['offhand', 'helm', 'body', 'hands', 'belt', 'feet'], price: 1 }, jewelry: { of: ['ring', 'amulet'], price: 1.5 }, charm: { of: ['charm'], price: .6 } };
 // How much more often rare and unique items drop. higher: what perils add. It is half of `most` at `half` perils above the first and never reaches `most`, so perils without end are fine.
 // find: magic find counts at `part` of its worth, and less the more there is: at `half` percent, half of that. It can never add more than part x half percent.
 export const LUCK = { higher: { most: .5, half: 8 }, find: { rare: { part: .8, half: 200 }, unique: { part: .4, half: 150 } } };
@@ -589,4 +590,4 @@ export const NAMED_RANK = { life: 6.5, dmg: 1.3, xp: 9, lvl: 4, set: 2 };
 // and after how many zones a dropped one is tried again (0: never). better: how much better a dropped zone must be to change places with the last one left. fits: the suggested limits, as a part of the middle zone.
 export const WATCH = { perils: 12,  usual: { gold: 0, secs: 0, deaths: 0, visits: 3, again: 20 }, span: { gold: [0, 1e6], secs: [0, 720], deaths: [0, 5], visits: [1, 5], again: [0, 100] }, step: { secs: 15, deaths: 1, visits: 1, again: 5 }, gold: [[1000, 50], [5000, 250], [20000, 1000], [Infinity, 5000]], better: 1.1, fits: { gold: .7, secs: 1.5 }, keep: 5 };
 // Gambling by itself: the gold it starts at, the most items on one visit, bag places it leaves free, and how many it remembers. GAMBLE.exact is how much dearer one exact slot is than its group.
-export const AUTOGAMBLE = { above: 10000, most: 10, free: 5, log: 10 };
+export const AUTOGAMBLE = { above: 10000, most: 30, free: 5, log: 10 };

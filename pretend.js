@@ -8,7 +8,7 @@ export function pretend(u, tell) {
   let room = null, timers = [], beat = 0, seq = 1; const later = (ms, f) => timers.push(setTimeout(() => { if (room) f(); }, ms)), pick = l => l[Math.floor(Math.random() * l.length)];
   const make = (rar, slot, il = 12) => { const it = S.makeItem(u.g, il, rar, slot); it.hid = false; return it; };
   function mate(i) {
-    const [name, cls, lvl, how, skill] = CREW[i], h = S.newGame(i + 7, cls).hero; h.lvl = lvl; h.wear = 0; for (const k in h.attr) h.attr[k] += lvl; h.skills = { [skill in SKILLS ? skill : 'arc']: 7, [{ gale: 'bolt', rook: 'bead' }[cls] || 'heavy']: 3 };
+    const [name, cls, lvl, how, skill] = CREW[i], h = S.newGame(i + 7, cls).hero; h.lvl = lvl; for (const k in h.attr) h.attr[k] += lvl; h.skills = { [skill in SKILLS ? skill : 'arc']: 7, [{ gale: 'bolt', rook: 'bead' }[cls] || 'heavy']: 3 };
     h.gear = Object.fromEntries(['weapon', 'helm', 'body', 'hands', 'feet', 'belt', 'amulet', 'ring1'].map((k, j) => [k, make(j % 3 ? 1 : 2, k.replace(/\d/, ''), 8 + j % 4)])); if (cls !== 'reaver') { const w = Array.from({ length: 40 }, () => make(1, 'weapon', 10)); h.gear.weapon = w.find(x => BASES.weapon[x.b][5] === (cls === 'gale' ? 'wand' : 'bow')) || w[0]; }
     const bag = [make(2, 'weapon', 14), make(3, 'ring', 14), make(2, 'body', 12), make(1, 'helm', 9), make(2, 'amulet', 13), make(2, 'feet', 12), make(1, 'charm', 10), make(2, 'hands', 14)]; bag[3].lock = true; bag[6].hid = true;
     return { who: i + 2, rev: 1, bag, asked: {}, name, cls, lvl, hp: 260, max: 280, town: false, dead: false, gone: false, goal: { how, skill }, hero: h, route: [[1, 2], [2], [0, 2]][i] };

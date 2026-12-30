@@ -21,7 +21,7 @@ export function connect(u, tell) {
     const was = new Map(room.people.map(p => [p.who, p])), with1 = new Map((u.g.with || []).map(w => [w.who, w]));
     room.people = [...R.team.values()].sort((a, b) => a.who - b.who).map(m => {
       const old = was.get(m.who), p = old || { who: m.who, rev: 0, hp: 1, max: 1 }, w = with1.get(m.who);
-      if (p.card !== m.g || p.name !== m.name) Object.assign(p, { card: m.g, rev: p.rev + 1, name: m.name, loot: m.g.loot, cls: m.g.hero.cls, lvl: m.g.hero.lvl, hero: { ...m.g.hero, wear: 0 }, goal: { how: HOW[m.g.want.how], skill: m.g.want.skill }, route: plan(m.g.plan) });
+      if (p.card !== m.g || p.name !== m.name) Object.assign(p, { card: m.g, rev: p.rev + 1, name: m.name, loot: m.g.loot, cls: m.g.hero.cls, lvl: m.g.hero.lvl, hero: { ...m.g.hero }, goal: { how: HOW[m.g.want.how], skill: m.g.want.skill }, route: plan(m.g.plan) });
       p.gone = false; if (p.bagOf !== m.bag) { p.bagOf = m.bag; p.bag = m.bag?.map(it => ({ ...it, id: -number(it.mark) })) || null; p.rev++; } p.asked = Object.fromEntries(Object.entries(R.asks.of(m.who)).map(([k, v]) => [-number(k), v])); if (w?.hero) Object.assign(p, { hp: w.hero.hp, max: w.hero.max || 1, town: !!w.town, dead: !!w.dead });
       return p;
     });

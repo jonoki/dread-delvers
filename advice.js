@@ -203,7 +203,7 @@ ${JSON.stringify(example, null, 1)}
 - Attributes: ${line(Object.entries(h.attr).map(([k, n]) => `${ATTRS[k][0]} ${n}`))}. Unspent: ${h.attrPts} attribute points, ${h.skillPts} talent points.
 - Life ${round(s.maxHp)}, recovers ${round(s.hpRegen, 1)} a second. Spirit (mana) ${round(s.maxSp)}, recovers ${round(s.spRegen, 1)} a second.
 - Armor ${round(s.def)}, block ${round(s.block)}%, dodge ${round(s.dodge, 1)}%, speed ${round(s.speed, 1)} paces a second. Resistances: ${line(['fire', 'cold', 'storm', 'blight'].map(e => `${e} ${round(s['r' + e])}%`))}.
-- Critical hits ${round(s.crit)}% for ${round(100 + s.critd)}% damage. Life flasks ${h.flasks} of ${S.places(g)}, spirit flasks ${h.vials || 0} of ${g.vials || 0}. Flasks refill slowly by themselves and faster with kills, champions give one, and the town sells them for ${S.flaskPrice(g)} gold each. I have ${Math.round(g.gold)} gold.
+- Critical hits ${round(s.crit)}% for ${round(100 + s.critd)}% damage. Life flasks ${h.flasks} of ${S.places(g)}, spirit flasks ${h.vials || 0} of ${g.vials || 0}. Flasks refill slowly by themselves and faster with kills, champions give one, and the town fills them for free. I have ${Math.round(g.gold)} gold.
 - Attacks: ${line(['primary', 'secondary', 'alternate'].map((n, i) => hits[i] ? `${n} ${hits[i] === 'attack' ? 'plain attack' : SKILLS[hits[i]].name}` : ''))|| 'none chosen'}.
 - Mercenary: ${m ? `${MERC_TEXT[m.id][0]}, ${MERC_TEXT[m.id][1].toLowerCase()}. ${MERC_TEXT[m.id][2]}` : 'none'}
 - ${g.kills} kills, ${g.runs} zones cleared, ${g.deaths} defeats.

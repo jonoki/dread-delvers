@@ -83,7 +83,7 @@ export function floorDone(g, log) {
   const next = d % RIFT.boss === 0 && !g.guest ? gained(r.seed, d + 1, RIFT.boss, dice) : null;
   K.emit(g, { k: 'floor', d, glass, first, how, record, secs: log.secs, ...(next?.last ? { gain: Object.fromEntries((next.last === 'after' ? ['life', 'harm'] : [next.last]).map(k => [k, next.out[k]])) } : {}) });
 }
-export const shapeLevel = g => Math.max(1, Math.min(g.hero.lvl >= HERO.maxLevel ? Infinity : g.hero.lvl + RIFT.shape.above, riftLevel(Math.max(1, riftOf(g).deep))));
+export const shapeLevel = g => Math.max(1, Math.min(g.hero.lvl >= HERO.maxLevel ? Infinity : g.hero.lvl + RIFT.shape.above, Math.max(riftLevel(Math.max(1, riftOf(g).deep)), g.hero.lvl >= HERO.maxLevel ? K.gambleLevel(g) : 0)));
 // What can be shaped: any slot, and each class of weapon the hero can use.
 export const shapes = g => [...HEROES[g.hero.cls].likes, ...Object.keys(BASES).filter(k => k !== 'weapon' && k !== 'charm')];
 export const shapeCost = (g, what) => Math.round(RIFT.shape.cost(shapeLevel(g)) * (RIFT.shape.dear[what] || 1));

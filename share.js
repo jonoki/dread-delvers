@@ -1,7 +1,7 @@
 // Build sharing: a build as a short text, and back. No screen code.
 // Whatever comes out of a pasted text was written by a stranger. So nothing of it is used as it stands: every rule, number and name is put together
 // anew from the lists of the game, and what they don't know is left out and counted. A name is the only free text, and it carries no markup.
-import { oldTells } from './sluice.js';
+import { oldTells } from './sluice.js'; import { unworn } from './unworn.js';
 import { SKILLS, HEROES, HERO, CONDITIONS, TARGETS, ELEMENTS, MONSTERS, MODS, TELLS, ZONES, ATTRS, SLOTS, BASES, STATS, UNIQUES, MAX_RULES, MAX_JOINED, MAX_SKILL, ACTIONS, ROLLS, ROLL_USE, DODGE, ruleSlots } from './content.js';
 import * as S from './sim.js'; import * as G from './gear.js';
 import { HAZARDS } from './avoid.js';
@@ -106,7 +106,7 @@ export async function decode(kind, text) {
   if (!m) return no(/DREAD-/.test(text) ? 'The code is not complete. Copy all of it, from DREAD to its last letter.' : 'There is no code from this game in this text.');
   if (sum(m[1] + m[2] + m[3]) !== m[4]) return no('The code is damaged or not complete. Copy it once more.'); if (m[1] !== kind) return no(m[1] === 'B' ? 'This is the code of a build. It belongs on the Builds page.' : m[1] === 'D' ? 'This is a result from the daily dungeon. It belongs on that page.' : m[1] === 'R' ? 'This is the code of a ruleset. Paste it on a page with rules, such as Fight or Loot.' : 'This code is from a newer version of the game.');
   if (m[2] === '1' && typeof DecompressionStream === 'undefined') return no('This browser is too old to read codes. Update it and try again.');
-  try { const b = from64(m[3]), raw = m[2] === '1' ? await squeeze(b, new DecompressionStream('deflate-raw'), SHARE.unpacked) : b; return { o: JSON.parse(oldTells(new TextDecoder().decode(raw))) }; } catch { return no('The code is damaged, so it can\'t be read.'); }
+  try { const b = from64(m[3]), raw = m[2] === '1' ? await squeeze(b, new DecompressionStream('deflate-raw'), SHARE.unpacked) : b; return { o: unworn(JSON.parse(oldTells(new TextDecoder().decode(raw)))) }; } catch { return no('The code is damaged, so it can\'t be read.'); }
 }
 export const buildCode = b => encode('B', { v: 1, ...b, plan: b.plan.reduce((l, k) => { if (l.at(-1)?.[0] === k) l.at(-1)[1]++; else l.push([k, 1]); return l; }, []) });
 export async function readBuild(text) { const r = await decode('B', text); return r.why ? r : cleanBuild(r.o); }

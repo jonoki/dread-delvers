@@ -12,7 +12,7 @@ export const RIFT = {
   from: 12, step: 1, top: 90, life: 1.07, dmg: 1.035, packs: 7, least: 15, kinds: 3, boss: 10, hard: { life: 1.35, dmg: 1.4 }, full: 10, finds: .7, bossHard: { life: .6, dmg: .85 }, things: 1, omen: 3, keep: 8,
   // Riftglass for a cleared floor: `floor`, and one more for every `per` floors of depth. A boss floor pays `bossTimes` as much. The first time a boss floor is beaten adds `first` and one socket at Odo Pell's.
   glass: { floor: 2, per: 10, bossTimes: 4, first: 15 },
-  // What a shaped item costs, by the level it is made at, and its chances. It has the level of the deepest floor cleared, but never more than `above` levels over the hero's, unless the hero has the highest level there is.
+  // What a shaped item costs, by the level it is made at, and its chances. It has the level of the deepest floor cleared, or at the highest level that of gambled items if it is higher, but never more than `above` levels over the hero's, unless the hero has the highest level there is.
   shape: { cost: l => 15 + Math.round(l / 3), dear: { ring: 1.5, amulet: 1.5 }, unique: .01, above: 3 },
 };
 export const RIFT_TEXT = {

@@ -76,6 +76,6 @@ export function purchase(g, list, at = Date.now()) {
   b.log.length = Math.min(b.log.length, BUYER.log); if (got.length) g.ev?.push({ k: 'bought', n: got.length, gold: got.reduce((n, x) => n + x.price, 0), name: got[0].it.name, rar: got[0].it.word ? 'w' : got[0].it.rar }); return got;
 }
 export const justBought = (g, it) => !!g.town?.bought?.includes(it.id);
-// An automatic visit: called once the flasks, the repair and the mercenary are paid, and again when new goods arrive during it.
+// An automatic visit: called once the mercenary is paid, and again when new goods arrive during it.
 export const errand = (g, want) => { if (!g.town || !buyer(g).on) return []; g.town.agent = true; return purchase(g, shopping(g, want).list); };
 export const newGoods = (g, want) => g.town?.agent && !g.town.mine ? errand(g, want) : [];

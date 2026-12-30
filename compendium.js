@@ -2,7 +2,7 @@
 // Reads the tables only. It must never import sim.js, because sim.js imports this file.
 import { tagAt, dropRows, AFFIXES, RETIRED, UNIQUES, BASES, META, Own, SKILLS, ZONES, LEADERS, NAMED, openTiers } from './content.js';
 import { relic } from './codex.js';
-import { perilLevel } from './content.js'; import { TPS, PERIL, RANK, NAMED_RANK, HERO, REFILL, RESPEC, DROPS, CHEST, SHOP, TOWN } from './numbers.js';
+import { perilLevel } from './content.js'; import { TPS, PERIL, RANK, NAMED_RANK, HERO, REFILL, RESPEC, DROPS, CHEST, SHOP } from './numbers.js';
 
 // ---------- where things come from ----------
 // makeItem gets the level of the monster itself. A chest uses the level of its zone, the merchant that of the newest open zone plus SHOP.above.
@@ -41,7 +41,7 @@ export function sources(kind, id, { stones = [], words = [] } = {}) { // words a
 
 // ---------- consumables ----------
 const pct = n => `${Math.round(n * 100)}%`, SIP = 1.5; // seconds a flask works for, as in drink() in sim.js
-const supply = `You carry up to ${HERO.flasks.most} flasks and choose how many are life and how many are spirit. An empty place refills in ${REFILL.secs} seconds, and each kill takes ${REFILL.kill} seconds off. About 1 enemy in ${Math.round(1 / DROPS.flask)} drops a flask, and so do ${pct(CHEST.flask)} of chests. In town one costs ${TOWN.flask(1)} gold at level 1 and ${TOWN.flask(2) - TOWN.flask(1)} more for each level after that.`;
+const supply = `You carry up to ${HERO.flasks.most} flasks and choose how many are life and how many are spirit. An empty place refills in ${REFILL.secs} seconds, and each kill takes ${REFILL.kill} seconds off. About 1 enemy in ${Math.round(1 / DROPS.flask)} drops a flask, and so do ${pct(CHEST.flask)} of chests. The town fills them all for free.`;
 export const GOODS = [
   { id: 'life', name: 'Life flask', icon: 'flasks', col: '#dc4f48', text: `Restores ${HERO.flask}% of your life over ${SIP} seconds and clears poison at once. You can also hand one to your mercenary. ${supply}` },
   { id: 'spirit', name: 'Spirit flask', icon: 'vials', col: '#4f97f0', text: `Restores ${HERO.vial}% of your spirit over ${SIP} seconds. ${supply}` },
