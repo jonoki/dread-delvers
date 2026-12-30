@@ -41,7 +41,7 @@ export function gambling(u) {
   }
   function page() {
     if (!GAMBLES) return ''; fresh(); const g = u.g, x = list.includes(shown) ? shown : list[0], rest = list.filter(y => y !== x);
-    return `${x ? result(x) : ''}<div class="head"><h3>${x ? 'Gamble again' : 'Pick a kind'}</h3><span class="soft">${u.inTown() ? '' : `${g.gold} gold, bag `}${u.inTown() ? 'Bag ' : ''}${g.bag.length} of ${S.bagSize(g)}</span></div>${odds()}${cards()}${slots()}${u.auto?.() || ''}
+    return `${x ? result(x) : ''}<div class="head"><h3>${x ? 'Gamble again' : 'Pick a kind'}</h3><span class="soft">${u.inTown() ? '' : `${g.gold.toLocaleString('en-US')} gold, bag `}${u.inTown() ? 'Bag ' : ''}${g.bag.length} of ${S.bagSize(g)}</span></div>${odds()}${cards()}${slots()}${u.auto?.() || ''}
     ${rest.length ? `<h3>Also from this visit</h3><ul class="log">${rest.map(y => u.row(y.it, `${kindOf(y.it)} ${slotOf(y.it).toLowerCase()}, item level ${y.it.il}`, say(y), `<button class="btn" data-do="gbshow" data-v="${y.it.id}">Show</button>`)).join('')}</ul>` : ''}<p class="soft small" style="margin-top:12px">You choose the kind, chance chooses the item. What you win by hand stays in your bag until you wear, store or sell it, and bag sorting leaves it alone. What was gambled for you is sorted like any other find.</p>`;
   }
 

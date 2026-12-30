@@ -476,7 +476,6 @@ export function makeView(canvas) {
       }
       else if (k === 14) Next.stand(kit, o, time, a);
       else if (k === 16) hanging(c, o, iso(o.x, o.y), a, time, picture);
-      else if (k === 16) { const [x, y] = iso(o.x, o.y), q = stirred(o); shade(x, y - 1, 13); picture(c, Math.floor(o.x) % 2 ? 'frozenlord' : 'frozenlady', x + (q ? Math.sin(time * 45) * 2.5 * q : 0), y); } // a guest who begins to shake is waking
       else if (k === 15) { // a rare surprise that stands in the zone
         const [x, y] = iso(o.x, o.y), s = o.k === 'merchant' && sheet('merchant'), far = Math.hypot(o.x - hx, o.y - hy), up = { door: 74, grave: 60, merchant: (s?.height || 60) + 8 }[o.k]; shade(x, y, o.k === 'merchant' ? 13 : 20); c.globalAlpha = o.k === 'door' && o.used ? .45 : 1;
         if (s) figure(c, x, y, { name: 'merchant', state: 'idle', frame: Math.floor(time * s.states.idle.fps), tint: ['#8fa6d8', 'multiply'] }); else picture(c, { door: 'sealed', grave: 'grave', hoarder: 'burrow' }[o.k], x, y); c.globalAlpha = 1;

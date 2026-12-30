@@ -493,7 +493,8 @@ export function bestSlot(g, it) {
   const worth = k => { const p = power(g, { ...gear, [k]: it }); return p.dps * p.tough; };
   return all.reduce((a, b) => worth(b) > worth(a) ? b : a);
 }
-function settle(g) { g.d = null; g.gearAt = g.tick; const s = stats(g); g.hero.hp = Math.min(g.hero.hp, s.maxHp); g.hero.sp = Math.min(g.hero.sp, s.maxSp); }
+// An attack in progress ends when its skill came from the gear that was just taken off.
+function settle(g) { g.d = null; g.gearAt = g.tick; const s = stats(g), a = g.hero.act; if (a && SKILLS[a.id] && !skillLevel(g, a.id)) g.hero.act = null; g.hero.hp = Math.min(g.hero.hp, s.maxHp); g.hero.sp = Math.min(g.hero.sp, s.maxSp); }
 
 // ---------- choices ----------
 export function addAttr(g, k, n = 1) { n = Math.min(n, g.hero.attrPts); if (n > 0 && k in g.hero.attr) { g.hero.attr[k] += n; g.hero.attrPts -= n; g.d = null; } }
