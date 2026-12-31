@@ -8,7 +8,7 @@ import { STATS, RARITY, SLOTS, SKILLS, ZONES, MONSTERS, ELEMENTS, LEADERS, HEROE
 // The damage goal counts toughness for this much: 10% more damage is worth about 20% more toughness (Oki, 30 Dec 2026), so old armor with a little damage no longer beats armor that keeps the hero alive.
 const LEAN = .5;
 // Life steal is no toughness, but the goals count it once, like 50% more toughness from the first percent on. In fights past level 300 the first percent fills the hero up after Narrow Escape, and more adds nothing.
-const STEAL = { each: .5, most: .5 }, stay = (m, s) => toughOf(m) * (1 + Math.min(STEAL.most, STEAL.each * ((HEROES[m.hero.cls].calm ? s.sleech : s.leech) || 0)));
+const STEAL = { each: .5, most: .5 }, stay = (tough, m, s) => tough * (1 + Math.min(STEAL.most, STEAL.each * ((HEROES[m.hero.cls].calm ? s.sleech : s.leech) || 0)));
 export const measured = (g, gear) => ({ ...g, d: null, hero: { ...g.hero, gear } });
 // The damage a goal looks at: of one skill, or of all of them.
 const hits = (g, gear, el, m) => isAll(el) ? allDamage(g, gear, mainOf(el)) : S.skillDamage(m, el || 'basic')?.dps || 0;
@@ -17,20 +17,25 @@ const hits = (g, gear, el, m) => isAll(el) ? allDamage(g, gear, mainOf(el)) : S.
 const toughOf = m => S.power(m).tough, kept = new Map(); let memo = null; // kept: the last few heroes looked at, by S.gearless
 const same = g => { let is = memo.is.get(g); if (is === undefined) memo.is.set(g, is = S.gearless(g) === memo.of); return is; };
 export function remember(g, f) {
-  if (memo && same(g)) return f(); const of = S.gearless(g), was = memo; let o = kept.get(of); kept.delete(of); if (!o || o.sets.size > 20000) o = { of, sets: new Map(), nums: new Map() }; kept.set(of, o); if (kept.size > 4) kept.delete(kept.keys().next().value);
-  memo = { ...o, is: new WeakMap([[g, true]]), seen: new Map(), full: new Map(), parts: new Map() }; try { return hold(f); } finally { memo = was; }
+  if (memo && same(g)) return f(); const of = S.gearless(g), was = memo; let o = kept.get(of); kept.delete(of); if (!o || o.sets.size > 20000) o = { of, sets: new Map(), nums: new Map(), goals: new Map(), slots: new Map() }; kept.set(of, o); if (kept.size > 4) kept.delete(kept.keys().next().value);
+  memo = { ...o, is: new WeakMap([[g, true]]), seen: new Map(), full: new Map(), parts: new Map(), found: new WeakMap(), all: new Map() }; try { return hold(f); } finally { memo = was; }
 }
-function setOf(gear) {
-  let key = ''; for (const k in gear) { const it = gear[k]; if (!it) continue; let n = memo.seen.get(it); if (!n) { const t = JSON.stringify(it); n = memo.nums.get(t); if (!n) memo.nums.set(t, n = memo.nums.size + 1); memo.seen.set(it, n); } key += k + n + ','; }
-  let o = memo.sets.get(key); if (!o) memo.sets.set(key, o = {}); return [o, key];
+// Items with the same content have the same number.
+function numOf(it) { let n = memo.seen.get(it); if (!n) { const t = JSON.stringify(it); n = memo.nums.get(t); if (!n) memo.nums.set(t, n = memo.nums.size + 1); memo.seen.set(it, n); } return n; }
+function setOf(gear) { const had = memo.found.get(gear); if (had) return had;
+  let key = ''; for (const k in gear) { const it = gear[k]; if (!it) continue; key += k + numOf(it) + ','; }
+  let o = memo.sets.get(key); if (!o) memo.sets.set(key, o = {}); const r = [o, key]; memo.found.set(gear, r); return r;
 }
+const fresh = (g, gear) => memo && same(g) ? null : measured(g, gear); // a hero for `measure`, which inside of remember makes its own
 export function measure(g, gear, k, el, m) {
   if (!memo || !same(g)) return count(g, gear, k, el, m || measured(g, gear)); let as = el ? memo.parts.get(el) : ''; if (as === undefined) memo.parts.set(el, as = partsKey(g, el)); const [o, id] = setOf(gear), key = k + ':' + as, had = o[key]; if (had !== undefined) return had;
-  let x = memo.full.get(id); if (!x) { if (memo.full.size > 200) memo.full.clear(); memo.full.set(id, x = measured(g, gear)); } return o[key] = count(g, gear, k, el, x);
+  let x = memo.full.get(id); if (!x) { if (memo.full.size > 200) memo.full.clear(); memo.full.set(id, x = { m: measured(g, gear), own: new Map() }); } return o[key] = S.sharing(memo.all, x.own, () => count(g, x.m.hero.gear, k, el, x.m, (k, el) => measure(g, gear, k, el)));
 }
-function count(g, gear, k, el, m) {
-  const s = S.stats(m); if (RANGED && el && (k === 'dps' || k === 'both' || k === 'lean') && !S.armed(m, el)) return 0; // a skill that needs another weapon does nothing
-  return k === 'dps' ? hits(g, gear, el, m) : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? toughOf(m) : k === 'stay' ? stay(m, s) : k === 'lean' ? hits(g, gear, el, m) * stay(m, s) ** LEAN : k === 'both' ? Math.sqrt(hits(g, gear, el, m) * stay(m, s)) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
+// part: asks for one of the numbers below by itself, so that inside of remember each is worked out only once.
+function count(g, gear, k, el, m, part = (k, el) => count(g, gear, k, el, m)) {
+  if (k === 'lean') return part('dps', el) * part('stay') ** LEAN; if (k === 'both') return Math.sqrt(part('dps', el) * part('stay'));
+  const s = S.stats(m); if (RANGED && el && k === 'dps' && !S.armed(m, el)) return 0; // a skill that needs another weapon does nothing
+  return k === 'dps' ? hits(g, gear, el, m) : k === 'life' ? s.maxHp : k === 'def' ? s.def : k === 'move' ? s.speed : k === 'tough' ? toughOf(m) : k === 'stay' ? stay(part('tough'), m, s) : k === 'res' ? Math.min(s.rfire, s.rcold, s.rstorm, s.rblight) : s[k];
 }
 // The skills that do damage, for the hero in play. One shared list, refilled when the hero changes.
 export const MAIN = { reaver: 'arc', gale: 'needle', rook: 'bead' };
@@ -108,7 +113,8 @@ export function blocked(g, it, slot = it.slot) {
   return why ? why : slot === 'offhand' && S.twoHanded(g.hero.gear.weapon) ? 'Your weapon needs both hands' : '';
 }
 // What the filters can ask about an item.
-export function about(g, it, slot = S.bestSlot(g, it)) {
+const slotFor = (g, it) => { if (!memo || !same(g)) return S.bestSlot(g, it); const k = setOf(S.planned(g))[1] + '>' + numOf(it), had = memo.slots.get(k); if (had) return had; const s = S.sharing(memo.all, new Map(), () => S.bestSlot(g, it)); memo.slots.set(k, s); return s; };
+export function about(g, it, slot = slotFor(g, it)) {
   const gear = { ...g.hero.gear, [slot]: it }; if (S.twoHanded(it)) delete gear.offhand;
   const after = (k, el) => measure(g, gear, k, el), pct = (k, el) => { const a = measure(g, g.hero.gear, k, el); return a ? 100 * (after(k, el) / a - 1) : RANGED && k === 'dps' && after(k, el) > 0 ? 100 : 0; };
   return { it, slot, gear, after, change: pct, better: () => { if (blocked(g, it) || !S.suits(g, it)) return false; const d = pct('dps', 'basic'), t = pct('tough'); return d + t > .5 && Math.min(d, t) > -8; } };
@@ -140,7 +146,7 @@ export function choose(g, set, pool, hold) {
   const slots = Object.keys(SLOTS), kind = s => s.replace(/\d/, ''), ids = new Set();
   const worn = Object.values(g.hero.gear);
   pool = pool.filter(i => !i.hid && (worn.includes(i) || S.mayWear(g, i)) && !ids.has(i.id) && ids.add(i.id));
-  const rate = (gear, goal) => { const it = measured(g, gear); let miss = 0; for (const m of set.min) miss += Math.max(0, (m.n - measure(g, gear, m.k, m.el, it)) / Math.max(1, m.n)); return [miss, measure(g, gear, goal.k, goal.el, it) + measure(g, gear, 'stay', undefined, it) * 1e-5 + (measure(g, gear, 'move', undefined, it) * 10 + measure(g, gear, 'find', undefined, it)) * 1e-6]; };
+  const rate = (gear, goal) => { const it = fresh(g, gear); let miss = 0; for (const m of set.min) miss += Math.max(0, (m.n - measure(g, gear, m.k, m.el, it)) / Math.max(1, m.n)); return [miss, measure(g, gear, goal.k, goal.el, it) + measure(g, gear, 'stay', undefined, it) * 1e-5 + (measure(g, gear, 'move', undefined, it) * 10 + measure(g, gear, 'find', undefined, it)) * 1e-6]; };
   const beats = (a, b) => a[0] < b[0] - 1e-9 || (a[0] < b[0] + 1e-9 && a[1] > b[1] + 1e-9);
   const climb = (gear, goal, single) => { // single: weapons for one hand only, so a pair with a shield gets its chance
     let at = rate(gear, goal);
@@ -173,14 +179,18 @@ export const threat = (level, hero) => THREAT.find(x => level - hero >= x.from);
 export const goalGear = (g, key, usual, pool) => remember(g, () => goalFor(g, key, usual, pool));
 function goalFor(g, key, usual, pool) {
   const a = aimOf(key, usual), worn = g.hero.gear; pool = shortlist(g, a, pool); const floors = a.strict ? [] : floorsOf(g, a.how, a.el, pool), better = (x, y) => { const p = short(g, floors, x), q = short(g, floors, y); return q < p - 1e-3 || (q <= p + 1e-3 && worth(g, a, x, y)); }; const ids = o => Object.keys(SLOTS).map(k => o[k]?.id || 0).join(); let gear = worn;
+  // Most finds don't make the shortlist. Then hero, worn gear and choices are the ones of the last search, and so is its answer.
+  const asked = JSON.stringify([key1(g, a), floors, setOf(worn)[1], pool.map(numOf)]), had = memo.goals.get(asked); if (had) { const all = new Map([...pool, ...Object.values(worn)].filter(Boolean).map(i => [numOf(i), i])); return had.worn ? worn : Object.fromEntries(had.l.map(([k, n]) => [k, all.get(n)])); }
+  const done = o => { if (memo.goals.size > 200) memo.goals.clear(); memo.goals.set(asked, o === worn ? { worn: true } : { l: Object.entries(o).filter(x => x[1]).map(([k, i]) => [k, numOf(i)]) }); return o; };
   for (let i = 0; i < 4; i++) { const from = { ...g, d: null, hero: { ...g.hero, gear } }, next = (a.strict ? choose(from, { best: a, min: [] }, pool, true) : dress(from, a.how, a.el, pool)).gear; if (ids(next) === ids(gear) || (i && !better(gear, next))) break; gear = next; }
-  return better(worn, gear) ? gear : worn;
+  return done(better(worn, gear) ? gear : worn);
 }
+const key1 = (g, a) => [a.strict, a.how, a.k, a.el ? partsKey(g, a.el) : ''];
 // Only the most promising few for each place are tried together, so a full stash costs no more than a small one.
 function shortlist(g, a, pool) {
   const worn = Object.values(g.hero.gear), keep = new Set(worn), by = {}; for (const i of pool) if (!i.hid && !worn.includes(i)) (by[i.slot] ||= []).push(i);
   for (const k in by) {
-    const at = Object.keys(SLOTS).find(s => s.replace(/\d/, '') === k), few = k === 'ring' || k === 'charm' ? 6 : 4, light = k === 'weapon' ? by[k].filter(i => !S.twoHanded(i)) : [], one = i => { const gear = { ...g.hero.gear, [at]: i }; if (k === 'offhand' && S.twoHanded(gear.weapon)) delete gear.weapon; if (S.twoHanded(i)) delete gear.offhand; const d = measured(g, gear), m = (k, el) => measure(g, gear, k, el, d); return [m(a.k, a.el) + m('stay') * 1e-5, m('stay'), a.el ? m('dps', a.el) : 0]; };
+    const at = Object.keys(SLOTS).find(s => s.replace(/\d/, '') === k), few = k === 'ring' || k === 'charm' ? 6 : 4, light = k === 'weapon' ? by[k].filter(i => !S.twoHanded(i)) : [], one = i => { const gear = { ...g.hero.gear, [at]: i }; if (k === 'offhand' && S.twoHanded(gear.weapon)) delete gear.weapon; if (S.twoHanded(i)) delete gear.offhand; const d = fresh(g, gear), m = (k, el) => measure(g, gear, k, el, d); return [m(a.k, a.el) + m('stay') * 1e-5, m('stay'), a.el ? m('dps', a.el) : 0]; };
     if (by[k].length <= few) { by[k].forEach(i => keep.add(i)); continue; } const l = by[k].map(i => [i, one(i)]);
     for (const n of [0, 1, 2]) { l.sort((x, y) => y[1][n] - x[1][n]); l.slice(0, n ? 2 : few).forEach(x => keep.add(x[0])); l.filter(x => light.includes(x[0])).slice(0, 2).forEach(x => keep.add(x[0])); }
   }

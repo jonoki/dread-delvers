@@ -155,9 +155,22 @@ export function skillLevel(g, id) {
 }
 // Levels that gear adds to one skill, and whether the hero can use a skill, learned or from gear.
 export const skillPlus = (g, id) => skillLevel(g, id) - (g.hero.skills[id] || 0), kitPlus = (g, id) => stats(g).plus?.[id] || 0, knowsSkill = (g, id) => !!g.hero.skills[id] || !!stats(g).plus?.[id];
-export function stats(g) { return g.d && g.d.foe === foeLvl(g) ? g.d : (g.d = derive(g, g.hero.gear, null, boosts(g.hero))); }
+export function stats(g) { return g.d && g.d.foe === foeLvl(g) ? g.d : (g.d = lifted(g, boosts(g.hero))); }
+const lifted = (g, more) => more ? derive(g, g.hero.gear, null, more) : bare(g, g.hero.gear);
+// While gear is measured (gear.js), what comes up again for the same hero is worked out once. `all` lasts as long as nothing about the hero changes: what each item gives, the codex, the family and Renown.
+// `own` belongs to one set of gear: its numbers bare, and with its special effects. Nothing may change the hero, the gear or an item inside.
+let shared = null; export function sharing(all, own, f) { const was = shared; shared = { all, own }; try { return f(); } finally { shared = was; } }
+const once = (o, k, f) => { let v = o.get(k); if (v === undefined) o.set(k, v = f()); return v; };
+const bare = (g, gear) => { if (!shared) return derive(g, gear); const o = once(shared.own, gear, () => ({ attr: g.hero.attr, skills: g.hero.skills })); if (o.attr !== g.hero.attr || o.skills !== g.hero.skills) return derive(g, gear); return o.bare ||= derive(g, gear); };
+const gives = it => shared ? once(shared.all, it, () => given(it)) : given(it), baseFor = it => { if (!shared) return baseOf(it); const l = once(shared.all, 'bases', () => new Map()); return once(l, it, () => baseOf(it)); };
+const talent = (h, id, l) => { if (!shared) return valuesOf(h, id, l); const o = once(shared.all, 'talents', () => new Map()); return once(o, id + l, () => valuesOf(h, id, l)); };
+const asksFor = it => { if (!shared) return needsAttr(it); const l = once(shared.all, 'asks', () => new Map()); return once(l, it, () => needsAttr(it)); };
 // What the hero has on average with this gear, its special effects counted by how often they work.
-const usual = (g, gear, apart = false) => { const s = derive(g, gear); if (!s.fx && (!s.plus || apart)) return s; const m = mean(s, g.hero.lvl, { cast: castRate(s), spells: !!kind(g).calm, leaps: !!(g.hero.skills.lunge || g.hero.skills.step) }); if (s.turn && !apart) m.more = (m.more || 0) + turnWorth(s.turn, g.hero.skills); if (CLASSGEAR && !apart) m.more = (m.more || 0) + Kit.worthOf(s, g.hero.skills); return derive(g, gear, null, m); };
+const usual = (g, gear, apart = false) => {
+  const s = bare(g, gear); if (!s.fx && (!s.plus || apart)) return s; const m = mean(s, g.hero.lvl, { cast: castRate(s), spells: !!kind(g).calm, leaps: !!(g.hero.skills.lunge || g.hero.skills.step) });
+  const turn = s.turn && !apart ? turnWorth(s.turn, g.hero.skills) : 0, kit = CLASSGEAR && !apart ? Kit.worthOf(s, g.hero.skills) : 0; if (turn) m.more = (m.more || 0) + turn; if (kit) m.more = (m.more || 0) + kit;
+  const o = shared?.own.get(gear); if (!o || o.bare !== s) return derive(g, gear, null, m); return turn || kit ? o.whole ||= derive(g, gear, null, m) : o.apart ||= derive(g, gear, null, m);
+};
 // How good a set of gear is for one skill, without whatever happens to work right now. For everything that picks gear.
 export function judged(g, gear, skill) { const m = { ...g, hero: { ...g.hero, gear, boons: null }, d: usual(g, gear) }; return { dps: (armed(m, skill) ? skillDamage(m, skill)?.dps || 0 : 0) + m.d.blast, tough: power(m, gear).tough, life: m.d.maxHp }; }
 // The same against a certain enemy, with everything the item score needs.
@@ -180,19 +193,20 @@ export const twoHanded = it => !!it && it.slot === 'weapon' && !!WEAPONS[BASES.w
 // `only` leaves out part of what gear gives, to show where a number comes from: 'flat' keeps the weapon and added damage, 'plus' keeps those and +skills.
 const FLAT = ['fire', 'cold', 'storm'];
 // `plus` are stats that come from outside the gear for now, such as effects that are working.
+// Everything gear and skills can add, at nothing. more, less, ward, renew and blast come only from special effects.
+const ZEROS = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, acc: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0, sip: 0, holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0, capfire: 0, capcold: 0, capstorm: 0, capblight: 0, capphys: 0, nfire: 0, ifire: 0, ncold: 0, icold: 0, nstorm: 0, istorm: 0, nblight: 0, iblight: 0, nphys: 0, iphys: 0, oflat: 0, tphys: 0, tfire: 0, tcold: 0, tstorm: 0, tblight: 0, sleech: 0, spow: 0, spbase: 0, splamp: 0, wel: 0, spflat: 0, ownd: 0, owna: 0, alld: 0, armp: 0, twin: 0, pfire: 0, pblight: 0, dodge: 0, cripple: 0, nerve: 0, foot: 0, more: 0, less: 0, ward: 0, renew: 0, blast: 0, slow: 0, pierce: 0, sunder: 0, rend: 0, crit: 0, critd: 0 };
 export function derive(g, gear, only = null, plus = null) {
-  const h = g.hero, K = kind(g), s = { spellp: 0, cast: 0, pstorm: 0, pcold: 0, spregen: 0, hailLong: 0, kites: 0, frontCd: 0, dmgp: 0, fire: 0, cold: 0, storm: 0, ias: 0, leech: 0, crit: HERO.crit, critd: HERO.critDmg, aceDmg: 0, aceLife: 0, aceSp: 0, aceCd: 0, acc: 0, skills: 0, defp: 0, life: 0, spirit: 0, rfire: 0, rcold: 0, rstorm: 0, rblight: 0, rall: 0, move: 0, might: 0, agility: 0, vigour: 0, focus: 0, find: 0, gold: 0, kill: 0, regen: 0, block: 0, cut: 0, thorns: 0, stunp: 0, big: 0, spkill: 0, learn: 0, reach: 0, stompR: 0, arcFull: 0, lungeCd: 0, slamRes: 0, spinLong: 0 };
+  const h = g.hero, K = kind(g), s = { ...ZEROS, crit: HERO.crit, critd: HERO.critDmg };
   let min = 1, max = 3, aps = 1.2, def = 0;
-  Object.assign(s, { sip: 0, holes: 0, kindle: 0, gash: 0, chillp: 0, backfire: 0, backgash: 0, backchill: 0, lifep: 0, rollCd: 0, cull: 0, elite: 0, cap: 0, capfire: 0, capcold: 0, capstorm: 0, capblight: 0, capphys: 0 });
-  for (const e of ['fire', 'cold', 'storm', 'blight', 'phys']) s['n' + e] = s['i' + e] = 0; s.oflat = s.tphys = s.tfire = s.tcold = s.tstorm = s.tblight = s.sleech = s.spow = s.spbase = s.splamp = s.wel = s.spflat = s.ownd = s.owna = s.alld = s.armp = s.twin = 0; s.pfire = s.pblight = s.dodge = s.cripple = 0; s.nerve = s.foot = 0; s.more = s.less = s.ward = s.renew = s.blast = 0; /* only from special effects */ s.slow = 0; s.pierce = s.sunder = s.rend = 0; s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
-  if (RENOWN.on && h.attr !== K.attr) { const { def: hard = 0, ...r } = renownStats(g.renown); def += hard; for (const x in r) s[x] += r[x]; }
-  if (Family.FAMILY.on && g.family && h.attr !== K.attr) { const r = Family.kinStats(g); for (const x in r) s[x] += r[x]; }
+  s.arm = WEAPONS[armIn(g, gear)]; s.guard = K.guard || 0;
+  if (RENOWN.on && h.attr !== K.attr) { const { def: hard = 0, ...r } = shared ? once(shared.all, 'renown', () => renownStats(g.renown)) : renownStats(g.renown); def += hard; for (const x in r) s[x] += r[x]; }
+  if (Family.FAMILY.on && g.family && h.attr !== K.attr) { const r = shared ? once(shared.all, 'kin', () => Family.kinStats(g)) : Family.kinStats(g); for (const x in r) s[x] += r[x]; }
   const both = twoHanded(gear.weapon), off = h.attr !== K.attr ? idleGear(g, gear) : null; s.spcrit = s.spcritd = s.iframe = 0;
-  if (CODEX.on && h.attr !== K.attr) { const c = codexStats(g.codex); for (const x in c) s[x] += c[x]; }
+  if (CODEX.on && h.attr !== K.attr) { const c = shared ? once(shared.all, 'codex', () => codexStats(g.codex)) : codexStats(g.codex); for (const x in c) s[x] += c[x]; }
   for (const k in gear) {
     const it = gear[k]; if (!it || off?.has(k) || (both && k === 'offhand')) continue; // no hand left for a shield
-    const st = given(it); for (const x in st) if (!only || FLAT.includes(x) || (only === 'plus' && x === 'skills')) s[x] += st[x];
-    const b = baseOf(it);
+    const st = gives(it); for (const x in st) if (!only || FLAT.includes(x) || (only === 'plus' && x === 'skills')) s[x] += st[x];
+    const b = baseFor(it);
     if (it.slot === 'weapon') { [min, max] = only ? [b[2], b[3]] : Own.edge(b, st); aps = b[4]; if (!only) { const w = WEAPONS[b[5]]; for (const x in w) if (x in s) s[x] += w[x]; } s.spbase = spellBase(it); } else if (b[2]) def += Own.plate(b, st);
     if (it.slot === 'offhand') { s.block += b[3]; s.wel += b[5] || 0; if (b[4] === 'lamp') { s.splamp = lampBase(it) * (1 + (only ? 0 : st.spow || 0) / 100); if (!only) s.spow -= st.spow || 0; } } // a lamp's percent counts for its own spell power only
   }
@@ -201,7 +215,7 @@ export function derive(g, gear, only = null, plus = null) {
   const lv = id => { const l = (h.skills[id] || 0) + (s.plus?.[id] || 0); return l ? l + s.skills : 0; }, a = {};
   for (const k in h.attr) a[k] = h.attr[k] + s[k];
   // Always-on skills. A class that lacks one gets its level 0 numbers, which add nothing.
-  const on = id => valuesOf(h, id, lv(id)), craft = on('craft'), hide = on('hide'), wind = on('wind'), tail = on('tail'), clear = on('clear');
+  const on = id => talent(h, id, lv(id)), craft = on('craft'), hide = on('hide'), wind = on('wind'), tail = on('tail'), clear = on('clear');
   // What the attributes give: `up` through the weapon, `at` by themselves.
   const foe = s.foe = foeLvl(g), up = s.up = scaled(a, armIn(g, gear), foe), at = s.at = gains(a, h.lvl, foe); s.dodge += at.dodge; s.cripple += at.cripple;
   s.dmgp += up.dmg + craft.dmg; s.big += K.big || 0; s.spellp += K.spell(a); s.crit += craft.crit; s.scrit = s.crit + at.spellcrit + s.spcrit; s.scritd = s.critd + at.spellcritd + s.spcritd; s.crit += up.crit; s.kill += wind.kill; s.move += tail.move; s.spregen += tail.regen; s.cast += clear.cast;
@@ -227,7 +241,8 @@ const scaled = (a, arm, foe) => { const n = Object.entries(SCALES[arm] || {}).re
 export const fullAt = lvl => Math.max(GAINS.least, GAINS.each * lvl);
 // What an attribute gives at most, and the points that take.
 const topOf = (x, lvl, foe) => x === 'spellcrit' ? [GAINS.focus.spellcrit + (MOST.focusCrit - GAINS.focus.spellcrit) * grownUp(foe), critAt(foe)] : x === 'spellcritd' ? [GAINS.focus.spellcritd, critAt(foe)] : [Object.values(GAINS).find(o => o[x])[x], fullAt(lvl)];
-const gains = (a, lvl, foe) => { const o = {}; for (const k in a) for (const x in GAINS[k] || {}) { const [top, at] = topOf(x, lvl, foe); o[x] = top * Math.min(1, a[k] / at); } return o; };
+let tops = { lvl: 0, foe: 0, l: [] }; // the same for every set of gear, so the last ones are kept
+const gains = (a, lvl, foe) => { if (tops.lvl !== lvl || tops.foe !== foe) tops = { lvl, foe, l: Object.keys(GAINS).flatMap(k => Object.keys(GAINS[k] || {}).map(x => [k, x, ...topOf(x, lvl, foe)])) }; const o = {}; for (const [k, x, top, at] of tops.l) if (k in a) o[x] = top * Math.min(1, a[k] / at); return o; };
 // Everything one attribute does: [{ id, now, next, max, need }]. next is with one more point, need the points missing to the maximum at this level. Without a maximum both are null.
 export function attrFacts(g, k, gear = g.hero.gear) {
   const s = derive(g, gear), n = derive({ ...g, hero: { ...g.hero, attr: { ...g.hero.attr, [k]: g.hero.attr[k] + 1 } } }, gear), r = v => Math.round(v * 100) / 100, K = kind(g);
@@ -262,7 +277,7 @@ export function weaponFacts(it) {
 export function needsAttr(it) { if (it?.rq) return Kinds.asks(it.slot, rootOf(it), it.slot === 'weapon' ? armOf(it) : BASES[it.slot][it.b]?.[6] === 'vesper' ? 'vesper' : offhandKind(it), it.il); const w = it?.slot === 'weapon' && WEAPONS[armOf(it)].needs; return w ? { [w[0]]: Math.round(w[1] + w[2] * needsLevel(it)) } : null; }
 export const needsRenown = it => it?.rq ? Kinds.renownFor(it.il) : 0;
 // The places whose piece gives nothing for now, because the hero lacks the attribute it asks for.
-export const idleGear = (g, gear = g.hero.gear) => Kinds.idle(g.hero.attr, gear, needsAttr, given);
+export const idleGear = (g, gear = g.hero.gear) => Kinds.idle(g.hero.attr, gear, asksFor, gives);
 // Whether the hero could wear an item, with the points alone or with what is worn now. A set is judged as a whole after that.
 export const mayWear = (g, it) => !canWear(g, it, {}) || !canWear(g, it);
 // Why the hero can't put an item on, or ''. What the rest of the gear adds to an attribute counts, what the item itself or the one it replaces adds doesn't.
@@ -1874,6 +1889,7 @@ function afterFall(g) {
   if (g.guest) { g.hero.dead = TPS; return; } // the host starts the zone again
   leaveLoot(g); if (Rift.inRift(g)) { Rift.endDescent(g, 'fall'); return; } const had = g.run.pact; if (g.chart) { Chart.fail(g, 'fall'); return; } g.run = null;
   if (g.manual) { g.losses = 0; return; } // the player decides what to do next
+  if (g.again) { delete g.again; if (!g.report?.nem) g.losses = Math.max(0, g.losses - 1); return; } // better gear went on after the defeat (time away), so the same zone starts again and the defeat doesn't count for the route
   fallBack(g, had, !!g.report?.nem); // the nemesis doesn't count against a zone
 }
 // Where to go after a defeat. Route rules decide it. Without them two losses in a row send the hero to the next zone of its route, or back one zone for one win.

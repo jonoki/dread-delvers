@@ -337,7 +337,7 @@ function sift(it) {
 function reveal(id) { const it = S.reveal(g, id); if (!it) return; Sound.play({ k: 'reveal', rar: it.rar }); const a = sift(it); if (a === 'sell') toast(`Your filter sold <span class="r${it.word ? 'w' : it.rar}">${it.name}</span>, ${rollSay(it)}`); else if (it.rar === 3 && a !== 'ask') toast(`<span class="r3">${it.name}</span>`); }
 // Puts on what the equip filter says to wear, wherever gear can be changed at once.
 let mercDue = false; // the mercenary waits until it is known what the hero needs
-function upgrade(now) { if (!S.canChange(g)) return; if (party.busy) { redo = true; return; } if (mine.auto.merc?.on) mercDue = true; if (!mine.auto.wear && !mine.auto.best?.on) return; if (!now && !S.gearReady(g)) { redo = true; return; } if (mine.sets.some(r => G.fits('sets', r, setting()))) return; for (const it of [...g.bag]) if (it.hid && it.rar <= mine.auto.reveal) { S.reveal(g, it.id); sift(it); } if (mine.auto.best?.on) return heroUp(); for (const it of [...g.bag]) if (g.bag.includes(it) && wearSay(it) === 'keep') putOn(it.id); }
+function upgrade(now) { if (!S.canChange(g) || (!now && lazy())) return; if (party.busy) { redo = true; return; } if (mine.auto.merc?.on) mercDue = true; if (!mine.auto.wear && !mine.auto.best?.on) return; if (!now && !S.gearReady(g)) { redo = true; return; } if (mine.sets.some(r => G.fits('sets', r, setting()))) return; for (const it of [...g.bag]) if (it.hid && it.rar <= mine.auto.reveal) { S.reveal(g, it.id); sift(it); } if (mine.auto.best?.on) return heroUp(); for (const it of [...g.bag]) if (g.bag.includes(it) && wearSay(it) === 'keep') putOn(it.id); }
 // Auto-equip upgrades: new gear goes on as soon as it helps the chosen goal. It takes the place of the Equip rules that wear things.
 // What the player takes off again, or undoes, is remembered in `no` and stays off.
 const FOR = { damage: 'damage', survive: 'survival', even: 'damage and survival together', find: 'magic find' }, by1 = v => `${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}%`;
@@ -371,11 +371,11 @@ function goalBar() {
 let stuck = false; // the last change found no room in the bag
 const heldBack = it => mine.auto.best?.on && mine.auto.best.no?.includes(it.id) ? '<p class="soft small">You took it off or undid it, so auto-equip leaves it off. <button class="link" data-do="allowall">Use it again</button></p>' : '';
 function mercUp() {
-  if (!g.merc) return; const r = S.optimizeMerc(leftOver(), mine.auto.merc.how); if (!r.changes.length || !S.wearMercSet(g, Object.fromEntries(r.changes.map(c => [c.slot, c.to?.id || 0])))) return;
+  if (!g.merc) return; const r = S.optimizeMerc(leftOver(), MERCHOW[mine.auto.merc.how]); if (!r.changes.length || !S.wearMercSet(g, Object.fromEntries(r.changes.map(c => [c.slot, c.to?.id || 0])))) return;
   const name = MERC_TEXT[g.merc.id][0], one = r.changes.length === 1 && r.changes[0].to; mercWas = { id: g.merc.id, undo: r.undo, auto: true, text: one ? `Put on ${one.name}` : `Put on ${r.changes.length} upgrades` };
   toast(`${name}: ${one ? `put on <span class="r${one.word ? 'w' : one.rar}">${one.name}</span>` : `put on ${r.changes.length} upgrades`}. <u>Undo</u>`, 'tap', 'mercundo');
 }
-const crowded = () => { if (g.bag.length > S.bagSize(g) - 6) judge(); }; // a full bag gives up spare items first
+const crowded = () => { if (!lazy() && g.bag.length > S.bagSize(g) - 6) judge(); }; // a full bag gives up spare items first
 const wears = () => g.upgrade = !!(mine.auto.best?.on || mine.auto.merc?.on); // with a full bag the game then keeps new gear that could be worn and sells the least valuable item instead
 const autoBox = (k, who) => { const a = mine.auto[k] || {}; return `<div class="row autoup"><label for="au${k}"><strong>Auto-equip for your mercenary</strong><br><span class="soft">${a.on ? `New gear goes on as soon as it improves ${FOR[a.how] || goalName(a.how).replace(/^./, c => c.toLowerCase())}${k === 'best' && ['damage', 'even'].includes(a.how) ? ` with ${dealt(aimKey())}` : ''}.` : `Put new gear on ${who} as soon as it helps your goal.`}</span></label><input class="sw" type="checkbox" id="au${k}" data-up="${k}" ${a.on ? 'checked' : ''}></div>${a.on ? `<div class="chips">${Object.entries(k === 'best' ? G.DRESS : G.FIGHTS).map(([h, [n]]) => chip('uphow', `${k},${h}`, a.how === h, `${arrow(k === 'best' ? h : `m:${h}`, a.how === h, n)}${n}`)).join('')}</div><p class="soft small">Lock an item ${k === 'best' ? 'you wear' : 'they wear'} to keep it on.${k === 'best' ? ' Gear sets that fit a place still go first, and your Equip rules rest while this is on.' : ' Your hero chooses first.'}</p>` : ''}`; };
 // Wears the gear set that fits the place, or else what the equip filter picks. A set the player just overruled by hand stays off.
@@ -385,8 +385,9 @@ function suit(keep) {
   if (!S.gearReady(g) || party.busy) { redo ||= S.canChange(g) && !keep; return; } redo = false;
   const set = mine.sets.find(r => G.fits('sets', r, setting())), pick = set && !keep && chosen(set);
   if (pick && !pick.short.length && Object.values(pick.gear).every(reach) && Object.keys(SLOTS).some(k => pick.gear[k]?.id !== g.hero.gear[k]?.id) && dressIn(pick.gear)) toast(`Put on ${esc(set.name)}`);
-  if (!set) upgrade();
+  if (!set) upgrade(dressedUp); dressedUp = !!set;
 }
+let dressedUp = false; // a gear set was on, so the usual gear has to come back, also in time away
 function arrive(byHand) {
   if (due) wasGear = null;
   if (Object.keys(mine.later).length) { if (!S.wearSet(g, mine.later)) toast('Your bag is too full to change gear'); mine.later = {}; }
@@ -943,11 +944,11 @@ function sellBox() { selling = { ids: new Set(g.bag.filter(i => !i.hid && !spoke
 const whoAsks = () => { takeAim(); const equip = shelf('equip').all.map(x => ({ id: x.id, list: x.id === shelf('equip').at ? mine.equip : x.d?.list || [] })); return { attacks: [aimKey()], parts: G.partsKey(g, aimKey()), equip, goals: [...new Set([...wantsAll(), ...equip.map(x => 'e:' + x.id)])].sort(), sets: [mine.sets, ...shelf('sets').all.filter(x => x.id !== shelf('sets').at).map(x => x.d?.list || [])].flat() }; };
 const judged = { own: { sig: '', out: null }, ware: { sig: '', out: null }, n: 0 }, whoPick = new Set();
 const wares = () => [...S.goods(g), ...(g.lost || []).map(l => l.it)];
-function judge(k = 'own') {
+function judge(k = 'own', at1 = false) { // at1: finishes before it returns
   const j = judged[k], more = k === 'ware' ? wares() : [], thing = i => i ? `${i.id}${i.hid ? 'h' : ''}${i.lock ? 'l' : ''}${i.cor ? 'c' : ''}${(i.set || []).join('')}` : '', sig = JSON.stringify([g.hero.cls, g.hero.lvl, g.hero.attr, g.hero.skills, Object.values(g.hero.gear).map(thing), g.bag.map(thing), g.stash.map(t => t.items.map(thing)), more.map(thing), Object.entries(g.mercs || {}).map(([id, m]) => [id, Object.values(m.gear).map(thing)]), whoAsks()]);
   if (j.sig === sig) return j.out; if (j.g !== g) j.out = j.ids = j.done = null; j.sig = sig; j.g = g; const { steps, out } = G.judges(g, whoAsks(), more), own = g, ids = new Set([...pool(), ...more].filter(i => !i.hid).map(i => i.id));
-  const go = () => { if (j.sig !== sig || g !== own) { if (g !== own) j.sig = ''; return; } const t = performance.now(); while (steps.length && performance.now() - t < 6) G.remember(g, steps.shift()); if (steps.length) return setTimeout(go, 12); j.out = out; j.ids = ids; j.done = sig; judged.n++; if (k === 'own') { g.spares = g.bag.filter(isSpare).map(i => i.id); if (box.open && emptying && box.querySelector('.sells') && !emptying.plan) emptyBox(); sortNow(); } };
-  setTimeout(go, 0); return j.out;
+  const go = () => { if (j.sig !== sig || g !== own) { if (g !== own) j.sig = ''; return; } const t = performance.now(); while (steps.length && (at1 || performance.now() - t < 6)) G.remember(g, steps.shift()); if (steps.length) return setTimeout(go, 12); j.out = out; j.ids = ids; j.done = sig; judged.n++; if (k === 'own') { g.spares = g.bag.filter(isSpare).map(i => i.id); if (box.open && emptying && box.querySelector('.sells') && !emptying.plan) emptyBox(); sortNow(); } };
+  if (at1) go(); else setTimeout(go, 0); return j.out;
 }
 // Each goal has one arrow, in a color and with a letter of its own, wherever it shows up. Filled for the current goal, outlined for the others.
 const HUES = { dps: ['#ff5f4e', 'D'], tough: ['#45d06f', 'S'], both: ['#f3ead2', 'B'], find: ['#1fcbea', 'F'], life: ['#8fe3a0', 'L'], res: ['#8b9fc4', 'R'], move: ['#c9b48a', 'V'], gold: ['#c99a3c', 'G'], m: ['#a3b4c2', 'M'], e: ['#b8a4b4', 'E'] };
@@ -1083,7 +1084,7 @@ function sortBag(plan, off = new Set()) {
 const sorted = d => [d.sold && `Sold ${many2(d.sold, 'item')} for ${d.gold} gold`, d.kept && `${d.sold ? 's' : 'S'}tored ${d.kept}`].filter(Boolean).join(', ');
 const fullSay = n => `Your stash is full. ${many2(n, 'item')} stayed in your bag`;
 // Runs by itself once the marks are up to date, never while a window or a trade is open.
-function sortSoon(come) { const b = bagRules(), left = S.bagSize(g) - g.bag.length; if (b.on && (come ? b.town : b.when === 'found' || left <= (b.when === 'full' ? 0 : b.left))) { wantSort = true; if (known()) sortNow(); } }
+function sortSoon(come) { const b = bagRules(), left = S.bagSize(g) - g.bag.length; if (b.on && (come ? b.town : b.when === 'found' || left <= (b.when === 'full' ? 0 : b.left))) { wantSort = true; if (!lazy() && known()) sortNow(); } }
 function sortNow() {
   if (!wantSort) return; if (box.open || party.busy) return; wantSort = false;
   if (!seenNew()) { if (!askedNew || g.bag.length >= S.bagSize(g)) { askedNew = true; toast('Bag sorting now checks every item again and keeps only what a goal uses. <u>See the list first</u>', 'tap', 'emptybag'); } return; }
@@ -1831,14 +1832,24 @@ function heroes(first) {
 }
 // Plays the missed time by the same rules, with the player's own settings at work, then shows what it brought.
 const CAP = 8 * 3600;
+// Time away is played without a look at the gear after every find (Oki, 30 Dec 2026). All finds are kept, and looked at together after a defeat, when the bag is full, and at the end.
+// After a defeat that brought better gear the hero tries the same zone again. A hardcore hero has no second try, and a fall ends a rift, a map or a trial, so there every find still counts at once, and also below the highest level, where new gear matters most and little time is spent on it.
+let catching = false; const lazy = () => catching && g.hero.lvl >= Content.HERO.maxLevel && !g.hard && !S.inRift(g) && !g.chart && !S.inTrial(g);
+function lookOver() { const was = g.hero.gear; upgrade(true); judge('own', true); return g.hero.gear !== was; }
+// What happened while nobody watched, one thing at a time.
+function missed(e) {
+  chores(e); if (!lazy()) return; if (e.k === 'fall' && lookOver()) g.again = true;
+  if (e.k === 'loot' && g.bag.length >= S.bagSize(g) && !g.bag.some(i => g.spares?.includes(i.id)) && !(tries++ % 10)) lookOver();
+}
+let tries = 0;
 function away(sec) {
-  sec = Math.min(CAP, sec); const a = S.summary(g), nem0 = { beaten: g.nemesis?.beaten || 0 }, had = new Set(g.bag.map(i => i.id)), total = Math.floor(sec * TPS); let done = 0; busy = true; road.tell(); S.setManual(g, false); g.ev = [];
+  sec = Math.min(CAP, sec); const a = S.summary(g), nem0 = { beaten: g.nemesis?.beaten || 0 }, had = new Set(g.bag.map(i => i.id)), total = Math.floor(sec * TPS); let done = 0; busy = catching = true; tries = 0; road.tell(); S.setManual(g, false); g.ev = [];
   const from = Date.now();
   ask('While you were away', '<p>Playing out the time you missed.</p><div class="bar life"><i></i></div>', { shut: false }); const bar = box.querySelector('.bar');
-  const chunk = () => {
+  const chunk = () => { // long enough that little time is lost between two of them, short enough for the bar to move
     const t = performance.now(); hush = true;
-    while (done < total && performance.now() - t < 24) for (let i = 0; i < 200 && done < total; i++, done++) { if (!g.town) due = Object.keys(g.wait).length + Object.keys(mine.later).length > 0; S.step(g); if (g.ev.length) { for (const e of g.ev) chores(e); g.ev = []; } }
-    hush = false; bar.style.setProperty('--w', done / total); if (done < total) return setTimeout(chunk);
+    while (done < total && performance.now() - t < 50) for (let i = 0; i < 200 && done < total; i++, done++) { if (!g.town) due = Object.keys(g.wait).length + Object.keys(mine.later).length > 0; S.step(g); if (g.ev.length) { for (const e of g.ev) missed(e); g.ev = []; } }
+    if (done >= total) { if (lazy()) lookOver(); catching = false; } hush = false; bar.style.setProperty('--w', done / total); if (done < total) return setTimeout(chunk);
     busy = false; store(); if (replay.gone()) return; const b = S.summary(g), finds = g.bag.filter(i => !had.has(i.id)).sort((x, y) => y.rar - x.rar), n = (v, t, one = t) => `<div><b>${v > 9999 ? `${(v / 1000).toFixed(v > 99999 ? 0 : 1)}k` : v}</b>${v === 1 ? one : t}</div>`;
     ask('While you were away', `<p>Your hero fought for ${sec >= 5400 ? `${+(sec / 3600).toFixed(1)} hours` : counted(Math.round(sec / 60), 'minute')}${sec === CAP ? ', the most that counts' : ''}.</p>${b.bossKills > a.bossKills ? '<p class="up">A boss fell while you were gone.</p>' : ''}<div class="nums">${n(b.lvl - a.lvl, 'levels gained', 'level gained')}${n(b.runs - a.runs, 'zones cleared', 'zone cleared')}${n(b.kills - a.kills, 'kills', 'kill')}${n(b.gold - a.gold, 'gold')}${n(b.deaths - a.deaths, 'defeats', 'defeat')}${n(finds.length, 'items kept', 'item kept')}</div>${(l => l.length ? `<h3>Route changes</h3><ul class="facts">${l.map(x => `<li><span>${x.text}</span></li>`).join('')}</ul>` : '')(road.news(from))}${replay.nemesisSince(nem0)}${odd1.since(g.tick - total)}${homely.news()}${finds.length ? `<h3>Best finds</h3><div class="grid">${finds.slice(0, 5).map(it => nicheOf(it, 'data-do="none" tabindex="-1"')).join('')}</div>` : ''}${b.deaths > a.deaths && g.report ? `<h3>Last defeat</h3><p>By ${aFoe(g.report.src)} in ${placeOf(g.report)}.</p>${g.report.tips.slice(0, 2).map(t => `<p class="soft">${t}</p>`).join('')}` : ''}<div class="btns">${finds.some(i => i.hid) ? '<button class="btn go" data-do="revealaway">Reveal and compare</button>' : ''}<button class="btn" data-do="close">Continue</button></div>`);
   };
