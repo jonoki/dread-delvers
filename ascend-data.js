@@ -16,17 +16,17 @@ export const ASCEND = {
 // ---------- reforging: an item goes up in level and keeps how well it rolled ----------
 export const REFORGE = {
   from: 40,        // the lowest item level that can be reforged
-  room: 15,        // how many levels an item can gain before it needs an ascension
-  steps: 1,        // in how many equal reforges. 1 is +15 at once, 3 is +5, +5, +5
+  room: 15,        // how many levels a reforge adds to the higher level of the item and of what is used up (Oki). For items that keep their rolls: what they can gain before an ascension
+  above: 15,       // how far above the highest item level the hero has found a reforge goes at most (Oki)
+  steps: 1,        // for items that keep their rolls: in how many equal reforges. 1 is +15 at once, 3 is +5, +5, +5
   smithy: 1,       // the level the village smithy needs. 0: none
   // What one reforge costs. gold: times (5 + item level). iron: from the village.
-  // donor: how many items are used up. They need the same rarity and kind (a unique: the same unique), at least the item's level, and `fine` percent roll quality.
+  // donor: how many items are used up. They need the same rarity and kind (a unique: the same unique) and `fine` percent roll quality, at any item level.
+  // Only what has a row here can be reforged and can ascend: no magic items and no rune words (Oki, 30 Dec 2026). They would be `magic` and `word`.
   // runes: how many times the runes of the rune word are used up again.
   cost: {
-    magic: { gold: 20, iron: 4, donor: 1, fine: 40 },
-    rare: { gold: 60, iron: 10, donor: 1, fine: 40 },
-    unique: { gold: 90, iron: 15, donor: 1, fine: 75 },
-    word: { gold: 90, iron: 15, runes: 1 },
+    rare: { gold: 60, iron: 10, donor: 1, fine: 50 },
+    unique: { gold: 90, iron: 15, donor: 1, fine: 70 },
   },
   again: .5,       // each earlier reforge of the same item adds this share to the gold and the iron
 };

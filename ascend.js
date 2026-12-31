@@ -2,7 +2,7 @@
 // An item keeps all of it in `asc`: god: 1; tier: its rank; bless: [{ id, q }], q from 0 to 100; base: the level its reforges count from; done: reforges so far; up: ascensions; fine: refinements.
 // sim.js lends what it needs here. A hero keeps its fragments in g.ascend: { n, sum } are the shards and their levels, frags: { level: count }.
 import { BASES, UNIQUES, affixOf, openTiers, tiersOn, spanAt, uniqueMake, uniqueBase, uniqueStats, staffRange, baseName, rootOf, dropRows, offhandKind, baseOf, spellBase, lampBase, BEYOND, EFFECTS, TPS } from './content.js';
-import { inName } from './affixnames.js'; import { wordOf, openHoles } from './sockets.js'; import { TENTHS } from './rebal.js'; import { GEAR } from './class-gear-data.js';
+import { ODDS } from './numbers.js'; import { baseLuck } from './ownroll.js'; import { oddsAt } from './class-gear.js'; import { inName } from './affixnames.js'; import { wordOf, openHoles } from './sockets.js'; import { TENTHS } from './rebal.js'; import { GEAR } from './class-gear-data.js';
 import { gradeOf, levelOf, villageOf, villageOpen } from './village.js';
 import { ASCEND, REFORGE, GOD, FRAGMENT, ASCENSION, REFINE, TIERS, BLESSINGS, wordGives, rankAt, tierOf, blessFloor, blessingsFor } from './ascend-data.js';
 export * from './ascend-data.js';
@@ -11,6 +11,8 @@ const K = {}; export const plug = o => Object.assign(K, o);
 const on = part => ASCEND.on && ASCEND[part], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const purseOf = g => g.ascend ||= { n: 0, sum: 0, frags: {} };
 export const sortOf = it => it.word ? 'word' : ['plain', 'magic', 'rare', 'unique'][it.rar];
+// Whether an item of this kind can be reforged and can ascend at all.
+export const canForge = it => !!REFORGE.cost[sortOf(it)];
 // The page opens with the first item that can go on it, or the first fragment.
 export const ascendOpen = g => ASCEND.on && !g.puzzle && (g.hero.lvl >= REFORGE.from || !!g.ascend);
 // Everything within reach in town: worn, in the bag and in the stash.
@@ -45,10 +47,34 @@ export function relevel(it, il, best = false) {
   if (best && it.br != null) it.br = 100; if (best && it.sk) it.sk = [it.sk[0], it.rar === 3 ? GEAR.unique[1] : GEAR.most]; if (it.rar) it.gr = gradeOf(it); retitle(it); return it;
 }
 
+// Takes an item to a level and rolls every number again, like those of a new find: the tiers of its modifiers, the base, the bonus of a staff, what it adds to a skill, its effects and its rune word.
+// What it has stays: the modifiers themselves, sockets, a light piece's bonus, tier and blessings. r: { num(lo, hi, k), tier(open), luck(), skill(il) } gives the numbers.
+function rollWith(it, il, r) {
+  relevel(it, il); if (it.own && it.slot === 'weapon') { const [lo, hi] = staffRange(il, BASES.weapon[it.b][5]); for (const k in it.own) it.own[k] = r.num(lo, hi, k); } if (it.br != null) it.br = r.luck();
+  if (it.rar === 3) { const u = UNIQUES.find(x => x[6] === it.u), now = uniqueStats(u, uniqueMake(u, il), il); for (const k in it.st) if (now[k] && k !== 'holes') it.st[k] = r.num(...now[k], k); if (it.sk) it.sk = [it.sk[0], r.num(...GEAR.unique, 'sk')]; }
+  else {
+    const tag = K.itemTag(it.slot, it.b); for (const k of Object.keys(it.st)) { const a = k !== 'holes' && !(k === 'slow' && it.ti?.slow) && affixOf(it, k, tag); if (!a) continue; const j = r.tier(tiersOn(a[4], il)); it.st[k] = r.num(...spanAt(k, a[4][j], il), k); it.ti[k] = j; if (a[5]) it.st.slow = r.slow(a[5], tiersOn(a[4], il), j); }
+    if (it.sk && !it.word) it.sk = [it.sk[0], r.skill(il)]; if (it.word) for (const [k, l] of Object.entries(wordOf(it.word).st)) it.wordSt[k] = r.num(...l, k);
+  }
+  if (it.fx && (it.rar === 3 || it.word)) for (const id in it.fx) if (EFFECTS[id]) it.fx[id] = r.num(...EFFECTS[id].v, 'fx'); if (it.rar || it.word) it.gr = gradeOf(it); retitle(it); return it;
+}
+const chanced = r => ({ num: (lo, hi, k) => { const q = fine(k); return K.int(r, Math.round(lo * q), Math.round(hi * q)) / q; }, slow: (l, open, j) => K.int(r, ...l[j]), luck: () => baseLuck(r), skill: il => { const o = oddsAt(il); return 1 + drawn(r, o); },
+  tier: open => open[drawn(r, open.map((_, i) => Math.pow(ODDS.tier, i)))] });
+const drawn = (r, w) => { let x = K.rnd(r) * w.reduce((n, v) => n + v, 0); const i = w.findIndex(v => (x -= v) < 0); return i < 0 ? w.length - 1 : i; };
+// The worst (0) or the best (1) that new rolls at a level can bring, for the screen.
+const edge = q => ({ num: (lo, hi) => q ? hi : lo, slow: (l, open) => q ? Math.min(...open.map(i => l[i][0])) : Math.max(...open.map(i => l[i][1])), luck: () => 100 * q, skill: il => q ? oddsAt(il).findLastIndex(n => n > 0) + 1 : 1, tier: open => q ? open.at(-1) : open[0] });
+export const extreme = (it, il, q) => rollWith(structuredClone(it), il, edge(q));
+
 // ---------- reforging ----------
-// The level the next reforge brings, or null when the item has no room left. Counted from the table each time, so new numbers there hold for old items too.
+// A reforge rolls every number again (Oki, 30 Dec 2026), so a perfect item can't be raised over and over. Only God-Chosen items, and items after an ascension paid with fragments, keep their rolls.
+export const keepsRolls = it => !!it.asc?.god || !!it.asc?.up && nextLevel(it) !== null;
+// The highest level a reforge can bring for this hero.
+export const reforgeTop = g => K.topFound(g) + REFORGE.above;
+// The level the next reforge brings with these items used up: that of the highest of them all plus a step, at most reforgeTop. Never below what the item has.
+export function reforgeTo(g, it, used = []) { const step = keepsRolls(it) ? (nextLevel(it) ?? it.il) - it.il : REFORGE.room; return step ? Math.max(it.il, Math.min(Math.max(it.il, ...used.map(x => x.il)) + step, reforgeTop(g))) : it.il; }
+// The level the next reforge that keeps the rolls brings, or null when the item has none left. Counted from the table each time, so new numbers there hold for old items too.
 export function nextLevel(it) {
-  const base = it.asc?.base ?? it.il, room = it.asc?.up ? ASCENSION.room : REFORGE.room; for (let i = 1; i <= REFORGE.steps; i++) { const l = base + Math.round(room * i / REFORGE.steps); if (l > it.il) return l; } return null;
+  if (!it.asc?.god && !it.asc?.up) return null; const base = it.asc?.base ?? it.il, room = it.asc?.up ? ASCENSION.room : REFORGE.room; for (let i = 1; i <= REFORGE.steps; i++) { const l = base + Math.round(room * i / REFORGE.steps); if (l > it.il) return l; } return null;
 }
 // What this item can still gain: { left: reforges, most: its highest level for now }.
 export function roomOf(it) { let left = 0, x = it; for (let l; (l = nextLevel(x)); left++) x = { ...x, il: l, asc: { ...x.asc, base: x.asc?.base ?? x.il } }; return { left, most: x.il }; }
@@ -58,41 +84,47 @@ export function reforgeCost(g, it) {
 }
 // Why an item can't be reforged at all, or ''.
 export function reforgeNo(g, it) {
-  if (!on('reforge')) return 'Reforging is not open'; if (it.hid) return 'Reveal it first'; if (it.cor) return 'Corrupted items are sealed'; if (!REFORGE.cost[sortOf(it)]) return 'Common items are not worth it'; if (it.il < REFORGE.from) return `Needs item level ${REFORGE.from}`;
-  const l = nextLevel(it); if (!l) return on('fragments') ? 'It is as high as it goes until it ascends' : 'It is as high as it goes';
-  const x = relevel(structuredClone(it), l), need = K.needsLevel(x), rank = K.needsRenown(x), have = K.renown(g); return need > g.hero.lvl ? `It would need level ${need}` : rank > have ? `It would need ${rank} Renown, and you have ${have}` : '';
+  if (!on('reforge')) return 'Reforging is not open'; if (it.hid) return 'Reveal it first'; if (it.cor) return 'Corrupted items are sealed'; if (!canForge(it)) return 'Only rare and unique items can be reforged'; if (it.il < REFORGE.from) return `Needs item level ${REFORGE.from}`;
+  const l = reforgeTo(g, it); if (keepsRolls(it)) { if (!nextLevel(it)) return on('fragments') ? 'It is as high as it goes until it ascends' : 'It is as high as it goes'; if (l <= it.il) return `Reforging goes up to item level ${reforgeTop(g)} for now, ${REFORGE.above} above the highest you have found`; } return tooMuch(g, it, l);
 }
+// What the hero lacks for the item at a higher level, or ''. The attributes can still be raised, so they don't count.
+function tooMuch(g, it, l) { if (l <= it.il) return ''; const x = relevel(structuredClone(it), l), need = K.needsLevel(x), rank = K.needsRenown(x), have = K.renown(g); return need > g.hero.lvl ? `It would need level ${need}` : rank > have ? `It would need ${rank} Renown, and you have ${have}` : ''; }
 // Items that can be used up for a reforge, the least valuable first. Nothing worn, locked, corrupted or from this system is ever offered.
 export function donors(g, it) {
   const c = reforgeCost(g, it); if (!c?.donor) return []; const kind = x => x.slot === 'weapon' ? BASES.weapon[x.b][5] : offhandKind(x);
-  return places(g).flat().filter(x => x.id !== it.id && !x.hid && !x.lock && !x.cor && !x.asc && !x.word && x.rar === it.rar && (it.rar === 3 ? x.u === it.u : kind(x) === kind(it)) && x.il >= it.il && x.gr >= c.fine).sort((a, b) => a.gr - b.gr || a.il - b.il);
+  return places(g).flat().filter(x => x.id !== it.id && !x.hid && !x.lock && !x.cor && !x.asc && !x.word && x.rar === it.rar && (it.rar === 3 ? x.u === it.u : kind(x) === kind(it)) && x.gr >= c.fine).sort((a, b) => a.gr - b.gr || a.il - b.il);
 }
 // What is missing right now, or ''. used: the ids of the donors, or nothing for the least valuable ones.
-export function reforgeWait(g, it, used = donors(g, it).slice(0, reforgeCost(g, it).donor).map(x => x.id)) {
-  const c = reforgeCost(g, it); if (!g.town) return 'Your hero has to be in town'; if (villageOpen(g) && levelOf(g, 'smithy') < REFORGE.smithy) return `Needs a level ${REFORGE.smithy} smithy`; const can = donors(g, it);
-  if (new Set(used).size < c.donor || used.some(id => !can.some(x => x.id === id))) return `Needs ${c.donor} more like it: ${it.rar === 3 ? 'the same unique' : `${sortOf(it)}, the same kind`}, item level ${it.il} or higher and ${c.fine}% roll quality`;
+export function reforgeWait(g, it, used = donors(g, it).slice(0, reforgeCost(g, it)?.donor).map(x => x.id)) {
+  const c = reforgeCost(g, it); if (!c) return reforgeNo(g, it); if (!g.town) return 'Your hero has to be in town'; if (villageOpen(g) && levelOf(g, 'smithy') < REFORGE.smithy) return `Needs a level ${REFORGE.smithy} smithy`; const can = donors(g, it);
+  if (new Set(used).size < c.donor || used.some(id => !can.some(x => x.id === id))) return `Needs ${c.donor} more like it: ${it.rar === 3 ? 'the same unique' : `${sortOf(it)}, the same kind`}, with ${c.fine}% roll quality or better`;
+  const list = used.map(id => can.find(x => x.id === id)), high = tooMuch(g, it, reforgeTo(g, it, list)); if (high) return `With what is used up ${low(high)}`;
   for (const r in c.runes) if ((g.stones[r] || 0) < c.runes[r]) return 'The runes of its word are missing'; if (g.gold < c.gold) return `${c.gold - g.gold} gold too little`; const iron = villageOf(g).mats.iron || 0; return iron < c.iron ? `${c.iron - iron} iron too little` : '';
 }
-// Copies for the screen: the item after one reforge.
-export const reforged = it => { const l = nextLevel(it), x = structuredClone(it); if (!l) return x; x.asc = { ...x.asc, base: x.asc?.base ?? x.il }; return relevel(x, l); };
+const low = t => t[0].toLowerCase() + t.slice(1);
+// A copy for the screen: the item after a reforge that keeps its rolls. l: the level it gets.
+export const reforged = (it, l = nextLevel(it) ?? it.il) => { const x = structuredClone(it); if (l <= it.il) return x; x.asc = { ...x.asc, base: x.asc?.base ?? x.il }; return relevel(x, l); };
 // Every number of an item that a higher level can raise: { base, spell, and one for each modifier as 'own:', 'st:' or 'word:' and its key }. `slow` is left out, less of it is better.
 function counts(it) {
   const b = baseOf(it), o = {}, add = (at, st) => { for (const k in st) if (k !== 'slow') o[`${at}:${k}`] = st[k]; }; if (it.slot === 'weapon') { o.base = b[2] + b[3]; o.spell = spellBase(it); } else { if (b[2]) o.base = b[2]; if (offhandKind(it) === 'lamp') o.spell = lampBase(it); }
-  add('own', it.own); add('st', it.st); add('word', wordGives(it, BEYOND.grows)); return o;
+  add('own', it.own); add('st', it.st); add('word', wordGives(it, BEYOND.grows)); add('fx', it.fx); if (it.sk) o.skill = it.sk[1]; return o;
 }
 // What the step from one state of an item to another does: { up, same }, lists of those names.
 export function compare(was, now) { const a = counts(was), b = counts(now), up = Object.keys(b).filter(k => b[k] > (a[k] || 0)); return { up, same: Object.keys(b).filter(k => !up.includes(k)) }; }
-// Whether the item would be better at that level.
-const betterAt = (it, il) => compare(it, relevel(structuredClone(it), il)).up.length > 0;
-// The next reforge raises the item level and nothing else. next: the lowest item level that would improve a number, or null when none does (many modifiers have a highest tier).
+// Whether a number of the item can be better at that level, by its new rolls or, where it keeps them, by the level.
+const betterAt = (it, il) => compare(it, keepsRolls(it) ? relevel(structuredClone(it), il) : extreme(it, il, 1)).up.length > 0;
+// null when a reforge to level l can make a number better. Otherwise { next }: the lowest item level that would, or null when none does or the item gains no level on the way there. Such an item can't be reforged (Oki).
 const LOOK = 120; // levels to look ahead. The highest gap between two tiers of a modifier is smaller
-export function idleReforge(it) { const l = nextLevel(it); if (!l || betterAt(it, l)) return null; for (let i = l + 1; i <= l + LOOK; i++) if (betterAt(it, i)) return { next: i }; return { next: null }; }
-// The same for the first reforge after an ascension.
-export const idleAscent = it => idleReforge({ ...structuredClone(it), asc: { ...it.asc, base: it.il, up: (it.asc?.up || 0) + 1 } });
+export function idleReforge(it, l = nextLevel(it) ?? it.il) { if (betterAt(it, l)) return null; if (l > it.il) for (let i = l + 1; i <= l + LOOK; i++) if (betterAt(it, i)) return { next: i }; return { next: null }; }
+// The item right after an ascension, and the same question for the reforge that follows.
+export const risen = it => ({ ...structuredClone(it), asc: { ...it.asc, base: it.il, up: (it.asc?.up || 0) + 1 } });
+export const idleAscent = (g, it) => { const x = risen(it); return idleReforge(x, reforgeTo(g, x)); };
 export function reforge(g, id, used) {
   const it = holder(g, id); if (!it || reforgeNo(g, it)) return null; used ??= donors(g, it).slice(0, reforgeCost(g, it).donor).map(x => x.id); if (reforgeWait(g, it, used)) return null;
-  const c = reforgeCost(g, it), was = structuredClone(it), l = nextLevel(it); K.pay(g, c.gold); if (c.iron) villageOf(g).mats.iron -= c.iron; for (const r in c.runes) if (c.runes[r]) K.give(g, r, -c.runes[r]);
-  for (const d of used.slice(0, c.donor)) remove(g, d); it.asc = { ...it.asc, base: it.asc?.base ?? it.il, done: (it.asc?.done || 0) + 1 }; relevel(it, l); return changed(g, it, was, 'reforge');
+  const c = reforgeCost(g, it), was = structuredClone(it), can = donors(g, it), list = used.slice(0, c.donor).map(id => can.find(x => x.id === id)), l = reforgeTo(g, it, list), keep = keepsRolls(it), lift = Math.max(0, ...list.map(x => x.il - it.il)); if (idleReforge(it, l)?.next === null) return null; K.pay(g, c.gold); if (c.iron) villageOf(g).mats.iron -= c.iron; for (const r in c.runes) if (c.runes[r]) K.give(g, r, -c.runes[r]);
+  for (const d of used.slice(0, c.donor)) remove(g, d); it.asc = { ...it.asc, done: (it.asc?.done || 0) + 1 };
+  // Room that the limit left over stays for later. What is used up lifts it along.
+  if (keep) { it.asc.base = Math.min(l, (it.asc.base ?? it.il) + lift); relevel(it, l); } else { delete it.asc.base; if (it.asc.up) it.asc.base = Math.max(1, l - ASCENSION.room); rollWith(it, l, chanced(luck(g))); } return changed(g, it, was, 'reforge');
 }
 // Takes an item away for good. Its stones go back to the pouch.
 function remove(g, id) {
@@ -120,7 +152,7 @@ export function breakDown(g, id) { const it = holder(g, id); if (!it || breakNo(
 
 export const ascendCost = it => ASCENSION.cost + ASCENSION.more * (it.asc?.up || 0), refineCost = it => REFINE.cost + REFINE.more * (it.asc?.fine || 0);
 const poor = (g, it, n) => { const have = fragmentsFor(g, it.il); return !g.town ? 'Your hero has to be in town' : have < n ? `${n - have} more God Fragment${n - have > 1 ? 's' : ''} of level ${fragmentLevel(it.il)} or higher` : ''; };
-export const ascendNo = (g, it) => !on('fragments') ? 'The gods are silent' : it.hid ? 'Reveal it first' : it.cor ? 'Corrupted items are sealed' : !REFORGE.cost[sortOf(it)] ? 'Common items are not worth it' : it.il < REFORGE.from ? `Needs item level ${REFORGE.from}` : nextLevel(it) ? 'Reforge it as far as it goes first' : '';
+export const ascendNo = (g, it) => !on('fragments') ? 'The gods are silent' : it.hid ? 'Reveal it first' : it.cor ? 'Corrupted items are sealed' : !canForge(it) ? 'Only rare and unique items can ascend' : it.il < REFORGE.from ? `Needs item level ${REFORGE.from}` : nextLevel(it) ? it.asc?.up && !it.asc.god ? 'Its next reforge keeps its rolls already' : 'Reforge it as far as it goes first' : '';
 export const ascendWait = (g, it) => poor(g, it, ascendCost(it));
 export function ascend(g, id) { const it = holder(g, id); if (!it || ascendNo(g, it) || ascendWait(g, it)) return null; const was = structuredClone(it); spend(g, it.il, ascendCost(it)); it.asc = { ...it.asc, base: it.il, up: (it.asc?.up || 0) + 1 }; return changed(g, it, was, 'ascend'); }
 
