@@ -5,9 +5,10 @@ import { HERO } from './content.js';
 
 // nerve and foot are stats of their own: they multiply with what gear gives against the same attacks, so together they never reach 100%.
 // on: the switch. Off, experience at the highest level is only stored, as before, and becomes ranks once this is on.
-// cost: the experience for the next rank. board: stat, what each point gives, and `most` for the ones that end. mixes: what automatic spending aims for, as shares.
+// cost: the experience for the next rank. xp: how many times its usual experience a monster gives a hero at the highest level. Both rise like levels do, the cost a little faster, so a hero in zones of its own strength gains ranks almost steadily.
+// board: stat, what each point gives, and `most` for the ones that end. mixes: what automatic spending aims for, as shares.
 export const RENOWN = {
-  on: true, cost: rank => 150000 + 5000 * rank,
+  on: true, cost: rank => Math.round(180000 * Math.pow(1 + .0085 * rank, 4.4)), xp: lvl => Math.pow(Math.max(1, lvl / 100), 3),
   board: {
     force: { stat: 'more', each: .1 }, giant: { stat: 'big', each: .25 },
     endure: { stat: 'life', each: 4 }, hide: { stat: 'def', each: 2 }, steady: { stat: 'nerve', each: .25, most: 200 }, brace: { stat: 'foot', each: .25, most: 200 },
@@ -25,6 +26,8 @@ export const RENOWN_TEXT = {
   },
   mixes: { me: 'I choose', damage: 'Damage', survive: 'Survival', even: 'Balanced', loot: 'Loot' },
 };
+// A save from before the cost rose: the rank stays, and so does the share of the next one that was done.
+export function recost(g) { if (atTop(g)) g.hero.xp = Math.floor(Math.min(1, Math.max(0, g.hero.xp / (150000 + 5000 * renownOf(g).rank))) * RENOWN.cost(renownOf(g).rank)); }
 const round = n => Math.round(n * 100) / 100, whole = n => Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 const fresh = () => ({ rank: 0, put: {}, how: 'even' });
 

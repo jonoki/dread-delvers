@@ -49,7 +49,7 @@ export function madeHero({ cls, lvl, skills = {}, attr = {}, hits = [], seed = 1
 // The door of the hardest usual zone that is still no higher than the hero.
 export function sendOut(g, under = 1) {
   const all = ZONES.flatMap((z, i) => z.boss ? [] : Array.from({ length: 40 }, (_, p) => ({ z: i, p: p + 1, lvl: S.zoneLevel(i, p + 1) }))), want = Math.max(1, g.hero.lvl - under), at = all.filter(x => x.lvl <= want).sort((a, b) => b.lvl - a.lvl || a.p - b.p)[0] || all[0];
-  g.unlocked = ZONES.length - 1; for (const z in ZONES) g.way[z] = 1; g.bossKills = 1; g.perils = Math.max(2, at.p); S.setPeril(g, at.p); g.policy = 'route'; g.route = [at.z]; g.zone = at.z; g.run = null; return at;
+  g.unlocked = ZONES.length - 1; for (const z in ZONES) g.way[z] = 1; g.bossKills = 1; g.whole = g.perils = Math.max(2, at.p); S.setPeril(g, at.p); g.policy = 'route'; g.route = [at.z]; g.zone = at.z; g.run = null; return at;
 }
 // A companion with gear of the same level.
 export function bringHelp(g, id = 'hesper') { if (!S.hire(g, id)) return; for (const slot of HIRE.slots) for (let i = 0; i < 6; i++) { const it = S.makeItem(g, g.hero.lvl, 2, slot); it.hid = false; if (S.mercFits(id, it)) { g.bag.push(it); S.giveGear(g, it.id); break; } } g.bag = []; }

@@ -160,7 +160,7 @@ const itemWords = kind => Object.entries(G.COND[kind]).map(([k, d]) => `- ${k}: 
 function routeRules(g, words, routes) {
   const at = Road.inUse(g), p = Road.progress(g, at); return g.road.rules.filter(r => !Road.missing(r).length).map((r, i) => `${i + 1}. ${words('route', r)}${r === at ? ` (in use now${p ? `, ${p.is} of ${p.of} so far` : ''})` : g.road.rest.includes(r.id) ? ' (has ended, waits for the next round)' : ''}\n   ${JSON.stringify(fromRoute(r, routes))}`).join('\n') || 'None, so the hero pushes to new zones.';
 }
-const DEEDS = { push: 'go to the next zone I have not cleared', near: `clear zones I have cleared before whose level fits, each once, up to ${Road.MOST.lap} in a round. "around": ${picks(Road.BY)}. With "fix" give "from" and "to", else "below" and "above" (0 to 50 levels). "bosses": true or false`, zones: 'clear the zones in "zones" (numbers from the list above), one after the other. "peril": a number, or 0 for my highest open one' };
+const DEEDS = { push: 'go to the next zone I have not cleared', near: `clear zones I have cleared before whose level fits, each once, up to ${Road.MOST.lap} in a round. "around": ${picks(Road.BY)}. With "fix" give "from" and "to", else "below" and "above" (0 to 50 levels). "bosses": true or false`, zones: 'clear the zones in "zones" (numbers from the list above), one after the other. "peril": a number, or 0 for the one my hero has come to' };
 const routeWords = load => `Actions for route rules:
 ${Object.entries(DEEDS).map(([k, t]) => `- ${k}: ${t}. Endings: ${Road.DO[k].ends.join(', ')}`).join('\n')}${load ? '\n- load: change to another of my saved routes. Repeat such a rule of mine as it is or leave it out. You can\'t add new ones' : ''}
 Conditions for route rules:

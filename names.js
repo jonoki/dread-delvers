@@ -414,4 +414,4 @@ export const NAMED = {
 
 // The people of the village, by the screen they open.
 export const TOWNSFOLK = { merchant: 'Odo Pell', stash: 'Sister Wenna', hire: 'Captain Brack', lost: 'Maud the Gleaner', portal: 'Back to the fight', road: 'To Cinder Heath' };
-export const PLACES = { gate: name => `To ${name}`, town: 'To the village', way: 'Waypoint', shut: { clear: name => `Clear this zone to open the way to ${name}`, far: name => `Locked from the other side. Reach ${name} first`, fight: () => 'Not while enemies are on you', host: name => `The host decides. You suggested ${name}`, party: name => `The party moves on together` } };
+export const PLACES = { gate: name => `To ${name}`, town: 'To the village', way: 'Waypoint', shut: { clear: name => `Clear this zone to open the way to ${name}`, rest: name => `The boss of ${name} is gone for now. Clear zones to bring it back sooner`, far: name => `Locked from the other side. Reach ${name} first`, fight: () => 'Not while enemies are on you', host: name => `The host decides. You suggested ${name}`, party: name => `The party moves on together` } };

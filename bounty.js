@@ -3,7 +3,7 @@
 import { manyOf, midName } from './words.js';
 import { ZONES, MONSTERS, LEADERS, NAMED, UNIQUES, HEROES, HERO, BASES, TPS } from './content.js';
 import { REPLAY, RIFT, BOUNTY, JOB_TEXT, PLURAL, dice, draw } from './replay.js';
-import { riftOpen } from './rift.js';
+import { riftOpen } from './rift.js'; import { waits } from './climb.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
 const fresh = () => ({ jobs: [], made: 0, done: 0, want: null, follow: false, last: [] });
@@ -13,7 +13,7 @@ const kindsIn = z => ZONES[z].mons.filter(k => !MONSTERS[k].boss && ZONES[z].bos
 const plural = k => PLURAL[k] || manyOf(MONSTERS[k].name);
 
 function newJob(g, b) {
-  const r = dice(g.seed, 77, b.made++), n = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1)), zones = ZONES.map((_, i) => i).filter(i => !ZONES[i].boss && K.canReach(g, i)), boss = ZONES.map((_, i) => i).filter(i => ZONES[i].boss && g.bossKills > 0 && K.canReach(g, i));
+  const r = dice(g.seed, 77, b.made++), n = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1)), zones = ZONES.map((_, i) => i).filter(i => !ZONES[i].boss && K.reached(g, i)), boss = ZONES.map((_, i) => i).filter(i => ZONES[i].boss && g.bossKills > 0 && K.reached(g, i));
   const taken = new Set(b.jobs.map(j => j.kind + (j.of ?? ''))), can = Object.entries(BOUNTY.kinds).filter(([k]) => (k !== 'boss' || boss.length) && (k !== 'floors' || (riftOpen(g) && g.hero.lvl >= RIFT.from - 6)));
   for (let i = 0; ; i++) {
     let x = r() * can.reduce((s, [, k]) => s + k.weight, 0); const [kind, k] = can.find(([, k]) => (x -= k.weight) < 0) || can[0], j = { id: b.made, kind, have: 0, at: g.tick, moved: g.tick, need: n(...k.need), zone: null, of: null };
@@ -53,7 +53,7 @@ function made(g, il) { const w = g.bounty.want, r = g.rng.loot, uniq = K.rnd(r) 
 // ---------- where the hero goes ----------
 // The zone of the first job that has one, for a hero that farms a route and follows its bounties. The one it is in comes first, so it doesn't walk back and forth.
 export function goal(g) {
-  const b = g.bounty; if (!b?.follow || !bountiesOpen(g) || g.policy !== 'route' || g.mates || g.guest) return null; const l = b.jobs.filter(j => j.zone != null && K.canReach(g, j.zone) && !(j.rest > g.hero.lvl) && !(j.till > g.runs)); return (l.find(j => j.zone === g.zone) || l[0])?.zone ?? null;
+  const b = g.bounty; if (!b?.follow || !bountiesOpen(g) || g.policy !== 'route' || g.mates || g.guest) return null; const l = b.jobs.filter(j => j.zone != null && K.canReach(g, j.zone) && !waits(g, j.zone) && !(j.rest > g.hero.lvl) && !(j.till > g.runs)); return (l.find(j => j.zone === g.zone) || l[0])?.zone ?? null;
 }
 // The hero lost twice where a job sent it.
 export function giveUp(g) { const b = g.bounty; if (!b?.follow || !bountiesOpen(g)) return; let n = 0; for (const j of b.jobs) if (j.zone === g.zone) { if (g.hero.lvl >= HERO.maxLevel) j.till = g.runs + BOUNTY.pause; else j.rest = g.hero.lvl + BOUNTY.rest; n++; } if (n && g.policy === 'route' && g.route.length && !g.route.includes(g.zone)) { g.zone = g.route[0]; g.losses = 0; } }
@@ -70,7 +70,7 @@ export function wantFrom(w) {
 }
 // The open zone and peril that suit the hero best and can drop it: the highest level that is not above the hero's own.
 export function wantPlace(g) {
-  const w = g.bounty?.want; if (!w) return null; const { lvl } = wantFrom(w), all = []; for (let p = 1; p <= K.perilOpen(g); p++) for (const z of ZONES.keys()) if (!ZONES[z].boss && K.canReach(g, z)) all.push({ z, p, lvl: K.zoneLevel(z, p) });
+  const w = g.bounty?.want; if (!w) return null; const { lvl } = wantFrom(w), all = []; for (let p = 1; p <= K.perilOpen(g); p++) for (const z of ZONES.keys()) if (!ZONES[z].boss && K.canReach(g, z, p)) all.push({ z, p, lvl: K.zoneLevel(z, p) });
   const best = Math.max(lvl, g.hero.lvl, g.hero.lvl >= HERO.maxLevel ? K.zoneLevel(g.zone, g.peril) : 0), ok = all.filter(o => o.lvl >= lvl).sort((a, b) => a.lvl - b.lvl); return ok.filter(o => o.lvl <= best).at(-1) || ok[0] || null;
 }
 // What a drop turns into, or null to leave it alone. loves: the drop is already of a kind its owner loves. Charms are never rare, so a rare drop stays what it is.

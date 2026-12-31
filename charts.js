@@ -35,7 +35,7 @@ const some = (r, list, n) => { const l = [...list], out = []; while (n-- > 0 && 
 const boonsFor = z => BOONS.filter(k => k !== 'lair' || NAMED.some(n => n.zone === z));
 const roll = (r, m) => ({ ...m, ids: some(r, CHART.risky, CHART.dangers[m.rar]), boons: some(r, boonsFor(m.z), CHART.boons[m.rar]) });
 export function makeChart(g, r = g.rng.loot, rar) {
-  const zones = ZONES.map((_, i) => i).filter(i => !ZONES[i].boss && K.canReach(g, i)), z = zones[Math.floor(K.rnd(r) * zones.length)], x = K.rnd(r), [p, m] = CHART.rolled, peril = Math.max(1, Math.min(K.perilOpen(g), Math.round(K.perilHere(g))));
+  const zones = ZONES.map((_, i) => i).filter(i => !ZONES[i].boss && K.reached(g, i)), z = zones[Math.floor(K.rnd(r) * zones.length)], x = K.rnd(r), [p, m] = CHART.rolled, peril = Math.max(1, Math.min(K.perilOpen(g), Math.round(K.perilHere(g))));
   return roll(r, { id: g.nextId++, z, peril, plus: K.int(r, ...CHART.plus), rar: rar ?? (x < p ? 0 : x < p + m ? 1 : 2), tries: CHART.tries });
 }
 const rank = m => m.rar * 1000 + chartLevel(m), put = (g, m) => { g.charts = [...chartsOf(g), m]; };

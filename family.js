@@ -132,7 +132,7 @@ export function takeHeirloom(g, id, to = 'bag') {
   const [it] = c.items.splice(i, 1); K.bestow(it).id = g.nextId++; if (t) t.items.push(it); else { it.stay = 1; g.bag.push(it); } if (!it.hid) K.seeItem(g, it); return it;
 }
 // Gold, gems, riftglass and what else has no place in a bag. Maps wait until the hero can go where they lead.
-export const mapsFor = g => chestOf(g).charts.filter(m => K.canReach(g, m.z) && m.peril <= K.perilOpen(g));
+export const mapsFor = g => chestOf(g).charts.filter(m => K.reached(g, m.z) && m.peril <= K.perilOpen(g));
 export function takeRest(g) {
   if (!opens(g)) return false; const c = chestOf(g); g.gold += c.gold; for (const id in c.stones) { g.stones[id] = (g.stones[id] || 0) + c.stones[id]; } g.shards += c.shards; g.freeHoles = (g.freeHoles || 0) + c.holes; if (c.glass) K.riftOf(g).glass += c.glass;
   const maps = mapsFor(g).slice(0, Math.max(0, K.chartRoom(g))); if (maps.length) g.charts = [...list(g.charts), ...maps.map(m => ({ ...m, id: g.nextId++ }))];
