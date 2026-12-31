@@ -78,7 +78,7 @@ export const DEEDS = {
     ['runs', 'Long road', 'world', 'zones cleared', [10, 100, 1000, 5000], g => g.runs],
     ['zones', 'Pathfinder', 'move', 'zones reached', [3, ZONES.length], g => (g.unlocked || 0) + 1],
     ['perils', 'Into the dark', 'tough', 'highest peril opened', [2, 5, 10, 50, 100], g => g.perils],
-    ['rift', 'Below the below', 'wind', 'deepest Rift floor', [5, 15, 30, 60], g => g.rift?.deep],
+    ['rifts', 'Below the below', 'wind', 'highest level of a finished Rift', [40, 50, 65, 95], g => g.rift?.beat],
     ['trials', 'Proven', 'talents', 'class trials won', [1, 3], g => size(g.hero.trials)],
     ['jobs', 'Hired blade', 'coins', 'bounties finished', [5, 50, 250], g => g.bounty?.done],
   ],

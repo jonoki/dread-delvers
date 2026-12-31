@@ -3,7 +3,7 @@
 import { aFoe, counted, withA } from './words.js';
 import { about } from './about.js';
 import * as S from './sim.js'; import { ZONES, HERO, UNIQUES, MONSTERS, MERC_TEXT, HERO_TEXT, SLOTS, WEAPON_TEXT, MODS } from './content.js';
-import { REPLAY, RIFT, RIFT_TEXT, BOUNTY, HARD, NEMESIS } from './replay.js'; import { floorPlan, riftOf, riftBoss } from './rift.js'; import { DEPTHS, lookOf } from './depths.js';
+import { REPLAY, RIFT, RIFT_TEXT, BOUNTY, HARD, NEMESIS } from './replay.js'; import { floorPlan, riftOf, riftBoss, oddsFor, holdsAny, riftShard, chestWait } from './rift.js'; import { DEPTHS, lookOf } from './depths.js';
 const first = t => t.charAt(0).toUpperCase() + t.slice(1), many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 const kindName = k => WEAPON_TEXT[k]?.[0] || SLOTS[k];
 // The name of the place a visit or a defeat belongs to: a floor of the rift, or a zone.
@@ -16,23 +16,53 @@ export function replayScreens(u) {
   const button = (d, v, t, go, off) => `<button class="btn ${go ? 'go' : ''}" data-do="${d}" data-v="${v}" ${off ? 'disabled' : ''}>${t}</button>`;
 
   // ---------- the rift ----------
-  const waits = g => S.sealed(g) && g.tick - (g.run.held1 ?? -1e9) < 60; // a rule wants to go to town
-  const sunkOf = p => Object.entries(p?.sunk || {}).map(([k, n]) => [lookOf(k), n]), activeOf = g => { const p = g.run?.rift; return !p || g.puzzle ? [] : [...(p.omen ? [['omen', 'mod-' + p.omen, 0, RIFT_TEXT.omens[p.omen] || first(MODS[p.omen].name)]] : []), ...Object.entries(p.sunk || {}).map(([k, n]) => [k, lookOf(k).icon, n, first(lookOf(k).says(n))])]; };
-  const ends = r => ({ fall: r.by ? `Defeated by ${esc(r.by)}` : 'Defeated', stuck: 'Could not finish a floor', left: 'Came back up' })[r.why];
-  function rift() {
-    const g = u.g, r = riftOf(g), on = S.inRift(g), guest = !!g.guest, d = on ? r.depth : S.startFloor(g), plan = on ? floorPlan(r.seed, d) : null, lvl = S.shapeLevel(g), full = g.bag.length >= S.bagSize(g);
-    if (!S.riftOpen(g) && !guest) return `<p class="soft">${RIFT_TEXT.shut || 'Under the great sluice something has opened. It has no bottom.'}</p>${row('Closed for now', `Beat ${riftBoss()} once to open the way down.`, '')}`;
-    return `<p class="soft">Your hero goes down floor by floor until it falls. Every floor is a level harder, and every ${RIFT.boss}th has a boss.${DEPTHS.on ? ' Each boss beaten makes all enemies below it stronger in one more way.' : ''}</p>
-    ${on ? `<div class="stop here riftnow">${art(plan.boss ? 'boss' : 'portal')}<div><strong>Floor ${d}</strong> ${tag(plan.lvl)}<br><span class="soft">${plan.boss ? 'A boss waits here' : plan.mons.map(k => MONSTERS[k].name).join(', ')}</span></div>${guest ? '' : button('riftleave', '', 'Go back up')}</div>${plan.omen ? `<p class="riftomen">${icon('mod-' + plan.omen)}${RIFT_TEXT.omens[plan.omen] || first(MODS[plan.omen].name)}</p>` : ''}${plan.sunk ? `<h3>What the bosses left behind</h3><ul class="facts riftsunk">${sunkOf(plan).map(([s, n]) => `<li>${icon(s.icon)}<span>${first(s.says(n))}</span></li>`).join('')}</ul>` : ''}<p class="soft">This descent: ${many(r.now?.floors || 0, 'floor')} cleared, ${r.now?.glass || 0} riftglass.</p>`
-      : guest ? '<p class="soft">The host decides when the group goes down. You are paid for every floor you clear together.</p>' : `<div class="btns">${button('riftgo', '', `Go down from floor ${d}`, true)}</div>${g.hard ? '<p class="soft">A defeat down there is final, as everywhere.</p>' : ''}`}
-    <h3>Deepest floor</h3><div class="nums">${[['rules', 'by your rules'], ['hand', 'by hand'], ['group', 'in a group']].map(([k, t]) => `<div><b>${r.best[k]?.d || '–'}</b>${t}</div>`).join('')}</div>
-    ${guest ? '' : `<h3>Where to start</h3><div class="chips">${chip('riftstart', 'auto', r.start === 'auto', 'Last floor completed')}${chip('riftstart', r.start === 'auto' ? d : r.start, r.start !== 'auto', 'A floor I choose')}</div>${r.start === 'auto' ? `<p class="soft">${S.lastDone(g) ? `Starts on the last floor your hero completed, now floor ${S.startFloor(g)}.` : 'Starts on floor 1 until your hero has completed a floor.'}</p>` : `<div class="mini"><span>Start on floor</span>${button('riftstep', -5, '−5')}${button('riftstep', -1, '−')}<b>${S.startFloor(g)}</b>${button('riftstep', 1, '+')}${button('riftstep', 5, '+5')}</div><p class="soft small">${r.deep ? `Up to floor ${r.deep}, the deepest you have completed.` : 'Only floor 1 until your hero has completed a floor.'}</p>`}
-    ${flip('riftagain', 'Go down again after a defeat', 'While the rules fight. Otherwise your hero returns to its route', r.again, 'again')}`}
-    <h3>Riftglass <span class="soft">${r.glass}</span></h3><p class="soft">Shape a rare item of the kind you choose, level ${lvl}. ${Math.round(RIFT.shape.unique * 100)} in 100 come out unique. The level follows your deepest floor${u.g.hero.lvl >= HERO.maxLevel ? ' or your gambling level, whichever is higher' : `, up to ${RIFT.shape.above} above your own`}.</p>
-    ${shaped && g.bag.includes(shaped) ? `<div class="stop">${nicheOf(shaped, `data-do="riftsee" data-v="${shaped.id}"`)}<div><strong class="r${shaped.rar}">${esc(shaped.name)}</strong><br><span class="soft">Just shaped. It is in your bag</span></div></div>` : ''}${full ? '<p class="down">Your bag is full.</p>' : ''}
-    <div class="pick">${S.shapes(g).map(k => { const c = S.shapeCost(g, k); return `<button data-do="riftshape" data-v="${k}" ${full || r.glass < c ? 'disabled' : ''}>${icon(slotIcon(k))}<span>${kindName(k)}<br><span class="soft small">${c} riftglass</span></span></button>`; }).join('')}</div>
-    ${r.runs.length ? `<h3>Last descents</h3>${[...r.runs].reverse().map(x => row(x.from === x.to ? `Floor ${x.to}` : `Floor ${x.from} to ${x.to}`, `${ends(x)}, after ${clock(x.secs)}`, `<span class="soft">+${x.glass}</span>`)).join('')}` : ''}`;
+  const activeOf = g => { const p = g.run?.rift; return !p || g.puzzle ? [] : Object.entries(p.sunk || {}).map(([k, n]) => [k, lookOf(k).icon, n, first(lookOf(k).says(n))]); };
+  const pct = n => `${+n.toFixed(1)}%`, floors = RIFT.boss * RIFT.bosses, nth = ['first', 'second', 'third', 'fourth', 'fifth'], kindOf = k => kindName(k).toLowerCase();
+  const LOOT = { unique: 'a unique', full: 'a rare with six modifiers', rare: 'a rare', magic: 'a magic item', none: 'nothing' };
+  // What the chest holds after so many bosses, in words.
+  const holds = (won, lvl) => { const o = oddsFor(won), s = riftShard(won, lvl), l = Object.keys(LOOT).filter(k => o[k] > 0); return !holdsAny(won) ? 'No item yet' : `${first(l.map(k => o[k] === 100 ? LOOT[k] : `${pct(o[k])} ${LOOT[k]}`).join(', '))}${s ? `, and ${pct(s)} a God Shard with it` : ''}`; };
+  const ends = x => x.won >= RIFT.bosses ? 'All five bosses beaten' : `${{ fall: x.by ? `Defeated by ${esc(x.by)}` : 'Defeated', stuck: 'Could not finish a floor', left: 'Left', done: 'Went home' }[x.why]}, ${x.won ? `${many(x.won, 'boss', 'bosses')} beaten` : 'no boss beaten'}`;
+  const got = x => !holdsAny(x.won) ? '' : !x.kept ? 'the chest was lost' : x.got ? `<span class="r${x.got.rar}">${esc(x.got.name)}</span>` : x.got === 0 ? 'the chest was empty' : 'the chest is waiting';
+  const lossy = r => !r.rest && holdsAny(r.won), leaving = () => { const r = u.g.rift; return !r?.on ? '' : lossy(r) ? `Leaving in the middle of a floor saves the chest only ${Math.round(RIFT.saved * 100)}% of the time.` : 'You keep everything you found in the Rift.'; };
+  const choices = (l, now) => l.map(k => `<button data-do="riftpick" data-v="${k}" aria-pressed="${k === now}">${icon(lookOf(k).icon)}<span>${lookOf(k).name}<br><span class="soft small">${first(lookOf(k).says(lookOf(k).by))}</span></span></button>`).join('');
+  const sunkList = o => { const l = Object.entries(o || {}); return l.length ? `<h3>Modifiers of this run <span class="soft">+${RIFT.find * l.length}% magic find</span></h3><ul class="facts riftsunk">${l.map(([k, n]) => `<li>${icon(lookOf(k).icon)}<span>${first(lookOf(k).says(n))}</span></li>`).join('')}</ul>` : ''; };
+  function running(g, r) {
+    const plan = floorPlan(r), d = r.depth;
+    return `<div class="stop here riftnow">${art(plan.boss ? 'boss' : 'portal')}<div><strong>Floor ${d} of ${floors}</strong> ${tag(plan.lvl)}<br><span class="soft">${r.rest ? `The ${nth[r.won - 1]} boss is beaten` : plan.boss ? 'A boss waits here' : plan.mons.map(k => MONSTERS[k].name).join(', ')}</span></div>${button('riftleave', '', r.rest ? 'Take the chest and leave' : 'Leave')}</div>
+    <p><strong>Your chest:</strong> ${holds(r.won, S.riftLevel(r.at))}. <span class="soft">For ${kindOf(r.now?.kind || S.riftKind(g))}. If your hero falls, it is saved ${Math.round(RIFT.saved * 100)}% of the time.</span></p>
+    ${sunkList(r.sunk)}
+    <p class="soft">This run: ${r.now?.glass || 0} riftglass so far, yours to keep.</p>`;
   }
+  function setup(g, r) {
+    const p = S.riftPeril(g), high = S.perilOpen(g), kind = S.riftKind(g);
+    return `<h3>Which peril</h3><div class="mini perilpick">${button('riftstep', -10, '−10', false, p <= 1)}${button('riftstep', -1, '−', false, p <= 1)}<b>Peril ${p}</b>${button('riftstep', 1, '+', false, p >= high)}${button('riftstep', 10, '+10', false, p >= high)}</div><p class="soft">All enemies and the item in the chest are level ${S.riftLevel(p)}. You can go up to Peril ${high}, the highest you have opened.</p>
+    <h3>What the chest should hold</h3><div class="pick">${S.shapes(g).map(k => `<button data-do="riftkind" data-v="${k}" aria-pressed="${k === kind}">${icon(slotIcon(k))}<span>${kindName(k)}</span></button>`).join('')}</div>
+    <h3>The first modifier</h3><p class="soft">Choose one of three. All enemies have it from the first floor on.</p><div class="pick">${choices(S.riftOffers(g), S.riftFirst(g))}</div>
+    <div class="btns">${button('riftgo', '', `Enter the Rift at Peril ${p}`, true)}</div>${g.hard ? '<p class="soft">A defeat down there is final, as everywhere.</p>' : ''}`;
+  }
+  const chests = (g, r) => r.chests.length ? `<h3>${r.chests.length > 1 ? 'Chests' : 'A chest'} to open</h3>${r.chests.map(c => { const no = chestWait(g, c); return row(`Level ${c.lvl}, ${kindOf(c.kind)}`, no ? `${no}.` : holds(c.won, c.lvl), button('riftopen', c.id, 'Open', true, !!no)); }).join('')}` : '';
+  function rift() {
+    const g = u.g, r = riftOf(g), on = S.inRift(g), guest = !!g.guest, lvl = S.shapeLevel(g), full = g.bag.length >= S.bagSize(g);
+    if (!S.riftOpen(g) && !guest) return `<p class="soft">${RIFT_TEXT.shut || 'Under the great sluice something has opened.'}</p>${row('Closed for now', `Beat ${riftBoss()} once to open the way down.`, '')}`;
+    return `${about('rift', `${floors} floors, all at the level of the peril you choose. Every third floor has a boss, and champions or a leader guard the floor before it. Enemies start with one modifier, and each boss but the last adds another by chance. Every modifier gives you ${RIFT.find}% more magic find. After each boss you go home with the chest, or go on for a better one.`, `${floors} floors with ${RIFT.bosses} bosses. Every boss makes the chest better and the enemies harder.`)}
+    ${on ? running(g, r) : guest ? '<p class="soft">The host decides when the group goes in. You are paid for every floor you clear together, and get a chest of your own.</p>' : ''}${chests(g, r)}${on || guest ? '' : setup(g, r)}
+    <h3>What the chest holds</h3><p class="soft">One item. The last boss you beat decides what it can be. Magic find doesn't change these chances. Its modifiers never have the lowest tier for their level${RIFT.second < 1 ? `, and in the chest of boss ${RIFT.bosses} the second lowest is ${Math.round(100 - RIFT.second * 100)}% less likely` : ''}.</p><ol class="riftpay">${RIFT.pay.map((_, i) => `<li class="${on && r.won === i + 1 ? 'on' : ''}"><strong>Boss ${i + 1}</strong><span>${holds(i + 1, S.riftLevel(on ? r.at : S.riftPeril(g)))}</span></li>`).join('')}</ol>
+    <p class="soft">Enemies drop what they always drop, and you keep it. Every floor gives riftglass at once, ${S.floorPay(1)} to ${S.floorPay(floors)}, and ${Array.from({ length: floors }, (_, i) => S.floorPay(i + 1)).reduce((a, b) => a + b)} for a whole run. There is no way to town, and your flasks don't refill. Each boss gives one of each kind back.</p>
+    ${guest ? '' : `<h3>While your rules fight</h3><p>Go home after boss</p><div class="chips">${RIFT.pay.map((_, i) => chip('riftstop', i + 1, r.stop === i + 1, i + 1)).join('')}</div><p>Don't start with these when there is a choice</p><div class="chips">${Object.entries(DEPTHS.set).map(([k, s]) => chip('riftavoid', k, r.avoid.includes(k), s.name)).join('')}</div>
+    ${flip('riftagain', 'Start again after each run', `Otherwise your hero returns to its route. After ${RIFT.falls} defeats in a row it does so anyway`, r.again, 'again')}`}
+    <h3>Best finished run</h3><div class="nums">${[['rules', 'by your rules'], ['hand', 'by hand'], ['group', 'in a group']].map(([k, t]) => `<div><b>${r.best[k] ? r.best[k].lvl : '–'}</b>${r.best[k] ? `level, ${clock(r.best[k].secs)}, ` : ''}${t}</div>`).join('')}</div>
+    <h3>Riftglass <span class="soft">${r.glass}</span></h3><p class="soft">Shape a rare item of the kind you choose, level ${lvl}. ${Math.round(RIFT.shape.unique * 100)} in 100 come out unique. The level is the same as for gambling.</p>
+    ${shaped && g.bag.includes(shaped) ? `<div class="stop">${nicheOf(shaped, `data-do="riftsee" data-v="${shaped.id}"`)}<div><strong class="r${shaped.rar}">${esc(shaped.name)}</strong><br><span class="soft">Just shaped. It is in your bag</span></div></div>` : ''}${full ? '<p class="down">Your bag is full.</p>' : ''}
+    <div class="pick shapes">${S.shapes(g).map(k => { const c = S.shapeCost(g, k); return `<button data-do="riftshape" data-v="${k}" ${full || r.glass < c ? 'disabled' : ''}>${icon(slotIcon(k))}<span>${kindName(k)}<br><span class="soft small">${c} riftglass</span></span></button>`; }).join('')}</div>
+    ${r.runs.length ? `<h3>Last runs</h3>${[...r.runs].reverse().map(x => row(`Level ${x.lvl}${x.group ? ', in a group' : ''}`, [ends(x), got(x)].filter(Boolean).join(', '), `<span class="soft">+${x.glass}</span>`)).join('')}` : ''}`;
+  }
+  // The chest, opened: shown large by hand, as a message while the rules play.
+  function opened(e) {
+    const more = e.shards ? `<br>${many(e.shards, 'God Shard')} with it` : ''; if (!e.it) return toast(`<strong>The chest was empty</strong>${more}`, 'tap', 'page', 'rift');
+    if (!u.g.manual && !asked) return toast(`<strong>From the chest:</strong> <span class="r${e.it.rar}">${esc(e.it.name)}</span>${more}`, 'tap', 'page', 'rift');
+    asked = false; u.reveal(e.it); ask('The chest is open', `<div class="gbitem">${nicheOf(e.it, `data-do="riftsee" data-v="${e.it.id}"`)}<p class="name r${e.it.rar}">${esc(e.it.name)}</p></div><p class="soft">Level ${e.it.il} ${kindName(e.it.slot === 'weapon' ? S.armOf(e.it) : e.it.slot).toLowerCase()}. ${u.wornAt(e.it.id) ? 'It suits your goal, so your hero put it on.' : 'It is in your bag.'}${e.shards ? ` ${many(e.shards, 'God Shard')} came with it.` : ''}</p><div class="btns">${button('riftsee', e.it.id, 'Look at it', true)}</div>`);
+  }
+  let asked = false;
 
   // ---------- bounties ----------
   const PAY = { item: w => withA(`rare ${w}`), stone: () => 'a gem or rune', gold: () => '' };
@@ -87,22 +117,25 @@ export function replayScreens(u) {
 
   const LEGS = { rift, jobs, nemesis };
   return {
-    get key() { const g = u.g; return JSON.stringify([g.rift, g.bounty, g.hard, REPLAY.nemesis && [g.nemesis, S.hunter(g)?.id, !!g.run?.nem, g.runs, !!g.mates], g.bag.length >= S.bagSize(g), shaped?.id]); },
+    get key() { const g = u.g; return JSON.stringify([g.rift, g.peril, g.perils, !!g.manual, g.bounty, g.hard, REPLAY.nemesis && [g.nemesis, S.hunter(g)?.id, !!g.run?.nem, g.runs, !!g.mates], g.bag.length >= S.bagSize(g), shaped?.id]); },
     has: id => id === 'rift' ? REPLAY.rifts : id === 'jobs' ? REPLAY.bounties : id === 'nemesis' ? REPLAY.nemesis : true, nemesisSince, page: id => LEGS[id]?.() ?? null, hardHeroes, careful, dead, gone, placeOf,
     // For the line under the name of the place.
     hunted: g => { const m = S.hunter(g); return m ? `<span class="far hunt"><span class="down">Nemesis here</span></span>` : null; },
-    floor: g => waits(g) ? '<span class="tolater">To town once this floor is clear</span>' : '',
-    // The box beside the hero's life: what all enemies of this floor have, the shared modifier of the floor first. Its words are a tooltip, for a mouse and for a tap.
-    sunk: g => activeOf(g).map(([k, i, n, text]) => `<button data-do="sunk" data-v="${k}" data-tip="sunk:${k}" class="${k === 'omen' ? 'omen2' : ''}" aria-label="${text}">${icon(i)}${n ? `<b>${n}</b>` : ''}</button>`).join(''),
-    sunkTip: k => { const x = activeOf(u.g).find(a => a[0] === k), s = DEPTHS.set[k]; return x ? `<header>${icon(x[1])}<strong>${k === 'omen' ? 'This floor' : 'All enemies'}</strong></header><p>${x[3]}</p>${k === 'omen' ? '' : `<p class="soft">${!s ? 'Grows with every boss floor.' : s.most ? `From the bosses you passed. At most ${s.most}%.` : 'From the bosses you passed. It has no limit.'}</p>`}` : ''; },
+    leaving, floor: g => S.inRift(g) || g.guest ? `<span class="far">${many(Object.keys(g.run.rift.sunk || {}).length, 'modifier')}</span>` : '',
+    // The box beside the hero's life: what all enemies of this rift run have. Its words are a tooltip, for a mouse and for a tap.
+    sunk: g => activeOf(g).map(([k, i, n, text]) => `<button data-do="sunk" data-v="${k}" data-tip="sunk:${k}" aria-label="${text}">${icon(i)}${n ? `<b>${n}</b>` : ''}</button>`).join(''),
+    sunkTip: k => { const x = activeOf(u.g).find(a => a[0] === k), n = activeOf(u.g).length; return x ? `<header>${icon(x[1])}<strong>All enemies</strong></header><p>${x[3]}</p><p class="soft">Until this run ends. ${counted(n, 'modifier')} ${n > 1 ? 'give' : 'gives'} you ${n * RIFT.find}% more magic find.</p>` : ''; },
     title: g => g.run?.rift ? placeOf(g.run) : S.inRift(g) ? RIFT_TEXT.floor(g.rift.depth) : null,
     // Playing by hand, once the floor is clear.
-    onward: g => g.run?.rift ? `<strong>Floor ${g.run.rift.d} cleared</strong><span>Take the gate, or go straight down</span><button class="btn go" data-do="riftdown">Floor ${g.run.rift.d + 1}</button>` : null,
-    again: g => { if (!S.inRift(g)) return false; const d = g.rift.depth; S.leaveRift(g); const was = g.rift.start; g.rift.start = 'auto'; g.rift.start = Math.min(d, S.startFloor(g)); S.enterRift(g); g.rift.start = was; return true; },
+    onward: g => { const r = g.rift; if (!g.run?.rift || !S.inRift(g)) return null; const d = g.run.rift.d, home = button('riftleave', '', r.won >= RIFT.bosses ? 'Open the chest' : 'Take the chest and leave', r.won >= RIFT.bosses), gained = r => { const k = Object.keys(r.sunk).at(-1); return `Enemies from here on: ${lookOf(k).says(r.sunk[k])}`; }, on = `<button class="btn go" data-do="riftdown">Floor ${d + 1}</button>`;
+      if (!r.rest) return `<strong>Floor ${d} cleared</strong><span>Take the gate, or go straight on</span>${on}`; if (r.won >= RIFT.bosses) return `<strong>The Rift is beaten</strong><span>${holds(r.won, S.riftLevel(r.at))}</span>${home}`;
+      return `<strong>The ${nth[r.won - 1]} boss is beaten</strong><span>Go home, or go on. ${gained(r)}</span>${on}${holdsAny(r.won) ? home : button('riftleave', '', 'Leave')}`; },
+    again: g => { if (!S.inRift(g)) return false; const p = g.rift.at; S.leaveRift(g); const was = g.rift.p; g.rift.p = p; S.enterRift(g); g.rift.p = was; return true; },
     happened(e) {
       if (e.k === 'nemesis') toast(NEWS[e.how](e), 'tap', 'page', 'nemesis');
-      if (e.k === 'floor') { toast(`<strong>Floor ${e.d} cleared</strong><br>${e.glass} riftglass${e.record && (e.how !== 'group' || e.d > 1) ? `. Your deepest ${{ rules: 'by your rules', hand: 'by hand', group: 'in a group' }[e.how]}` : ''}`, 'tap', 'page', 'rift'); if (e.gain) toast(`<strong>Enemies below grow stronger</strong><br>${first(Object.entries(e.gain).map(([k, n]) => lookOf(k).says(n)).join(', '))}`, 'tap', 'page', 'rift'); if (e.first) toast('First win over this boss floor. Odo Pell will add a socket for free'); }
-      if (e.k === 'riftend' && e.r.why !== 'left') toast(`<strong>The descent ended on floor ${e.r.to}</strong><br>${many(e.r.floors, 'floor')}, ${e.r.glass} riftglass`, 'tap', 'page', 'rift');
+      if (e.k === 'floor') toast(e.boss ? `<strong>Boss ${e.won} of ${RIFT.bosses} beaten</strong><br>${e.glass} riftglass. ${holdsAny(e.won) ? 'Your chest got better' : 'No item in the chest yet'}${e.gain ? `<br>From here on: ${lookOf(e.gain).says(lookOf(e.gain).by)}` : ''}` : `<strong>Floor ${e.d} cleared</strong><br>${e.glass} riftglass`, 'tap', 'page', 'rift');
+      if (e.k === 'riftend' && (e.r.won || e.r.why !== 'left')) toast(`<strong>${e.r.won >= RIFT.bosses ? 'The Rift is beaten' : 'The Rift run is over'}</strong><br>${many(e.r.won, 'boss', 'bosses')}, ${e.r.glass} riftglass${!holdsAny(e.r.won) || e.r.safe ? '' : e.r.kept ? '. The chest was saved' : '. The chest was lost'}${e.r.tired ? '. Your hero returns to its route' : ''}`, 'tap', 'page', 'rift');
+      if (e.k === 'riftchest') opened(e);
       if (e.k === 'bounty') toast(`<strong>Bounty done</strong><br>${esc(e.text)}: ${e.gold} gold${{ item: ' and an item', stone: ' and a gem or rune' }[e.pay] || ''}`, 'tap', 'page', 'jobs');
       if (e.k === 'scare') toast(`Close call in ${ZONES[e.zone].name}, down to ${e.low}% life. Your hero stays away until its next level`);
     },
@@ -110,8 +143,12 @@ export function replayScreens(u) {
     flip(k, on) { const g = u.g; if (k === 'again') S.setRift(g, { again: on }); if (k === 'follow') S.setFollow(g, on); if (k === 'careful') S.setCareful(g, on); },
     DO: {
       nemcall: () => { if (S.callOut(u.g)) toast(u.g.run?.nem ? 'It heard you, and is on its way' : 'It heard you, and comes on your next visit'); },
-      riftgo: () => { if (!S.enterRift(u.g)) toast('The way down is closed'); }, riftleave: () => S.leaveRift(u.g), riftdown: () => S.travel(u.g, u.g.zone), riftstart: v => S.setRift(u.g, { start: v }), riftstep: v => S.setRift(u.g, { start: Math.max(1, S.startFloor(u.g) + +v) }),
-      riftshape: k => { const it = S.shape(u.g, k); if (!it) return; shaped = it; u.reveal(it); }, riftsee: v => u.openItem(+v),
+      riftgo: () => { if (!S.enterRift(u.g)) toast('The way down is closed'); }, riftdown: () => S.travel(u.g, u.g.zone), riftpick: k => S.setRift(u.g, { first: k }),
+      // In the middle of a floor the chest is at risk, so it asks first.
+      riftleave: v => { const g = u.g, r = riftOf(g); if (v !== 'yes' && lossy(r)) return ask('Leave in the middle of a floor?', `<p>${leaving()} After a boss it is safe.</p><div class="btns">${button('riftleave', 'yes', 'Leave anyway')}</div>`); if (v === 'yes') u.close(); const whole = r.rest; S.leaveRift(g); const c = r.chests.at(-1); if (g.manual && whole && c) { asked = true; if (!S.openChest(g, c.id)) { asked = false; toast(chestWait(g, c) || ''); } } },
+      riftopen: v => { asked = true; if (!S.openChest(u.g, +v)) asked = false; }, riftstep: v => S.setRift(u.g, { p: S.riftPeril(u.g) + +v }), riftkind: k => S.setRift(u.g, { kind: k }), riftstop: v => S.setRift(u.g, { stop: v }),
+      riftavoid: k => { const l = riftOf(u.g).avoid; S.setRift(u.g, { avoid: l.includes(k) ? l.filter(x => x !== k) : [...l, k] }); },
+      riftshape: k => { const it = S.shape(u.g, k); if (!it) return; shaped = it; u.reveal(it); }, riftsee: v => { u.close(); u.openItem(+v); },
       jobswap: v => { if (!S.reroll(u.g, +v)) toast('Not enough gold'); }, wantpick: v => wantBox(v), want: v => { const [kind, id] = v.split(','); S.setWant(u.g, { kind, id }); u.close(); }, wantclear: () => S.setWant(u.g, null),
       wantgo: v => { const [z, p] = v.split(',').map(Number); u.farm(z, p); toast(`Your hero farms ${ZONES[z].name} at Peril ${p}. That is the first rule of your route now`, 'tap', 'toroute'); },
       playhard: v => { const g = u.g; if (g.hard && !g.hard.over && g.hero.cls === v) return u.close(); u.swap(hardKey(v)); u.close(); },

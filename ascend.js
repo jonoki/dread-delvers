@@ -141,8 +141,15 @@ function addFragment(g, l, n, how) { const f = purseOf(g).frags; f[l] = (f[l] ||
 function spend(g, il, n) { const f = purseOf(g).frags; for (const l of Object.keys(f).map(Number).filter(l => l >= fragmentLevel(il)).sort((a, b) => a - b)) { const x = Math.min(n, f[l]); f[l] -= x; n -= x; if (!f[l]) delete f[l]; if (!n) return; } }
 // Shards for a win.
 export function earn(g, lvl, from) {
-  const n = on('fragments') && !g.puzzle && lvl >= FRAGMENT.from ? FRAGMENT.gives[from] || 0 : 0; if (!n) return; const p = purseOf(g); if (from === 'boss') { if (p.at != null && g.tick >= p.at && g.tick - p.at < FRAGMENT.bossEvery * TPS) return; p.at = g.tick; } p.n += n; p.sum += n * lvl; K.emit(g, { k: 'shards', n, all: p.n });
+  const n = on('fragments') && !g.puzzle && lvl >= FRAGMENT.from ? FRAGMENT.gives[from] || 0 : 0; if (!n) return; const p = purseOf(g), boss = from === 'boss';
+  if (boss && p.at != null && g.tick >= p.at && g.tick - p.at < FRAGMENT.bossEvery * TPS) return; if (K.rnd(g.rng.loot) * 100 >= shardOdds(lvl, from)) return; if (boss) p.at = g.tick; addShards(g, lvl, n);
+}
+// The chance in percent that a win over an enemy of this level gives its shards.
+export const shardOdds = (lvl, from) => { const o = FRAGMENT.odds[from]; return !on('fragments') || lvl < FRAGMENT.from ? 0 : !o ? 100 : o[0] + (o[1] - o[0]) * Math.min(1, (lvl - FRAGMENT.from) / (FRAGMENT.to - FRAGMENT.from)); };
+export function addShards(g, lvl, n) {
+  if (!on('fragments') || lvl < FRAGMENT.from) return 0; const p = purseOf(g); p.n += n; p.sum += n * lvl; K.emit(g, { k: 'shards', n, all: p.n });
   while (p.n >= FRAGMENT.shards) { const l = Math.floor(p.sum / p.n); p.sum -= l * FRAGMENT.shards; p.n -= FRAGMENT.shards; if (!p.n) p.sum = 0; addFragment(g, l, 1, 'shards'); }
+  return n;
 }
 // The last boss of a peril fell for the first time.
 export function milestone(g, peril, lvl) { if (on('fragments') && FRAGMENT.peril.every && peril % FRAGMENT.peril.every === 0) addFragment(g, lvl, FRAGMENT.peril.n, 'peril'); }

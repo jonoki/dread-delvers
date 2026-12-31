@@ -8,11 +8,11 @@ import { tallyOf, takeKnown } from './known.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
 // on: the switch. Off, nothing of it shows, no number changes and nothing is saved.
-// from and floor: the level a hero needs to retire, and the floor of the rift it must have cleared without other players. show: the level that opens the page.
+// from, renown and rift: the level and the Renown a hero needs to retire, and the level of the Rift it must have finished without other players. show: the level that opens the page.
 // fall: the level from which a fallen hardcore hero joins. up: how many gifts count at once.
 // gifts: stat and how much. kind: a new ancestor is offered the best fit of each of the three kinds. most: how many of one gift count.
 export const FAMILY = {
-  on: true, from: 100, floor: 150, show: 40, fall: 40, up: 5,
+  on: true, from: 100, renown: 50, rift: 150, show: 40, fall: 40, up: 5,
   steps: [25, 50, 100, 200], step: .25, // Renown a retiring hero can put into its gift, and how much stronger each step makes it. What it doesn't put in becomes Death's Favor (favor.js).
   gifts: {
     arm: { kind: 'attack', stat: 'more', n: 2 }, giant: { kind: 'attack', stat: 'big', n: 4 },
@@ -66,7 +66,7 @@ function fit(g) { g.d = null; const most = HERO.flasks.most + kinFlasks(g), h = 
 const top = (o, by) => Object.entries(o || {}).map(([k, x]) => [k, by(x)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 export function story(g) {
   const t = g.tally || {}, worn = Object.values(g.hero.gear).filter(Boolean), best = worn.filter(i => !i.hid && i.rar).sort((a, b) => (b.rar === 3) - (a.rar === 3) || !!b.word - !!a.word || b.rar - a.rar || b.il - a.il || b.gr - a.gr)[0], { hand, falls } = tallyOf(g);
-  return { hours: round(g.tick / TPS / 3600), kills: g.kills, champs: g.champs, boss: g.bossKills, deaths: g.deaths, peril: Math.max(g.perils || 1, g.peril), zone: g.unlocked, deep: g.rift?.deep || 0, renown: g.renown?.rank || 0, nemesis: g.nemesis?.beaten || 0, uniques: Object.keys(g.uniques || {}).length,
+  return { hours: round(g.tick / TPS / 3600), kills: g.kills, champs: g.champs, boss: g.bossKills, deaths: g.deaths, peril: Math.max(g.perils || 1, g.peril), zone: g.unlocked, rift: g.rift?.beat || 0, renown: g.renown?.rank || 0, nemesis: g.nemesis?.beaten || 0, uniques: Object.keys(g.uniques || {}).length,
     hand: g.kills ? Math.min(100, Math.round(100 * hand / g.kills)) : 0, skill: top(Object.fromEntries(Object.entries(t.skills || {}).filter(([k]) => SKILLS[k])), x => x.dmg), foe: top(Object.fromEntries(Object.entries(falls).filter(([k]) => MONSTERS[k])), n => n), ...(best ? { item: best.name, rar: best.word ? 'w' : best.rar } : {}) };
 }
 // How well each gift fits, 1 for a hero that played about like the simulated ones of level 40, and what that is based on: { k: [fit, fact] }.
@@ -90,9 +90,12 @@ export const cleanName = t => String(t ?? '').replace(/[<>"&]/g, '').replace(/\s
 
 // ---------- retiring ----------
 // Why the hero can't retire now, or ''.
-export const deepest = g => g.rift?.deep || 0;
+export const riftBeaten = g => g.rift?.beat || 0;
+// The three things a hero needs: what, how far it is, and how far it has to be.
+export const retireSteps = g => [[`Reach level ${FAMILY.from}`, g.hero.lvl, FAMILY.from], [`Reach Renown ${FAMILY.renown}`, g.renown?.rank || 0, FAMILY.renown], [`Finish a Rift of level ${FAMILY.rift} or higher`, riftBeaten(g), FAMILY.rift]];
+export const mayRetire = g => retireSteps(g).every(([, now, need]) => now >= need);
 export function retireNo(g) {
-  if (!FAMILY.on || g.puzzle) return 'Not here'; if (g.hard) return 'Hardcore heroes join the family when they fall'; if (g.hero.lvl < FAMILY.from) return `Your hero has to reach level ${FAMILY.from}`; if (deepest(g) < FAMILY.floor) return `Your hero has to clear floor ${FAMILY.floor} of the rift`; if (g.mates || g.guest) return 'Leave the room first';
+  if (!FAMILY.on || g.puzzle) return 'Not here'; if (g.hard) return 'Hardcore heroes join the family when they fall'; if (g.hero.lvl < FAMILY.from) return `Your hero has to reach level ${FAMILY.from}`; if ((g.renown?.rank || 0) < FAMILY.renown) return `Your hero has to reach Renown ${FAMILY.renown}`; if (riftBeaten(g) < FAMILY.rift) return `Your hero has to finish a Rift of level ${FAMILY.rift} or higher`; if (g.mates || g.guest) return 'Leave the room first';
   if (Object.keys(g.held || {}).length) return 'A trade is not finished yet. Open that room once more first'; if (K.inRift(g)) return 'Leave the rift first'; if (g.trial) return 'End the trial first'; if (g.chart || g.run?.chart) return 'Leave the zone map first'; return g.town ? '' : 'Your hero has to be in town';
 }
 function add(g, a) { const f = familyOf(g); f.folk = [...f.folk.filter(x => x.id !== a.id), a]; for (const s of a.hard ? ['usual', 'hard'] : ['usual']) { const l = f.up[s].filter(id => f.folk.some(x => x.id === id)); f.up[s] = l; if (l.length < FAMILY.up && !l.includes(a.id)) l.push(a.id); } }

@@ -52,11 +52,11 @@ export const GOD = {
 export const FRAGMENT = {
   name: 'God Fragment', shard: 'God Shard',
   reach: 25,       // a fragment works on items up to this many levels above its own, so easy zones don't pay for deep items
-  shards: 100,     // this many shards become one fragment, with their average level
-  from: 100,       // the lowest enemy level that gives shards
-  // Shards for one win over each kind of enemy. 0: none.
-  gives: { boss: 1, nemesis: 5, named: 0, leader: 0, champion: 0, normal: 0 },
-  bossEvery: 120,  // seconds of play between two boss wins that give shards, so repeating one easy boss is no shortcut. 0: every win counts
+  shards: 50,      // this many shards become one fragment, with their average level
+  from: 150, to: 300, // the lowest enemy level that gives shards, and the level from which the chance grows no more
+  // Shards for one win over each kind of enemy. 0: none. odds: the chance in percent at level `from` and at level `to`, rising evenly between them. rift: for the chest of the last boss of a Rift run. Its other bosses give none.
+  gives: { boss: 1, nemesis: 0, named: 0, leader: 0, champion: 0, normal: 0 }, odds: { boss: [5, 15], rift: [7.5, 30] },
+  bossEvery: 120,  // seconds of play after a boss that gave a shard before the next one can, so repeating one easy boss is no shortcut. 0: no limit
   // Whole fragments for beating the last boss of every so many perils for the first time.
   peril: { every: 50, n: 1 },
 };

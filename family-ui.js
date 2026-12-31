@@ -4,7 +4,7 @@ import { aFoe, counted } from './words.js';
 import { ZONES, SKILLS, HERO_TEXT, MONSTERS, SLOTS, slotOf, HELD, LOST, WEAPON_TEXT, fullName } from './content.js';
 import { FAVOR, favorOn, crafts, craftCost, craftLevel, craftNo, craft, quote } from './favor.js';
 import { STONES } from './sim.js';
-import { FAMILY, giftOf, favorOf, renownPlan, deepest, GIFT_TEXT, KINDS, active, counts, kinSum, setGift, offers, suggestName, retireNo, estate, pickGift, chestOf, chestFull, takeHeirloom, takeRest, mapsFor, cleanName } from './family.js';
+import { FAMILY, giftOf, favorOf, renownPlan, retireSteps, mayRetire, riftBeaten, GIFT_TEXT, KINDS, active, counts, kinSum, setGift, offers, suggestName, retireNo, estate, pickGift, chestOf, chestFull, takeHeirloom, takeRest, mapsFor, cleanName } from './family.js';
 const ICON = { arm: 'attack', giant: 'boss', blood: 'life', steady: 'tough', foot: 'move', eye: 'find', purse: 'gold', mind: 'learn', well: 'spirit', belt: 'flasks' };
 const KIND = { attack: 'For attack', guard: 'For defense', way: 'For the road' };
 const PLACES = [[50, 13], [26, 21], [74, 21], [10, 40], [90, 40]]; // where the branches of the picture end, in percent
@@ -19,7 +19,7 @@ export function familyScreens(u) {
   const day = at => new Date(at).toLocaleDateString([], { dateStyle: 'medium' }), said = (k, n = FAMILY.gifts[k].n) => gift(k)[1](n), left = a => said(a.gift, giftOf(a.gift, a.step)), kindName = k => WEAPON_TEXT[k]?.[0] || HELD[k]?.name || SLOTS[k], kindIcon = k => k in SLOTS || k in HELD ? k : ({ axe: 'axe', thrust: 'pole', great: 'blade', staff: 'staff', wand: 'wand' })[k] || 'at-weapon', hours = h => h >= 1.5 ? `${num(h)} hours` : counted(Math.max(1, Math.round(h * 60)), 'minute');
   // An ancestor's life in a few sentences.
   function tale(a) {
-    const d = a.did, out = [`${a.hard ? 'Fell' : 'Retired'} on ${day(a.at)} after ${hours(d.hours || 0)} and ${many(d.kills || 0, 'kill')}${d.hand >= 50 ? `, most of them by your own hand` : ''}.`], went = [ZONES[d.zone] && `went as far as ${ZONES[d.zone].name}`, d.peril > 1 && `opened Peril ${d.peril}`, d.deep && `reached floor ${d.deep} of the rift`, d.boss && `won ${many(d.boss, 'boss fight')}`, d.nemesis && `settled ${many(d.nemesis, 'old grudge')}`, d.renown && `earned Renown ${d.renown}`].filter(Boolean);
+    const d = a.did, out = [`${a.hard ? 'Fell' : 'Retired'} on ${day(a.at)} after ${hours(d.hours || 0)} and ${many(d.kills || 0, 'kill')}${d.hand >= 50 ? `, most of them by your own hand` : ''}.`], went = [ZONES[d.zone] && `went as far as ${ZONES[d.zone].name}`, d.peril > 1 && `opened Peril ${d.peril}`, d.deep && `reached floor ${d.deep} of the Rift`, d.rift && `finished a Rift of level ${d.rift}`, d.boss && `won ${many(d.boss, 'boss fight')}`, d.nemesis && `settled ${many(d.nemesis, 'old grudge')}`, d.renown && `earned Renown ${d.renown}`].filter(Boolean);
     if (went.length) out.push(`${esc(a.name)} ${and(went)}.`); if (SKILLS[d.skill]) out.push(`Trusted ${SKILLS[d.skill].name} above all${d.item ? `, and wore <span class="r${/^[0-3w]$/.test(d.rar) ? d.rar : 1}">${esc(d.item)}</span> to the end` : ''}.`);
     out.push(d.deaths ? `Went down ${many(d.deaths, 'time')}${MONSTERS[d.foe] ? `, most often to ${aFoe(MONSTERS[d.foe].name)}` : ''}.` : 'Never went down once.'); return out.join(' ');
   }
@@ -60,10 +60,10 @@ export function familyScreens(u) {
   }
   const undoable = () => before && !u.room() && Date.now() - before.at < BACK;
   function leave() {
-    const g = u.g, no = retireNo(g), name = HERO_TEXT[g.hero.cls].name, deep = deepest(g), high = g.hero.lvl >= FAMILY.from && deep >= FAMILY.floor;
+    const g = u.g, no = retireNo(g), name = HERO_TEXT[g.hero.cls].name, high = mayRetire(g);
     const step = (t, now, need) => `<li class="${now >= need ? 'met' : ''}"><span>${t}</span><b>${now >= need ? 'Done' : `${num(now)} of ${num(need)}`}</b><div class="bar"><i style="--w:${Math.min(1, now / need)}"></i></div></li>`;
     return `${undoable() ? `<section class="opt"><h3>Changed your mind?</h3><p>You can still take back that ${esc(before.name)} retired, for ${counted(Math.max(1, Math.ceil((BACK - Date.now() + before.at) / 60e3)), 'more minute')} and while this page stays open. Everything since then is undone as well.</p><div class="btns">${button('kinback', '', `Bring ${esc(before.name)} back`)}</div></section>` : ''}
-    ${g.hard ? '' : `<h3>Retire this hero</h3><p class="soft">${high ? `Your ${name} is ready. A hero that retires is gone for good, but leaves a gift to all your heroes, and everything it owned stays with you. There is no hurry: the longer it plays on, the more Renown it earns, and Renown makes the gift stronger or becomes Death's Favor, which buys gear for your next heroes. It has Renown ${num(g.renown?.rank || 0)} now.` : `Your ${name} can retire after both of these. Rift floors cleared together with other players don't count.`}</p><ul class="kinsteps">${step(`Reach level ${FAMILY.from}`, g.hero.lvl, FAMILY.from)}${step(`Clear floor ${FAMILY.floor} of the rift`, deep, FAMILY.floor)}</ul>${high ? `${no && no.includes('town') ? u.gate() : no ? `<p class="soft">${no}.</p>` : ''}<div class="btns">${button('kinask', '', 'Retire…', false, no)}</div>` : ''}`}`;
+    ${g.hard ? '' : `<h3>Retire this hero</h3><p class="soft">${high ? `Your ${name} is ready. A hero that retires is gone for good, but leaves a gift to all your heroes, and everything it owned stays with you. There is no hurry: the longer it plays on, the more Renown it earns, and Renown makes the gift stronger or becomes Death's Favor, which buys gear for your next heroes. It has Renown ${num(g.renown?.rank || 0)} now.` : `Your ${name} can retire after these three. A Rift finished together with other players doesn't count.`}</p><ul class="kinsteps">${retireSteps(g).map(l => step(...l)).join('')}</ul>${high ? `${no && no.includes('town') ? u.gate() : no ? `<p class="soft">${no}.</p>` : ''}<div class="btns">${button('kinask', '', 'Retire…', false, no)}</div>` : ''}`}`;
   }
   // What happens to the rules, for the class that carries on.
   function rulesSay(k) {
@@ -94,7 +94,7 @@ export function familyScreens(u) {
   const again = () => { const el = document.querySelector('#box .in'), y = el?.scrollTop || 0, f = document.activeElement?.dataset, key = f?.do && `[data-do="${f.do}"][data-v="${f.v}"]`; dialog(); const now = document.querySelector('#box .in'); if (now) now.scrollTop = y; if (key) document.querySelector(`#box ${key}`)?.focus({ preventScroll: true }); };
   return {
     page: () => `${tree()}${favor()}${ancestors()}${chest()}${waitingRules()}${leave()}`, open: has, get todo() { return FAMILY.on ? kin().filter(a => a.open).length : 0; },
-    get key() { if (!FAMILY.on || !u.g.family && !u.g.town) return ''; const c = chestOf(u.g); return JSON.stringify([kin().map(a => [a.id, a.gift]), favorOf(u.g), made?.id, u.g.bag.length >= 0 && craftNo(u.g, 'helm'), u.g.family?.up, c.items.length, c.gold, c.charts.length, sel, who, !!undoable(), u.room(), retireNo(u.g), u.g.hero.lvl, deepest(u.g)]); },
+    get key() { if (!FAMILY.on || !u.g.family && !u.g.town) return ''; const c = chestOf(u.g); return JSON.stringify([kin().map(a => [a.id, a.gift]), favorOf(u.g), made?.id, u.g.bag.length >= 0 && craftNo(u.g, 'helm'), u.g.family?.up, c.items.length, c.gold, c.charts.length, sel, who, !!undoable(), u.room(), retireNo(u.g), u.g.hero.lvl, u.g.renown?.rank, riftBeaten(u.g)]); },
     // Called often: in a room items can change hands, so a retirement can't be taken back after that.
     tick() { if (before && (u.room() || Date.now() - before.at >= BACK)) before = null; }, forget() { before = null; },
     DO: {

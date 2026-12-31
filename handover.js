@@ -19,13 +19,13 @@ const without = (o, ...keys) => { const n = twin(o); if (n) for (const k of keys
 function settings(g) {
   return twin({ rules: plain(g.rules), flaskAt: g.flaskAt, vialAt: g.vialAt, restAt: g.restAt, vials: g.vials, road: g.road?.rules, watch: without(g.watch, 'n', 'aside', 'since'), detour: g.detour, goals: g.goals,
     revival: g.revival, fetch: g.fetch, stoneMin: g.stoneMin, buyer: without(g.buyer, 'log'), autogamble: without(g.autogamble, 'log', 'turn'), chartAuto: g.chartAuto, unlearned: g.unlearned, ruled: g.ruled,
-    renown: g.renown?.how, ease: g.pact?.ease, again: g.rift?.again, follow: g.bounty?.follow, odd: g.odd?.rules, careful: g.hard?.careful,
+    renown: g.renown?.how, ease: g.pact?.ease, again: g.rift?.again, rift: g.rift && { stop: g.rift.stop, avoid: g.rift.avoid }, follow: g.bounty?.follow, odd: g.odd?.rules, careful: g.hard?.careful,
     lights: { ...g.wants?.lights, ...Object.fromEntries(Object.entries(g.mercs || {}).filter(([, m]) => m?.aura).map(([id, m]) => [id, m.aura])) }, formsOff: [...new Set([...(g.wants?.formsOff || []), ...Object.keys(g.hero.forms || {}).filter(k => !g.hero.forms[k])])] });
 }
 function putSettings(g, s, own) {
   for (const k of ['flaskAt', 'vialAt', 'restAt', 'detour', 'goals', 'revival', 'fetch', 'stoneMin', 'buyer', 'autogamble', 'chartAuto', 'unlearned']) if (s[k] !== undefined) g[k] = twin(s[k]);
   if (s.watch) g.watch = tidyWatch(s.watch); if (s.road?.length) Road.start(g, twin(s.road)); if (own && s.vials != null) S.setVials(g, s.vials);
-  if (s.renown) setRenown(g, s.renown); if (s.ease !== undefined) setEase(g, s.ease); if (s.again !== undefined) S.setRift(g, { again: s.again }); if (s.follow !== undefined) S.setFollow(g, s.follow); if (s.odd) oddOf(g).rules = twin(s.odd); if (g.hard && s.careful !== undefined) S.setCareful(g, s.careful);
+  if (s.renown) setRenown(g, s.renown); if (s.ease !== undefined) setEase(g, s.ease); if (s.again !== undefined) S.setRift(g, { again: s.again }); if (s.rift) S.setRift(g, s.rift); if (s.follow !== undefined) S.setFollow(g, s.follow); if (s.odd) oddOf(g).rules = twin(s.odd); if (g.hard && s.careful !== undefined) S.setCareful(g, s.careful);
   g.wants = { lights: twin(s.lights || {}), formsOff: own ? twin(s.formsOff || []) : [] };
 }
 

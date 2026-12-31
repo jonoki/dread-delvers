@@ -71,6 +71,6 @@ export function visiting(g, send) {
         m.tx = x; m.ty = y; m.hp = Math.max(.1, hp - mine); m.max = a[15]; AILS.forEach((k, i) => { m[k] = a[16] ? a[16][i] : 0; }); CALLS.forEach((k, i) => { if (a[17]?.[i] > (m[k] || 0)) m[k] = a[17][i]; }); if (a[18]) { const own = hits.get(m.id) || {}; HORNS.forEach((k, i) => { m[k] = i ? a[18][i] + (own[k] || 0) : a[18][i] - (own[k] || 0); }); } m.wake = !!wake; m.fx = fx; m.fy = fy; m.moving = moving ? 3 : 0; if (moving === 2) m.off = g.tick; /* backing off, which rules can ask about */ m.act = act ? { k: act[0], t: act[1], at: act[2], seen: m.act?.k === act[0] && m.act.t <= act[1] + 2 ? m.act.seen : undefined } : null; /* seen: whether this hero noticed the blow */ m.phase = phase; Object.assign(m, { slow, stun, weak, weakBy, wet }); }
     },
     // Back to this hero's own game, where it was before.
-    stop() { over = true; S.leaveLoot(g); delete g.own; delete g.guest; delete g.with; delete g.alone; delete g.pick; g.run = null; g.town = null; g.zone = Math.min(own.zone, g.unlocked); g.route = own.route; g.policy = own.policy; g.peril = own.peril; },
+    stop() { over = true; S.along(g, null); S.leaveLoot(g); delete g.own; delete g.guest; delete g.with; delete g.alone; delete g.pick; g.run = null; g.town = null; g.zone = Math.min(own.zone, g.unlocked); g.route = own.route; g.policy = own.policy; g.peril = own.peril; },
   };
 }

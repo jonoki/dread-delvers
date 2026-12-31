@@ -64,8 +64,8 @@ if (ACT3.on) {
   // What may stand around in each place. How big it is and how often it comes is in hush/zones.json.
   Object.assign(N.SCENERY, { stair: ['snowpine', 'wayshrine', 'pilgrim', 'cairn', 'sledge', 'snowboulder', 'milestone', 'ragline', 'snowdrift'], tarn: ['icewagon', 'warbanner', 'icespears', 'iceridge', 'frostreeds', 'icehorse', 'shieldpile', 'birchstump', 'icehole'],
     court: ['courtpillar', 'feasttable', 'fallenchair', 'icefountain', 'frozenlord', 'frozenlady', 'candelabra', 'chandelier', 'frozenwine'], throne: ['kingstatue', 'icepillar', 'bannerheap', 'icespears'] });
-  // The rift opens behind the last boss of Peril 1 and starts at that boss's level. A floor pays what the old floor of the same level paid.
-  Object.assign(RIFT, { from: 36, after: 'stag', glass: { ...RIFT.glass, floor: 4 } }); RIFT_TEXT.shut = 'Behind the drowned throne the ice has split. The crack has no bottom.';
+  // The rift opens behind the last boss of Peril 1.
+  Object.assign(RIFT, { from: 36, after: 'stag' }); RIFT_TEXT.shut = 'Behind the drowned throne the ice has split. The crack has no bottom.';
 }
 
 // ---------- heroes from before this act ----------

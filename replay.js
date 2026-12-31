@@ -2,21 +2,24 @@
 // One switch for each. Hardcore stays off, and then nothing of it shows. With all of them off the game plays exactly as it did without these files.
 export const REPLAY = { rifts: true, bounties: true, hard: false, nemesis: true };
 
-// The rift goes down floor by floor until the hero falls. Floor 1 has monsters of level `from`, and each floor adds `step`.
-// Deeper than level `top`, every floor multiplies their life and damage as well, so there is always a floor that is too hard.
-// packs: how many wait on a floor. least: the fewest enemies on one, more packs come until there are as many. kinds: how many kinds of monster it mixes, from all zones. boss: every so many floors a boss waits instead.
-// hard and bossHard: how much of their usual life and damage the enemies have. The first floor is no harder than a zone, and `hard` is reached at floor `full`.
-// finds: how often enemies drop uniques, against their usual rate, so that the rift is not the best place for them although it has more bosses. things: the most chests and shrines on a floor.
-// omen: from this floor on, all ordinary monsters of a floor share one modifier at a follower's strength.
+// A rift run has `bosses` sets of `boss` floors, all at the level of the peril the player chose: an ordinary floor, a floor with champions or a leader for sure, a boss. Its enemies are as strong as those of that peril.
+// from: the level of the first floor there used to be, for old saves and for when bounties ask for floors.
+// packs: how many wait on a floor. least: the fewest enemies on one, more packs come until there are as many. kinds: how many kinds of monster it mixes, from all zones. things: the most chests and shrines on a floor.
+// Before a run the player takes one of `offer` modifiers for all its enemies (depths.js). Each boss adds another by chance. Every modifier also gives `find` percent of magic find. Flasks are full at the start. Only bosses give one of each kind back.
+// second: the share left of the chance of the second lowest tier on an item from the chest of the last boss. No chest item has the lowest tier (Oki, 30 Dec 2026).
+// saved: how often the chest is saved when the hero falls or leaves in the middle of a floor. falls: after so many runs in a row that ended that way, a hero on rules goes back to its route.
 export const RIFT = {
-  from: 12, step: 1, top: 90, life: 1.07, dmg: 1.035, packs: 7, least: 15, kinds: 3, boss: 10, hard: { life: 1.35, dmg: 1.4 }, full: 10, finds: .7, bossHard: { life: .6, dmg: .85 }, things: 1, omen: 3, keep: 8,
-  // Riftglass for a cleared floor: `floor`, and one more for every `per` floors of depth. A boss floor pays `bossTimes` as much. The first time a boss floor is beaten adds `first` and one socket at Odo Pell's.
-  glass: { floor: 2, per: 10, bossTimes: 4, first: 15 },
-  // What a shaped item costs, by the level it is made at, and its chances. It has the level of the deepest floor cleared, or at the highest level that of gambled items if it is higher, but never more than `above` levels over the hero's, unless the hero has the highest level there is.
-  shape: { cost: l => 15 + Math.round(l / 3), dear: { ring: 1.5, amulet: 1.5 }, unique: .01, above: 3 },
+  from: 12, boss: 3, bosses: 5, packs: 7, least: 15, kinds: 3, things: 1, offer: 3, find: 20, saved: .5, second: .5, falls: 3, keep: 8,
+  // Riftglass for an ordinary floor and for a guarded one. It is paid at once and never lost.
+  glass: { floor: 2, guarded: 3 },
+  // For each boss: its riftglass, and in percent what the chest holds if it is the last one beaten. full: a rare item with six modifiers. The last one can come with a God Shard too (ascend-data.js).
+  pay: [{ glass: 10 }, { glass: 12, magic: 50 }, { glass: 15, rare: 20, magic: 80 }, { glass: 18, rare: 50, magic: 50 }, { glass: 20, unique: 1.5, full: 13.5, rare: 75, magic: 10 }],
+  // What a shaped item costs, by the level it is made at, and its chances. It has the level of gambled items.
+  shape: { cost: l => 15 + Math.round(l / 3), dear: { ring: 1.5, amulet: 1.5 }, unique: .01 },
 };
 export const RIFT_TEXT = {
-  name: 'The Rift', floor: d => `Rift, floor ${d}`, gate: 'Deeper', glass: 'riftglass',
+  name: 'The Rift', floor: d => `Rift, floor ${d}`, gate: 'Deeper', out: 'Way home', glass: 'riftglass',
+  // The daily dungeon still has floors where all enemies share a modifier.
   omens: { swift: 'Everything here is fast', burning: 'Everything here burns', stone: 'Everything here has a stone hide', leech: 'Everything here drains life', bell: 'Circles open under you here', frost: 'Everything here chills', ward: 'Spells do less here', grudge: 'Everything here bursts when it dies' },
 };
 
@@ -39,7 +42,7 @@ export const BOUNTY = {
 };
 export const JOB_TEXT = {
   kill: (n, o) => `Kill ${n} ${o}`, elite: n => `Beat ${n} champions, leaders or named enemies`, leader: (n, o) => `Beat ${o}${n > 1 ? ` ${n} times` : ''}`, clear: (n, o) => `Clear ${o} ${n} times`,
-  open: n => `Open or use ${n} chests and shrines`, boss: (n, o) => `Beat ${o}`, floors: n => `Clear ${n} floors of the rift`,
+  open: n => `Open or use ${n} chests and shrines`, boss: (n, o) => `Beat ${o}`, floors: n => `Clear ${n} floors of the Rift`,
 };
 export const PLURAL = { witch: 'Mire Witches' }; // all others just get an s
 
