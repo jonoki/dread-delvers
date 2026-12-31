@@ -85,7 +85,7 @@ const EFFECTS = {
   'marsh-light': [{ from: 'corpse-candle', on: ['crit'], v: [16, 26], cool: 5, blast: { r: 2, el: 'fire', put: 1 } }, ['Light on the Marsh', (v, e) => `A critical hit flares up: fire damage of ${v}% of a common enemy's life to everyone within ${e.blast.r} paces, and sets them on fire`]],
   'long-memory': [{ from: 'quarry', on: ['still'], wait: 1, v: [16, 24], sec: 1, give: ['more'] }, ['Long Patience', v => `While you stand still you deal ${v}% more damage`]],
 };
-const WORD = { id: 'quarry', runes: ['r5', 'r7', 'r6'], on: ['bow'], st: { dmgp: [90, 130], pierce: [20, 30], agility: [8, 14] } };
+const WORD = { id: 'quarry', runes: ['r7', 'r5', 'r8'], on: ['bow'], st: { dmgp: [90, 130], pierce: [20, 30], agility: [8, 14] } };
 // [stat, slots, prefix or suffix, tiers], and the names of the tiers.
 const AFFIXES = [[['pierce', ['bow'], 's', [[3, 10, 18], [10, 19, 32]]], ['of the Awl', 'of the Bodkin']], [['agility', ['bow'], 's', [[1, 2, 5], [7, 6, 12]]], ['of the Dancer', 'of the Cat']]];
 

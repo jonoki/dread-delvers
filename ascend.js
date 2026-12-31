@@ -2,7 +2,7 @@
 // An item keeps all of it in `asc`: god: 1; tier: its rank; bless: [{ id, q }], q from 0 to 100; base: the level its reforges count from; done: reforges so far; up: ascensions; fine: refinements.
 // sim.js lends what it needs here. A hero keeps its fragments in g.ascend: { n, sum } are the shards and their levels, frags: { level: count }.
 import { BASES, UNIQUES, affixOf, openTiers, tiersOn, spanAt, uniqueMake, uniqueBase, uniqueStats, staffRange, baseName, rootOf, dropRows, offhandKind, baseOf, spellBase, lampBase, BEYOND, EFFECTS, TPS } from './content.js';
-import { ODDS } from './numbers.js'; import { baseLuck } from './ownroll.js'; import { oddsAt } from './class-gear.js'; import { inName } from './affixnames.js'; import { wordOf, openHoles } from './sockets.js'; import { TENTHS } from './rebal.js'; import { GEAR } from './class-gear-data.js';
+import { ODDS } from './numbers.js'; import { baseLuck } from './ownroll.js'; import { oddsAt } from './class-gear.js'; import { inName } from './affixnames.js'; import { wordOf, wordSpans, openHoles } from './sockets.js'; import { TENTHS } from './rebal.js'; import { GEAR } from './class-gear-data.js';
 import { gradeOf, levelOf, villageOf, villageOpen } from './village.js';
 import { ASCEND, REFORGE, GOD, FRAGMENT, ASCENSION, REFINE, TIERS, BLESSINGS, wordGives, rankAt, tierOf, blessFloor, blessingsFor } from './ascend-data.js';
 export * from './ascend-data.js';
@@ -166,7 +166,7 @@ export function ascend(g, id) { const it = holder(g, id); if (!it || ascendNo(g,
 // The weakest number of an item that can still get better: { k, v, lo, hi, at, set(v) }, or null. A modifier at the end of its tier goes on in the next one.
 export function weakest(it) {
   const l = [], add = (k, v, lo, hi, at, set) => { if (v < hi) l.push({ k, v, lo: put(1, v, v + 1 / fine(k), fine(k)), hi, at, set }); };
-  if (it.word) { const w = wordOf(it.word); for (const [k, [lo, hi]] of Object.entries(w.st)) add(k, it.wordSt[k], lo, hi, part(it.wordSt[k], lo, hi), v => { it.wordSt[k] = v; }); }
+  if (it.word) { for (const [k, [lo, hi]] of Object.entries(wordSpans(wordOf(it.word), it))) add(k, it.wordSt[k], lo, hi, part(it.wordSt[k], lo, hi), v => { it.wordSt[k] = v; }); }
   else {
     const tag = K.itemTag(it.slot, it.b); for (const x of K.rolls(it).lines) {
       if (x.k === 'holes') continue; if (it.rar === 3) { add(x.k, x.v, x.lo, x.hi, part(x.v, x.lo, x.hi), v => { it.st[x.k] = v; }); continue; }

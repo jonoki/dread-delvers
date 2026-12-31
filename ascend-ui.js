@@ -1,6 +1,6 @@
 // The forge page of the town, the marks and lines on reforged, blessed and God-Chosen items, their light on the ground, and their page of the compendium.
 // The rules are in ascend.js and every number in ascend-data.js. The texts here read the numbers from there.
-import { loss } from './words.js'; import { STATS, SLOTS, ATTRS, EFFECTS, baseOf, spellBase, lampBase, offhandKind, slotOf, SKILLS } from './content.js'; import { BEYOND, EXTRA } from './numbers.js'; import { STONES } from './sockets.js'; import { prop } from './sprites.js';
+import { loss } from './words.js'; import { STATS, SLOTS, ATTRS, EFFECTS, baseOf, spellBase, lampBase, offhandKind, slotOf, SKILLS } from './content.js'; import { BEYOND, EXTRA } from './numbers.js'; import { STONES, wordSpans } from './sockets.js'; import { prop } from './sprites.js';
 import * as S from './sim.js'; import * as A from './ascend.js';
 const { ASCEND, REFORGE, WORDS_GROW, GOD, FRAGMENT, ASCENSION, REFINE, TIERS, BLESSINGS } = A;
 const num = n => Math.round(n).toLocaleString('en'), many = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`, low = t => t[0].toLowerCase() + t.slice(1), tone = it => `r${it.word ? 'w' : it.rar}`, tidy = v => String(Math.round(v * 100) / 100);
@@ -41,7 +41,7 @@ export const ascShort = it => { const l = A.blessingsOf(it), t = tierOf(it); ret
 // st with the blessings of the item added, for tables that compare lines.
 export const withBless = (it, st) => { const l = A.blessingsOf(it); if (!l.length) return st; const o = { ...st }; for (const b of l) for (const k of b.k) o[k] = (o[k] || 0) + b.v; return o; };
 // What a rune word gives in this item: [[key, number, least, most]]
-export const wordRows = (it, w) => { const st = A.wordGives(it, BEYOND.grows) || {}, x = A.wordGrowth(it.il); return Object.keys(st).map(k => [k, st[k], ...(w?.st[k] || [st[k], st[k]]).map(v => BEYOND.grows.includes(k) ? A.grownTo(k, v, x) : v)]); };
+export const wordRows = (it, w) => { const st = A.wordGives(it, BEYOND.grows) || {}, x = A.wordGrowth(it.il); return Object.keys(st).map(k => [k, st[k], ...((w && wordSpans(w, it)[k]) || [st[k], st[k]]).map(v => BEYOND.grows.includes(k) ? A.grownTo(k, v, x) : v)]); };
 // What the altar should say before it takes such an item.
 export const ascWarns = it => !ASCEND.on || !it.asc ? [] : [godly(it) && `It is ${GOD.name}. If its numbers roll again, they won't all be at their best any more.`, tierOf(it) && `It is ${tierOf(it).name}. If it turns into something else, its blessing${baseText(it) ? ' and its better base are' : ' is'} lost.`, 'Afterwards it can\'t be reforged, ascended or refined.'].filter(Boolean);
 

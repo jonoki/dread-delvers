@@ -29,7 +29,7 @@ const GOOD = {
   shard: { lvl: Math.min(...SHARD_FROM.map(o => o.lvl)), top: null, zone: Math.min(...SHARD_FROM.map(o => o.zone)), only: SHARD_FROM.map(({ kind, id }) => ({ kind, id })), ways: ['drop'] },
 };
 // Gems and runes fall from every monster of at least their level, and from chests. `list` is all stones.
-const stoneSource = (s, list) => ({ lvl: s.from, top: null, only: null, ways: ['drop', 'chest', ...(list.some(x => x.next === s.id) ? ['merge'] : [])] });
+const stoneSource = (s, list) => ({ lvl: s.from, top: null, only: null, ways: [...(s.from == null ? [] : ['drop', 'chest']), ...(list.some(x => x.next === s.id) ? ['merge'] : [])] });
 
 // lvl: the lowest level of a monster that can drop it. top: the highest, or null. only: the enemies it is limited to, or null, as { kind: 'named' | 'leader' | 'monster', id }.
 export function sources(kind, id, { stones = [], words = [] } = {}) { // words are made, never dropped

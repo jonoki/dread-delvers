@@ -1,13 +1,12 @@
 // The armor of an armor piece and the damage of a weapon as one roll (Oki, 29 Dec 2026): (final - worst) / (best - worst).
 // Final is the base, which rolls by itself on armor pieces, times the item's own percent. Worst and best are what an item of this base, this tier and this rarity could have.
 import { tagAt, Own, affixOf, openTiers, tiersOn, spanAt, rawBase, spanOf, tierEndOf, AFFIXES, RETIRED, uniqueMake, uniqueStats, UNIQUES } from './content.js';
-import { WORDS } from './numbers.js';
-import { given } from './sockets.js';
+import { given, wordOf, wordSpans } from './sockets.js';
 export const WEIGHT = { base: .5, percent: 1 }; // in places of a modifier
 const tagOf = it => tagAt(it.slot, it.b);
 // The least and most of the item's own percent, or null when it has none that rolls.
 function percent(it, k) {
-  if (it.word) return WORDS.find(w => w.id === it.word)?.st[k] || null; if (!it.st || !(k in it.st)) return null;
+  if (it.word) return wordRanges(it)[k] || null; if (!it.st || !(k in it.st)) return null;
   if (it.rar === 3) { const u = UNIQUES.find(x => x[6] === it.u || x[0] === it.name); return u ? uniqueStats(u, uniqueMake(u, it.il), it.il)[k] || null : null; }
   const a = affixOf(it, k, tagOf(it)); if (!a) return null; const open = tiersOn(a[4], it.il), i = it.ti?.[k] ?? open[0]; return [spanAt(k, a[4][Math.min(i, open[0])], it.il)[0], Math.max(spanAt(k, a[4][open.at(-1)], it.il)[1], it.st[k])];
 }
@@ -30,4 +29,4 @@ export function gradeSpecial(it, ranges, st) {
   return Math.round(50 + 50 * (n ? sum / n : 0));
 }
 // Any item's roll quality, from what it is now. Common items have none.
-export const wordRanges = it => WORDS.find(w => w.id === it.word)?.st || {};
+export const wordRanges = it => { const w = wordOf(it.word); return w ? wordSpans(w, it) : {}; };

@@ -27,7 +27,7 @@ const ranked = l => Object.fromEntries(Object.entries(l).map(([k, n]) => [k, Mat
 const make = (g, slot, b, il, st = {}, own) => { g.plain = 1; const it = K.makeItem(g, il, 0, slot, b); delete g.plain; delete it.holes; delete it.br; delete it.rq; if (slot !== 'weapon') delete it.own; it.st = { ...st }; if (own) it.own = { ...own }; else if (it.own) it.own = { pstorm: 5 }; it.hid = false; it.lock = true; return it; };
 // A new try with these rules. plan: { rules, flaskAt, vialAt, restAt, and for the screens hits and keep }, or nothing for the rules the puzzle starts with.
 export function puzzleGame(id, plan, seed = 0) {
-  const p = puzzleOf(id), o = p.hero, g = K.newGame(p.seed + seed, o.cls), h = g.hero;
+  const p = puzzleOf(id), o = p.hero, g = K.newGame(p.seed + seed, o.cls, true), h = g.hero;
   Object.assign(h, { lvl: o.lvl, xp: 0, sure: 1, /* every hit lands here, so luck decides nothing */ attr: { ...h.attr, ...o.attr }, attrPts: 0, skillPts: 0, skills: ranked(o.skills), gear: {} });
   for (const [slot, b, il, st, own] of o.gear) h.gear[slot] = make(g, slot.replace(/\d/, ''), b, il, st, own);
   g.bag = []; g.gold = 0; g.fetch = 1; g.revival = { on: false, keep: 0 }; g.zone = p.zone; g.unlocked = 0; g.policy = 'route'; g.route = [p.zone]; g.detour = 0; g.auto = null; g.vials = o.vials || 0;

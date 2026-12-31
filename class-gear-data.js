@@ -45,9 +45,9 @@ const UNIQUES = [
 ];
 // [id, runes, weapon, stats, name, class, skill, effect]
 const WORDS = [
-  ['grudges', ['r2', 'r7', 'r5'], 'axe', { ownd: [30, 45], might: [10, 16], leech: [2, 4] }, 'Three Grudges', 'reaver', null, 'one-more-thing'],
-  ['thunder', ['r7', 'r4', 'r9'], 'staff', { spellp: [30, 45], cast: [8, 14], focus: [10, 16] }, 'First Thunder', 'gale', 'needle', 'first-thunder'],
-  ['five', ['r3', 'r5', 'r8'], 'bow', { ownd: [30, 45], ias: [8, 14], agility: [10, 16] }, 'Five of a Kind', 'rook', 'fan', 'close-friends'],
+  ['grudges', ['r5', 'r8', 'r6'], 'axe', { ownd: [30, 45], might: [10, 16], leech: [2, 4] }, 'Three Grudges', 'reaver', null, 'one-more-thing'],
+  ['thunder', ['r9', 'r8', 'r12'], 'staff', { spellp: [30, 45], cast: [8, 14], focus: [10, 16] }, 'First Thunder', 'gale', 'needle', 'first-thunder'],
+  ['five', ['r7', 'r9', 'r10'], 'bow', { ownd: [30, 45], ias: [8, 14], agility: [10, 16] }, 'Five of a Kind', 'rook', 'fan', 'close-friends'],
 ];
 // v: the roll, in percent. worth: how much more a hero does with it who has all points of the best of `by`, for whatever picks gear roughly.
 const EFFECTS = {

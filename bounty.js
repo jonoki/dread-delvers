@@ -1,7 +1,7 @@
 // Bounties and target farming. Jobs are made from the zones and monsters the game has, so new ones join in by themselves.
 // sim.js reports what happened through mark(), and asks wish() what a drop should become. Nothing here runs while the switch is off.
 import { manyOf, midName } from './words.js';
-import { ZONES, MONSTERS, LEADERS, NAMED, UNIQUES, HEROES, HERO, BASES, TPS } from './content.js';
+import { ZONES, MONSTERS, LEADERS, NAMED, UNIQUES, HEROES, HERO, BASES, TPS, SOCKETS } from './content.js';
 import { REPLAY, RIFT, BOUNTY, JOB_TEXT, PLURAL, dice, draw } from './replay.js';
 import { riftOpen } from './rift.js'; import { waits } from './climb.js';
 const K = {}; export const plug = o => Object.assign(K, o);
@@ -45,7 +45,7 @@ export function mark(g, what, x) {
 }
 function finish(g, b, j) {
   const gold = jobGold(g, j), il = K.here(g), at = { x: g.hero.x, y: g.hero.y }; b.jobs = b.jobs.filter(o => o !== j); b.done++; g.gold += gold; if (g.run) g.run.log.gold += gold; let it = null;
-  if (j.pay === 'item') { it = made(g, il); K.drop(g, at, it); } if (j.pay === 'stone') K.dropStone(g, at, K.pickStone(K.rnd(g.rng.loot) < .5 ? 'gem' : 'rune', il, K.rnd(g.rng.loot)));
+  if (j.pay === 'item') { it = made(g, il); K.drop(g, at, it); } if (j.pay === 'stone') K.dropStone(g, at, K.pickStone(K.rnd(g.rng.loot) < SOCKETS.bounty ? 'rune' : 'gem', il, K.rnd(g.rng.loot)));
   b.last = [{ text: jobText(j), pay: j.pay, gold }, ...b.last].slice(0, 5); bountiesOf(g); K.emit(g, { k: 'bounty', text: jobText(j), pay: j.pay, gold, slot: it?.slot });
 }
 function made(g, il) { const w = g.bounty.want, r = g.rng.loot, uniq = K.rnd(r) < BOUNTY.unique; if (w?.kind === 'unique') { const u = UNIQUES.find(u => u[6] === w.id); if (uniq && u && u[3] <= il + 1) return K.makeUnique(g, il, u); return K.makeItem(g, il, 2, u?.[1]); } return w ? K.itemOf(g, il, uniq ? 3 : 2, w.id) : K.makeItem(g, il, uniq ? 3 : 2); }

@@ -31,7 +31,7 @@ export const NAMES = ['Aldric', 'Bettany', 'Corwen', 'Dunstan', 'Edda', 'Fenna',
 const round = n => Math.round(n * 100) / 100, sum = o => Object.values(o || {}).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0), list = x => Array.isArray(x) ? x : [];
 // Adds what one record of finds has to another, two levels deep: { kind: { id: 1 } }.
 const mergeMaps = (a, b) => { const out = { ...a }; for (const k in b || {}) out[k] = { ...b[k], ...out[k] }; return out; };
-const chest = () => ({ items: [], gold: 0, stones: {}, glass: 0, shards: 0, holes: 0, charts: [] });
+const chest = () => ({ runes14: 1, items: [], gold: 0, stones: {}, glass: 0, shards: 0, holes: 0, charts: [] });
 export const newFamily = () => ({ folk: [], up: { usual: [], hard: [] }, chest: chest() });
 export const familyOf = g => g.family ||= newFamily();
 // Items of several heroes meet in the chest, so two can bring the same number. The later one gets a new number, because the page asks for an item by it.
@@ -103,7 +103,7 @@ const ancestor = (g, name, now, more) => ({ id: String(g.seed), name: cleanName(
 // Everything the hero owns, by where it goes: { worn, bag, gold, stones, glass, shards, holes, charts, lost }. Changes nothing.
 export function estate(g) {
   const worn = [...Object.values(g.hero.gear), ...Object.values(g.mercs || {}).flatMap(m => Object.values(m?.gear || {}))].filter(Boolean);
-  return { worn, bag: [...g.bag], gold: g.gold + (g.nemesis?.now?.purse || 0), stones: { ...g.stones }, glass: g.rift?.glass || 0, shards: g.shards || 0, holes: g.freeHoles || 0, charts: [...list(g.charts)], lost: [...list(g.lost)] };
+  return { worn, bag: [...g.bag], gold: g.gold + (g.nemesis?.now?.purse || 0), stones: { ...g.stones }, glass: g.rift?.glass || 0, shards: g.shards || 0, holes: (g.freeHoles || 0) + 2 * (g.freePair || 0), charts: [...list(g.charts)], lost: [...list(g.lost)] };
 }
 // The hero becomes an ancestor. g is over afterwards and must not be played or saved again: whoever carries on gets its stash and family, and inherit() the rest.
 export function farewell(g, { name, gift, step }, now) {
@@ -111,7 +111,7 @@ export function farewell(g, { name, gift, step }, now) {
   const r = renownPlan(g, gift, step), a = ancestor(g, name, now, { gift, ...(r.step ? { step: r.step } : {}) }), e = estate(g), c = familyOf(g).chest, tabs = g.stash.filter(t => !t.uniq); let stowed = 0;
   for (const it of e.worn) { const t = tabs.find(t => t.items.length < STASH.size); if (t) { t.items.push(it); stowed++; } else c.items.push(it); }
   c.items.push(...e.bag); apart(c.items); c.gold += e.gold; c.glass += e.glass; c.shards += e.shards; c.holes += e.holes; c.charts.push(...e.charts); for (const id in e.stones) if (e.stones[id] > 0) c.stones[id] = (c.stones[id] || 0) + e.stones[id];
-  g.hero.gear = {}; g.bag = []; g.mercs = {}; g.merc = null; g.gold = 0; g.stones = {}; g.charts = []; g.shards = g.freeHoles = 0; if (g.rift) g.rift.glass = 0; if (g.nemesis) g.nemesis.now = null;
+  g.hero.gear = {}; g.bag = []; g.mercs = {}; g.merc = null; g.gold = 0; g.stones = {}; g.charts = []; g.shards = g.freeHoles = g.freePair = 0; if (g.rift) g.rift.glass = 0; if (g.nemesis) g.nemesis.now = null;
   g.family.favor = favorOf(g) + r.favor; add(g, a); return { a, stowed, kept: c.items.length, favor: r.favor };
 }
 // For the hero that carries on: what Maud still holds, and what the codex and the compendium know.
@@ -149,7 +149,7 @@ function tidyWays(f) { const obj = o => !!o && typeof o === 'object' && !Array.i
 export function tidyFamily(g) {
   if (!g.family) return g; const f = g.family; tidyWays(f); const n = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0, c = f.chest || {}, ids = v => list(v).filter(x => typeof x === 'string'), counted = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => n(v)).map(([k, v]) => [k, n(v)]));
   g.family = { ...f, favor: n(f.favor), made: n(f.made), folk: list(f.folk).filter(a => a && typeof a.id === 'string' && K.classes[a.cls]).map(a => ({ ...a, name: cleanName(a.name) || 'Nameless', did: a.did || {} })), up: { usual: ids(f.up?.usual), hard: ids(f.up?.hard) },
-    chest: { ...c, items: apart(list(c.items).filter(i => i?.slot && i.st).map(K.bestow)), gold: n(c.gold), stones: counted(c.stones), glass: n(c.glass), shards: n(c.shards), holes: n(c.holes), charts: list(c.charts).filter(m => m && ZONES[m.z]) } }; return g;
+    chest: { ...c, items: apart(list(c.items).filter(i => i?.slot && i.st).map(K.bestow)), gold: n(c.gold), runes14: 1, stones: f.chest && !c.runes14 ? K.fewerRunes(counted(c.stones)) : counted(c.stones), glass: n(c.glass), shards: n(c.shards), holes: n(c.holes), charts: list(c.charts).filter(m => m && ZONES[m.z]) } }; return g;
 }
 // An older kind of save brings one hero and its stash. The ancestors of the game it joins stay, and so does the chest unless the save has its own.
 export function joinFolk(g, now) {

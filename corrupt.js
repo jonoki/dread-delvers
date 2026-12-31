@@ -2,7 +2,7 @@
 // sim.js lends what it needs here. While the switch is off there is no altar, and an item can't carry a mark.
 import { BASES } from './content.js';
 import { moving, gradeOf } from './village.js';
-import { wordOf } from './sockets.js';
+import { wordOf, wordSpans } from './sockets.js';
 import { rollFx } from './effects.js';
 const K = {}; export const plug = o => Object.assign(K, o);
 
@@ -44,7 +44,7 @@ export const corruptNo = it => it.cor ? 'Already corrupted' : it.hid ? 'Reveal i
 
 // Every number that can come out differently, as [least, most, write]. The sockets, and a bonus built into a staff, stay.
 function numbers(it) {
-  if (it.word) { const w = wordOf(it.word); return Object.entries(w.st).filter(([, [lo, hi]]) => hi > lo).map(([k, [lo, hi]]) => [lo, hi, v => { it.wordSt[k] = v; }]); }
+  if (it.word) { return Object.entries(wordSpans(wordOf(it.word), it)).filter(([, [lo, hi]]) => hi > lo).map(([k, [lo, hi]]) => [lo, hi, v => { it.wordSt[k] = v; }]); }
   return moving(it).flatMap(l => [l, ...(l.with || []).filter(x => x.hi > x.lo)]).map(l => [l.lo, l.hi, v => { it.st[l.k] = v; }]);
 }
 // An item whose numbers are all fixed has nothing to roll again: that part of the chance goes to "nothing changes".

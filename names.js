@@ -288,8 +288,8 @@ export const AURAS = {
   chill: ['Chilling', 'you move 30% slower near it', '#c4e6ff'],
   burn: ['Searing', 'you burn when close to it', '#ff9a3d'],
 };
-export const GEMS = { tiers: ['Cracked', 'Dull', 'Clear', 'Radiant'], types: { garnet: 'Garnet', rimestone: 'Rimestone', stormglass: 'Stormglass', bloodjasper: 'Bloodjasper', moonpearl: 'Moonpearl', catseye: 'Cat\'s-Eye' } };
-export const RUNES = ['Tallow Rune', 'Wick Rune', 'Briar Rune', 'Brine Rune', 'Cairn Rune', 'Marrow Rune', 'Vigil Rune', 'Hollow Rune', 'Wrath Rune', 'Eclipse Rune'];
+export const GEMS = { tiers: ['Cracked', 'Dull', 'Clear', 'Radiant', 'Peerless'], types: { garnet: 'Garnet', rimestone: 'Rimestone', stormglass: 'Stormglass', bloodjasper: 'Bloodjasper', moonpearl: 'Moonpearl', catseye: 'Cat\'s-Eye' } };
+export const RUNES = ['Tallow Rune', 'Wick Rune', 'Briar Rune', 'Brine Rune', 'Cairn Rune', 'Marrow Rune', 'Vigil Rune', 'Hollow Rune', 'Wrath Rune', 'Eclipse Rune', 'Dirge Rune', 'Gallows Rune', 'Throne Rune', 'Abyss Rune'];
 export const WORDS = { due: 'Gravedigger\'s Due', vow: 'Ashen Vow', choir: 'Drowned Choir', oath: 'Old Oath', wake: 'Winter Wake', deep: 'Marrowdeep', watch: 'Nightwatch', gale: 'Weathercock', light: 'Last Light', crown: 'Crown of the Eclipse' };
 // The special effects of uniques and rune words: a name, and what it does. v is the number that rolls, e the row in numbers.js. The cooldown is added behind it.
 export const EFFECTS = {

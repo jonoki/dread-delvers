@@ -1,6 +1,6 @@
 // Items from before the rebalance (rebal.js): the same modifiers at the same tier and quality, with today's numbers. ed says by which rules an item was made: 2 today's, 1 an older one that was changed here, none: not changed yet. So this can run on every load.
 import { tagAt, UNIQUES, affixOf, openTiers, tiersOn, spanAt, uniqueMake, uniqueStats, baseName } from './content.js';
-import { inName } from './affixnames.js'; import { WORDS } from './numbers.js'; import { grown } from './aimroll.js'; import { BEFORE, TENTHS } from './rebal.js'; import { gradeOf } from './village.js'; import { tuned } from './tunefit.js';
+import { inName } from './affixnames.js'; import { WORDS } from './numbers.js'; import { wordOf, wordSpans } from './sockets.js'; import { grown } from './aimroll.js'; import { BEFORE, TENTHS } from './rebal.js'; import { gradeOf } from './village.js'; import { tuned } from './tunefit.js';
 const part = (v, [lo, hi]) => hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 1, put = (k, x, [lo, hi]) => { const q = TENTHS.includes(k) ? 10 : 1; return Math.round((lo + x * (hi - lo)) * q) / q; };
 // What a modifier that is gone became. Total damage turns into total armor, the one that jewelry and charms still have.
 export const NOW = { spellp: 'spow', pstorm: 'tstorm', pcold: 'tcold', pblight: 'tblight', sunder: 'nphys', alld: 'armp', twin: 'armp' };
@@ -17,7 +17,13 @@ export function charmed(it) {
   it.st = st; it.ti = ti; it.name = `${named.p ? named.p + ' ' : ''}${baseName(it)}${named.s ? ' ' + named.s : ''}`; try { it.gr = gradeOf(it); } catch { /* keeps its roll */ }
   return it;
 }
-export const modern = it => charmed(renew(it));
+// Rune words from before they rolled in the tiers of their item level (31 Dec 2026): every number keeps its luck, and one the word didn't have before gets the average luck of the others. wt: done.
+export function tiered(it) {
+  const w = !it.wt && it.wordSt && wordOf(it.word); if (!w) return it; const old = WORDS.find(x => x.id === it.word).st, luck = {}, spans = wordSpans(w, it), st = {}; for (const k in old) if (k in it.wordSt) luck[k] = part(it.wordSt[k], old[k]);
+  const all = Object.values(luck), mean = all.length ? all.reduce((a, b) => a + b) / all.length : .5, same = { spow: 'spellp', tcold: 'pcold', tstorm: 'pstorm' }; for (const k in spans) { const x = luck[k] ?? luck[same[k]] ?? mean, [lo, hi] = spans[k], q = TENTHS.includes(k) || !Number.isInteger(lo) || !Number.isInteger(hi) ? 10 : 1; st[k] = Math.round((lo + x * (hi - lo)) * q) / q; }
+  it.wordSt = st; it.wt = 1; try { it.gr = gradeOf(it); } catch { /* keeps its roll */ } return it;
+}
+export const modern = it => tiered(charmed(renew(it)));
 function renew(it) {
   if (it.ed) { if (it.tn !== 2) { tuned(it, it.tn); it.tn = 2; } return it; } it.ed = 1; it.tn = 2; const il = it.il || 1;
   if (it.word && it.wordSt) { const w = WORDS.find(x => x.id === it.word), was = BEFORE.words[it.word] || {}; for (const k in was) if (w && k in it.wordSt) it.wordSt[k] = put(k, part(it.wordSt[k], was[k]), w.st[k]); }

@@ -31,8 +31,8 @@ export const REFORGE = {
   again: .5,       // each earlier reforge of the same item adds this share to the gold and the iron
 };
 
-// Rune words get stronger with the level of the item they are in, like other modifiers. each: the share for every level past `from`.
-export const WORDS_GROW = { on: true, from: 100, each: .006 };
+// Rune words roll in the tiers of their item level now (WORD_ROLLS in numbers.js), so nothing is added on top. This was for the fixed numbers they had before. each: the share for every level past `from`.
+export const WORDS_GROW = { on: false, from: 100, each: .006 };
 
 // ---------- God-Chosen: every number at its best ----------
 export const GOD = {

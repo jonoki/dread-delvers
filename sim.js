@@ -22,7 +22,7 @@ import { avoiding } from './avoid.js';
 import { bests, BEST, kindOf } from './best.js'; export { BEST, kindOf };
 import { count, closeTally, freshTally, used, did } from './tally.js';
 let by = null; // the skill whose hit lands right now, for the counts
-import { inName } from './affixnames.js'; import { POWER, BOLT, SHARES, TRAPS, CROWS, MOST, FULL, STUN, plateShare } from './rebal.js'; import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, openHoles, noSet, wordFits, spelled, withStone, withWord, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, withStone, withWord };
+import { inName } from './affixnames.js'; import { POWER, BOLT, SHARES, TRAPS, CROWS, MOST, FULL, STUN, plateShare } from './rebal.js'; import { STONES, WORDS, stoneGives, stoneText, stoneOf, wordOf, given, maxHoles, openHoles, noSet, wordFits, spelled, withStone, withWord, wordSpans, makes, holeCost, finish as finishWord, pickStone } from './sockets.js'; export { STONES, WORDS, stoneGives, stoneText, given, maxHoles, openHoles, withStone, withWord, wordSpans, makes, holeCost };
 import { fights, ways, skin, soft, HITS, PITS, pits, wading, flares } from './act2-fight.js';
 import { stagFights, stagTricks, bared, taken, aims, stopped, broken, whole } from './act3-stag.js'; import { hush, cover, stirs, PITS as PITS3, SHOTS as SHOTS3, CLAWS as CLAWS3 } from './act3-ways.js'; import { moveIn, ACT3 } from './act3.js';
 Object.assign(PITS, PITS3);
@@ -49,7 +49,7 @@ const N = SIZE * SIZE;
 export const kind = g => HEROES[g.hero.cls];
 
 // ---------- new game ----------
-export function newGame(seed, cls = 'reaver') {
+export function newGame(seed, cls = 'reaver', bare = false) { // bare: only a normal weapon, for puzzles and the daily dungeon, which bring their own gear
   const g = {
     v: 1, demo: 1, ranks: MAX_SKILL, seed, rng: { map: seedRng(seed, 0), fight: seedRng(seed, 1), loot: seedRng(seed, 2), shop: seedRng(seed, 3) },
     tick: 0, nextId: 1, found: 0, gold: 0, kills: 0, runs: 0, uniques: {}, champs: 0, bossKills: 0, deaths: 0,
@@ -58,11 +58,12 @@ export function newGame(seed, cls = 'reaver') {
     flaskAt: 45, vialAt: 20, vials: HERO.vials[cls], bag: [], filter: { min: 1, below: 0 }, peril: 1, perils: 1, whole: 1, trail: {}, rests: {}, recost: 1, zone: 0, unlocked: 0, policy: 'advance', losses: 0, road: null,
     manual: false, report: null, cleared: false, lastRun: null,
     freeReset: 0, shards: 0, shardLuck: 0, leaders: {}, lessons: {}, know: {}, book: {}, traits: {}, marks: {}, records: {}, way: {}, merc: null, mercs: {}, met: {}, detour: CHEST.detour,
-    goals: {}, elites: {}, wait: {}, stash: newStash(), shop: null, called: false, auto: null, watch: freshWatch(), stops: null, ...(ACT3.on ? { acts: 3 } : {}),
+    goals: {}, elites: {}, wait: {}, stash: newStash(), shop: null, called: false, auto: null, watch: freshWatch(), stops: null, runes14: 1, ...(ACT3.on ? { acts: 3 } : {}),
   };
-  const first = makeItem(g, 1, 0, 'weapon', HEROES[cls].weapon); delete first.br; g.bag.push(first); if (first.own) { first.name = BASES.weapon[first.b][0]; typed(first, 'cold', .5); } // the first spell is a cold one
+  // A weapon of the class, a helm and body armor, all magic and of item level 1, so only with what level 1 can roll (Oki, 30 Dec 2026). The first spell is a cold one.
+  const start = (bare ? ['weapon'] : ['weapon', 'helm', 'body']).map(slot => { let it; if (bare) { it = makeItem(g, 1, 0, slot, HEROES[cls].weapon); delete it.br; if (it.own) { it.name = BASES.weapon[it.b][0]; typed(it, 'cold', .5); } g.bag.push(it); return it; } for (let i = 0; i < 80; i++) { it = makePlain(g, 1, 1, slot, slot === 'weapon' ? HEROES[cls].weapon : undefined); if (slot === 'weapon' ? !it.own || staffEl(it) === 'cold' : !canWear(g, it)) break; } it.hid = false; g.bag.push(it); return it; });
   g.rules = startRules(g);
-  equip(g, g.bag[0].id);
+  for (const it of start) equip(g, it.id);
   fill(g);
   return attach(g);
 }
@@ -114,7 +115,7 @@ export function classRules(g, hits = [], most = DEFAULTS) {
 }
 // Parts that are rebuilt rather than saved.
 export function attach(g) {
-  g.run = null; g.town = null; g.input = freshInput(); g.ev = null; g.d = null; g.stones ||= {}; g.stoneLuck ||= {}; g.stoneMin ||= { gem: 1, rune: 1 }; g.freeHoles ??= 0; g.watch = tidyWatch(g.watch); seeAll(g); Prog.check(g, true);
+  g.run = null; g.town = null; g.input = freshInput(); g.ev = null; g.d = null; g.stones ||= {}; g.stoneLuck ||= {}; g.stoneMin ||= { gem: 1, rune: 1 }; g.freeHoles ??= 0; g.freePair ??= 0; g.watch = tidyWatch(g.watch); seeAll(g); Prog.check(g, true);
   return g;
 }
 export function pack(g) {
@@ -127,11 +128,13 @@ export function pack(g) {
 function freeHands(g) { for (const gear of [g.hero.gear, ...Object.values(g.mercs || {}).map(m => m.gear || {})]) if (twoHanded(gear.weapon) && gear.offhand) { g.bag.push(gear.offhand); delete gear.offhand; } }
 // Saves from before the highest found item level was kept: what the hero wears and carries, or the level of the last peril or rift floor it finished.
 const everFound = g => Math.max(0, g.perils > 1 ? zoneLevel(ZONES.length - 1, g.perils - 1) : g.kills ? zoneLevel(g.unlocked, 1) : 0, g.rift?.beat || (g.rift?.deep > 0 ? Rift.oldLevel(g.rift.deep) : 0), ...[...g.bag, ...Object.values(g.hero.gear)].map(it => it?.il || 0));
+// Runes are much rarer since there are 14 of them, so four that were saved up before become one, rounded up (Oki, 31 Dec 2026). Those in items stay.
+export const fewerRunes = stones => Object.fromEntries(Object.entries(stones || {}).map(([id, n]) => [id, stoneOf(id)?.kind === 'rune' ? Math.ceil(n / 4) : n]));
 export function unpack(text) {
   const g = JSON.parse(oldTells(text)); if (text.includes('"wear"')) unworn(g); if (g?.hero) delete g.hero.wear;
   if (g?.v !== 1 || !g.hero || !g.rng) throw new Error('Not a save from this game');
   g.ranks ??= 12; // points a skill could have; the page places the points of such a hero again
-  g.freeHoles ??= g.bossKills ? SOCKETS.gift : 0; // the gift for the first broken bell, also for whoever broke it before there were sockets
+  g.freeHoles ??= g.bossKills ? 3 : 0; if (!g.runes14) { g.runes14 = 1; g.stones = fewerRunes(g.stones); } // the gift for the first broken bell, also for whoever broke it before there were sockets
   g.rng.shop ||= seedRng(g.seed, 3); g.wait ||= {}; g.stash ||= newStash(); g.called = false; g.auto ??= null;
   if (!g.demo) { // saves from before the demo had six zones
     const to = [0, 1, 2, 2, 2, 3], at = z => to[z] ?? 0; g.demo = 1; g.zone = at(g.zone); g.unlocked = at(g.unlocked); g.route = [...new Set((g.route || []).map(at))]; g.report = null; g.lastRun = null;
@@ -376,7 +379,7 @@ function makePlain(g, il, rar, slot, base, make) {
   if (rar === 1) { const p = used.find(u => u[0][2] === 'p'), s = used.find(u => u[0][2] === 's'); name = `${p ? inName(p[0][3][p[1]]) + ' ' : ''}${bn}${s ? ' ' + inName(s[0][3][s[1]]) : ''}`; }
   if (rar === 2) name = `${pick(r, RARE_A)} ${pick(r, RARE_B[tag] || RARE_B[slot])}`;
   const it = { id: g.nextId++, slot, b, rar, il, name, st, ti: tier, gr: 0, ed: 2, tn: 2, hid: rar >= 2, ...(sk ? { sk } : {}) }, most = openHoles(it); if (st.holes > most) st.holes = most; rollBase(it, r); bless(it, r); if (rar) it.gr = Village.gradeOf(it);
-  if (st.holes) it.holes = st.holes; else if (!rar && most && !wanted && rnd(r) < SOCKETS.plain) it.holes = int(r, 1, most); // sockets of its own
+  if (st.holes) it.holes = st.holes;
   return kinded(it, r);
 }
 // Where each value sits: the least and most of the tier it was rolled from, the best this kind of item can have at its level,
@@ -2060,8 +2063,8 @@ function visitStep(g) {
     t.used = true; const r = g.rng.loot; Bounty.mark(g, 'open');
     if (t.k === 'shrine') { const d = SHRINES[t.kind]; if (t.kind === 'bell') { const s = stats(g); h.hp = s.maxHp; h.sp = s.maxSp; if (run.ally && !run.ally.dead) run.ally.hp = run.ally.max; } else h.bless = { id: t.kind, t: d.sec * TPS }; emit(g, { k: 'shrine', id: t.kind, x: t.x, y: t.y }); continue; }
     const lvl = here(g); run.log.chests = (run.log.chests || 0) + 1;
-    for (let i = int(r, ...DROPS.chest.items); i > 0; i--) { const god = Ascend.fate(g, lvl, x => rarityFrom(g, 'chest', x) === 3), plain = rarityFrom(g, 'chest', rnd(r)), rar = god || plain; drop(g, { x: t.x + rnd(r) - .5, y: t.y + rnd(r) - .5 }, makeItem(g, lvl, rar, rareSlot(r, rar)), god); }
-    run.log.gold += coin(g, Math.round(CHEST.gold * (PRICES.coin[0] + lvl * PRICES.coin[1]) * (1 + rnd(r)))); if (rnd(r) < SOCKETS.chest) dropStone(g, t, pickStone(rnd(r) < .5 ? 'gem' : 'rune', lvl, rnd(r))); if (rnd(r) < CHEST.flask) run.items.push({ x: t.x, y: t.y + .4, flask: 1, t: 0 }); emit(g, { k: 'chest', x: t.x, y: t.y });
+    for (let i = int(r, ...DROPS.chest.items); i > 0; i--) { const god = Ascend.fate(g, lvl, x => rarityFrom(g, 'chest', x) === 3), plain = rarityFrom(g, 'chest', rnd(r)), rar = god || plain, it = makeItem(g, lvl, rar, rareSlot(r, rar)); if (it.rar) drop(g, { x: t.x + rnd(r) - .5, y: t.y + rnd(r) - .5 }, it, god); }
+    run.log.gold += coin(g, Math.round(CHEST.gold * (PRICES.coin[0] + lvl * PRICES.coin[1]) * (1 + rnd(r)))); for (const kind of ['gem', 'rune']) if (rnd(r) < SOCKETS.chest[kind]) dropStone(g, t, pickStone(kind, lvl, rnd(r))); if (rnd(r) < CHEST.flask) run.items.push({ x: t.x, y: t.y + .4, flask: 1, t: 0 }); emit(g, { k: 'chest', x: t.x, y: t.y });
   }
 }
 // How many times as often rare and unique items drop at this peril, and with this much magic find.
@@ -2303,20 +2306,20 @@ function die(g, m) {
     const odds = x => rarityFrom(g, from, x, undefined, modFinds(m)), god = Ascend.fate(g, m.lvl, x => odds(x) === 3, m.chosen); let rar = odds(rnd(r)); if (god) rar = god; else if (isBoss && i < D.boss.sure) rar = Math.max(rar, 2);
     const arm = i ? null : outgrown(g, from, m.lvl); if (arm && rar < 3 && !god) { drop(g, m, makePlain(g, m.lvl, Math.max(1, rar), 'weapon', pick(r, arm))); continue; }
     const loves = m.named && rnd(r) < .7 ? pick(r, NAMED.find(n => n.id === m.named).loves) : rareSlot(r, rar);
-    drop(g, m, Bounty.wish(g, m.lvl, rar, m.named && loves) || makeItem(g, m.lvl, rar, loves), god);
+    const it = Bounty.wish(g, m.lvl, rar, m.named && loves) || makeItem(g, m.lvl, rar, loves); if (it.rar) drop(g, m, it, god); // normal items don't drop any more (Oki, 30 Dec 2026)
   }
   const giver = (m.lead || m.named) && [...LEADERS, ...NAMED].find(n => n.id === (m.lead || m.named)); if (giver?.gives) { const p = giver.odds * modFinds(m) * dropLuck(g, 'unique'), god = Ascend.fate(g, m.lvl, x => x < p, m.chosen, true); if (rnd(r) < p || god) drop(g, m, makeItem(g, m.lvl, 3, null, null, giver.gives), god); }
   { const own = MONSTERS[m.kind]; if (own.gives && !giver) { const p = own.odds * dropLuck(g, 'unique'), god = Ascend.fate(g, m.lvl, x => x < p, m.chosen, true); if (rnd(r) < p || god) drop(g, m, makeItem(g, m.lvl, 3, null, null, own.gives), god); } }
   if (m.nem) Nemesis.slain(g, m); if (m.odd) Odd.slain(g, m);
   if (isBoss) shard(g, m, D.shard.boss, D.shard.bossWorth); if (!run.rift) Ascend.earn(g, m.lvl, m.nem ? 'nemesis' : m.minion ? 'normal' : from);
-  const w = isBoss ? SOCKETS.weight.boss : m.aura || m.named ? SOCKETS.weight.leader : m.mod && !m.minion ? SOCKETS.weight.champion : 1;
+  const rank = isBoss ? 'boss' : m.aura || m.named ? 'leader' : m.mod && !m.minion ? 'champion' : '';
   for (const kind of ['gem', 'rune']) {
-    const dry = g.stoneLuck[kind] = (g.stoneLuck[kind] || 0) + w, hit = rnd(r) < SOCKETS.drop[kind] * w * (Chart.has(run, 'veins')?.times || 1); if (hit || dry >= SOCKETS.sure) { g.stoneLuck[kind] = 0; dropStone(g, m, pickStone(kind, m.lvl, rnd(r))); }
+    const w = SOCKETS.weight[kind][rank] || 1, dry = g.stoneLuck[kind] = (g.stoneLuck[kind] || 0) + w, hit = rnd(r) < SOCKETS.drop[kind] * w * (Chart.has(run, 'veins')?.times || 1); if (hit || dry >= SOCKETS.sure[kind]) { g.stoneLuck[kind] = 0; dropStone(g, m, pickStone(kind, m.lvl, rnd(r))); }
   }
   const found = Chart.chartDrop(g, r, isBoss ? 'boss' : m.aura || m.named ? 'leader' : m.mod && !m.minion ? 'champion' : ''); if (found) { run.items.push({ x: m.x, y: m.y, chart: found, t: 0 }); emit(g, { k: 'chartdrop', x: m.x, y: m.y }); }
   // The opening always brings a first rare find.
   if (g.kills === D.firstRareAt) drop(g, m, makeItem(g, Math.max(2, m.lvl), 2, 'weapon'));
-  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (run.rift) { run.marks = []; return; } if (!g.bossKills) { quest(g, QUEST.boss, m.name); g.freeHoles = (g.freeHoles || 0) + SOCKETS.gift; emit(g, { k: 'holes', n: SOCKETS.gift }); } else if (ZONES[run.z].act && !g.bosses?.[m.kind]) quest(g, QUEST.boss, m.name); if (ZONES[run.z].act) (g.bosses ||= {})[m.kind] = (g.bosses[m.kind] || 0) + 1; g.bossKills++; g.cleared = true; run.marks = []; Climb.bossFell(g); const was = perilOpen(g), opens = openPerils(g, opensNext(run.z, g.peril), m.lvl); run.beaten = { clean: !run.log.taken, lvl: m.lvl, was }; emit(g, { k: 'victory', manual: g.manual, opens }); }
+  if (isBoss) { for (const o of run.mons) if (o.hp > 0) { o.hp = 0; o.dead = 1; if (!g.guest) run.left--; } if (run.rift) { run.marks = []; return; } if (!g.bossKills) { quest(g, QUEST.boss, m.name); g.freePair = (g.freePair || 0) + 1; emit(g, { k: 'holes', n: SOCKETS.gift }); } else if (ZONES[run.z].act && !g.bosses?.[m.kind]) quest(g, QUEST.boss, m.name); if (ZONES[run.z].act) (g.bosses ||= {})[m.kind] = (g.bosses[m.kind] || 0) + 1; g.bossKills++; g.cleared = true; run.marks = []; Climb.bossFell(g); const was = perilOpen(g), opens = openPerils(g, opensNext(run.z, g.peril), m.lvl); run.beaten = { clean: !run.log.taken, lvl: m.lvl, was }; emit(g, { k: 'victory', manual: g.manual, opens }); }
 }
 // The bases of the hero's own kind of weapon, when the one it carries has fallen too far behind this leader. null: nothing to make up for.
 function outgrown(g, from, lvl) {
@@ -2608,7 +2611,7 @@ export function checkRule(g, r) { if (!g.run || g.hero.dead) return null; const 
 // A rift, a map and a trial each end the other two.
 Road.plug({ canReach, reached, perilOpen, setPeril, emit, bagSize });
 Favor.plug({ rnd, int, makePlain, makeUnique, lot: (r, l) => TURNS ? weighted(r, l, oddsOf) : pick(r, l), itemTag, rolls, gradeOf: Village.gradeOf, needsLevel, canWear, bagSize, seeItem });
-Rift.plug({ bless: (g, it) => Ascend.blessDrop(g, it), shards: Ascend.addShards, shardOdds: Ascend.shardOdds, gambleLevel, leaveChart: g => { Trial.leaveTrial(g); Chart.leaveChart(g); }, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Corrupt.plug({ rnd, int, emit, itemOf, canWear, bagSize, seeItem, riftOf: Rift.riftOf, riftOpen: Rift.riftOpen, fresh: g => fresh(g), giveBack: (g, set) => { for (const id of set) give(g, id, 1); } }); Ascend.plug({ topFound: g => topFound(g), seeItem, needsLevel: it => needsLevel(it), needsRenown: it => needsRenown(it), renown: g => renownOf(g).rank, worth: (g, it) => { const p = power(g, { ...g.hero.gear, [bestSlot(g, it)]: it }); return p.dps * p.tough; }, seedRng, rnd, int, emit, pay, rolls, itemTag, makePlain, fresh: g => fresh(g), give: (g, id, n) => give(g, id, n) }); Village.plug({ emit, pay, goods, stock, rolls, int, renewTown, wants: Bounty.wants }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, reached, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Family.plug({ stats: g => stats(g), bagSize, stashNear, bestow, seeItem, seeAll, leaveLoot, canReach, reached, perilOpen, inRift: Rift.inRift, riftOf: Rift.riftOf, chartRoom: g => Chart.CHART.on ? Chart.CHART.hold - (g.charts?.length || 0) : 0, classes: HEROES }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Trial.plug({ emit, leaveLoot, leaveRift: g => { Chart.leaveChart(g); return Rift.leaveRift(g); }, valuesOf, usual: (g, id) => structuredClone(stats(g).turn?.[id] && TURN_RULES[id] || SUGGESTED[id]) }); Chart.plug({ myLevel: Road.myLevel, rnd, int, emit, price, zoneLevel, perilOpen, canReach, reached, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: g => { Trial.leaveTrial(g); return Rift.leaveRift(g); }, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Odd.plug({ rnd, emit, price, here, spawn, open, sees, stats, drop, makeItem, rareSlot, rollMods, legs, move, mark, shoot, chase, backOff, monHit, power: power1, improves, bagSize, seeItem, pay, asking: askingPrice, size: SIZE }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
+Rift.plug({ bless: (g, it) => Ascend.blessDrop(g, it), shards: Ascend.addShards, shardOdds: Ascend.shardOdds, gambleLevel, leaveChart: g => { Trial.leaveTrial(g); Chart.leaveChart(g); }, bagSize, rnd, int, emit, leaveLoot, seeItem, itemOf }); Corrupt.plug({ rnd, int, emit, itemOf, canWear, bagSize, seeItem, riftOf: Rift.riftOf, riftOpen: Rift.riftOpen, fresh: g => fresh(g), giveBack: (g, set) => { for (const id of set) give(g, id, 1); } }); Ascend.plug({ topFound: g => topFound(g), seeItem, needsLevel: it => needsLevel(it), needsRenown: it => needsRenown(it), renown: g => renownOf(g).rank, worth: (g, it) => { const p = power(g, { ...g.hero.gear, [bestSlot(g, it)]: it }); return p.dps * p.tough; }, seedRng, rnd, int, emit, pay, rolls, itemTag, makePlain, fresh: g => fresh(g), give: (g, id, n) => give(g, id, n) }); Village.plug({ emit, pay, goods, stock, rolls, int, renewTown, wants: Bounty.wants }); Bounty.plug({ rnd, emit, price, here, zoneLevel, perilOpen, canReach, reached, drop, dropStone, pickStone, itemOf, makeItem, makeUnique }); Family.plug({ stats: g => stats(g), fewerRunes: o => fewerRunes(o), bagSize, stashNear, bestow, seeItem, seeAll, leaveLoot, canReach, reached, perilOpen, inRift: Rift.inRift, riftOf: Rift.riftOf, chartRoom: g => Chart.CHART.on ? Chart.CHART.hold - (g.charts?.length || 0) : 0, classes: HEROES }); Hard.plug({ emit, stats, zoneLevel, canReach }); Pact.plug({ emit }); Trial.plug({ emit, leaveLoot, leaveRift: g => { Chart.leaveChart(g); return Rift.leaveRift(g); }, valuesOf, usual: (g, id) => structuredClone(stats(g).turn?.[id] && TURN_RULES[id] || SUGGESTED[id]) }); Chart.plug({ myLevel: Road.myLevel, rnd, int, emit, price, zoneLevel, perilOpen, canReach, reached, leaveLoot, perilHere: Rift.perilHere, inRift: Rift.inRift, leaveRift: g => { Trial.leaveTrial(g); return Rift.leaveRift(g); }, floor: (grid, p) => !!grid[(p.y | 0) * SIZE + (p.x | 0)] }); Odd.plug({ rnd, emit, price, here, spawn, open, sees, stats, drop, makeItem, rareSlot, rollMods, legs, move, mark, shoot, chase, backOff, monHit, power: power1, improves, bagSize, seeItem, pay, asking: askingPrice, size: SIZE }); Nemesis.plug({ rnd, emit, price, here, zoneLevel, spawn, steps, open, drop, dropLuck, makeItem, rareSlot, sees, size: SIZE, champion: RANK.champion });
 // An item of one kind: a slot, or a class of weapon.
 export function itemOf(g, il, rar, what, make) {
   if (!WEAPONS[what]) return makeItem(g, il, rar, what, null, null, make); const arm = i => BASES.weapon[i][5] === what, r = g.rng.loot;
@@ -2622,7 +2625,6 @@ const possessions = g => [...Object.values(g.hero.gear), ...g.bag, ...g.stash.fl
 const mine = (g, id) => possessions(g).find(x => x.id === id);
 const fresh = g => { g.d = null; const s = stats(g), h = g.hero; h.hp = Math.min(h.hp, s.maxHp); h.sp = Math.min(h.sp, s.maxSp); };
 const give = (g, id, n) => { g.stones[id] = (g.stones[id] || 0) + n; if (!g.stones[id]) delete g.stones[id]; if (n > 0) see(g, 'stone', id); };
-export const MERGE = SOCKETS.merge;
 export const canSet = (g, it, id) => it.cor ? 'Corrupted items are sealed' : it.word || noSet(it) ? 'No free socket' : g.hero.lvl < stoneOf(id).need ? `Needs hero level ${stoneOf(id).need}` : '';
 const complete = (g, it, w) => { finishWord(it, w, (lo, hi) => int(g.rng.shop, lo, hi)); seeItem(g, it); };
 export function setStone(g, itemId, id) {
@@ -2635,13 +2637,17 @@ export function pryStone(g, itemId, i) {
   const it = mine(g, itemId), p = it && pryPrice(g, it); if (p == null || !it.set?.[i] || g.gold < p) return false;
   pay(g, p); give(g, it.set.splice(i, 1)[0], 1); fresh(g); return true;
 }
+// How often the pouch is enough to combine this one, gems that a rune asks for included.
+export const mergeMost = (g, id) => { const need = makes(id); return need ? Math.min(...Object.entries(need).map(([k, n]) => Math.floor((g.stones[k] || 0) / n))) : 0; };
 export function merge(g, id, times = 1) {
-  const up = stoneOf(id)?.next; if (!up || !(times > 0) || !Number.isInteger(times) || (g.stones[id] || 0) < MERGE * times) return false;
-  give(g, id, -MERGE * times); give(g, up, times); return true;
+  if (!(times > 0) || !Number.isInteger(times) || mergeMost(g, id) < times) return false;
+  const need = makes(id); for (const k in need) give(g, k, -need[k] * times); give(g, stoneOf(id).next, times); return true;
 }
+// What "Combine all" takes: no Radiant gems, which sockets and high stakes cost, and no runes that ask for gems as well. Those are made one at a time.
+export const mergesAll = s => !!s.next && !s.up && !(s.kind === 'gem' && s.level >= SOCKETS.keep);
 // Combines everything of a kind from the lowest up, and says what came out: [[id, count]].
 export function mergeAll(g, kind) {
-  const was = { ...g.stones }; for (const s of STONES) if (s.kind === kind && s.next) { const n = Math.floor((g.stones[s.id] || 0) / MERGE); if (n) merge(g, s.id, n); }
+  const was = { ...g.stones }; for (const s of STONES) if (s.kind === kind && mergesAll(s)) { const n = mergeMost(g, s.id); if (n) merge(g, s.id, n); }
   return STONES.filter(s => s.kind === kind && (g.stones[s.id] || 0) > (was[s.id] || 0)).map(s => [s.id, g.stones[s.id] - (was[s.id] || 0)]);
 }
 // Puts the runes that are still missing in, in the right order. All of them are used up for good.
@@ -2650,30 +2656,41 @@ export function makeWord(g, itemId, wordId) {
   const miss = w.runes.slice(it.set?.length || 0), need = {}; for (const r of miss) need[r] = (need[r] || 0) + 1; for (const r in need) if ((g.stones[r] || 0) < need[r]) return false;
   for (const r of miss) give(g, r, -1); it.set = [...w.runes]; complete(g, it, w); fresh(g); return true;
 }
-// New sockets, at Odo Pell's. A plain item gets a random number up to its most, magic and better ones get one. The boss's gift lets the player choose, for now.
-export const drillCost = () => STONES.filter(s => s.kind === 'gem' && !s.next).map(s => s.id);
-export const canDrill = (g, it) => !maxHoles(it) ? 'Jewelry, charms, lamps and reliquaries cannot have sockets' : !openHoles(it) ? 'Needs item level 30 for a socket' : it.hid ? 'Reveal it first' : it.cor ? 'Corrupted items are sealed' : it.holes ? 'Already has sockets' : '';
-export function drill(g, itemId, free, n) {
-  const it = mine(g, itemId); if (!g.town || !it || canDrill(g, it)) return false; const most = it.rar ? 1 : openHoles(it);
-  if (free) { if (!(g.freeHoles > 0) || (n != null && !(Number.isInteger(n) && n >= 1 && n <= most))) return false; g.freeHoles--; }
-  else { if (!drillCost().every(id => g.stones[id])) return false; for (const id of drillCost()) give(g, id, -1); }
-  it.holes = it.rar ? 1 : free && n && SOCKETS.pickCount ? n : int(g.rng.shop, 1, most); return true;
+// ---------- sockets at Odo Pell's (Oki, 30 Dec 2026) ----------
+// A normal item gets them one after the other, as far as its item level and type allow. Magic, rare and unique ones get one, if they have none.
+export const holesMost = it => it.rar || it.word ? 1 : openHoles(it);
+export const canDrill = (g, it) => !maxHoles(it) ? 'Jewelry, charms, lamps and reliquaries cannot have sockets' : it.hid ? 'Reveal it first' : it.cor ? 'Corrupted items are sealed' : it.word ? 'A rune word fills its sockets' : it.rar && it.holes ? 'Already has a socket' : (it.holes || 0) >= maxHoles(it) ? 'Has as many sockets as it can hold' : (it.holes || 0) >= openHoles(it) ? `Needs item level ${SOCKETS.at[it.holes || 0]} for ${it.holes ? 'another' : 'a'} socket` : '';
+// What is for free when an item goes from `have` sockets to `to`: the first boss pays the first two of one item, the bosses of the Rift the first one of one item each.
+export const freeFor = (g, have, to) => have ? null : g.freePair > 0 && to >= SOCKETS.gift ? 'pair' : g.freeHoles > 0 ? 'one' : g.freePair > 0 ? 'pair' : null;
+export function holeBill(g, have, to) {
+  const free = freeFor(g, have, to), c = holeCost(have, to, free === 'pair' ? Math.min(to, SOCKETS.gift) : free ? 1 : 0), glass = Rift.riftOf(g).glass || 0;
+  return { ...c, free, ok: Object.entries(c.stones).every(([id, n]) => (g.stones[id] || 0) >= n) && glass >= c.glass };
 }
-// A shelf for testing: for every rune word one plain item that takes it. Made without the game's luck, so looking changes nothing.
-const shelves = new WeakMap();
-export function trialGoods(g) {
-  if (!SOCKETS.trial) return []; const key = g.hero.cls + g.hero.lvl, had = shelves.get(g); if (had?.key === key) return had.items; const seen = new Set(), items = [];
-  for (const w of WORDS) {
-    if (w.cls && w.cls !== g.hero.cls) continue;
-    const on = w.on.find(k => kind(g).likes.includes(k)) || (WEAPONS[w.on[0]] ? null : w.on[0] === 'shield' ? 'offhand' : w.on[0]); if (!on) continue;
-    const slot = WEAPONS[on] ? 'weapon' : on, id = on + w.runes.length + (w.cls ? w.id : ''); if (seen.has(id)) continue; seen.add(id);
-    const b = BASES[slot].map((x, i) => i).filter(i => BASES[slot][i][1] <= g.hero.lvl && (slot === 'weapon' ? BASES.weapon[i][5] === on : !BASES[slot][i][4]) && (!w.cls || armOk(w.cls, slot, BASES[slot][i]))).sort((x, y) => BASES[slot][y][1] - BASES[slot][x][1])[0]; if (b == null) continue;
-    items.push({ id: -1 - items.length, slot, b, rar: 0, il: Math.max(1, BASES[slot][b][1]), name: BASES[slot][b][0], st: {}, ti: {}, gr: 0, hid: false, holes: w.runes.length }); if (w.cls) { const it = items.at(-1); it.sk = [WORD[w.id].skill || 'stomp', 1]; it.il = Math.max(it.il, 10); it.name = baseName(it); }
-  }
-  shelves.set(g, { key, items }); return items;
+function payHoles(g, b) { for (const id in b.stones) give(g, id, -b.stones[id]); if (b.glass) Rift.riftOf(g).glass -= b.glass; if (b.free === 'pair') g.freePair--; else if (b.free) g.freeHoles--; }
+export function drill(g, itemId, to) {
+  const it = mine(g, itemId), have = it?.holes || 0; if (!g.town || !it || canDrill(g, it) || !Number.isInteger(to) || to <= have || to > holesMost(it)) return false;
+  const b = holeBill(g, have, to); if (!b.ok) return false; payHoles(g, b); it.holes = to; fresh(g); return true;
 }
-export function buyTrial(g, id) {
-  const it = trialGoods(g).find(x => x.id === id), p = it && askingPrice(it); if (!it || !g.town || g.gold < p || g.bag.length >= bagSize(g)) return false;
-  pay(g, p); g.bag.push({ ...structuredClone(it), id: g.nextId++ }); return true;
+// Normal items with sockets, made on request. kind: a slot or a type of weapon. Own types of weapon come first.
+export const REQUESTS = ['helm', 'body', 'offhand', 'hands', 'belt', 'feet'];
+export const requestKinds = g => { const arms = Object.keys(WEAPONS).filter(k => SOCKETS.most[k]), own = arms.filter(k => kind(g).likes.includes(k)); return [...own, ...REQUESTS, ...arms.filter(k => !own.includes(k))]; };
+const requestSlot = what => WEAPONS[what] ? 'weapon' : what;
+// The bases to choose from at an item level, best first. The class version of a weapon is there for its rune word.
+export function requestBases(g, what, il) {
+  const slot = requestSlot(what), rows = dropRows(slot, il, b => slot === 'weapon' ? b[5] === what : slot !== 'offhand' || !b[4]), out = rows.map(b => ({ b, own: false })).reverse(), top = rows.findLast(b => CLASSGEAR && slot === 'weapon' && il >= Kit.from && Kit.classesFor(slot, b).includes(g.hero.cls));
+  if (top != null) out.push({ b: top, own: true });
+  return out.map(x => ({ ...x, it: requested(x.b, slot, il, x.own ? [Kit.skillsFor(g.hero.cls, slot, il)[0], 1] : null) })).filter(x => needsLevel(x.it) <= g.hero.lvl && needsRenown(x.it) <= renownOf(g).rank);
+}
+// A plain stand-in, for its name, its picture and what it asks for.
+const requested = (b, slot, il, sk) => { const it = { id: 0, slot, b, rar: 0, il, name: '', st: {}, ti: {}, gr: 0, ed: 2, tn: 2, hid: false, br: slot === 'weapon' ? undefined : 50, ...(Kinds.NEEDS.on ? { rq: 1 } : {}), ...(sk ? { sk } : {}) }; it.name = baseName(it); return it; };
+export const requestLevel = g => gambleLevel(g), requestPrice = (g, what, il) => gamblePrice(g, requestSlot(what), false, il);
+// want: { what, b, own, il, holes, el }. el: the element of a staff or wand. Gives the item, or null.
+export function requestItem(g, want) {
+  const { what, b, own, il, holes, el } = want, slot = requestSlot(what); if (!g.town || g.bag.length >= bagSize(g) || !requestKinds(g).includes(what) || !Number.isInteger(il) || il < 1 || il > requestLevel(g)) return null;
+  const base = requestBases(g, what, il).find(x => x.b === b && x.own === !!own); if (!base || !Number.isInteger(holes) || holes < 1 || holes > openHoles(base.it)) return null;
+  const price = requestPrice(g, what, il), bill = holeBill(g, 0, holes); if (g.gold < price || !bill.ok || (el != null && !STAVES[el])) return null;
+  const r = g.rng.shop, loot = g.rng.loot; g.rng.loot = r; g.plain = 1; const it = makePlain(g, il, 0, slot, b); delete g.plain; g.rng.loot = loot;
+  if (own) { it.sk = Kit.sure(g.hero.cls, slot, il, () => rnd(r)); it.name = baseName(it); } if (el && it.own && CASTER.includes(armOf(it))) { it.name = fullName(it); typed(it, el, rnd(r)); }
+  it.hid = false; it.holes = holes; pay(g, price); payHoles(g, bill); g.bag.push(it); seeItem(g, it); emit(g, { k: 'request', it }); return it;
 }
 Puzzle.plug({ learnedRules, setLearned, newGame, makeItem, attach, startRun, stats, emit, step });

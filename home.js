@@ -22,7 +22,7 @@ export const BUILDINGS = {
 
 // The market. A restock costs `price` times the hero's level, and twice as much each time until the merchant's own goods arrive. more: how many extra goods, by level.
 // rar: the odds for common, magic and rare goods. Shelves that were paid for never hold a unique, so gold can't buy those faster. order: the share of an order that is of the kind asked for.
-export const MARKET = { price: 60, times: 2, more: [0, 0, 4, 4], rar: [20, 50, 30, 0], order: .5 };
+export const MARKET = { price: 60, times: 2, more: [0, 0, 4, 4], rar: [0, 70, 30, 0], order: .5 };
 // The smithy rolls the numbers of an item again, each within its own range. Price: (5 + item level) times this for magic, rare and unique, and `again` more for every time that item was tempered before.
 // The iron it takes, by the same. hold: how much dearer it is with one number held.
 export const TEMPER = { price: [0, 8, 25, 60], iron: [0, 1, 2, 4], again: .15, hold: 1.5, unique: 2, holdAt: 3 };

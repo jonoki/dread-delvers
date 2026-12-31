@@ -38,7 +38,7 @@ export function dayPlan(day) {
 }
 // Talents for a hero of a level when nobody chose any: the order that the class's usual build learns them in.
 export function usual(cls, lvl) {
-  const sk = BUILDS[REF[cls]].sk, want = {}; const g = S.newGame(1, cls); Object.assign(g.hero, { lvl, skills: {}, skillPts: lvl }); for (let i = 0; g.hero.skillPts > 0 && i < sk.length * 12; i++) { const k = sk[i % sk.length]; if (S.canLearn(g, k)) { g.hero.skills[k] = (g.hero.skills[k] || 0) + 1; g.hero.skillPts--; want[k] = g.hero.skills[k]; } } return want;
+  const sk = BUILDS[REF[cls]].sk, want = {}; const g = S.newGame(1, cls, true); Object.assign(g.hero, { lvl, skills: {}, skillPts: lvl }); for (let i = 0; g.hero.skillPts > 0 && i < sk.length * 12; i++) { const k = sk[i % sk.length]; if (S.canLearn(g, k)) { g.hero.skills[k] = (g.hero.skills[k] || 0) + 1; g.hero.skillPts--; want[k] = g.hero.skills[k]; } } return want;
 }
 const attrsAt = (cls, lvl) => { const at = BUILDS[REF[cls]].at, o = {}; for (let i = 0; i < HERO.perLevel.attr * (lvl - 1); i++) o[at[i % at.length]] = (o[at[i % at.length]] || 0) + 1; return o; };
 const heroes = new Map(); // made once a day, because choosing its gear takes a moment
@@ -48,16 +48,16 @@ function gearOf(p) { if (!heroes.has(p.day)) { heroes.clear(); heroes.set(p.day,
 // ---------- what the player brings ----------
 // { skills, rules, flaskAt, vialAt, restAt, hits, keep }. Points beyond the hero's level and talents out of reach are left out.
 export function fitPlan(day, o) {
-  const p = dayPlan(day), { build: b } = cleanBuild({ cls: p.cls, lvl: p.lvl, skills: o?.skills, hits: o?.hits, keep: o?.keep, fight: { list: o?.rules, flaskAt: o?.flaskAt, vialAt: o?.vialAt, restAt: o?.restAt } }), g = S.newGame(1, p.cls); Object.assign(g.hero, { lvl: p.lvl, skills: {}, skillPts: p.lvl });
+  const p = dayPlan(day), { build: b } = cleanBuild({ cls: p.cls, lvl: p.lvl, skills: o?.skills, hits: o?.hits, keep: o?.keep, fight: { list: o?.rules, flaskAt: o?.flaskAt, vialAt: o?.vialAt, restAt: o?.restAt } }), g = S.newGame(1, p.cls, true); Object.assign(g.hero, { lvl: p.lvl, skills: {}, skillPts: p.lvl });
   g.hero.skills = pointsFor(g, { ...b, attr: {} }).skills; const rules = fitRules(g, b.fight.list).filter(r => !r.later); return { skills: g.hero.skills, rules, flaskAt: b.fight.flaskAt, vialAt: b.fight.vialAt, restAt: b.fight.restAt, hits: b.hits, keep: b.keep };
 }
-export function usualPlan(day) { const p = dayPlan(day), g = S.newGame(1, p.cls), skills = usual(p.cls, p.lvl); Object.assign(g.hero, { lvl: p.lvl, skills: { ...skills } }); return fitPlan(day, { skills, rules: S.classRules(g, [null, null, null]), flaskAt: 45, vialAt: 20, restAt: 60 }); }
+export function usualPlan(day) { const p = dayPlan(day), g = S.newGame(1, p.cls, true), skills = usual(p.cls, p.lvl); Object.assign(g.hero, { lvl: p.lvl, skills: { ...skills } }); return fitPlan(day, { skills, rules: S.classRules(g, [null, null, null]), flaskAt: 45, vialAt: 20, restAt: 60 }); }
 
 // ---------- playing ----------
 // The same plan led by rules always gives the same end.
 export function dailyGame(day, plan, { hand = false } = {}) {
   return steadily(() => {
-    const p = dayPlan(day), it = gearOf(p), g = S.newGame(p.seed, p.cls), h = g.hero; Object.assign(h, { lvl: p.lvl, xp: 0, attr: it.attr, attrPts: 0, skills: { ...plan.skills }, gear: it.gear }); h.skillPts = Math.max(0, p.lvl - Object.values(plan.skills).reduce((a, n) => a + n, 0)); g.nextId = it.next;
+    const p = dayPlan(day), it = gearOf(p), g = S.newGame(p.seed, p.cls, true), h = g.hero; Object.assign(h, { lvl: p.lvl, xp: 0, attr: it.attr, attrPts: 0, skills: { ...plan.skills }, gear: it.gear }); h.skillPts = Math.max(0, p.lvl - Object.values(plan.skills).reduce((a, n) => a + n, 0)); g.nextId = it.next;
     g.bag = []; g.gold = 0; g.fetch = 1; g.revival = { on: false, keep: 0 }; g.unlocked = 0; g.policy = 'route'; g.route = [p.floors[0].zone]; g.zone = p.floors[0].zone; g.detour = 0; g.auto = null; g.vials = DAILY.vials;
     for (const k in MONSTERS) g.know[k] = DAILY.know; for (const k in MODS) if (MODS[k]?.name) g.traits[k] = DAILY.know;
     Object.assign(g, copy({ rules: plan.rules, flaskAt: plan.flaskAt, vialAt: plan.vialAt, restAt: plan.restAt })); g.puzzle = { id: 'daily', day, floor: 0, floors: p.floors.length, hand, over: null, start: 0 }; g.d = null; for (const x of S.learnedRules(g)) S.setLearned(g, x.kind, false);
@@ -65,7 +65,7 @@ export function dailyGame(day, plan, { hand = false } = {}) {
   });
 }
 // For startRun: the floor that comes next, with luck of its own, so that a floor is the same however the one before went.
-export function floorPlan(g) { const z = g.puzzle, f = dayPlan(z.day).floors[z.floor], luck = S.newGame(f.seed, g.hero.cls).rng; Object.assign(g.rng, { map: luck.map, fight: luck.fight, loot: luck.loot }); return f; }
+export function floorPlan(g) { const z = g.puzzle, f = dayPlan(z.day).floors[z.floor], luck = S.newGame(f.seed, g.hero.cls, true).rng; Object.assign(g.rng, { map: luck.map, fight: luck.fight, loot: luck.loot }); return f; }
 export const secsOf = g => Math.round((g.tick - g.puzzle.start) / TPS * 100) / 100;
 // How far a run came, in parts of a floor.
 const share = g => { const m = g.run?.mons.filter(m => !m.raised) || []; if (!m.length) return 0; return ZONES[g.run.z].boss ? 1 - m[0].hp / m[0].max : m.filter(o => o.hp <= 0).length / m.length; };

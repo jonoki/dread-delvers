@@ -410,7 +410,7 @@ export const HIT = { least: 67, gives: 43, full: 16, arm: 4, level: 1,
   // PROVISIONAL (Oki, 29 Dec 2026: "it might be removed later"): heroes of a low level hit more often, by `by` percent at level 1, less with every level and nothing from level `until` on. To remove it, set early to null. The line on the Hero page goes with it.
   early: { by: 15, until: 40 } };
 export const earlyHit = lvl => HIT.early ? Math.max(0, HIT.early.by * (HIT.early.until - lvl) / (HIT.early.until - 1)) : 0;
-export const COOP = { v: 57, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
+export const COOP = { v: 58, most: 4, life: .7, dmg: .08, offer: 12, better: .01, wait: 6, loot: 20, guard: 2.5,
   pace: { all: [1, 2], slow: 450, fine: 300, strikes: 3, rest: 10, longest: 80 } }; // the speeds a host can choose. A player who answers later than `slow` ms `strikes` times in a row slows the room for `rest` seconds, longer each time
 // The stash is shared by all heroes. A merchant's goods change every `every` seconds of play, not with each visit.
 export const STASH = { tabs: 4, start: 2, size: 48, copies: 5 }; // copies: how many of one unique the tab for uniques can hold at most
@@ -426,7 +426,7 @@ export const GAMBLE = { below: 5, unique: .5, rare: 10, price: l => 80 + 96 * l,
 // How much more often rare and unique items drop. higher: what perils add. It is half of `most` at `half` perils above the first and never reaches `most`, so perils without end are fine.
 // find: magic find counts at `part` of its worth, and less the more there is: at `half` percent, half of that. It can never add more than part x half percent.
 export const LUCK = { higher: { most: .5, half: 8 }, find: { rare: { part: .8, half: 200 }, unique: { part: .4, half: 150 } } };
-export const SHOP = { every: 600, goods: 10, above: 2, rar: [28, 50, 21, 1] };
+export const SHOP = { every: 600, goods: 10, above: 2, rar: [0, 78, 21, 1] };
 // [id, slot, base, item level, stats as [min, max]]
 export const UNIQUES = [
   ['tollbreaker', 'weapon', 4, 8, { dmgp: [60, 90], stompR: [40, 40], might: [5, 10] }],
@@ -452,45 +452,72 @@ export const UNIQUES = [
 ];
 
 // ---------- gems, runes and rune words ----------
-// most: sockets an item can hold. drop: chance for each weight of a kill (`weight`), chest: the chance from a chest. gift: free sockets for the first broken bell.
-// sure: so much weight without one always brings the next. plain: the share of common drops that come with sockets. pry: gold for taking a stone out, by hero level. merge: how many make the next one.
-// trial: a shelf with socketed items for testing. pickCount: a free socket job lets the player choose how many. Both are meant to go later.
-export const SOCKETS = { at: [30, 60, 100, 150], most: { axe: 3, thrust: 3, great: 4, staff: 4, wand: 2, body: 4, helm: 3, offhand: 3, hands: 2, belt: 2, feet: 2 }, plain: .3, merge: 3, gift: 3, trial: true, pickCount: true,
-  gemFrom: [1, 11, 21, 31], gemNeed: [1, 8, 18, 28], lean: .6, rarer: .8, drop: { gem: .0025, rune: .0025 }, sure: 600, weight: { champion: 3, leader: 8, boss: 25 }, chest: .06, pry: l => 40 + 20 * l };
-// Each kind does related things in a weapon, in armour and in a shield, for its four tiers.
+// at: the item level of each socket. most: sockets an item can hold. cost: what each socket costs, gems of every Radiant kind, runes and riftglass. The level of the item changes nothing about it (Oki, 30 Dec 2026).
+// gift: how many first sockets the first broken bell pays for on one item. pry: gold for taking a stone out, by hero level. gemMerge, runeMerge: how many make the next one. keep: "Combine all" leaves gems from this level on alone, because sockets cost them.
+// drop: chance for each weight of a kill (`weight`), chest and bounty: the chance from a chest, and the share of runes among the stones a bounty pays. sure: so much weight without one always brings the next.
+// Gems: gemFrom is the lowest monster that drops each level, null is only made by combining. gemShare: percent of each level, by how many are open. gemTop: with all of them open the best one gets from `lo` to `hi` percent between two monster levels, and the others share the rest.
+// Runes fall in groups, like the treasure classes of old. runeFrom: the lowest monster for each group. A roll starts at the highest open group, which keeps its share in `runeKeep` and hands the rest down. runeIn: the odds inside a group.
+export const SOCKETS = { at: [30, 60, 100, 150], most: { axe: 3, thrust: 3, great: 4, staff: 4, wand: 2, body: 4, helm: 3, offhand: 3, hands: 2, belt: 2, feet: 2 }, gift: 2, gemMerge: 3, runeMerge: 2, keep: 4,
+  cost: [{ gems: 1 }, { gems: 2, rune: 'r3' }, { gems: 3, rune: 'r7', glass: 75 }, { gems: 4, rune: 'r9', glass: 200 }],
+  gemFrom: [1, 12, 25, 45, null], gemNeed: [1, 8, 18, 28, 40], gemShare: [[100], [40, 60], [20, 20, 60]], gemTop: { from: 45, to: 150, lo: 40, hi: 66 },
+  runeFrom: [1, 10, 25, 45, 70, 100, 140], runeKeep: [1, .55, .35, .2, .09, .035, .01], runeIn: [3, 2],
+  drop: { gem: .0018, rune: .0004 }, sure: { gem: 840, rune: 6000 }, weight: { gem: { champion: 3, leader: 8, boss: 25 }, rune: { champion: 3, leader: 8, boss: 8 } }, chest: { gem: .022, rune: .005 }, bounty: .1, pry: l => 40 + 20 * l };
+// Each kind does related things in a weapon, in armour and in a shield, for its five levels.
 export const GEMS = {
-  garnet: { col: '#d8433b', weapon: { fire: [3, 8, 16, 30] }, armour: { rfire: [6, 10, 15, 20] }, shield: { thorns: [4, 10, 22, 45] } },
-  rimestone: { col: '#8fd4ee', weapon: { cold: [2, 6, 12, 22], pcold: [4, 8, 12, 18] }, armour: { rcold: [6, 10, 15, 20] }, shield: { cut: [1, 3, 6, 12] } },
-  stormglass: { col: '#5d8cff', weapon: { storm: [4, 10, 20, 36], pstorm: [4, 8, 12, 18] }, armour: { rstorm: [6, 10, 15, 20] }, shield: { spregen: [6, 12, 18, 26] } },
-  bloodjasper: { col: '#a8323c', weapon: { leech: [1, 2, 3, 4] }, armour: { life: [6, 14, 26, 45] }, shield: { regen: [1, 2, 3, 5] } },
-  moonpearl: { col: '#d9cdf2', weapon: { spellp: [6, 12, 20, 30] }, armour: { spirit: [4, 9, 15, 24] }, shield: { focus: [2, 4, 7, 11] } },
-  catseye: { col: '#d6b13c', weapon: { crit: [2, 3, 5, 7] }, armour: { find: [4, 7, 11, 16] }, shield: { block: [1, 2, 3, 4] } },
+  garnet: { col: '#d8433b', weapon: { fire: [3, 8, 16, 30, 50] }, armour: { rfire: [6, 10, 15, 20, 25] }, shield: { thorns: [4, 10, 22, 45, 80] } },
+  rimestone: { col: '#8fd4ee', weapon: { cold: [2, 6, 12, 22, 36], pcold: [4, 8, 12, 18, 24] }, armour: { rcold: [6, 10, 15, 20, 25] }, shield: { cut: [1, 3, 6, 12, 20] } },
+  stormglass: { col: '#5d8cff', weapon: { storm: [4, 10, 20, 36, 60], pstorm: [4, 8, 12, 18, 24] }, armour: { rstorm: [6, 10, 15, 20, 25] }, shield: { spregen: [6, 12, 18, 26, 34] } },
+  bloodjasper: { col: '#a8323c', weapon: { leech: [1, 2, 3, 4, 5] }, armour: { life: [6, 14, 26, 45, 75] }, shield: { regen: [1, 2, 3, 5, 5], lifep: [0, 0, 0, 0, 6] } },
+  moonpearl: { col: '#d9cdf2', weapon: { spellp: [6, 12, 20, 30, 40] }, armour: { spirit: [4, 9, 15, 24, 36] }, shield: { focus: [2, 4, 7, 11, 16] } },
+  catseye: { col: '#d6b13c', weapon: { crit: [2, 3, 5, 7, 9] }, armour: { find: [4, 7, 11, 16, 22] }, shield: { block: [1, 2, 3, 4, 5] } },
 };
+// up: the gems it also takes to combine two of them into the next rune.
 export const RUNES = [
-  { id: 'r1', from: 1, need: 1, weapon: { gold: 20 }, armour: { find: 8 }, shield: { learn: 4 } },
-  { id: 'r2', from: 1, need: 1, weapon: { kindle: 8 }, armour: { rfire: 14 }, shield: { backfire: 25 } },
-  { id: 'r3', from: 3, need: 3, weapon: { gash: 10 }, armour: { thorns: 8 }, shield: { backgash: 30 } },
-  { id: 'r4', from: 5, need: 5, weapon: { chillp: 14 }, armour: { rcold: 14 }, shield: { backchill: 40 } },
-  { id: 'r5', from: 8, need: 8, weapon: { stunp: 5 }, armour: { cut: 5 }, shield: { block: 6 } },
-  { id: 'r6', from: 11, need: 11, weapon: { leech: 4 }, armour: { lifep: 6 }, shield: { kill: 5 } },
-  { id: 'r7', from: 14, need: 14, weapon: { ias: 12, cast: 12 }, armour: { move: 6 }, shield: { rollCd: 15 } },
-  { id: 'r8', from: 18, need: 17, weapon: { cull: 25 }, armour: { elite: 8 }, shield: { spkill: 3 } },
-  { id: 'r9', from: 22, need: 20, weapon: { dmgp: 40, spellp: 28 }, armour: { dmgp: 10, spellp: 10 }, shield: { big: 18 } },
-  { id: 'r10', from: 26, need: 24, weapon: { skills: 1 }, armour: { rall: 12 }, shield: { rall: 10, cap: 5 } },
+  { id: 'r1', need: 1, weapon: { gold: 20 }, armour: { find: 8 }, shield: { learn: 4 } },
+  { id: 'r2', need: 1, weapon: { kindle: 8 }, armour: { rfire: 14 }, shield: { backfire: 25 } },
+  { id: 'r3', need: 3, weapon: { gash: 10 }, armour: { thorns: 8 }, shield: { backgash: 30 } },
+  { id: 'r4', need: 5, weapon: { chillp: 14 }, armour: { rcold: 14 }, shield: { backchill: 40 } },
+  { id: 'r5', need: 8, weapon: { stunp: 5 }, armour: { cut: 5 }, shield: { block: 6 } },
+  { id: 'r6', need: 11, weapon: { leech: 4 }, armour: { lifep: 6 }, shield: { kill: 5 } },
+  { id: 'r7', need: 14, weapon: { ias: 12, cast: 12 }, armour: { move: 6 }, shield: { rollCd: 15 }, up: { garnet3: 1 } },
+  { id: 'r8', need: 17, weapon: { cull: 25 }, armour: { elite: 8 }, shield: { spkill: 3 }, up: { rimestone3: 1 } },
+  { id: 'r9', need: 20, weapon: { dmgp: 40, spellp: 28 }, armour: { dmgp: 10, spellp: 10 }, shield: { big: 18 }, up: { stormglass3: 1 } },
+  { id: 'r10', need: 24, weapon: { skills: 1 }, armour: { rall: 12 }, shield: { rall: 10, cap: 5 }, up: { bloodjasper4: 1 } },
+  { id: 'r11', need: 40, weapon: { critd: 40 }, armour: { elite: 10 }, shield: { slamRes: 15 }, up: { moonpearl4: 2 } },
+  { id: 'r12', need: 50, weapon: { big: 30 }, armour: { ward: 4 }, shield: { ward: 6 }, up: { catseye5: 1 } },
+  { id: 'r13', need: 60, weapon: { skills: 1, big: 15 }, armour: { lifep: 12 }, shield: { lifep: 12 }, up: { garnet5: 2 } },
+  { id: 'r14', need: 70, weapon: { skills: 2 }, armour: { skills: 1 }, shield: { skills: 1 } },
 ];
-// runes in the order they go in. on: slots, or weapon, armour and shield. st: [least, most] of what the word adds to its runes.
+// runes in the order they go in. on: slots, or weapon, armour and shield. st: what the word added before 31 Dec 2026, only to know how well an old one rolled. WORD_ROLLS below has what it adds now.
 export const WORDS = [
-  { id: 'due', runes: ['r1', 'r2'], on: ['helm', 'hands', 'belt', 'feet'], st: { find: [15, 25], gold: [40, 70], life: [8, 16] } },
-  { id: 'vow', runes: ['r2', 'r3', 'r1'], on: ['axe', 'thrust', 'great'], st: { dmgp: [45, 70], kindle: [8, 12], gash: [8, 12] } },
-  { id: 'choir', runes: ['r4', 'r1'], on: ['staff', 'wand'], st: { spellp: [30, 45], cast: [8, 14], spirit: [12, 24] } },
-  { id: 'oath', runes: ['r3', 'r5', 'r2'], on: ['body'], st: { defp: [50, 80], life: [25, 45], rall: [8, 14] } },
-  { id: 'wake', runes: ['r4', 'r5', 'r3'], on: ['shield'], st: { block: [6, 10], backchill: [20, 30], cut: [6, 12], life: [20, 35] } },
-  { id: 'deep', runes: ['r6', 'r5', 'r3'], on: ['axe', 'thrust', 'great'], st: { dmgp: [90, 130], leech: [3, 5], might: [8, 14] } },
-  { id: 'watch', runes: ['r7', 'r6', 'r4', 'r5'], on: ['body'], st: { move: [8, 12], lifep: [8, 12], aceCd: [15, 25], defp: [80, 120] } },
-  { id: 'gale', runes: ['r7', 'r4', 'r8'], on: ['staff'], st: { spellp: [80, 115], pstorm: [15, 25], pcold: [15, 25], spregen: [25, 40] } },
-  { id: 'light', runes: ['r9', 'r8', 'r6', 'r7'], on: ['great'], st: { dmgp: [160, 220], ias: [12, 20], cull: [15, 25] } },
-  { id: 'crown', runes: ['r10', 'r9', 'r7'], on: ['helm'], st: { skills: [1, 2], rall: [12, 20], crit: [5, 9] } },
+  { id: 'due', runes: ['r3', 'r1'], on: ['helm', 'hands', 'belt', 'feet'], st: { find: [15, 25], gold: [40, 70], life: [8, 16] } },
+  { id: 'vow', runes: ['r2', 'r4', 'r3'], on: ['axe', 'thrust', 'great'], st: { dmgp: [45, 70], kindle: [8, 12], gash: [8, 12] } },
+  { id: 'choir', runes: ['r4', 'r2'], on: ['staff', 'wand'], st: { spellp: [30, 45], cast: [8, 14], spirit: [12, 24] } },
+  { id: 'oath', runes: ['r3', 'r5', 'r4'], on: ['body'], st: { defp: [50, 80], life: [25, 45], rall: [8, 14] } },
+  { id: 'wake', runes: ['r4', 'r6', 'r3'], on: ['shield'], st: { block: [6, 10], backchill: [20, 30], cut: [6, 12], life: [20, 35] } },
+  { id: 'deep', runes: ['r6', 'r5', 'r7'], on: ['axe', 'thrust', 'great'], st: { dmgp: [90, 130], leech: [3, 5], might: [8, 14] } },
+  { id: 'watch', runes: ['r8', 'r6', 'r7', 'r9'], on: ['body'], st: { move: [8, 12], lifep: [8, 12], aceCd: [15, 25], defp: [80, 120] } },
+  { id: 'gale', runes: ['r8', 'r10', 'r11'], on: ['staff'], st: { spellp: [80, 115], pstorm: [15, 25], pcold: [15, 25], spregen: [25, 40] } },
+  { id: 'light', runes: ['r11', 'r9', 'r10', 'r13'], on: ['great'], st: { dmgp: [160, 220], ias: [12, 20], cull: [15, 25] } },
+  { id: 'crown', runes: ['r14', 'r12', 'r10'], on: ['helm'], st: { skills: [1, 2], rall: [12, 20], crit: [5, 9] } },
 ];
+// What each word adds (Oki, 30 Dec 2026: a word is always relevant for its item level). roll: modifiers in the newest tier an item of this level could roll, from the least to the most of that tier. keep: numbers that are the same at every level.
+export const WORD_ROLLS = {
+  due: { roll: ['find', 'life', 'owna'], keep: { gold: [40, 70] } },
+  vow: { roll: ['ownd', 'fire', 'critd'], keep: { kindle: [8, 12], gash: [8, 12] } },
+  choir: { roll: ['spow', 'cast', 'ncold', 'spirit'] },
+  oath: { roll: ['owna', 'life', 'rall', 'vigour'] },
+  wake: { roll: ['block', 'cut', 'life', 'owna'], keep: { backchill: [20, 30] } },
+  deep: { roll: ['ownd', 'leech', 'might', 'ias'] },
+  grudges: { roll: ['ownd', 'leech', 'might', 'ias'] },
+  quarry: { roll: ['ownd', 'agility', 'ias'], keep: { pierce: [20, 30] } },
+  watch: { roll: ['owna', 'life', 'vigour', 'cut'], keep: { move: [8, 12], lifep: [8, 12], aceCd: [15, 25] } },
+  five: { roll: ['ownd', 'ias', 'agility', 'critd', 'nphys'] },
+  gale: { roll: ['spow', 'cast', 'tcold', 'tstorm', 'ncold', 'nstorm', 'spregen'] },
+  thunder: { roll: ['spow', 'cast', 'focus', 'ncold', 'nstorm', 'crit'] },
+  light: { roll: ['ownd', 'ias', 'might', 'critd', 'nphys'], keep: { cull: [15, 25] } },
+  crown: { roll: ['skills', 'rall', 'life', 'owna', 'vigour'], keep: { crit: [5, 9] } },
+};
 
 // ---------- special effects ----------
 // What only uniques and rune words can do. Each row belongs to one item (`from`), and `v` is the least and the most of the one number that rolls.

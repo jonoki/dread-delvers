@@ -99,7 +99,7 @@ function fixed(N) {
   const change = (st, keep) => { for (const k in SAME) if (st[k]) { if (keep) keep[k] = st[k]; st[k] = Array.isArray(st[k]) ? st[k].map(v => tenth(v * SAME[k])) : tenth(st[k] * SAME[k]); } };
   for (const u of N.UNIQUES) change(u[4], BEFORE.uniques[u[0]] = {}); for (const w of N.WORDS) change(w.st, BEFORE.words[w.id] = {});
   for (const r of N.RUNES) for (const at of ['weapon', 'armour', 'shield']) if (r[at]) change(r[at]);
-  for (const g of Object.values(N.GEMS)) for (const at of ['weapon', 'armour', 'shield']) { change(g[at]); if (g[at].regen) g[at].regen = [.1, .2, .3, .5]; }
+  for (const g of Object.values(N.GEMS)) for (const at of ['weapon', 'armour', 'shield']) { change(g[at]); if (g[at].regen) g[at].regen = [.1, .2, .3, .5, .5]; }
 }
 export function rebal(A, RETIRED, N) {
   fixed(N);

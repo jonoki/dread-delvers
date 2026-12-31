@@ -22,6 +22,11 @@ const pieceShare = (cls, can) => can.length > 1 ? GEAR.share : GEAR.share * 3 * 
 export function roll(cls, slot, b, il, rnd, free) {
   if (il < GEAR.from) return null; const can = classesFor(slot, b); if (!can.length || rnd() * 100 >= (free && slot !== 'weapon' ? pieceShare(cls, can) : GEAR.share)) return null;
   const others = can.filter(c => c !== cls), who = !others.length || (can.includes(cls) && rnd() * 100 < GEAR.mine) ? can.includes(cls) ? cls : can[0] : others[Math.floor(rnd() * others.length)];
+  return sure(who, slot, il, rnd);
+}
+// The same for a piece that is made for a class.
+export const from = GEAR.from;
+export function sure(who, slot, il, rnd) {
   const l = skillsFor(who, slot, il), odds = oddsAt(il); let x = rnd() * sum(odds), n = 1; while (n < odds.length && (x -= odds[n - 1]) >= 0) n++;
   return [l[Math.floor(rnd() * l.length)], n];
 }
